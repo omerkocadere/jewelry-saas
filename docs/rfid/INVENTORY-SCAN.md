@@ -132,7 +132,7 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 
 ### Product photo on the device
 
-The device shows a product's picture through one anonymous endpoint:
+The device shows a product's picture through one endpoint with no user session, gated by the fleet's device key:
 
 ```
 GET /api/Products/image/{shortCode}?size=medium
@@ -146,10 +146,10 @@ GET /api/Products/image/{shortCode}?size=medium
 | `size`       | `small` (160px) · `medium` (640px, default) · `large` (1600px). Case-insensitive. `source` is rejected with 400.               |
 | Which image  | The product's primary image (lowest `DisplayOrder`). Products with no image return 404.                                        |
 | Response     | `302` to a CloudFront signed URL. The signature is pinned to end-of-UTC-day, so the target is stable and cacheable all day.    |
-| Auth         | Anonymous, rate-limited by `RateLimitPolicies.PublicImage` (240 req/min/IP — sized so several terminals counting stock behind one NAT'd store IP don't trip it). |
+| Auth         | No user session; `DeviceKeyEndpointFilter` requires the one fleet-wide `X-Device-Key` (`DeviceAuthOptions`), which names no tenant. Rate-limited by `RateLimitPolicies.PublicImage` (240 req/min/IP — sized so several terminals counting stock behind one NAT'd store IP don't trip it). |
 | Visibility   | No public-visibility gate — Draft and non-public stock resolve too, which is the point for an inventory device.                |
 
-**Why `ShortCode` and not `EPC`.** The EPC is deterministic and sequential (`4B535{tenantId:D5}0000{productId:D10}`), so an anonymous EPC-addressed endpoint could be walked to scrape every tenant's catalog imagery. `ShortCode` is Sqids-encoded and unguessable — possession of it is the authorization, the same model as the public `/p/{shortCode}` QR page. A shared secret baked into the APK was rejected as an alternative: one APK serves ~100 tenants, so a single decompile would expose all of them.
+**Why `ShortCode` and not `EPC`.** The EPC is deterministic and sequential (`4B535{tenantId:D5}0000{productId:D10}`), so an anonymous EPC-addressed endpoint could be walked to scrape every tenant's catalog imagery. `ShortCode` is Sqids-encoded, so it is not found by walking numbers — but it is obfuscation, not a secret (fixed alphabet, no key: `docs/platform/TENANT-ISOLATION.md`). The device key in front of it is one secret compiled into the one APK every tenant runs, so it keeps the endpoint from answering anyone who merely knows the URL, and authenticates no tenant. Per-tenant keys are not built ([RFID-DEVICE-PRODUCT-IMAGE.md](RFID-DEVICE-PRODUCT-IMAGE.md) §2.2).
 
 On Android any standard client follows the redirect with no extra code:
 

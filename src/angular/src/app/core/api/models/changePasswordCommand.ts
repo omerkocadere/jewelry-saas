@@ -6,10 +6,7 @@
  * OpenAPI spec version: v1
  */
 
-export interface AccessTokenResponse {
-  /** @nullable */
-  tokenType: string | null;
-  accessToken: string;
-  expiresIn: number;
-  refreshToken: string;
+export interface ChangePasswordCommand {
+  currentPassword: string;
+  newPassword: string;
 }

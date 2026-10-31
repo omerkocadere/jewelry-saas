@@ -1,0 +1,94 @@
+using KuyumSmart.Api.Common;
+using KuyumSmart.Api.Extensions;
+using KuyumSmart.Application;
+using KuyumSmart.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+
+namespace KuyumSmart.Tests.Users;
+
+/// <summary>
+/// The account's routes are the app's own. ASP.NET Identity's bundle (<c>MapIdentityApi</c>) put a dozen more under
+/// <c>/api/Users/identity</c> — forgotten-password, e-mail confirmation, two-factor, token refresh — that no screen
+/// called, and that answered anyone who found them. The password change, the one the app used, is an endpoint of its
+/// own.
+/// </summary>
+/// <remarks>
+/// The route table is the one startup builds: every endpoint group the API assembly holds, mapped by the same
+/// <see cref="WebApplicationExtensions.MapEndpoints"/> over the services <c>Program</c> registers. The host is never
+/// started, so no port is bound and no database is opened; the connection string only has to be there.
+/// </remarks>
+public class AccountRoutesTests
+{
+    private static readonly Lazy<Task<RouteEndpoint[]>> Routes = new(MapAsync);
+
+    private static async Task<RouteEndpoint[]> MapAsync()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                // Never opened: building the route table resolves no DbContext.
+                ["ConnectionStrings:TestConnection"] = "Server=127.0.0.1,1;Database=never-opened;Encrypt=false",
+            }
+        );
+        builder.Services.AddApplication().AddInfrastructure(builder.Configuration, builder.Environment);
+        builder.Services.AddSecurity();
+        builder.Services.AddRateLimiting();
+        builder.Services.AddJsonDefaults();
+        builder.Services.AddOpenApiWithSecurity();
+
+        await using var app = builder.Build();
+        app.MapEndpoints(typeof(KuyumSmart.Api.Endpoints.Users).Assembly);
+
+        return [.. ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()];
+    }
+
+    private static string Describe(RouteEndpoint endpoint) =>
+        $"{string.Join(",", endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["*"])} /{endpoint.RoutePattern.RawText?.TrimStart('/')}";
+
+    [Fact]
+    public async Task No_route_is_mapped_under_the_Identity_bundles_prefix()
+    {
+        var identityRoutes = (await Routes.Value)
+            .Where(endpoint =>
+                endpoint.RoutePattern.RawText?.TrimStart('/').StartsWith("api/Users/identity", StringComparison.OrdinalIgnoreCase)
+                == true
+            )
+            .Select(Describe)
+            .Order()
+            .ToArray();
+
+        Assert.True(
+            identityRoutes.Length == 0,
+            $"Mapped under /api/Users/identity: {string.Join(" | ", identityRoutes)}"
+        );
+    }
+
+    /// <summary>
+    /// The profile's password change: any signed-in account, its own password, on a budget of its own — it checks a
+    /// password, so a stolen session could otherwise guess the account's at the global rate.
+    /// </summary>
+    [Fact]
+    public async Task The_password_change_is_ours_signed_in_and_rate_limited()
+    {
+        var change = Assert.Single(
+            await Routes.Value,
+            endpoint =>
+                endpoint.RoutePattern.RawText == "/api/Users/change-password"
+                && endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(HttpMethods.Post)
+        );
+
+        Assert.NotEmpty(change.Metadata.GetOrderedMetadata<IAuthorizeData>());
+        Assert.Null(change.Metadata.GetMetadata<IAllowAnonymous>());
+        Assert.Equal(
+            RateLimitPolicies.PasswordChange,
+            change.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName
+        );
+        Assert.Equal("ChangePassword", change.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName);
+    }
+}

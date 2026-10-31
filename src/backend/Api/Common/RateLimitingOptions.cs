@@ -65,9 +65,13 @@ public sealed class RateLimitingOptions
     [ValidateObjectMembers]
     public RateLimit AiGeneration { get; init; } = new() { PermitLimit = 15, Window = TimeSpan.FromMinutes(1) };
 
-    /// <summary>forgotPassword and resendConfirmationEmail, per client IP — inbox-bombing a victim.</summary>
+    /// <summary>
+    /// A signed-in account changing its own password, per user. Each attempt checks the current password, and a wrong
+    /// one does not count towards the account's lockout, so a stolen session could otherwise guess the password it does
+    /// not know at the global rate. The owner changes it once and retries a typo or two.
+    /// </summary>
     [ValidateObjectMembers]
-    public RateLimit SensitiveEmail { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) };
+    public RateLimit PasswordChange { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) };
 
     /// <summary>
     /// A TV opening a pairing code, per client network. Each code holds server memory for ten minutes; a TV

@@ -343,6 +343,25 @@ internal sealed partial class UserManagerService(
         return Result.Success();
     }
 
+    public async Task<Result> ChangePasswordAsync(IUser user, string currentPassword, string newPassword)
+    {
+        if (user is not ApplicationUser appUser)
+        {
+            return Result.Failure(UserErrors.InvalidUserType);
+        }
+
+        // One save: Identity checks the current password, writes the new hash and rotates the security stamp.
+        var changed = await userManager.ChangePasswordAsync(appUser, currentPassword, newPassword);
+        if (changed.Succeeded)
+        {
+            return Result.Success();
+        }
+
+        return changed.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch))
+            ? Result.Failure(UserErrors.CurrentPasswordIncorrect)
+            : Result.Failure(ConvertIdentityErrors(changed.Errors));
+    }
+
     public async Task<Result> UpdateUserRoleAsync(IUser user, string newRole)
     {
         if (user is not ApplicationUser appUser)

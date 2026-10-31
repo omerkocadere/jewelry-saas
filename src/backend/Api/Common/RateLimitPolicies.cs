@@ -23,8 +23,8 @@ public static class RateLimitPolicies
     /// <summary>AI Studio render-job creation, per tenant.</summary>
     public const string AiGeneration = "ai-generation";
 
-    /// <summary>The email-sending Identity endpoints (forgotPassword, resendConfirmationEmail), per client IP.</summary>
-    public const string SensitiveEmail = "sensitive-email";
+    /// <summary>A signed-in account changing its own password, per user.</summary>
+    public const string PasswordChange = "password-change";
 
     /// <summary>A TV opening a pairing code — anonymous, per client network.</summary>
     public const string PriceScreenCode = "price-screen-code";

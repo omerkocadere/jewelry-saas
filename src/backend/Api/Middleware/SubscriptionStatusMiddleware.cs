@@ -50,11 +50,9 @@ public sealed partial class SubscriptionStatusMiddleware(
     [
         "/api/subscriptions", // View subscription info + record payment (payment page must load even when Inactive)
         "/api/users/login",
-        "/api/users/identity/refresh",
         "/api/users/register",
         "/api/users/profile",
         "/api/users/logout",
-        "/api/users/identity/logout",
         "/api/impersonation",
         "/swagger/",
         // A TV's own endpoints. The screen decides its pause itself (GetPriceScreenQuery), and the session

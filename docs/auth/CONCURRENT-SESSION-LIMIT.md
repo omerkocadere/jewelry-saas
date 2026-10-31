@@ -181,20 +181,11 @@ RETURNING "SessionVersion"
 
 Both branches throw `InvalidOperationException` if the UPDATE matches no row (concurrent delete scenario).
 
-### 5. Blocking the old `MapIdentityApi` login endpoint
+### 5. The only way in
 
-**File:** `src/backend/Api/Endpoints/Users.cs`
-
-The endpoint registered by `MapIdentityApi` at `POST /identity/login` does not increment `SessionVersion`. It is blocked with an `AddEndpointFilter` that returns **410 Gone**:
-
-```csharp
-if (path?.EndsWith("/login", StringComparison.OrdinalIgnoreCase) == true)
-    return Results.Problem(title: "Endpoint Disabled",
-                           detail: "Use POST /api/Users/login instead.",
-                           statusCode: StatusCodes.Status410Gone);
-```
-
-The custom endpoint is at `POST /api/Users/login` (anonymous, rate-limited).
+`POST /api/Users/login` (anonymous, rate-limited) is the only sign-in, so every session carries a version this flow
+wrote. ASP.NET Identity's own endpoints (`MapIdentityApi`), whose login never bumped `SessionVersion`, are not mapped;
+`AccountRoutesTests` fails if any route appears under `/api/Users/identity`.
 
 ### 6. Session validation — `SessionVersionStampValidator`
 
@@ -261,7 +252,7 @@ if (error.headers.get("X-Session-Takeover") === "true") {
 authService.logout();
 ```
 
-The `isCredentialEndpoint()` guard (`@core/constants`, used by `auth.interceptor` only) covers `/api/Users/identity/*`, `/api/Users/login` and `/api/Users/register` so that credential errors from the login form are not misinterpreted as session expiry and do not trigger automatic logout.
+The `isCredentialEndpoint()` guard (`@core/constants`, used by `auth.interceptor` only) covers `/api/Users/login` and `/api/Users/register` so that credential errors from the login form are not misinterpreted as session expiry and do not trigger automatic logout.
 
 ### Auth manager login call
 
@@ -299,7 +290,12 @@ async login(request: LoginCommand): Promise<UserProfileDto> {
 
 ### Password / email change
 
-`UserManager` updates `SecurityStamp` on these operations. The changed stamp causes the existing cookie to be rejected on the next validation cycle independent of `SessionVersion`. The two mechanisms do not interfere.
+Both rotate `SecurityStamp`: the profile's password change (`POST /api/Users/change-password`, through
+`UserManager.ChangePasswordAsync`) and an email change. Every session of the account, the one that asked included, is
+rejected at its next validation, independent of `SessionVersion`, which does not move. A stamp mismatch is rejected
+before the version is compared, so it carries no `X-Session-Takeover`: an ended session, not a displaced one. The SPA
+signs the asking device out at once. A wrong current password is a 400 on `currentPassword`, never a 401, which the
+interceptor would read as a session that ended.
 
 ### Impersonation sessions
 
@@ -330,7 +326,7 @@ Sessions issued before `SessionVersion` was deployed do not carry the `"sv"` cla
 | `src/backend/Infrastructure/Authentication/UserAuthService.cs`                 | `LoginAsync` — atomic increment + timing equalization            |
 | `src/backend/Infrastructure/Identity/SessionVersionStampValidator.cs`          | New class — overrides stamp validation with version check        |
 | `src/backend/Infrastructure/Identity/IdentityServiceExtensions.cs`             | Replaces default validator; sets `ValidationInterval = 3 min`    |
-| `src/backend/Api/Endpoints/Users.cs`                                           | Blocks `POST /identity/login` with 410 Gone                      |
+| `src/backend/Api/Endpoints/Users.cs`                                           | `POST /api/Users/login`, the only sign-in                        |
 | `src/angular/src/app/core/auth/auth.interceptor.ts`                            | Handles `X-Session-Takeover` header, shows takeover toast        |
 | `src/angular/src/app/core/auth/auth-manager.ts`                                | Uses the generated `UsersService` for login                      |
 | `src/backend/Infrastructure/Data/Migrations/`                                  | `AddSessionVersionToApplicationUser`                             |

@@ -363,7 +363,7 @@ Request
        └─ PaymentOnly → 402 Payment Required (Subscription.Inactive)
 ```
 
-**Whitelisted paths** (always accessible): `/api/subscriptions`, `/api/users/login`, `/api/users/identity/refresh`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/users/identity/logout`, `/api/impersonation`, `/swagger/`, `/api/pricescreens/screen` (a TV decides its own pause).
+**Whitelisted paths** (always accessible): `/api/subscriptions`, `/api/users/login`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/impersonation`, `/swagger/`, `/api/pricescreens/screen` (a TV decides its own pause).
 
 **Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only tenant has to read; connecting or removing the store is a write and stays closed — `/api/order-tracking` and `/api/integrations/ikas`, the same for the order panel, and `/api/invoicing`, how the tenant invoices.
 

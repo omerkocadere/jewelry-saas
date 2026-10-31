@@ -127,6 +127,13 @@ public interface IUserManager
     Task<Result> AdminResetPasswordAsync(IUser user, string newPassword);
 
     /// <summary>
+    /// The account changes its own password, naming the current one. The security stamp rotates, so every session of
+    /// the account fails its next check; the session version does not move. Fails with
+    /// <c>UserErrors.CurrentPasswordIncorrect</c> when <paramref name="currentPassword"/> is not the account's.
+    /// </summary>
+    Task<Result> ChangePasswordAsync(IUser user, string currentPassword, string newPassword);
+
+    /// <summary>
     /// Update user's role using an already loaded user instance.
     /// Avoids redundant database lookup when user is already fetched.
     /// Removes all current roles and assigns new role.

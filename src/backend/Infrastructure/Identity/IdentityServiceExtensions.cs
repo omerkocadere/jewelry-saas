@@ -15,8 +15,9 @@ public static class IdentityServiceExtensions
 {
     /// <summary>
     /// Adds ASP.NET Core Identity services configured for cookie-based authentication.
-    /// Uses AddIdentityApiEndpoints which registers both the ApplicationScheme (cookie)
-    /// and BearerScheme simultaneously — clients choose via ?useCookies=true query param.
+    /// AddIdentityApiEndpoints is kept for the authentication it sets up, not for its endpoints: the app maps none of
+    /// them (MapIdentityApi is gone), and only POST /api/Users/login signs in, always with the cookie. Its default
+    /// scheme reads the cookie (and a bearer token, which nothing issues) and answers an anonymous call with a 401.
     ///
     /// Cookie Authentication:
     /// - Auth cookie: 7 days sliding expiration (inactive users auto-logout)
@@ -77,8 +78,7 @@ public static class IdentityServiceExtensions
         // ═══════════════════════════════════════════════════════════════════════
         // COOKIE AUTHENTICATION CONFIGURATION
         // ConfigureApplicationCookie configures IdentityConstants.ApplicationScheme
-        // which is registered by AddIdentityApiEndpoints above.
-        // Client selects cookie auth by calling /login?useCookies=true
+        // which is registered by AddIdentityApiEndpoints above — the scheme UserAuthService signs in with.
         // ═══════════════════════════════════════════════════════════════════════
         services.ConfigureApplicationCookie(options =>
         {

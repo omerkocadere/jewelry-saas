@@ -61,7 +61,7 @@ SuperAdmin                  Frontend                    Backend
     │                           │                           │ SignInAsync (session cookie)
     │                           │◄── 204 + Set-Cookie ──────│
     │                           │                           │
-    │                           │── GET /api/Users/identity/me ──►│
+    │                           │── GET /api/Users/profile ──►│
     │                           │◄── UserProfileDto (isImpersonating=true) ──│
     │                           │                           │
     │◄── BroadcastChannel sync ─│ (other tabs updated)      │
@@ -72,7 +72,7 @@ SuperAdmin                  Frontend                    Backend
     │                           │                           │ Fetch SuperAdmin (IdentityDirectory)
     │                           │                           │ SignInAsync (persistent cookie)
     │                           │◄── 204 + Set-Cookie ──────│
-    │                           │── GET /api/Users/identity/me ──►│
+    │                           │── GET /api/Users/profile ──►│
     │                           │◄── UserProfileDto (isImpersonating=false) ──│
     │                           │                           │
     │                           │── navigate /platform/tenants ──►│

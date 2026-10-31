@@ -55,6 +55,11 @@ public static class UserErrors
         "Password reset by admin failed."
     );
 
+    public static readonly Error CurrentPasswordIncorrect = Error.Validation(
+        "User.Password.CurrentPasswordIncorrect",
+        "The current password is incorrect."
+    );
+
     // Profile update errors
     public static readonly Error UpdateFailed = Error.Failure(
         "User.Update.Failed",

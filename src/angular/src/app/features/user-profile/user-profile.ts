@@ -16,7 +16,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { finalize } from 'rxjs';
 import type {
-  InfoRequest,
+  ChangePasswordCommand,
   UpdateUserLanguageCommand,
   UpdateUserProfileCommand,
 } from '@core/api/models';
@@ -102,33 +102,38 @@ export class UserProfile {
     },
   );
 
+  // Named as `ChangePasswordCommand` names them, so a field the server refuses is the field it
+  // lands on: a wrong current password shows under the current password.
   private readonly passwordChange = signal({
-    oldPassword: '',
-    password: '',
+    currentPassword: '',
+    newPassword: '',
     confirmPassword: '',
   });
 
-  protected readonly passwordResetForm = form(
+  protected readonly passwordForm = form(
     this.passwordChange,
+    // Bounds mirror `ChangePasswordCommandValidator`; 256 is the longest password the login accepts.
     (path) => {
-      // `required` only on the current password — it is being matched, not authored. A length rule
-      // here would lock anyone whose password predates the six-character policy out of the very
-      // screen that would let them fix it, and tell a shoulder-surfer what that policy is.
-      requiredWhenTouched(path.oldPassword);
+      // No floor on the current password — it is being matched, not authored. A length rule here
+      // would lock anyone whose password predates the six-character policy out of the very screen
+      // that would let them fix it, and tell a shoulder-surfer what that policy is.
+      requiredWhenTouched(path.currentPassword);
+      maxLength(path.currentPassword, 256);
 
-      newPassword(path.password);
+      newPassword(path.newPassword);
+      maxLength(path.newPassword, 256);
 
       requiredWhenTouched(path.confirmPassword);
-      matches(path.confirmPassword, path.password, 'passwordMismatch');
+      matches(path.confirmPassword, path.newPassword, 'passwordMismatch');
     },
     {
       submission: {
         action: async (field) => {
-          const { oldPassword, password } = this.passwordChange();
-          const request: InfoRequest = { newEmail: undefined, newPassword: password, oldPassword };
+          const { currentPassword, newPassword } = this.passwordChange();
+          const command: ChangePasswordCommand = { currentPassword, newPassword };
 
           const failure = await submitToApi(field, (o) =>
-            this.apiClient.postApiUsersIdentityManageInfo(request, o),
+            this.apiClient.changePassword(command, o),
           );
           if (failure) return failure;
 

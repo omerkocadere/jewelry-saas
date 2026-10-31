@@ -75,6 +75,9 @@ internal sealed class RoleQueries(ApplicationDbContext db) : IUserManager
 
     public Task<Result> AdminResetPasswordAsync(IUser user, string newPassword) => throw new NotSupportedException();
 
+    public Task<Result> ChangePasswordAsync(IUser user, string currentPassword, string newPassword) =>
+        throw new NotSupportedException();
+
     public Task<Result> UpdateUserRoleAsync(IUser user, string newRole) => throw new NotSupportedException();
 
     public Task<bool> IsLastTenantAdminAsync(int? tenantId, CancellationToken cancellationToken = default) =>

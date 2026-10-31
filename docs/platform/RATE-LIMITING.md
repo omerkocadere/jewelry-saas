@@ -37,7 +37,7 @@ Budgets live in `appsettings.json`; this table says what each policy keys on and
 | `PublicScan`             | client network · **user** on `StaffScan`  | catalog enumeration / scraping                        |
 | `PublicImage`            | client network                            | same, sized for an RFID sweep                         |
 | `AiGeneration`           | **tenant**, admitted roles only           | bursting the GPU render queue                         |
-| `SensitiveEmail`         | client network, **path-aware**            | inbox-bombing via password reset                      |
+| `PasswordChange`         | **user** (network fallback)               | a stolen session guessing the account's password      |
 | `PriceScreenCode`        | client network                            | a TV's code holding server memory                     |
 | `PriceScreenClaim`       | **user** (network fallback)               | guessing another tenant's TV code                       |
 | `IntegrationCredentials` | **tenant**, owner only                    | guessing a third party's credentials through us       |
@@ -51,9 +51,9 @@ Budgets live in `appsettings.json`; this table says what each policy keys on and
   limiter runs before authorization (Microsoft's order, so a flood is shed before any work). A bucket
   keyed by tenant alone could therefore be drained by a StoreStaff about to be refused, locking the
   owner out.
-- **`SensitiveEmail` rides the whole Identity group** (`MapIdentityApi` is one builder) but throttles
-  only the email-sending paths. Every other path gets a no-op limiter, so a shared office IP can't
-  lock users out of account management.
+- **`PasswordChange` is the only brake on guessing through the profile.** A wrong current password does
+  not count towards Identity's lockout (`UserManager.ChangePasswordAsync` never records a failure), so a
+  session that is not the owner's could otherwise guess at the global rate.
 
 ## Client address and logging
 

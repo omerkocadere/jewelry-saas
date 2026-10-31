@@ -4,9 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -33,10 +31,6 @@ public static class OpenApiExtensions
                     return Task.CompletedTask;
                 }
             );
-
-            // Add Bearer security scheme definition to OpenAPI components.
-            // This enables the Scalar UI "Authorize" button so developers can set their token.
-            options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 
             // Describes the failure shapes no endpoint spells out for itself. Documentation only — the
             // generated TypeScript client is byte-identical without it, since Angular's HttpClient parses
@@ -360,39 +354,5 @@ public static class OpenApiExtensions
         app.MapOpenApi();
         app.MapScalarApiReference();
         return app;
-    }
-}
-
-/// <summary>
-/// Adds the Bearer security scheme definition to the OpenAPI document components.
-/// This enables the Scalar/Swagger UI "Authorize" button so API consumers can supply
-/// their access token when testing protected endpoints.
-///
-/// How it works: AddIdentityApiEndpoints registers both cookie and Bearer schemes.
-/// At runtime we confirm "Bearer" is actually registered before patching the document,
-/// so this transformer is a no-op when Bearer auth is absent.
-/// </summary>
-internal sealed class BearerSecuritySchemeTransformer(IAuthenticationSchemeProvider authenticationSchemeProvider)
-    : IOpenApiDocumentTransformer
-{
-    public async Task TransformAsync(
-        OpenApiDocument document,
-        OpenApiDocumentTransformerContext context,
-        CancellationToken cancellationToken
-    )
-    {
-        var schemes = await authenticationSchemeProvider.GetAllSchemesAsync();
-        if (!schemes.Any(s => s.Name == IdentityConstants.BearerScheme))
-            return;
-
-        document.Components ??= new();
-        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes[IdentityConstants.BearerScheme] = new OpenApiSecurityScheme
-        {
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            In = ParameterLocation.Header,
-            BearerFormat = "JWT",
-        };
     }
 }

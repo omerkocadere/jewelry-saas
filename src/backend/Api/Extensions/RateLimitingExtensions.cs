@@ -100,15 +100,15 @@ public static class RateLimitingExtensions
                 )
         );
 
-        // Path-aware: the policy rides the whole Identity group (MapIdentityApi is one builder), but only the two
-        // email-sending paths are throttled. The rest pass a no-op limiter, so a shared office IP can't lock a user out
-        // of account management through a password reset elsewhere.
+        // Per user: the account whose password is being guessed. The limiter runs before authorization, so a caller with
+        // no session spends its network's bucket until authorization refuses it.
         options.AddPolicy(
-            RateLimitPolicies.SensitiveEmail,
+            RateLimitPolicies.PasswordChange,
             context =>
-                IsEmailSendingIdentityPath(context.Request.Path.Value)
-                    ? TokenBucket(context.GetClientNetwork(), limits.SensitiveEmail)
-                    : RateLimitPartition.GetNoLimiter<string>("identity-unthrottled")
+                TokenBucket(
+                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
+                    limits.PasswordChange
+                )
         );
 
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -222,13 +222,5 @@ public static class RateLimitingExtensions
                 && Enum.TryParse(values[0], ignoreCase: false, out ScanCodeType codeType)
                 && codeType == ScanCodeType.OwnTenant
             )
-        );
-
-    /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
-    private static bool IsEmailSendingIdentityPath(string? path) =>
-        path is not null
-        && (
-            path.EndsWith("/forgotPassword", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/resendConfirmationEmail", StringComparison.OrdinalIgnoreCase)
         );
 }

@@ -268,7 +268,7 @@ Endpoint groups implement `IEndpointGroup`; the class name becomes the prefix (`
 - Every endpoint ends `result.Match(Results.Ok, CustomResults.Problem)`.
 
 Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, trash, labels, bulk ops),
-`stores`, `users` (+ `users/identity/*`), `subscriptions`, `SubscriptionPlans`, `exchangerates`, `Reports`,
+`stores`, `users` (ASP.NET Identity's own routes are not mapped), `subscriptions`, `SubscriptionPlans`, `exchangerates`, `Reports`,
 `tenantcategorysettings`, `settings`, `inventorystocks`, `TransferRequests`, `Notifications`, `Dashboard`,
 `Tenants`, `CacheManagement`, `Impersonation`, `ShortCodes`, `ai-studio` (+ `/credits`, `/directions`,
 `/inspirations`), `PriceScreens` (+ the TV's own `/screen/*`).
@@ -313,7 +313,7 @@ counts rejections per policy.
 | ↳ `StaffScan` budget | 120 / min · **user** — a signed-in own-tenant read on the same policy |
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
-| `SensitiveEmail`     | 5 / 15 min · IP       |
+| `PasswordChange`     | 5 / 15 min · **user** — a signed-in account changing its own password |
 | `PriceScreenCode`    | 10 / min · IP         |
 | `PriceScreenClaim`   | 10 / min · **user**   |
 | `IntegrationCredentials` | 5 / 10 min · **tenant** |
@@ -325,8 +325,8 @@ once — restart to apply). Every limiter is a **token bucket** refilling one pe
 sliding window sets none; a fixed window reports the whole window), and it has no window edge to burst
 across. `Retry-After` is that refill interval, rounded up to whole seconds.
 
-`SensitiveEmail` rides the whole Identity group but throttles only the email-sending paths, so a shared
-office IP can't lock users out of account management.
+`PasswordChange` is the only brake on guessing a password through the profile: a wrong current password does
+not count towards Identity's lockout.
 
 > **Per-IP limiters are only as trustworthy as `RemoteIpAddress`.** `X-Forwarded-For` is caller-supplied,
 > so the forwarded-headers middleware is **skipped entirely** unless `KnownProxies`/`KnownNetworks` is

@@ -90,14 +90,13 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   itself. Two anonymous routes are the exception: the scan (`scan/{code}`) and the product image (`image/{shortCode}`)
   read one piece in the tenant a caller-supplied ShortCode decodes to. A ShortCode is obfuscation, not a secret
   (Sqids with a fixed alphabet and no key), so anyone with the source can make one for any piece of any tenant. A
-  stranger's scan then meets the public-visibility gate (`ScanProductQuery`); the image endpoint has none
-  (`GetProductImageQuery`), so it returns any piece's photo. The TV board reads in its cookie's tenant.
+  stranger's scan then meets the public-visibility gate (`ScanProductQuery`). The image endpoint has none
+  (`GetProductImageQuery`); it asks only the RFID fleet's one shared `X-Device-Key`, which names no tenant, so whoever
+  holds that key gets any piece's photo. The TV board reads in its cookie's tenant.
   `TenantScopeOpeners` holds each caller with its source.
-- **A `None` scope reads the platform's accounts** (`TenantId IS NULL`). Anonymous paths reach accounts through
-  `IdentityDirectory` (the login's lookup) and through ASP.NET Identity's own routes, which stay mapped
-  (`MapIdentityApi` in `Api/Endpoints/Users.cs`): forgot and reset password, confirm and resend e-mail run
-  `UserManager` in `None`, so they find platform accounts alone, and with no e-mail sender registered they send
-  nothing. The login and an impersonation's exit write the session version where the account lives
+- **A `None` scope reads the platform's accounts** (`TenantId IS NULL`). Anonymous paths reach accounts only through
+  `IdentityDirectory` (the login's lookup). ASP.NET Identity's own routes (`MapIdentityApi`) are not mapped
+  (`AccountRoutesTests`). The login and an impersonation's exit write the session version where the account lives
   (`IdentityDirectory.IncrementSessionVersionAsync`), since neither request stands there.
 
 ## Tenant-owned tables

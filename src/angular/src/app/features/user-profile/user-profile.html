@@ -71,22 +71,22 @@
         >{{ t('profilePage.passwordWarning') }}
       </p-message>
 
-      <form [formRoot]="passwordResetForm" class="flex flex-col gap-4 mt-3">
+      <form [formRoot]="passwordForm" class="flex flex-col gap-4 mt-3">
         <div class="grid grid-cols-1 gap-3">
-          <!-- Old Password -->
+          <!-- Current Password -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
               <input
                 pInputPassword
-                id="oldPassword"
+                id="currentPassword"
                 fluid
                 autocomplete="current-password"
-                [formField]="passwordResetForm.oldPassword"
+                [formField]="passwordForm.currentPassword"
               />
-              <label for="oldPassword">{{ t('profilePage.currentPassword') }}</label>
+              <label for="currentPassword">{{ t('profilePage.currentPassword') }}</label>
             </p-floatlabel>
             <app-field-error
-              [field]="passwordResetForm.oldPassword"
+              [field]="passwordForm.currentPassword"
               [label]="t('profilePage.currentPassword')"
             />
           </div>
@@ -96,15 +96,15 @@
             <p-floatlabel variant="on">
               <input
                 pInputPassword
-                id="password"
+                id="newPassword"
                 fluid
                 autocomplete="new-password"
-                [formField]="passwordResetForm.password"
+                [formField]="passwordForm.newPassword"
               />
-              <label for="password">{{ t('profilePage.newPassword') }}</label>
+              <label for="newPassword">{{ t('profilePage.newPassword') }}</label>
             </p-floatlabel>
             <app-field-error
-              [field]="passwordResetForm.password"
+              [field]="passwordForm.newPassword"
               [label]="t('profilePage.newPassword')"
             />
           </div>
@@ -117,24 +117,24 @@
                 id="confirmPassword"
                 fluid
                 autocomplete="new-password"
-                [formField]="passwordResetForm.confirmPassword"
+                [formField]="passwordForm.confirmPassword"
               />
               <label for="confirmPassword">{{ t('profilePage.confirmPassword') }}</label>
             </p-floatlabel>
             <app-field-error
-              [field]="passwordResetForm.confirmPassword"
+              [field]="passwordForm.confirmPassword"
               [label]="t('profilePage.confirmPassword')"
             />
           </div>
         </div>
 
-        <app-field-error [field]="passwordResetForm" />
+        <app-field-error [field]="passwordForm" />
 
         <div class="flex justify-end">
-          <button pButton type="submit" [disabled]="passwordResetForm().submitting()">
+          <button pButton type="submit" [disabled]="passwordForm().submitting()">
             <i
               class="pi"
-              [class]="passwordResetForm().submitting() ? 'pi-spinner pi-spin' : 'pi-lock'"
+              [class]="passwordForm().submitting() ? 'pi-spinner pi-spin' : 'pi-lock'"
             ></i>
             {{ t('profilePage.changePasswordButton') }}
           </button>

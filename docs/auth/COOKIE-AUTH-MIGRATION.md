@@ -7,7 +7,10 @@
 
 ## Overview
 
-KuyumSmart uses **HttpOnly cookie-based authentication** powered by ASP.NET Core Identity's built-in `MapIdentityApi<TUser>()`. The frontend sends `?useCookies=true` on login — no custom login endpoint exists.
+KuyumSmart uses **HttpOnly cookie-based authentication** on ASP.NET Core Identity. Every account endpoint is the app's
+own (`Api/Endpoints/Users.cs`): sign-in is `POST /api/Users/login`, which always signs in with the cookie. None of
+Identity's own endpoints (`MapIdentityApi`) are mapped; `AccountRoutesTests` fails if a route appears under
+`/api/Users/identity`.
 
 > "We recommend using cookies in browser-based applications, because, by default, the browser automatically handles them without exposing them to JavaScript."
 > — [Microsoft Learn](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-api-authorization)
@@ -17,7 +20,7 @@ KuyumSmart uses **HttpOnly cookie-based authentication** powered by ASP.NET Core
 - **No tokens in the frontend** — browser manages the HttpOnly cookie automatically
 - **No refresh mechanism** — sliding expiration (7 days) replaces the refresh token flow
 - **No Authorization header** — cookie is sent by the browser on every request
-- **Dual scheme** — `MapIdentityApi` registers both `ApplicationScheme` (cookie) and `BearerScheme` simultaneously; API testing tools (Postman, `.http` files) can still use Bearer tokens
+- **A bearer scheme nothing issues** — `AddIdentityApiEndpoints` registers `BearerScheme` beside the cookie and makes their composite the default. No endpoint mints a bearer token; the scheme stays because its challenge is the `401` (`WWW-Authenticate: Bearer`) every anonymous API call gets. Replacing the registration would change that default for every endpoint.
 
 ---
 
@@ -131,18 +134,17 @@ ImpersonatorId  // null if not impersonating
 ┌──────────────────────────────────────────────────────────────────────┐
 │  Angular (login.ts)                                                  │
 │  ① User submits email + password                                     │
-│  ② authService.login(LoginRequest)                                   │
-│     └→ POST /api/Users/identity/login?useCookies=true                │
-│        Body: { email, password }                                     │
+│  ② authManager.login(LoginCommand)                                   │
+│     └→ POST /api/Users/login   Body: { email, password }             │
 │                                                                      │
-│  ASP.NET Core (MapIdentityApi)                                       │
-│  ③ SignInManager.PasswordSignInAsync(...)                             │
-│     useCookies=true → AuthenticationScheme = ApplicationScheme       │
+│  ASP.NET Core (LoginCommand → UserAuthService.LoginAsync)            │
+│  ③ CheckPasswordSignInAsync (lockout) → SessionVersion + 1           │
+│     → SignInAsync(user, isPersistent: true), cookie scheme           │
 │  ④ Set-Cookie: .KuyumSmart.Auth=<encrypted>; HttpOnly; Secure; ...   │
-│     Response body is EMPTY (200 OK)                                  │
+│     Response body is EMPTY (204 No Content)                          │
 │                                                                      │
-│  Angular (auth.service.ts)                                           │
-│  ⑤ switchMap → GET /api/Users/profile                                │
+│  Angular (auth-manager.ts)                                           │
+│  ⑤ then GET /api/Users/profile                                       │
 │     Browser automatically sends the cookie                           │
 │  ⑥ Response: UserProfileDto → SessionStore.setUser()                 │
 │  ⑦ LanguageManager.syncFromProfile()                                 │
@@ -151,32 +153,23 @@ ImpersonatorId  // null if not impersonating
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-### MapIdentityApi Login — How It Works
+The sign-in's steps, timing equalization and session version: [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md) §Login flow.
 
-```csharp
-// ASP.NET Core source — IdentityApiEndpointRouteBuilderExtensions.cs
-routeGroup.MapPost("/login", async (...
-    [FromBody] LoginRequest login,
-    [FromQuery] bool? useCookies,
-    [FromQuery] bool? useSessionCookies, ...) =>
-{
-    var useCookieScheme = (useCookies == true) || (useSessionCookies == true);
-    var isPersistent = (useCookies == true) && (useSessionCookies != true);
+---
 
-    signInManager.AuthenticationScheme = useCookieScheme
-        ? IdentityConstants.ApplicationScheme   // ← Cookie auth
-        : IdentityConstants.BearerScheme;       // ← Bearer token
+## Password Change
 
-    var result = await signInManager.PasswordSignInAsync(...);
-    return TypedResults.Empty;
-});
-```
+`POST /api/Users/change-password` (`ChangePasswordCommand`): any signed-in account, its own password, the current one
+to prove it.
 
-| Query Param              | Auth Scheme         | Cookie Persistent | Used By                            |
-| ------------------------ | ------------------- | ----------------- | ---------------------------------- |
-| `useCookies=true`        | `ApplicationScheme` | ✅ Yes            | Angular frontend (7-day sliding)   |
-| `useSessionCookies=true` | `ApplicationScheme` | ❌ No             | Browser close = session ends       |
-| None / `false`           | `BearerScheme`      | N/A               | Postman, `.http` files, mobile app |
+- **Every session ends.** `UserManager.ChangePasswordAsync` rotates the security stamp, so every cookie of the account,
+  the asking one included, fails its next 3-minute check; `SessionVersion` does not move. The SPA signs the asking
+  device out at once and asks for the new password.
+- **A wrong current password is a 400 on `currentPassword`**, never a 401: `auth.interceptor` would read a 401 as a
+  session that ended and sign the user out for a typo.
+- **Its own rate limit** (`RateLimitPolicies.PasswordChange`, per user): a wrong guess does not count towards the
+  lockout, so nothing else slows a session that is not the owner's.
+- The new password follows the app's rules (6 characters at least) and is at most 256, the longest the login accepts.
 
 ---
 
@@ -263,7 +256,7 @@ Credentials → Language → Auth → Loading → SubscriptionStatus → Error
 | --- | ------------------------------- | ------------------------------------------------------ |
 | 1   | `credentialsInterceptor`        | `withCredentials: true` on all requests — cookie flows |
 | 2   | `languageInterceptor`           | `Accept-Language` header for backend localization      |
-| 3   | `authInterceptor`               | 401 → logout (with init/logout/identity guards)        |
+| 3   | `authInterceptor`               | 401 → logout (with init/logout/credential guards)      |
 | 4   | `subscriptionStatusInterceptor` | Reads `X-Subscription-*` headers from every response   |
 | 5   | `errorInterceptor`              | Parses error body, routes to toast/dialog/store        |
 
@@ -287,16 +280,16 @@ Four guards prevent false-positive logouts:
 | ---------------------- | ------------------------------------------------------------------------------ |
 | `isInitializing()`     | 401 during `provideAppInitializer` — expected when there's no cookie           |
 | `isLoggingOut()`       | Concurrent 401s from N in-flight requests triggering N logout calls            |
-| `isCredentialEndpoint()` | `/api/Users/identity/*`, `/login`, `/register` return 401 for bad credentials — not a session expiry |
+| `isCredentialEndpoint()` | `/api/Users/login`, `/api/Users/register` return 401 for bad credentials — not a session expiry |
 | `SESSIONLESS` context token | A paired TV's requests (`/api/PriceScreens/screen*`, set by `screenRequest()`) return 401 to a TV that is not paired — its own answer, not a staff session ending |
 
 ```typescript
 // Simplified logic:
-if (error.status === 401 && !initializing && !loggingOut && !identityEndpoint && !sessionless) {
+if (error.status === 401 && !initializing && !loggingOut && !credentialEndpoint && !sessionless) {
   authService.logout();
   return EMPTY;
 }
-return throwError(() => error); // Let identity endpoint callers handle their own 401
+return throwError(() => error); // Let the login and register forms handle their own 401
 ```
 
 ### `withNoXsrfProtection()` — Explicit XSRF Opt-Out
@@ -498,22 +491,14 @@ Store-scoped checks take an argument, so they are methods rather than signals:
 | 500    | Error dialog           | Title + detail in modal                                                                                     |
 | 0      | Error dialog           | Network error: "Cannot reach the server"                                                                    |
 
-**Credential endpoint suppression**: URLs matching `/api/Users/identity/*` or exactly `/api/Users/register` suppress error toasts — login/register components handle their own error display. The check uses `URL.pathname` to avoid false positives from substring matches.
+**A 401 is `auth.interceptor`'s alone**: `ApiErrorHandler` shows nothing for it. A login's 401 reaches the login form
+because `isCredentialEndpoint()` (an exact `URL.pathname` match) keeps the interceptor from logging out on it.
 
 ---
 
 ## API Endpoints
 
-### Identity (MapIdentityApi — auto-registered)
-
-| Method | Path                                 | Auth Required | Notes                                  |
-| ------ | ------------------------------------ | ------------- | -------------------------------------- |
-| POST   | `/api/Users/identity/login`          | ❌            | `?useCookies=true` for cookie auth     |
-| POST   | `/api/Users/identity/register`       | ❌            | Built-in (custom register also exists) |
-| POST   | `/api/Users/identity/refresh`        | ❌            | Still registered by MapIdentityApi     |
-| GET    | `/api/Users/identity/confirmEmail`   | ❌            | Email confirmation                     |
-| POST   | `/api/Users/identity/forgotPassword` | ❌            | Password reset initiation              |
-| POST   | `/api/Users/identity/resetPassword`  | ❌            | Password reset completion              |
+None of ASP.NET Identity's own endpoints are mapped (`AccountRoutesTests`). Every route below is the app's own.
 
 ### Custom User Endpoints
 
@@ -523,6 +508,7 @@ Store-scoped checks take an argument, so they are methods rather than signals:
 | GET    | `/api/Users/profile`  | ✅                  | Current user profile                |
 | PUT    | `/api/Users/profile`  | ✅                  | Update profile                      |
 | PATCH  | `/api/Users/language` | ✅                  | Update preferred language           |
+| POST   | `/api/Users/change-password` | ✅           | Own password; rate-limited per user (§Password Change) |
 | POST   | `/api/Users/logout`   | ❌ (AllowAnonymous) | Clears auth cookie                  |
 
 ### Impersonation Endpoints
@@ -570,9 +556,7 @@ Store-scoped checks take an argument, so they are methods rather than signals:
 | `Suspended` | ReadOnly     | GET/HEAD only — mutations return 403     |
 | `Inactive`  | PaymentOnly  | 402 Payment Required — payment page only |
 
-**Bypasses**: SuperAdmin (no TenantId), unauthenticated users, whitelisted paths (login, logout, profile, impersonation, subscription payment).
-
-> **⚠️ Known Issue**: The whitelist entry is `/api/admin/impersonation` but the actual endpoint routes to `/api/Impersonation` (class name default). The `StartsWithSegments` comparison is case-insensitive but the path segments don't match (`admin/impersonation` ≠ `Impersonation`). Impersonation requests may be blocked for tenants with suspended/inactive subscriptions.
+**Bypasses**: SuperAdmin (no TenantId), unauthenticated users, whitelisted paths (login, logout, profile, impersonation, subscription payment). The password change is not whitelisted: for a suspended tenant it is a write like any other.
 
 **Custom response headers** (on every authenticated+tenant response):
 
@@ -592,7 +576,7 @@ backend/
 ├── Api/
 │   ├── Program.cs                             Middleware order
 │   ├── Endpoints/
-│   │   ├── Users.cs                           Login, logout, profile, identity sub-group
+│   │   ├── Users.cs                           Login, logout, profile, password change
 │   │   └── Admin/
 │   │       └── Impersonation.cs               Impersonate, exit impersonation
 │   ├── Extensions/
@@ -660,7 +644,7 @@ src/angular/src/app/
 | Impersonation cookie      | Session cookie (`IsPersistent=false`)         | Ends on browser close — prevents accidental persistent impersonation             |
 | Impersonation exit        | Claim-based (`impersonator_id`)               | No backup cookie — no size/serialization/concurrency risks                       |
 | Client-side token storage | **None**                                      | No localStorage, no sessionStorage, no memory tokens                             |
-| Bearer scheme             | Still active (registered by `MapIdentityApi`) | Postman, `.http` files, future mobile app                                        |
+| Bearer scheme             | Registered, never issued                      | `AddIdentityApiEndpoints`' default; its challenge is the anonymous 401           |
 | HSTS                      | 365 days, includeSubDomains (production)      | Force HTTPS after first visit                                                    |
 
 ---
