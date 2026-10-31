@@ -122,9 +122,10 @@ scope when it is added (`ApplicationDbContext`; none in the platform scope: a pl
 **Background services:** each unit of work runs through `IDataScopeRunner`. Use `InPlatformAsync` +
 `AcrossTenants()` for a read across tenants and `InTenantAsync` for one tenant's work, never `.IgnoreQueryFilters()`.
 A file that opens a platform scope adds itself, with its reason, to `TenancyArchitectureTests.PlatformScopeOpeners`;
-a member that opens a tenant's scope adds itself, with where its tenant comes from, to `TenantScopeOpeners`: a
-claim, a row the work holds, a ShortCode's piece, or a tenant a SuperAdmin's request names; never a tenant id a tenant
-user or an anonymous caller sends.
+a member that opens, sets or names a tenant's scope, or hands a tenant to a service that opens one, adds itself, with
+where its tenant comes from, to `TenantScopeOpeners`: a claim, a row the work holds, or a tenant a SuperAdmin's request
+names; never a tenant id a tenant user sends. The two anonymous ShortCode routes take the tenant a caller-supplied
+ShortCode decodes to, which is obfuscation, not a secret: no new path joins them.
 Wrap each sweep in try/catch + `ILogger`. References: `QrScanAutoCancelService`, `OrderTrackingSyncJob`.
 
 **Hangfire jobs are enqueued and registered by their concrete type, never an interface.** On an

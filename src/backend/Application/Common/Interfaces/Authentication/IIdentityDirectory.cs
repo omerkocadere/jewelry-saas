@@ -2,10 +2,13 @@ namespace KuyumSmart.Application.Common.Interfaces.Authentication;
 
 /// <summary>The few facts about accounts that a tenant's request needs from outside its tenant.</summary>
 /// <remarks>
-/// <para><b>The only way out of the tenant.</b> A tenant's request reads its own tenant's rows and nothing else, so
-/// what an account outside it knows has to be asked here: whether an e-mail is free across every tenant, and the name
-/// of the SuperAdmin behind an impersonation. Each answer is read in a platform scope of its own and comes back as the
-/// fact alone, a yes or a name, never a row the request could go on to read or change.</para>
+/// <para><b>The way out of the tenant to its accounts.</b> A tenant's request reads its own tenant's rows and nothing
+/// else, so what an account outside it knows has to be asked here: whether an e-mail is free across every tenant, and
+/// the name of the SuperAdmin behind an impersonation. Each answer is read in a platform scope of its own and comes
+/// back as the fact alone, a yes or a name, never a row the request could go on to read or change. The one other
+/// platform lookup a tenant's request makes is the exchange-rate snapshot's load, platform rates the request cannot
+/// steer (spec §8.6); it reaches another tenant's scope only through <c>InTenantAsync</c>, from a source
+/// <c>TenancyArchitectureTests.TenantScopeOpeners</c> lists.</para>
 ///
 /// <para><b>The list is a decision.</b> A test pins these methods, so a new way out of the tenant is added on purpose
 /// or not at all.</para>

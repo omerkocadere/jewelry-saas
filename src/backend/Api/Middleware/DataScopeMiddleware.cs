@@ -14,7 +14,7 @@ public sealed class DataScopeMiddleware(RequestDelegate next)
 {
     public Task InvokeAsync(HttpContext context, DataScopeHolder scope)
     {
-        scope.Set(PrincipalScope.Of(context.User));
+        scope.SetOnce(PrincipalScope.Of(context.User));
         return next(context);
     }
 }

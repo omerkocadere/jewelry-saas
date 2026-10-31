@@ -87,12 +87,12 @@ public class TenancyArchitectureTests
     /// <summary>
     /// <c>InTenantAsync</c> opens any tenant's scope from an <c>int</c>, so a caller that took the <c>int</c> from a
     /// tenant user's request — its body, its route — would hand that user another tenant's rows. Every member that opens
-    /// one, or names a tenant's scope, is listed with where its tenant comes from, and a new one fails here until it is
-    /// listed with its source.
+    /// one, sets one, names one or hands a tenant to a service that opens one is listed with where its tenant comes
+    /// from, and a new one fails here until it is listed with its source.
     /// </summary>
     /// <remarks>
-    /// <para>Listed by member, not by file, so a second opener in a listed file is a new entry. The list is exact both
-    /// ways.</para>
+    /// <para>Listed by type and member, not by file, so a second opener in a listed file — another class's
+    /// <c>Handle</c> too — is a new entry. The list is exact both ways.</para>
     /// <para>A <c>using static</c> or an alias of <c>DataScope</c>, under which <c>Tenant(id)</c> needs no type, is
     /// already refused by <see cref="Only_the_listed_files_open_a_platform_scope"/>.</para>
     /// </remarks>
@@ -156,12 +156,14 @@ public class TenancyArchitectureTests
         Assert.Equal([1, 2, 3, 11, 13], PlatformScopes(file, PlatformEvasions).Select(found => found.Line));
         Assert.Equal(
             [
-                (9, $"{file}: Open"),
-                (10, $"{file}: Open"),
-                (12, $"{file}: Open"),
-                (13, $"{file}: Open"),
-                (14, $"{file}: Open"),
-                (19, $"{file}: Kind"),
+                (9, $"{file}: Sample.Open"),
+                (10, $"{file}: Sample.Open"),
+                (12, $"{file}: Sample.Open"),
+                (13, $"{file}: Sample.Open"),
+                (14, $"{file}: Sample.Open"),
+                (19, $"{file}: Sample.Kind"),
+                (26, $"{file}: Other.Open"),
+                (27, $"{file}: Other.Open"),
             ],
             TenantScopes(file, TenantEvasions).Select(found => (found.Line, found.Opener))
         );
@@ -187,19 +189,21 @@ public class TenancyArchitectureTests
         {
             void Set(DataScopeHolder holder)
             {
-                holder.Set(Platform);
-                holder.Set(new DataScope(DataScopeKind.Platform, null));
-                holder.Set(S.Platform);
+                holder.SetOnce(Platform);
+                holder.SetOnce(new DataScope(DataScopeKind.Platform, null));
+                holder.SetOnce(S.Platform);
                 var kind = DataScopeKind.Platform;
-                holder.Set(DataScope.Tenant(7));
+                holder.SetOnce(DataScope.Tenant(7));
             }
         }
         """;
 
     /// <summary>
-    /// The ways to open or name a tenant's scope: the runner by either overload, split across lines and as a method
-    /// group, the factory, and the kind it is made of — each counted in the member it sits in (lines 9, 10, 12-14 and
-    /// 19). A comment, a string and a tenant's id that is no scope count for nothing.
+    /// The ways to open, set or name a tenant's scope: the runner by either overload, split across lines and as a
+    /// method group, the factory, the kind it is made of, the holder's setter, the principal's scope and a service
+    /// handed a tenant — each counted in the type and member it sits in (lines 9, 10, 12-14, 19, 26 and 27), so a
+    /// second <c>Open</c> in another class is its own entry. A comment, a string and a tenant's id that is no scope
+    /// count for nothing.
     /// </summary>
     private const string TenantEvasions = """
         using KuyumSmart.Application.Common.Tenancy;
@@ -214,13 +218,22 @@ public class TenancyArchitectureTests
                 scopes.InTenantAsync<int>(
                     request.TenantId, _ => Task.FromResult(1));
                 Func<int, Func<IServiceProvider, Task>, Task> group = scopes.InTenantAsync;
-                holder.Set(DataScope.Tenant(request.TenantId));
-                holder.Set(new DataScope(DataScopeKind.Tenant, request.TenantId));
+                holder.SetOnce(DataScope.Tenant(request.TenantId));
+                holder.SetOnce(new DataScope(DataScopeKind.Tenant, request.TenantId));
                 var id = request.Scope.TenantId;
             }
 
             bool Kind(DataScope scope) =>
                 scope.Kind == DataScopeKind.Tenant;
+        }
+
+        class Other
+        {
+            Task Open(DataScopeHolder holder, ClaimsPrincipal user, ISubscriptionStatusService status, int tenant)
+            {
+                holder.SetOnce(PrincipalScope.Of(user));
+                return status.GetStatusAsync(tenant);
+            }
         }
         """;
 
@@ -244,7 +257,7 @@ public class TenancyArchitectureTests
                 var named = set.WithDeleted();
                 var bare = IgnoreQueryFilters(set);
                 Func<IQueryable<Product>, IQueryable<Product>> group = EntityFrameworkQueryableExtensions.IgnoreQueryFilters;
-                holder.Set(DataScope.Platform);
+                holder.SetOnce(DataScope.Platform);
                 scopes.InPlatformAsync(_ => Task.CompletedTask);
                 // set.IgnoreQueryFilters() and DataScope.Platform, in a comment
                 var text = "set.IgnoreQueryFilters() and scopes.InPlatformAsync(work)";
@@ -292,46 +305,88 @@ public class TenancyArchitectureTests
     };
 
     /// <summary>
-    /// The members that open a tenant's scope or name one, each with where its tenant comes from: a claim the server
-    /// signed, a row the work already holds, a ShortCode the server minted for one piece, or a tenant a SuperAdmin's
-    /// request names. None takes a tenant id a tenant user or an anonymous caller sends.
+    /// The members that open a tenant's scope, set one, name one or hand a tenant to a service that opens one, each
+    /// with where its tenant comes from: a claim of the cookie the server signed, a row the work already holds, a
+    /// tenant a SuperAdmin's request names, or — on the two anonymous ShortCode routes — the tenant a caller-supplied
+    /// ShortCode decodes to. A ShortCode is obfuscation, not a secret (Sqids, no key): anyone with the source can make one for
+    /// any piece. That path reads the one piece; the scan then meets the public-visibility gate, the image endpoint
+    /// has none.
     /// </summary>
     private static readonly Dictionary<string, string> TenantScopeOpeners = new()
     {
-        ["Application/Common/Tenancy/DataScope.cs: Tenant"] = "Defines the tenant scope.",
-        ["Application/Common/Tenancy/DataScope.cs: IsTenant"] = "Asks whether a scope is a tenant's; opens none.",
-        ["Infrastructure/Tenancy/DataScopeRunner.cs: InTenantAsync"] =
+        ["Application/Common/Tenancy/DataScope.cs: DataScope.Tenant"] = "Defines the tenant scope.",
+        ["Application/Common/Tenancy/DataScope.cs: DataScope.IsTenant"] =
+            "Asks whether a scope is a tenant's; opens none.",
+        ["Infrastructure/Tenancy/DataScopeRunner.cs: DataScopeRunner.InTenantAsync"] =
             "Defines InTenantAsync; its callers below name the tenant.",
-        ["Infrastructure/Tenancy/PrincipalScope.cs: Of"] =
+        ["Infrastructure/Tenancy/DataScopeRunner.cs: DataScopeRunner.Open"] =
+            "Sets the child scope InTenantAsync or InPlatformAsync was handed.",
+        ["Infrastructure/Tenancy/PrincipalScope.cs: PrincipalScope.Of"] =
             "The principal's tenant claim, in the cookie the server signed; an impersonation carries the target's.",
-        ["Infrastructure/Identity/SessionVersionStampValidator.cs: VerifySecurityStamp"] =
+        ["Api/Middleware/DataScopeMiddleware.cs: DataScopeMiddleware.InvokeAsync"] =
+            "The request's principal (PrincipalScope), set once for the request.",
+        ["Infrastructure/Identity/SessionVersionStampValidator.cs: SessionVersionStampValidator.VerifySecurityStamp"] =
             "The checked cookie's own tenant claim (PrincipalScope), to find that cookie's account.",
-        ["Infrastructure/Identity/IdentityDirectory.cs: IncrementSessionVersionAsync"] =
+        ["Infrastructure/Identity/IdentityDirectory.cs: IdentityDirectory.IncrementSessionVersionAsync"] =
             "The account's own row, which the login or the impersonation's exit has just found.",
-        ["Application/Compliance/FreezeList/OpenRelationshipRescan.cs: CatchUpAsync"] =
+        ["Application/Compliance/FreezeList/OpenRelationshipRescan.cs: OpenRelationshipRescan.CatchUpAsync"] =
             "Hangfire, in the platform scope: each card's own row, listed across tenants.",
-        ["Application/Products/ScanProduct/ScanProductQuery.cs: LookupByShortCodeAsync"] =
-            "The tenant a ShortCode encodes with its piece: that one piece is read, and a stranger meets the "
-            + "public-visibility gate.",
-        ["Application/Products/GetProductImage/GetProductImageQuery.cs: Handle"] =
-            "The tenant a ShortCode encodes with its piece: that one piece's photo key, and nothing else.",
-        ["Infrastructure/Services/AiStudio/CreditWalletService.cs: WithContextAsync"] =
-            "The wallet's tenant, from its callers: an ITenantScoped command's claim, a render's job row, or the "
-            + "tenant a SuperAdmin names (GetCreditBalanceQuery pins everyone else to their claim).",
-        ["Infrastructure/Services/Background/AiStudioJobRunner.cs: FailJobAsync"] = "The failing render's job row.",
-        ["Infrastructure/Services/Background/AiStudioRenderJob.cs: RunAsync"] =
+        ["Application/Products/ScanProduct/ScanProductQuery.cs: ScanProductQueryHandler.LookupByShortCodeAsync"] =
+            "The tenant a caller-supplied ShortCode decodes to (obfuscation, not a secret): that one piece is read, "
+            + "and a stranger's scan then meets the public-visibility gate.",
+        ["Application/Products/GetProductImage/GetProductImageQuery.cs: GetProductImageQueryHandler.Handle"] =
+            "The tenant a caller-supplied ShortCode decodes to (obfuscation, not a secret): that one piece's photo "
+            + "key; the image endpoint has no visibility gate.",
+        ["Infrastructure/Services/AiStudio/CreditWalletService.cs: CreditWalletService.WithContextAsync"] =
+            "The wallet's tenant, which its callers below hand it.",
+        ["Application/AiStudio/Studio/Create/CreateAiStudioJobCommand.cs: CreateAiStudioJobCommandHandler.Handle"] =
+            "ITenantScoped: the caller's tenant claim.",
+        [
+            "Application/AiStudio/Studio/Edit/CreateAiStudioEditJobCommand.cs: "
+                + "CreateAiStudioEditJobCommandHandler.Handle"
+        ] = "ITenantScoped: the caller's tenant claim.",
+        [
+            "Application/AiStudio/Studio/Upscale/CreateAiStudioUpscaleJobCommand.cs: "
+                + "CreateAiStudioUpscaleJobCommandHandler.Handle"
+        ] = "ITenantScoped: the caller's tenant claim.",
+        ["Application/AiStudio/Credits/GetBalance/GetCreditBalanceQuery.cs: GetCreditBalanceQueryHandler.Handle"] =
+            "The route's tenant only for a SuperAdmin; anyone else gets their own claim, or AccessDenied.",
+        ["Infrastructure/Services/Background/AiStudioJobRunner.cs: AiStudioJobRunner.ChargeAndStartRenderingAsync"] =
+            "The render's job row.",
+        ["Infrastructure/Services/Background/AiStudioJobRunner.cs: AiStudioJobRunner.RenderAsync"] =
+            "The render's job row.",
+        ["Infrastructure/Services/Background/AiStudioJobRunner.cs: AiStudioJobRunner.FailFreshAsync"] =
+            "The failing render's job row, read afresh.",
+        ["Infrastructure/Services/Background/AiStudioJobRunner.cs: AiStudioJobRunner.FailJobAsync"] =
+            "The failing render's job row.",
+        ["Infrastructure/Services/Background/AiStudioRenderJob.cs: AiStudioRenderJob.RunAsync"] =
             "Hangfire: the render's job row, read across tenants in the platform scope.",
-        ["Infrastructure/Services/Background/InvoiceAutoIssueJob.cs: RunTenantAsync"] =
+        ["Infrastructure/Services/Background/InvoiceAutoIssueJob.cs: InvoiceAutoIssueJob.RunTenantAsync"] =
             "Hangfire turn: a tenant its dispatcher listed in the platform scope.",
-        ["Infrastructure/Services/Background/OrderTrackingSyncJob.cs: RunTenantAsync"] =
+        ["Application/Marketplace/Invoicing/AutoIssue/InvoiceAutoIssueRun.cs: InvoiceAutoIssueRun.RunAsync"] =
+            "The turn's tenant (InvoiceAutoIssueJob.RunTenantAsync).",
+        ["Infrastructure/Services/Background/OrderTrackingSyncJob.cs: OrderTrackingSyncJob.RunTenantAsync"] =
             "Hangfire turn: a tenant its dispatcher listed, or the claim of an owner's ITenantScoped sync-now.",
-        ["Infrastructure/Services/Subscriptions/CachedSubscriptionStatusService.cs: GetStatusAsync"] =
-            "The tenant asked about: a request's claim, a job's turn, a board's scope, or a tenant a SuperAdmin "
-            + "names; it returns a status, no rows.",
-        ["Api/Common/PriceScreenStream.cs: TouchAsync"] = "The stream's Source: the paired TV's tenant claim.",
-        ["Api/Common/PriceScreenStream.cs: AskInTenantAsync"] =
+        ["Application/OrderTracking/Sync/OrderTrackingSync.cs: OrderTrackingSync.MayRunAsync"] =
+            "A tenant the dispatcher listed, or the turn's own.",
+        [
+            "Infrastructure/Services/Subscriptions/CachedSubscriptionStatusService.cs: "
+                + "CachedSubscriptionStatusService.GetStatusAsync"
+        ] = "The tenant its callers below ask about; it returns a status, no rows.",
+        ["Api/Middleware/SubscriptionStatusMiddleware.cs: SubscriptionStatusMiddleware.InvokeAsync"] =
+            "The caller's tenant claim.",
+        ["Api/Common/ModuleGateEndpointFilter.cs: ModuleGateEndpointFilter.InvokeAsync"] = "The caller's tenant claim.",
+        ["Application/Users/GetProfile/GetUserProfileQuery.cs: GetUserProfileQueryHandler.GetEnabledModulesAsync"] =
+            "The signed-in account's own row.",
+        ["Application/PriceScreens/Common/PriceScreenSheet.cs: PriceScreenSheet.IsPausedAsync"] =
+            "The board's data scope: the paired TV's tenant claim, or the signed-in person's.",
+        ["Application/TenantInvoicing/Common/TenantInvoicingService.cs: TenantInvoicingService.SellingWaysAsync"] =
+            "The tenant a SuperAdmin's request names (SuperAdminPolicy, /api/tenants/{tenantId}/invoicing).",
+        ["Api/Common/PriceScreenStream.cs: PriceScreenStream.TouchAsync"] =
+            "The stream's Source: the paired TV's tenant claim.",
+        ["Api/Common/PriceScreenStream.cs: PriceScreenStream.AskInTenantAsync"] =
             "The stream's Source: the paired TV's tenant claim, or the signed-in person's.",
-        ["Api/Endpoints/PriceScreens.cs: GetPriceScreen"] = "The paired TV's tenant claim.",
+        ["Api/Endpoints/PriceScreens.cs: PriceScreens.GetPriceScreen"] = "The paired TV's tenant claim.",
     };
 
     /// <summary>Where filters are lifted, and the one filter each place lifts.</summary>
@@ -401,17 +456,43 @@ public class TenancyArchitectureTests
         RightmostName(expression) is "DataScope" or "DataScopeKind";
 
     /// <summary>
-    /// Every place the source opens a tenant's scope or names one — <c>InTenantAsync</c>, <c>DataScope.Tenant</c> or
-    /// <c>DataScopeKind.Tenant</c> — with the member it sits in, as <c>file: member</c>.
+    /// The services that take a tenant as an <c>int</c> and read that tenant's rows in its own scope: a caller of one
+    /// hands it a tenant as surely as a caller of <c>InTenantAsync</c> does. The credit wallet
+    /// (<c>IAiStudioCreditService</c>) and the subscription status (<c>ISubscriptionStatusService</c>).
     /// </summary>
+    private static readonly string[] TenantParameterEntryPoints =
+    [
+        "ConsumeAsync",
+        "RefundConsumedAsync",
+        "GetBalanceAsync",
+        "EnsureSufficientBalanceAsync",
+        "GetStatusAsync",
+    ];
+
+    /// <summary>
+    /// Every place the source opens a tenant's scope, sets one or names one — <c>InTenantAsync</c>, a caller of
+    /// <see cref="TenantParameterEntryPoints"/>, <c>DataScopeHolder.SetOnce</c>, <c>PrincipalScope.Of</c>,
+    /// <c>DataScope.Tenant</c> or <c>DataScopeKind.Tenant</c> — with the member it sits in, as
+    /// <c>file: Type.Member</c>.
+    /// </summary>
+    /// <remarks>
+    /// <c>DataScope</c> has no public constructor and no settable part, so neither <c>new</c> nor <c>with</c> makes a
+    /// tenant's scope outside its factory; reflection is not guarded.
+    /// </remarks>
     private static IEnumerable<(int Line, string Opener)> TenantScopes(string file, string source)
     {
         var tree = CSharpSyntaxTree.ParseText(source);
-        var opened = References(tree, "InTenantAsync").Cast<SyntaxNode>();
+        var opened = new[] { "InTenantAsync", "SetOnce" }
+            .Concat(TenantParameterEntryPoints)
+            .SelectMany(member => References(tree, member))
+            .Cast<SyntaxNode>();
         var named = tree.GetRoot()
             .DescendantNodes()
             .OfType<MemberAccessExpressionSyntax>()
-            .Where(access => access.Name.Identifier.Text == "Tenant" && IsScopeType(access.Expression));
+            .Where(access =>
+                (access.Name.Identifier.Text == "Tenant" && IsScopeType(access.Expression))
+                || (access.Name.Identifier.Text == "Of" && RightmostName(access.Expression) == "PrincipalScope")
+            );
         return opened
             .Concat(named)
             .Select(node => (Line: LineOf(tree, node), Opener: $"{file}: {MemberOf(node)}"))
@@ -419,10 +500,15 @@ public class TenancyArchitectureTests
             .OrderBy(found => found.Line);
     }
 
-    /// <summary>The name of the method, property, field or constructor <paramref name="node"/> sits in.</summary>
+    /// <summary>
+    /// The method, property, field or constructor <paramref name="node"/> sits in, with the type that holds it:
+    /// <c>Type.Member</c>, so two handlers' <c>Handle</c> in one file are two entries.
+    /// </summary>
     /// <remarks>A lambda or a local function counts as the member that holds it.</remarks>
-    private static string MemberOf(SyntaxNode node) =>
-        node.Ancestors().OfType<MemberDeclarationSyntax>().FirstOrDefault() switch
+    private static string MemberOf(SyntaxNode node)
+    {
+        var member = node.Ancestors().OfType<MemberDeclarationSyntax>().FirstOrDefault();
+        var name = member switch
         {
             MethodDeclarationSyntax method => method.Identifier.Text,
             PropertyDeclarationSyntax property => property.Identifier.Text,
@@ -431,6 +517,9 @@ public class TenancyArchitectureTests
             BaseTypeDeclarationSyntax type => type.Identifier.Text,
             _ => "(top level)",
         };
+        var holder = node.Ancestors().OfType<BaseTypeDeclarationSyntax>().FirstOrDefault();
+        return member is BaseTypeDeclarationSyntax || holder is null ? name : $"{holder.Identifier.Text}.{name}";
+    }
 
     /// <summary>Every <c>#if</c> and <c>#elif</c> in the source.</summary>
     private static IEnumerable<(string File, int Line)> Branches(string file, string source)

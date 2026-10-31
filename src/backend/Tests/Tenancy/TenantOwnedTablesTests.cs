@@ -238,7 +238,9 @@ public class TenantOwnedTablesTests(SqlServerFixture fixture)
         Assert.True(wrong.Count == 0, string.Join("; ", wrong));
     }
 
-    /// <summary>An account's <c>TenantId</c> may be empty — a platform account has none — so no pair can name it.</summary>
+    /// <summary>
+    /// An account's <c>TenantId</c> may be empty — a platform account has none — so no pair can name it.
+    /// </summary>
     private const string ToAnAccount =
         "an account's TenantId may be empty (a platform account has none), so the pair cannot name it";
 
@@ -262,8 +264,9 @@ public class TenantOwnedTablesTests(SqlServerFixture fixture)
             typeof(VaultMovement),
             typeof(VaultTransaction),
             nameof(VaultMovement.VaultTransactionId),
-            "held through VaultId: the key is (VaultTransactionId, VaultId), so the transaction is on the movement's own "
-                + "drawer, and the pair holds both the movement and the transaction to that drawer's tenant"
+            "held through VaultId: the key is (VaultTransactionId, VaultId), so the transaction is on the "
+                + "movement's own drawer, and the pair holds both the movement and the transaction to that drawer's "
+                + "tenant"
         ),
     ];
 

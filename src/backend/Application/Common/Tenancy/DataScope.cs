@@ -21,12 +21,27 @@ public enum DataScopeKind
 /// with no request behind it — a job, a sweep, the seeder — names it when it opens a scope through
 /// <c>IDataScopeRunner</c>.</para>
 ///
-/// <para><b>One value for the whole unit of work.</b> The EF tenant filter compares against <see cref="TenantId"/>, the
-/// save stamps new rows with it, and <c>AcrossTenants()</c> asks <see cref="IsPlatform"/>, so the three always
-/// agree.</para>
+/// <para><b>One value for the whole unit of work.</b> The EF tenant filter compares against <see cref="TenantId"/>, a
+/// new row takes it, and <c>AcrossTenants()</c> asks <see cref="IsPlatform"/>, so the three always agree.</para>
+///
+/// <para><b>Made by its factories alone.</b> The constructor is private and both parts read-only, so no <c>new</c> and
+/// no <c>with</c> makes one: a tenant's scope comes from <see cref="Tenant"/>, whose every caller is listed with where
+/// its tenant comes from (<c>TenancyArchitectureTests.TenantScopeOpeners</c>). Reflection is outside that guard.</para>
 /// </remarks>
-public readonly record struct DataScope(DataScopeKind Kind, int? TenantId)
+public readonly record struct DataScope
 {
+    private DataScope(DataScopeKind kind, int? tenantId)
+    {
+        Kind = kind;
+        TenantId = tenantId;
+    }
+
+    /// <summary>What kind of answer it gives.</summary>
+    public DataScopeKind Kind { get; }
+
+    /// <summary>The tenant whose rows these are; <c>null</c> unless <see cref="Kind"/> is a tenant's.</summary>
+    public int? TenantId { get; }
+
     /// <summary>No one's rows.</summary>
     public static DataScope None => default;
 

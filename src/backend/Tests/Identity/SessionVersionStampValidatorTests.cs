@@ -32,7 +32,7 @@ public class SessionVersionStampValidatorTests(SqlServerFixture fixture)
         Assert.True(check.ShouldRenew, "The principal was not refreshed from the user found.");
 
         // Neither set nor read: the pipeline's DataScopeMiddleware can still set it.
-        request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Tenant(tenant));
+        request.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.Tenant(tenant));
     }
 
     /// <summary>

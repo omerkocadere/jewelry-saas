@@ -37,7 +37,7 @@ internal sealed class DataScopeRunner(IServiceScopeFactory scopes) : IDataScopeR
     private AsyncServiceScope Open(DataScope scope)
     {
         var child = scopes.CreateAsyncScope();
-        child.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(scope);
+        child.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(scope);
         return child;
     }
 }

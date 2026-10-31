@@ -6,12 +6,15 @@ namespace KuyumSmart.Tests.Tenancy;
 
 /// <summary>
 /// A key becomes the pair only over rows that already point at their own tenant's parent. The fixture's database is
-/// created from the current model, already past the migration, so its count is run here on temp tables of the old shape.
+/// created from the current model, already past the migration, so its count is run here on temp tables of the old
+/// shape.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class TenantPairKeysMigrationTests(SqlServerFixture fixture)
 {
-    /// <summary>Two parents of two tenants, and a row of each pointing at its own — one row naming no parent at all.</summary>
+    /// <summary>
+    /// Two parents of two tenants, and a row of each pointing at its own — one row naming no parent at all.
+    /// </summary>
     private async Task<SqlConnection> OldShapeAsync()
     {
         // A temp table lives with its connection: everything a test does runs on this one.

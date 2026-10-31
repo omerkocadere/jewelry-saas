@@ -25,7 +25,7 @@ internal static class TestDataScope
     public static IDataScope Of(DataScope scope)
     {
         var holder = new DataScopeHolder();
-        holder.Set(scope);
+        holder.SetOnce(scope);
         return holder;
     }
 }

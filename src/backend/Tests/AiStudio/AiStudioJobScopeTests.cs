@@ -136,7 +136,7 @@ public class AiStudioJobScopeTests(SqlServerFixture fixture)
 
         spy.Clear();
         await using var platform = services.CreateAsyncScope();
-        platform.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Platform);
+        platform.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.Platform);
         var balance = await ActivatorUtilities
             .CreateInstance<CreditWalletService>(platform.ServiceProvider)
             .GetBalanceAsync(tenant);

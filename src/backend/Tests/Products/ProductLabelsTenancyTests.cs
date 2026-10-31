@@ -56,7 +56,7 @@ public class ProductLabelsTenancyTests(SqlServerFixture fixture) : IAsyncLifetim
     private static async Task<Result<byte[]>> LabelsAsync(ServiceProvider services, int tenant, params int[] pieces)
     {
         await using var request = services.CreateAsyncScope();
-        request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Tenant(tenant));
+        request.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.Tenant(tenant));
         return await ActivatorUtilities
             .CreateInstance<GenerateProductLabelsPdfCommandHandler>(
                 request.ServiceProvider,

@@ -58,7 +58,7 @@ internal sealed class IdentityHost : IAsyncDisposable
     {
         var request = _services.CreateAsyncScope();
         if (scope is { } set)
-            request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(set);
+            request.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(set);
 
         request.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
         {

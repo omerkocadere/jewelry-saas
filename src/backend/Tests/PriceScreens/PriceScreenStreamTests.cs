@@ -212,7 +212,7 @@ public class PriceScreenStreamTests
             .BuildServiceProvider(validateScopes: true);
         await using var request = services.CreateAsyncScope();
         // What DataScopeMiddleware leaves a TV's request: no staff session, so no one's rows.
-        request.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.None);
+        request.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.None);
         var tv = PriceScreenAuthentication.CreatePrincipal(new PairedScreen(TenantId: 7, StoreId: 3, ScreenId: 11));
         var http = new DefaultHttpContext { RequestServices = request.ServiceProvider, User = tv };
 

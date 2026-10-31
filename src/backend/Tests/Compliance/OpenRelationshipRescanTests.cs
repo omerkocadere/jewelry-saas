@@ -87,7 +87,7 @@ public class OpenRelationshipRescanTests(SqlServerFixture fixture) : IAsyncLifet
                 })
         );
         await using var platform = services.CreateAsyncScope();
-        platform.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Platform);
+        platform.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.Platform);
         return await ActivatorUtilities
             .CreateInstance<OpenRelationshipRescan>(platform.ServiceProvider)
             .CatchUpAsync(CancellationToken.None);

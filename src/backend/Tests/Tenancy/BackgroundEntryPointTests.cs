@@ -222,7 +222,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     private static bool RatesWritten(IServiceProvider services)
     {
         using var scope = services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Platform);
+        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.Platform);
         return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ExchangeRates.Any();
     }
 
@@ -351,7 +351,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     private static async Task<int> NewTenantAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Platform);
+        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.Platform);
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var tenant = new Domain.Tenants.Tenant { Name = $"Tenant {Guid.NewGuid():N}"[..20] };
         db.Tenants.Add(tenant);
@@ -366,7 +366,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     )
     {
         await using var scope = services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().Set(DataScope.Tenant(tenant));
+        scope.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.Tenant(tenant));
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await seed(db);
         await db.SaveChangesAsync();

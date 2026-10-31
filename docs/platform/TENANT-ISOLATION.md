@@ -13,8 +13,9 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   added, the caching behaviours prefix keys with it, and `AcrossTenants()` asks it. In a tenant user's
   request both name the same tenant. They part in a runner's child scope and for a paired TV, so what belongs to the
   rows (a cache key, a version) takes the scope's.
-- **One scope per unit of work, set once** (`DataScopeHolder`; its remarks say why a second value and an unset read
-  throw).
+- **One scope per unit of work, set once** (`DataScopeHolder.SetOnce`; its remarks say why a second value and an
+  unset read throw). A scope is made by `DataScope`'s factories alone: its constructor is private and its parts
+  read-only, so no `new` or `with` makes a tenant's.
 - **Where a scope comes from.**
   - A request: `DataScopeMiddleware`, straight after `UseAuthentication()`
     (`DataScopeMiddlewareTests.Pipeline_sets_the_scope_before_any_reader` reads the order off `Program.cs`). The scope
@@ -62,8 +63,10 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   - a platform scope is opened (`InPlatformAsync`, or `DataScope.Platform` named) only by the files in
     `PlatformScopeOpeners`, each with why it is no tenant's request or which fact it returns. A new dispatcher or
     sweep adds itself there;
-  - a tenant's scope is opened (`InTenantAsync`, or `DataScope.Tenant` named) only by the members in
-    `TenantScopeOpeners`, each with where its tenant comes from. A new caller adds itself there;
+  - a tenant's scope is opened, set or named — `InTenantAsync`, `DataScopeHolder.SetOnce`, `PrincipalScope.Of`,
+    `DataScope.Tenant` — or a tenant handed to a service that opens one (the credit wallet, the subscription status),
+    only by the members in `TenantScopeOpeners`, keyed by type and member, each with where its tenant comes from. A
+    new caller adds itself there;
   - both lists are exact both ways;
   - production code has no `#if`, the generated PayFlex client (`Reference.cs`) aside. The guards parse with no
     symbols, so code behind one would go unseen.
@@ -80,12 +83,14 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   and its cookie is rejected.
 - **A paired TV is authenticated at authorization**, after `DataScopeMiddleware`, so its request reads as `None`.
   Every board read opens the TV's tenant (`PriceScreenStream`, `PriceScreens`).
-- **`InTenantAsync` opens any tenant from an `int`.** A tenant user's or an anonymous request that opens one takes
-  the tenant from the server's side, never from its body or route: a claim, a row it already holds, the tenant a
-  ShortCode encodes with its piece. Only a SuperAdmin's request names a tenant itself. The scan and the product image
-  read that one piece in the code's tenant, and a stranger's scan then meets the public-visibility gate
-  (`ScanProductQuery`); the TV board reads in its cookie's tenant. `TenantScopeOpeners` holds each caller with its
-  source.
+- **`InTenantAsync` opens any tenant from an `int`.** A tenant user's request that opens one takes the tenant from
+  its claim or a row it already holds, never from its body or route; only a SuperAdmin's request names a tenant
+  itself. Two anonymous routes are the exception: the scan (`scan/{code}`) and the product image (`image/{shortCode}`)
+  read one piece in the tenant a caller-supplied ShortCode decodes to. A ShortCode is obfuscation, not a secret
+  (Sqids with a fixed alphabet and no key), so anyone with the source can make one for any piece of any tenant. A
+  stranger's scan then meets the public-visibility gate (`ScanProductQuery`); the image endpoint has none
+  (`GetProductImageQuery`), so it returns any piece's photo. The TV board reads in its cookie's tenant.
+  `TenantScopeOpeners` holds each caller with its source.
 - **A `None` scope reads the platform's accounts** (`TenantId IS NULL`). Anonymous paths reach accounts through
   `IdentityDirectory` (the login's lookup) and through ASP.NET Identity's own routes, which stay mapped
   (`MapIdentityApi` in `Api/Endpoints/Users.cs`): forgot and reset password, confirm and resend e-mail run

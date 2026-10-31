@@ -305,8 +305,11 @@ Three tenant-scoped paths need one fact that lives outside the tenant:
 
 They go through one service, `IIdentityDirectory`:
 - each method runs in a platform child scope and returns the fact alone (a bool, a name);
-- an architecture test pins its methods;
-- no other code opens a platform scope from a tenant request.
+- an architecture test pins its methods.
+
+The exchange-rate snapshot's load (`ExchangeRateService`) is the second named lookup: it reads only the platform's
+`ExchangeRates`, in a platform scope of its own, into the copy every caller shares, and nothing of the request steers
+it. No other code opens a platform scope from a tenant request.
 
 ## 9. The duplicate rule
 
@@ -451,7 +454,8 @@ It must fail on today's SQL and pass on the new query.
 7. Every tenant-owned child table gains `TenantId` (§8.5), now, without RLS. It is Microsoft's first rule for a
    shared database, it puts the child tables under the EF filter, and it is what RLS will need. It is the largest
    addition to the scope.
-8. Tenant requests reach outside the tenant only through `IIdentityDirectory`'s fixed list (§8.6).
+8. Tenant requests reach the platform scope only through two named lookups (§8.6): `IIdentityDirectory`'s fixed list
+   and the exchange-rate snapshot's load, which reads only platform rates and which the request cannot steer.
 9. Every commit of this work is marked `🛡️` (§12).
 
 ## 14. Left to the builder

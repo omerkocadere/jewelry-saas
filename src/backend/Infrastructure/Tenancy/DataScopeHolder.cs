@@ -28,7 +28,11 @@ public sealed class DataScopeHolder : IDataScope
         );
 
     /// <exception cref="InvalidOperationException">A different scope is already set.</exception>
-    public void Set(DataScope scope)
+    /// <remarks>
+    /// Named for what it does, and for no other member to share: every caller is listed with where its scope comes from
+    /// (<c>TenancyArchitectureTests.TenantScopeOpeners</c>), found by this name.
+    /// </remarks>
+    public void SetOnce(DataScope scope)
     {
         if (_scope is { } current && current != scope)
             throw new InvalidOperationException($"The data scope is already {current}; it cannot become {scope}.");

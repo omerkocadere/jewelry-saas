@@ -11,14 +11,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
     /// the migration before any key is dropped if a row already points at another tenant's parent.
     /// </summary>
     /// <remarks>
-    /// No column is added and no row is changed. Each key keeps its delete action but one: a payment's key to its period
-    /// set the payment's column null when the period was deleted, and SQL Server would null the payment's tenant with it
-    /// (PaymentConfiguration). An index that led with the parent's id alone gives way to one that leads with the pair,
-    /// and a <c>TenantId</c> index to the pair's: every read of these rows names the tenant.
+    /// No column is added and no row is changed. Each key keeps its delete action but one: a payment's key to its
+    /// period set the payment's column null when the period was deleted, and SQL Server would null the payment's tenant
+    /// with it (PaymentConfiguration). An index that led with the parent's id alone gives way to one that leads with
+    /// the pair, and a <c>TenantId</c> index to the pair's: every read of these rows names the tenant.
     /// </remarks>
     public partial class TenantPairKeys : Migration
     {
-        /// <summary>Each key that becomes the pair: the table, the parent it points at, and its column naming the parent.</summary>
+        /// <summary>
+        /// Each key that becomes the pair: the table, the parent it points at, and its column naming the parent.
+        /// </summary>
         private static readonly (string Child, string Parent, string Key)[] PairKeys =
         [
             ("AiStudioAssets", "AiStudioJobs", "JobId"),

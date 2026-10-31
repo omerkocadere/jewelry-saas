@@ -36,10 +36,10 @@ public class DataScopeTests(SqlServerFixture fixture)
         var holder = new DataScopeHolder();
         Assert.Throws<InvalidOperationException>(() => holder.Current);
 
-        holder.Set(DataScope.Tenant(1));
+        holder.SetOnce(DataScope.Tenant(1));
 
         Assert.Equal(DataScope.Tenant(1), holder.Current);
-        Assert.Throws<InvalidOperationException>(() => holder.Set(DataScope.Tenant(2)));
+        Assert.Throws<InvalidOperationException>(() => holder.SetOnce(DataScope.Tenant(2)));
     }
 
     [Fact]
@@ -47,8 +47,8 @@ public class DataScopeTests(SqlServerFixture fixture)
     {
         var holder = new DataScopeHolder();
 
-        holder.Set(DataScope.Tenant(1));
-        holder.Set(DataScope.Tenant(1));
+        holder.SetOnce(DataScope.Tenant(1));
+        holder.SetOnce(DataScope.Tenant(1));
 
         Assert.Equal(DataScope.Tenant(1), holder.Current);
     }
@@ -57,10 +57,10 @@ public class DataScopeTests(SqlServerFixture fixture)
     public void Setting_a_different_scope_throws()
     {
         var holder = new DataScopeHolder();
-        holder.Set(DataScope.Tenant(1));
+        holder.SetOnce(DataScope.Tenant(1));
 
-        Assert.Throws<InvalidOperationException>(() => holder.Set(DataScope.Tenant(2)));
-        Assert.Throws<InvalidOperationException>(() => holder.Set(DataScope.Platform));
+        Assert.Throws<InvalidOperationException>(() => holder.SetOnce(DataScope.Tenant(2)));
+        Assert.Throws<InvalidOperationException>(() => holder.SetOnce(DataScope.Platform));
         Assert.Equal(DataScope.Tenant(1), holder.Current);
     }
 
@@ -96,7 +96,7 @@ public class DataScopeTests(SqlServerFixture fixture)
 
         // Neither set nor read by the children: the pipeline can still set the request's own.
         var own = request.ServiceProvider.GetRequiredService<DataScopeHolder>();
-        own.Set(DataScope.Tenant(9));
+        own.SetOnce(DataScope.Tenant(9));
         Assert.Equal(DataScope.Tenant(9), own.Current);
     }
 

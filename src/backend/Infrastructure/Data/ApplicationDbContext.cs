@@ -193,8 +193,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     /// Before anything is saved, not at the save: the save first looks for changes, and copies each new parent's key —
     /// its tenant with it — into the rows that point at it. A saved row's tenant is part of its key to a parent and
     /// cannot change, so a saved order moved to a customer record made in the same save would take tenant 0 and throw.
-    /// Such a parent is added (<c>Add</c>): one EF finds only through a saved row's navigation has its key copied before
-    /// EF raises any event (TenantStampTests).
+    /// Such a parent is added (<c>Add</c>): one EF finds only through a saved row's navigation has its key copied
+    /// before EF raises any event (TenantStampTests).
     /// </remarks>
     private void TakeTheScopesTenant(EntityEntry entry)
     {
