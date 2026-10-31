@@ -123,7 +123,8 @@ public class TrackedOrderLatestStepTests(SqlServerFixture fixture)
 
     /// <summary>
     /// The page's latest steps are read order by order — the newest step of each, on its own — and the rest of the
-    /// tenant's timeline is not numbered to find them.
+    /// tenant's timeline is not numbered to find them. The statement says the rule itself, the latest instant and then
+    /// the step saved last: an index read backwards returns the higher id of a tie today, and a plan need not.
     /// </summary>
     [RequiresDockerFact]
     public async Task ThePagesLatestSteps_AreReadOrderByOrder()
@@ -142,6 +143,7 @@ public class TrackedOrderLatestStepTests(SqlServerFixture fixture)
         Assert.DoesNotContain("ROW_NUMBER", steps.Sql, StringComparison.Ordinal);
         Assert.Contains("APPLY", steps.Sql, StringComparison.Ordinal);
         Assert.Contains("TOP(1)", steps.Sql, StringComparison.Ordinal);
+        Assert.Matches(@"ORDER BY \[t\d*\]\.\[At\] DESC, \[t\d*\]\.\[Id\] DESC", steps.Sql);
     }
 
     /// <summary>

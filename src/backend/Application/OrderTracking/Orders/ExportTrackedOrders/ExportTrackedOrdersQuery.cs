@@ -104,6 +104,9 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             (Label("WebNumber"), r => r.Order.ExternalOrderNumber),
             (Label("OrderedAt"), r => Local(r.Order.OrderedAt)),
             (Label("Created"), r => Local(r.Order.Created)),
+            // Only the step's day, the order's own LastActivityAt. The sheet reads no step (latestSteps: false above),
+            // so LastActivity's Kind and By name every order's creation and its creator: a column of either must
+            // turn the read back on, at one look-up per order.
             (Label("LastActivity"), r => Local(r.Order.LastActivity.At)),
             (Label("DelayDays"), r => r.Order.DelayDays),
             (

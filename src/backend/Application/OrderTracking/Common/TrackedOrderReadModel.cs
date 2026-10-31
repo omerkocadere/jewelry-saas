@@ -202,7 +202,9 @@ internal sealed class TrackedOrderReadModel
         );
 
     /// <summary>
-    /// The order's latest step. Every order is born with its Created step, so one with none is only an order read before
+    /// The order's latest step, on its own day, <see cref="TrackedOrder.LastActivityAt"/>. Read without the steps (the
+    /// Excel, <c>latestSteps: false</c>), every order names its creation and its creator here, and only the day is
+    /// true. Read with them, every order is born with its Created step, so one with none is only an order read before
     /// its timeline was saved — its creation is its latest step.
     /// </summary>
     private OrderActivityDto LastActivity(TrackedOrder order)

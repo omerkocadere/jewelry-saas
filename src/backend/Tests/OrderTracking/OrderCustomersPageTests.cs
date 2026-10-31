@@ -314,9 +314,13 @@ public class OrderCustomersPageTests(SqlServerFixture fixture)
                 && s.Sql.Contains("[WhatsAppCustomers]", StringComparison.Ordinal)
         );
         Assert.Equal(1, Occurrences(paged.Sql, "FROM [TrackedOrders]"));
+        Assert.Contains("GROUP BY", paged.Sql, StringComparison.Ordinal);
         var rows = Assert.Single(spy.Sent, s => s.Sql.Contains("[w].[Id] IN (", StringComparison.Ordinal));
-        Assert.Contains("[TrackedOrders]", rows.Sql, StringComparison.Ordinal);
         Assert.DoesNotContain("FETCH NEXT", rows.Sql, StringComparison.Ordinal);
+        // The record's orders, grouped once; a count by the customer's key may stand beside it, never one by the record.
+        Assert.Equal(1, Occurrences(rows.Sql, "GROUP BY"));
+        Assert.DoesNotMatch(@"\[CustomerId\] = \[w\]\.\[Id\]", rows.Sql);
+        Assert.DoesNotMatch(@"\[CustomerId\] = \[w\]\.\[Id\]", paged.Sql);
     }
 
     private static int Occurrences(string text, string of)
