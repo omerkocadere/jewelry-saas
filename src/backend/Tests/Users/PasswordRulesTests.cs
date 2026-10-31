@@ -144,16 +144,17 @@ public class PasswordRulesTests
         Assert.True(validatorTypes.Length > 0, $"{command.Name} sets a password and has no validator to hold it to the rule.");
 
         var constructor = command.GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
-        var arguments = constructor
-            .GetParameters()
-            .Select(parameter =>
-                string.Equals(parameter.Name, property.Name, StringComparison.OrdinalIgnoreCase) ? new string('a', length)
-                : parameter.ParameterType == typeof(string) ? string.Empty
-                : parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType)
-                : null
-            )
-            .ToArray();
+        var arguments = constructor.GetParameters().Select(ArgumentFor).ToArray();
         var instance = constructor.Invoke(arguments);
+
+        object? ArgumentFor(ParameterInfo parameter)
+        {
+            if (string.Equals(parameter.Name, property.Name, StringComparison.OrdinalIgnoreCase))
+                return new string('a', length);
+            if (parameter.ParameterType == typeof(string))
+                return string.Empty;
+            return parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null;
+        }
 
         foreach (var validatorType in validatorTypes)
         {
