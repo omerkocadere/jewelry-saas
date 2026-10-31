@@ -113,7 +113,7 @@ type Period = (typeof PERIODS)[number];
  * The days a period can read, in the order the dropdown offers them: the two the tenant knows (the order's, the
  * parcel's), then the panel's own. The order day is the default, and stays out of the address.
  */
-const DATES: readonly OrderDate[] = ['Ordered', 'Shipped', 'Added', 'LastActivity'];
+const DATES: readonly OrderDate[] = ['Ordered', 'Shipped', 'SpecialShipDate', 'Added', 'LastActivity'];
 
 /**
  * The desk table's columns that can be hidden, in its order. The number, the customer, the parcel and the piece always

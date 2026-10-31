@@ -208,6 +208,10 @@ internal static class TrackedOrderFilterExtensions
             OrderDate.Shipped => orders
                 .WhereIf(from, o => o.ShippedAt >= from!.Value)
                 .WhereIf(until, o => o.ShippedAt < until!.Value),
+            // A day with no time to it: the period's own days, both ends. One with no special day fails both comparisons.
+            OrderDate.SpecialShipDate => orders
+                .WhereIf(filter.From, o => o.SpecialShipDate >= filter.From!.Value)
+                .WhereIf(filter.To, o => o.SpecialShipDate <= filter.To!.Value),
             _ => orders.WhereIf(from, o => o.OrderedAt >= from!.Value).WhereIf(until, o => o.OrderedAt < until!.Value),
         };
     }

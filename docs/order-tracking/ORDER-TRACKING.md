@@ -309,9 +309,15 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   a day: no boxes of their own, and the panel stays as small as it was. An order with no ship day is in no period read
   by it, one open at an end included. The two days of "Aralık" offer "Bugün / Dün / 3 gün önce / 1 hafta önce" (the
   first) and "Bugün / Dün" (the last) in one tap.
+- **The special day is on every row and a day the period reads too.** `SpecialShipDate` — the day the customer asked
+  the parcel not to go before — is written as "Özel tarih: 03.11.2026" under "Kargo: …", the two one above the other and
+  in the same cell on both layouts (the `shipDays` template: the parcel's cell and the phone's head). The period's
+  dropdown offers it as "Özel tarihe göre" (`OrderDate.SpecialShipDate`). It is a `DateOnly`, so the range is compared
+  as days, both ends taken, with no tenant midnight to convert; a range ahead of today is fair, since the special day
+  is mostly ahead. An order with no special day is in no period read by it.
 - **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
-  in the tenant's days), read on the day the tenant picks beside it (`OrderDate`: the order day, the ship day,
-  "Oluşturulma" or "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —
+  in the tenant's days), read on the day the tenant picks beside it (`OrderDate`: the order day, the ship day, the
+  special day, "Oluşturulma" or "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —
   `CallFilter`: `Planned` "Aranacaklar", every order holding a call-back day; `Due` "Günü gelmiş", the ones whose day has
   come, today or gone, on the tenant's day; `Called` "Aranmışlar", at least one call on record — a deleted call leaves
   no mark. Two choices were refused: "never called", since most orders never get a call and it would list nearly all of

@@ -303,6 +303,47 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// "Özel tarihe göre" is a day the period can read, like the ship day: a day with no time to it, both ends of the
+    /// period taken, either left open, and an order with no special day is in no period. The row carries the day.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSpecialDay_IsADayThePeriodReads()
+    {
+        var tenant = await TenantAsync();
+        var special = new DateOnly(2026, 11, 3);
+        await using (var db = fixture.CreateContext(tenant.User))
+        {
+            var emel = await db.TrackedOrders.SingleAsync(o => o.Number == 1);
+            Assert.True(emel.EditTerms(new OrderTerms(special, false, null, null), null, Now).IsSuccess);
+            await db.SaveChangesAsync();
+        }
+
+        static GetTrackedOrdersQuery Special(DateOnly? from, DateOnly? to) =>
+            new()
+            {
+                From = from,
+                To = to,
+                DateOf = OrderDate.SpecialShipDate,
+            };
+
+        // The one day itself, both its ends.
+        Assert.Equal("1", await NumbersAsync(tenant, Special(special, special)));
+        // From a day on, up to a day, and neither: the order with no special day is in none of them.
+        Assert.Equal("1", await NumbersAsync(tenant, Special(special, null)));
+        Assert.Equal("1", await NumbersAsync(tenant, Special(null, special)));
+        Assert.Equal("", await NumbersAsync(tenant, Special(special.AddDays(1), null)));
+        Assert.Equal("", await NumbersAsync(tenant, Special(null, special.AddDays(-1))));
+        // Both orders were placed on the 21st: the order day finds both, the special day neither.
+        var placed = new DateOnly(2026, 10, 21);
+        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = placed, To = placed }));
+        Assert.Equal("", await NumbersAsync(tenant, Special(placed, placed)));
+
+        var rows = await ListAsync(tenant, new GetTrackedOrdersQuery());
+        Assert.Equal(special, rows.Single(o => o.Number == 1).SpecialShipDate);
+        Assert.Null(rows.Single(o => o.Number == 2).SpecialShipDate);
+    }
+
+    /// <summary>
     /// "Güncellenenler" is an order filter: it finds the orders the tenant marked, whatever their pieces are, and the
     /// row says when.
     /// </summary>

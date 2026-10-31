@@ -196,6 +196,20 @@ describe('OrderList — which day the period reads', () => {
     });
   });
 
+  // "Bu hafta özel tarihi olanlar": the day the customer asked the parcel not to go before reads like the ship day — a
+  // range that may lie ahead, asked as the period's own.
+  it('reads the special day like any other, a range ahead of today included', () => {
+    const list = render({
+      query: { period: 'custom', from: '2026-11-02', to: '2026-11-08', dateOf: 'SpecialShipDate' },
+    });
+
+    expect(list.draft()).toMatchObject({ period: 'custom', dateOf: 'SpecialShipDate' });
+    expect(periodOf(list).question(list.draft())).toMatchObject({
+      DateOf: 'SpecialShipDate',
+      From: '2026-11-02',
+    });
+  });
+
   // With no period the day reads nothing: it is neither kept nor counted on the badge.
   it('lets go of the day with no period, and when the period goes', () => {
     expect(render({ query: { dateOf: 'Added' } }).draft()).toMatchObject({ dateOf: null });

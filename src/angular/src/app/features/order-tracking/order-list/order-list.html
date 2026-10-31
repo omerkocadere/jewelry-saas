@@ -119,8 +119,9 @@
       class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
     >
       <!-- The period — the Faturalar list's presets; "Aralık" opens its two days beside it. A period chosen asks which
-           day it reads: the order day, the day the parcel went ("3 gün önce kargoya verdiklerim"), the day the order
-           came into the panel, or its latest step. An order with no ship day is in no period read by it. -->
+           day it reads: the order day, the day the parcel went ("3 gün önce kargoya verdiklerim"), the day the customer
+           asked it not to go before ("Özel tarih"), the day the order came into the panel, or its latest step. An order
+           with no such day is in no period read by it. -->
       <div class="flex flex-col gap-2 sm:col-span-full sm:flex-row sm:flex-wrap sm:items-center">
         <p-selectbutton
           [ngModel]="filterForm.period().value() ?? 'all'"
@@ -594,11 +595,17 @@
     }
   </ng-template>
 
-  <!-- The day the parcel went to the carrier, on both layouts: "Kargo: 30.10.2026". -->
-  <ng-template #shipDay let-order>
+  <!-- The parcel's two days, on both layouts and one above the other: "Kargo: 30.10.2026" the day it went to the
+       carrier, "Özel tarih: 03.11.2026" the day the customer asked it not to go before. -->
+  <ng-template #shipDays let-order>
     @if (order.shippedAt; as at) {
       <span class="text-muted-color block text-sm whitespace-nowrap tabular-nums">
         {{ t('orderTracking.list.shippedOn', { date: (at | date: 'dd.MM.yyyy') }) }}
+      </span>
+    }
+    @if (order.specialShipDate; as day) {
+      <span class="text-accent-info block text-sm whitespace-nowrap tabular-nums">
+        {{ t('orderTracking.list.specialOn', { date: (day | date: 'dd.MM.yyyy') }) }}
       </span>
     }
   </ng-template>
@@ -667,7 +674,7 @@
       <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: order }" />
       <span class="text-muted-color truncate">{{ order.district }} / {{ order.city }}</span>
     </span>
-    <ng-container [ngTemplateOutlet]="shipDay" [ngTemplateOutletContext]="{ $implicit: order }" />
+    <ng-container [ngTemplateOutlet]="shipDays" [ngTemplateOutletContext]="{ $implicit: order }" />
     <ng-container
       [ngTemplateOutlet]="orderNotes"
       [ngTemplateOutletContext]="{ $implicit: order }"
@@ -1051,18 +1058,9 @@
                   />
                 </div>
                 <ng-container
-                  [ngTemplateOutlet]="shipDay"
+                  [ngTemplateOutlet]="shipDays"
                   [ngTemplateOutletContext]="{ $implicit: order }"
                 />
-                @if (order.specialShipDate) {
-                  <div class="text-accent-info text-sm">
-                    {{
-                      t('orderTracking.list.shipAfter', {
-                        date: (order.specialShipDate | date: 'dd.MM'),
-                      })
-                    }}
-                  </div>
-                }
                 <!-- The order's notes under the parcel: the gift note rides in it as a card, and the order note says what
                      to do before it leaves. The customer cell keeps to who and where. -->
                 <div class="mt-1 max-w-64">

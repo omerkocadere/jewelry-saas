@@ -109,6 +109,12 @@ public enum OrderDate
     /// ship day is in no period.
     /// </summary>
     Shipped = 3,
+
+    /// <summary>
+    /// The day the customer asked the parcel not to go before (<see cref="TrackedOrder.SpecialShipDate"/>): "bu hafta
+    /// özel tarihi olanlar". An order with no special day is in no period.
+    /// </summary>
+    SpecialShipDate = 4,
 }
 
 /// <summary>How a product is fulfilled: picked off the shelf, or drawn and made for this order.</summary>

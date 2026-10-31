@@ -13,4 +13,5 @@ export const OrderDate = {
   Added: 'Added',
   LastActivity: 'LastActivity',
   Shipped: 'Shipped',
+  SpecialShipDate: 'SpecialShipDate',
 } as const;
