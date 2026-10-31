@@ -33,11 +33,23 @@ namespace KuyumSmart.Tests.OrderTracking;
 /// the whole of it, as the spike did, and fills tenants of fixed numbers with over a hundred thousand orders. The
 /// container is Developer edition, and an adaptive join would choose at run time what PROD's plan fixes at compile
 /// time.</para>
+/// <para>Every run reads the same pages under the same plans, whatever the machine is doing. The 5,000-order tenant
+/// reads 1,357 pages under the other tenants' plans and 692 under its own, 27 inside the bound, so no page may move
+/// from one run to the next. The copies hand out ids in a fixed order (<see cref="CopyAsync"/>), so each table is laid
+/// out the same, and every statistic a plan is compiled on is a full scan, made before the measurement.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITestOutputHelper output)
 {
     private const int Window = OrderTrackingSettings.DefaultDuplicateWindowDays;
+
+    /// <summary>
+    /// What a statement that builds the test's data may take. SqlClient's default, 30 s, does bound the 80,000-order
+    /// copy (given 5 s, it is cut off), which takes 8 to 20 s on a quiet machine and took up to 72 s, start to end, at
+    /// 100 % CPU beside other suites' SQL Server containers. The setup is not what the test measures, so it is given
+    /// ten minutes: past any load, short of a hang.
+    /// </summary>
+    private const int SetupTimeoutSeconds = 600;
 
     private static readonly DateTimeOffset Start = new(2025, 10, 29, 0, 0, 0, TimeSpan.Zero);
 
@@ -70,6 +82,12 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
             pairs.Add((big, compiler));
         }
         Assert.Equal(2, small.RepeatCustomers);
+
+        // The rule's first read makes SQL Server create the statistics it lacks — one on DuplicateDismissedAt — from a
+        // sample of its own, a different one every run. Read once by every tenant before the full scan, they are all
+        // there to be scanned, and none is made while the reads are measured.
+        foreach (var tenant in pairs.SelectMany(p => new[] { p.Big, p.Compiler }).Prepend(small))
+            await FlaggedAsync(database, tenant);
         await ExecuteAsync(
             database.ConnectionString,
             "UPDATE STATISTICS [TrackedOrders] WITH FULLSCAN; UPDATE STATISTICS [TrackedOrderLines] WITH FULLSCAN;"
@@ -279,6 +297,7 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
             CROSS JOIN [TrackedOrders] AS t
             WHERE t.[Id] = @template
             """,
+            "j.[Number]",
             JsonSerializer.Serialize(
                 rest.Select(s => new
                 {
@@ -304,6 +323,7 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
             CROSS JOIN [TrackedOrderLines] AS t
             WHERE t.[TrackedOrderId] = @template
             """,
+            "o.[Id], j.[Product]",
             JsonSerializer.Serialize(
                 rest.SelectMany(s => s.Products, (s, product) => new { s.Number, Product = product })
             ),
@@ -320,13 +340,22 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
 
     /// <summary>
     /// Copies the template's row (<c>t</c>) once for each row of <c>@rows</c>: every column as the template has it, but
-    /// those given.
+    /// those given, and the copies numbered in the order <paramref name="orderBy"/> names.
     /// </summary>
+    /// <remarks>
+    /// <para>An insert's <c>ORDER BY</c> fixes the order its identities are handed out in, so every run lays the table
+    /// and its indexes out page for page alike. Without one, the pieces took their ids in whatever order the plan under
+    /// the copy returned them, and that order was not fixed: from one run to the next, 4 or 5 pieces of the 20,000-order
+    /// tenant and 120 to 124 of the 80,000-order one came before an earlier order's, and the index by order came out
+    /// 945 to 960 pages.</para>
+    /// <para>Given <see cref="SetupTimeoutSeconds"/>, not SqlClient's 30 s.</para>
+    /// </remarks>
     private static async Task CopyAsync(
         SqlConnection connection,
         string table,
         IReadOnlyDictionary<string, string> columns,
         string from,
+        string orderBy,
         string rows,
         int template
     )
@@ -355,9 +384,13 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
             INSERT INTO [{table}] ({string.Join(", ", names.Select(n => $"[{n}]"))})
             SELECT {string.Join(", ", names.Select(n => columns.GetValueOrDefault(n, $"t.[{n}]")))}
             FROM {from}
+            ORDER BY {orderBy}
             """,
             connection
-        );
+        )
+        {
+            CommandTimeout = SetupTimeoutSeconds,
+        };
         copy.Parameters.Add("@rows", SqlDbType.NVarChar, -1).Value = rows;
         copy.Parameters.AddWithValue("@template", template);
         await copy.ExecuteNonQueryAsync();
@@ -371,7 +404,7 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = new SqlCommand(sql, connection) { CommandTimeout = SetupTimeoutSeconds };
         await command.ExecuteNonQueryAsync();
     }
 
