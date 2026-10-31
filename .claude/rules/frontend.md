@@ -248,7 +248,7 @@ await this.router.navigate(['/inventory/qr-scan', sent.body]);
 
 - **`<app-field-error>` on an input always takes `[label]`**, so the message names the field.
 - **Every form ends with a root `<app-field-error [field]="form" />`.** A message matching no field
-  lands there. Outside the Identity endpoints, one showing up means validator and form have drifted.
+  lands there; one showing up means validator and form have drifted.
 - **Gate `required` with `requiredWhenTouched`**, never a bare `required()`, which paints a freshly
   opened form red.
 - **Bound a `p-inputnumber` with `atLeast` / `atMost`** (`@shared/forms`), never `min()` / `max()` or a
