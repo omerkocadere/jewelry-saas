@@ -177,6 +177,25 @@ describe('OrderList — which day the period reads', () => {
     expect(periodOf(list).question(list.draft()).DateOf).toBe('LastActivity');
   });
 
+  // "3 gün önce kargoya verdiklerim": the day the parcel went is a day the period reads, so it is asked as the period's
+  // own range — with no filter of its own beside it — and one the address does not know is no day.
+  it('reads the day the parcel went like any other', () => {
+    const list = render({
+      query: { period: 'custom', from: '2026-10-28', to: '2026-10-28', dateOf: 'Shipped' },
+    });
+
+    expect(list.draft()).toMatchObject({ period: 'custom', dateOf: 'Shipped' });
+    expect(periodOf(list).question(list.draft())).toMatchObject({
+      DateOf: 'Shipped',
+      From: '2026-10-28',
+    });
+    TestBed.resetTestingModule();
+
+    expect(render({ query: { period: 'week', dateOf: 'Nonsense' } }).draft()).toMatchObject({
+      dateOf: null,
+    });
+  });
+
   // With no period the day reads nothing: it is neither kept nor counted on the badge.
   it('lets go of the day with no period, and when the period goes', () => {
     expect(render({ query: { dateOf: 'Added' } }).draft()).toMatchObject({ dateOf: null });

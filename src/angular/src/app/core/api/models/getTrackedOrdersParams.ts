@@ -20,8 +20,6 @@ export type GetTrackedOrdersParams = {
   From?: string;
   To?: string;
   DateOf?: OrderDate;
-  ShippedFrom?: string;
-  ShippedTo?: string;
   Call?: CallFilter;
   CustomerKey?: string;
   PaymentMethod?: OrderPaymentMethod;

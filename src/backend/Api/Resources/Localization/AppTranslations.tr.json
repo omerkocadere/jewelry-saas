@@ -300,8 +300,6 @@
   "PropertyName.SearchTerm": "Arama Terimi",
   "PropertyName.From": "Başlangıç tarihi",
   "PropertyName.To": "Bitiş tarihi",
-  "PropertyName.ShippedFrom": "Kargo tarihi başlangıcı",
-  "PropertyName.ShippedTo": "Kargo tarihi bitişi",
   "PropertyName.Status": "Durum",
   "PropertyName.Source": "Kaynak",
   "PropertyName.Closure": "İptal / iade türü",

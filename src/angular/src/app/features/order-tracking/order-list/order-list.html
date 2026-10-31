@@ -119,7 +119,8 @@
       class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
     >
       <!-- The period — the Faturalar list's presets; "Aralık" opens its two days beside it. A period chosen asks which
-           day it reads: the order day, the day the order came into the panel, or its latest step. -->
+           day it reads: the order day, the day the parcel went ("3 gün önce kargoya verdiklerim"), the day the order
+           came into the panel, or its latest step. An order with no ship day is in no period read by it. -->
       <div class="flex flex-col gap-2 sm:col-span-full sm:flex-row sm:flex-wrap sm:items-center">
         <p-selectbutton
           [ngModel]="filterForm.period().value() ?? 'all'"
@@ -145,30 +146,43 @@
         }
         @if (filterForm.period().value() === 'custom') {
           <!-- `selectOtherMonths`: opened on the first of a month, the very first cell is otherwise a dead day. -->
+          <!-- One tap to a day back ("3 gün önce"): every day the period reads is behind us. -->
           <p-datepicker
+            #rangeFrom
             inputId="ot-from"
             [formField]="filterForm.from"
             [maxDate]="filterForm.to().value()"
             [showIcon]="true"
             [showClear]="true"
+            [showButtonBar]="true"
             [selectOtherMonths]="true"
             [placeholder]="t('orderTracking.list.from')"
             [ariaLabel]="t('orderTracking.list.from')"
             class="sm:w-44"
             fluid
-          />
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="rangeFrom" [days]="[0, -1, -3, -7]" />
+            </ng-template>
+          </p-datepicker>
           <p-datepicker
+            #rangeTo
             inputId="ot-to"
             [formField]="filterForm.to"
             [minDate]="filterForm.from().value()"
             [showIcon]="true"
             [showClear]="true"
+            [showButtonBar]="true"
             [selectOtherMonths]="true"
             [placeholder]="t('orderTracking.list.to')"
             [ariaLabel]="t('orderTracking.list.to')"
             class="sm:w-44"
             fluid
-          />
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="rangeTo" [days]="[0, -1]" />
+            </ng-template>
+          </p-datepicker>
         }
       </div>
       <!-- Where the parcel is, one state at a time — delivered, returned and cancelled each on its own. -->
@@ -182,43 +196,6 @@
         [showClear]="true"
         fluid
       />
-      <!-- "Kargo tarihi": the days the parcel went — two boxes of their own, apart from the period above, which reads the
-           order's days. "3 gün önce" is one tap in the first; an order with no ship day is in neither. -->
-      <p-datepicker
-        #shipFrom
-        inputId="ot-ship-from"
-        [formField]="filterForm.shippedFrom"
-        [maxDate]="filterForm.shippedTo().value() ?? today"
-        [showIcon]="true"
-        [showClear]="true"
-        [showButtonBar]="true"
-        [selectOtherMonths]="true"
-        [placeholder]="t('orderTracking.list.shippedFrom')"
-        [ariaLabel]="t('orderTracking.list.shippedFrom')"
-        fluid
-      >
-        <ng-template #buttonbar>
-          <app-date-presets [picker]="shipFrom" [days]="[0, -1, -3, -7]" />
-        </ng-template>
-      </p-datepicker>
-      <p-datepicker
-        #shipTo
-        inputId="ot-ship-to"
-        [formField]="filterForm.shippedTo"
-        [minDate]="filterForm.shippedFrom().value()"
-        [maxDate]="today"
-        [showIcon]="true"
-        [showClear]="true"
-        [showButtonBar]="true"
-        [selectOtherMonths]="true"
-        [placeholder]="t('orderTracking.list.shippedTo')"
-        [ariaLabel]="t('orderTracking.list.shippedTo')"
-        fluid
-      >
-        <ng-template #buttonbar>
-          <app-date-presets [picker]="shipTo" [days]="[0, -1]" />
-        </ng-template>
-      </p-datepicker>
       <p-select
         [ngModel]="filterForm.productKindId().value()"
         (ngModelChange)="onKindChange($event)"

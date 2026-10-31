@@ -12,12 +12,5 @@ public sealed class ExportTrackedOrdersQueryValidator : AbstractValidator<Export
             .WithMessage(localizer.Format("Validation.SearchTerm.MaxLength", TrackedOrderLine.SearchKeyMaxLength))
             .WithName(localizer["PropertyName.SearchTerm"]);
         this.ApplyDateRangeRules(x => x.From, x => x.To, localizer);
-        this.ApplyDateRangeRules(
-            x => x.ShippedFrom,
-            x => x.ShippedTo,
-            localizer,
-            "PropertyName.ShippedFrom",
-            "PropertyName.ShippedTo"
-        );
     }
 }

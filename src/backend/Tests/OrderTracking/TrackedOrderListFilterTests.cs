@@ -259,12 +259,12 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// "Kargo tarihi" is a filter of its own — "3 gün önce kargoya verdiklerim" — apart from the period, which reads the
-    /// order's days: either end may be left open, an order with no shipping day is in none of it, and the Excel takes the
-    /// same filter. The row carries the day itself.
+    /// "Kargo tarihine göre" is a day the period can read — "3 gün önce kargoya verdiklerim": either end may be left open,
+    /// an order with no shipping day is in no period, and the order day is no longer what it reads. The row carries the
+    /// day itself.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheShippingDay_IsAFilterOfItsOwn()
+    public async Task TheShippingDay_IsADayThePeriodReads()
     {
         var tenant = await TenantAsync();
         var threeDaysAgo = new DateOnly(2026, 10, 18);
@@ -276,34 +276,26 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        // The one day itself, both its ends — the day is the tenant's midnight, so the range takes it whole.
-        Assert.Equal(
-            "1",
-            await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedFrom = threeDaysAgo, ShippedTo = threeDaysAgo })
-        );
+        static GetTrackedOrdersQuery Shipped(DateOnly? from, DateOnly? to) =>
+            new()
+            {
+                From = from,
+                To = to,
+                DateOf = OrderDate.Shipped,
+            };
+
+        // The one day itself, both its ends — the day is the tenant's midnight, so the period takes it whole.
+        Assert.Equal("1", await NumbersAsync(tenant, Shipped(threeDaysAgo, threeDaysAgo)));
         // From a day on, up to a day, and neither: an order with no shipping day is in none of them.
-        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedFrom = threeDaysAgo }));
-        Assert.Equal("1", await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedTo = threeDaysAgo.AddDays(1) }));
-        Assert.Equal(
-            "",
-            await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedFrom = threeDaysAgo.AddDays(1) })
-        );
-        Assert.Equal("", await NumbersAsync(tenant, new GetTrackedOrdersQuery { ShippedTo = threeDaysAgo.AddDays(-1) }));
-        // It does not touch the order day: the same two orders, both placed on the 21st, are still found by it.
-        var today = new DateOnly(2026, 10, 21);
-        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = today, To = today }));
-        Assert.Equal(
-            "1",
-            await NumbersAsync(
-                tenant,
-                new GetTrackedOrdersQuery
-                {
-                    From = today,
-                    To = today,
-                    ShippedFrom = threeDaysAgo,
-                }
-            )
-        );
+        Assert.Equal("1", await NumbersAsync(tenant, Shipped(threeDaysAgo, null)));
+        Assert.Equal("1", await NumbersAsync(tenant, Shipped(null, threeDaysAgo.AddDays(1))));
+        Assert.Equal("", await NumbersAsync(tenant, Shipped(threeDaysAgo.AddDays(1), null)));
+        Assert.Equal("", await NumbersAsync(tenant, Shipped(null, threeDaysAgo.AddDays(-1))));
+        // Both orders were placed on the 21st and only the first has shipped, on the 18th: the period reads the day it
+        // is told to — the order day finds both, the shipping day neither.
+        var placed = new DateOnly(2026, 10, 21);
+        Assert.Equal("1,2", await NumbersAsync(tenant, new GetTrackedOrdersQuery { From = placed, To = placed }));
+        Assert.Equal("", await NumbersAsync(tenant, Shipped(placed, placed)));
 
         var rows = await ListAsync(tenant, new GetTrackedOrdersQuery());
         Assert.Equal(threeDaysAgo.AtTenantMidnight(), rows.Single(o => o.Number == 1).ShippedAt);

@@ -300,8 +300,6 @@
   "PropertyName.SearchTerm": "Suchbegriff",
   "PropertyName.From": "Startdatum",
   "PropertyName.To": "Enddatum",
-  "PropertyName.ShippedFrom": "Beginn des Versanddatums",
-  "PropertyName.ShippedTo": "Ende des Versanddatums",
   "PropertyName.Status": "Status",
   "PropertyName.Source": "Quelle",
   "PropertyName.Closure": "Art des Abschlusses",

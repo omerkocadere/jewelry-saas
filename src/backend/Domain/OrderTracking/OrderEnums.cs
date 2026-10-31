@@ -103,6 +103,12 @@ public enum OrderDate
 
     /// <summary>The day of the order's latest timeline step (<see cref="TrackedOrder.LastActivityAt"/>).</summary>
     LastActivity = 2,
+
+    /// <summary>
+    /// The day the parcel went (<see cref="TrackedOrder.ShippedAt"/>): "3 gün önce kargoya verdiklerim". An order with no
+    /// ship day is in no period.
+    /// </summary>
+    Shipped = 3,
 }
 
 /// <summary>How a product is fulfilled: picked off the shelf, or drawn and made for this order.</summary>

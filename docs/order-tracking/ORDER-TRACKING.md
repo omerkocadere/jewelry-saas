@@ -296,15 +296,16 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   waited, the ship-after day and the notes.
 - **"Son işlem" is the latest timeline step** (`TrackedOrder.LastActivityAt`, written by `Record`), never
   `LastModified`: that moves when a new order recounts the customer's older ones, and not when a piece changes stage.
-- **The ship day is on every row and a filter of its own.** The list item carries `ShippedAt`: the parcel's cell and
-  the phone's head show "Kargo: 30.10.2026", the drawer shows it with the tracking number, and the Excel has a "Kargo
-  tarihi" column. "Kargo tarihi: başlangıç / bitiş" are two boxes in the filter panel (`ShippedFrom` / `ShippedTo`, the
-  tenant's days, the list and its Excel alike), apart from the period — which reads the order's days, never the ship
-  day, so "3 gün önce kargoya verdiklerim" has no order day in it. Either end may stay empty; an order with no ship
-  day is in none of it. The first box offers "Bugün / Dün / 3 gün önce / 1 hafta önce" in one tap.
+- **The ship day is on every row and a day the period can read.** The list item carries `ShippedAt`: the parcel's cell
+  and the phone's head show "Kargo: 30.10.2026", the drawer shows it with the tracking number, and the Excel has a
+  "Kargo tarihi" column. The period's own dropdown offers it — "Kargo tarihine göre" (`OrderDate.Shipped`), beside the
+  order day, "Oluşturulma" and "Son işlem" — so "3 gün önce kargoya verdiklerim" is "Aralık", "Kargo tarihine göre" and
+  a day: no boxes of their own, and the panel stays as small as it was. An order with no ship day is in no period read
+  by it, one open at an end included. The two days of "Aralık" offer "Bugün / Dün / 3 gün önce / 1 hafta önce" (the
+  first) and "Bugün / Dün" (the last) in one tap.
 - **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
-  in the tenant's days), read on the day the tenant picks beside it (`OrderDate`: the order day, "Oluşturulma" or
-  "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —
+  in the tenant's days), read on the day the tenant picks beside it (`OrderDate`: the order day, the ship day,
+  "Oluşturulma" or "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —
   `CallFilter`: `Planned` "Aranacaklar", every order holding a call-back day; `Due` "Günü gelmiş", the ones whose day has
   come, today or gone, on the tenant's day; `Called` "Aranmışlar", at least one call on record — a deleted call leaves
   no mark. Two choices were refused: "never called", since most orders never get a call and it would list nearly all of
