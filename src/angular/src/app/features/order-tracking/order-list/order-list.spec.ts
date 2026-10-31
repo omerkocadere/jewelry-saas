@@ -644,3 +644,115 @@ describe('OrderList — a phone row', () => {
     expect(list.openOrderId()).toBe(5);
   });
 });
+
+describe('OrderList — by letters ("Harflerle")', () => {
+  interface Letters {
+    draft: WritableSignal<Record<string, unknown>>;
+    searchIn: WritableSignal<string>;
+    scopeOptions: Signal<{ label: string; value: string }[]>;
+    lettersMissing: Signal<boolean>;
+    exportFn: () => Observable<Blob>;
+  }
+
+  /** What the list last asked for its search: the term and where it looks. */
+  const lastSearch = (getTrackedOrders: ReturnType<typeof vi.fn>) => {
+    const params = getTrackedOrders.mock.calls.at(-1)![0] as Record<string, unknown>;
+    return { term: params['SearchTerm'], scope: params['SearchIn'] };
+  };
+
+  /** Types into the box and waits out its debounce. */
+  const type = async (list: Letters, search: string) => {
+    list.draft.update((draft) => ({ ...draft, search }));
+    await vi.advanceTimersByTimeAsync(500);
+    TestBed.tick();
+  };
+
+  // The way to find a letter necklace sits beside what is written, the way it reads it.
+  it('is offered beside "Yazı"', () => {
+    const list = render() as unknown as Letters;
+
+    expect(list.scopeOptions().map((option) => option.value)).toEqual([
+      'Everywhere',
+      'Personalization',
+      'Letters',
+      'Customer',
+      'Phone',
+      'Number',
+    ]);
+  });
+
+  // One letter is on nearly every letter necklace: by letters the list is not asked until two are typed, and keeps
+  // what it showed meanwhile — the server refuses fewer (`TrackedOrderFilterRules`).
+  it('asks only once two letters are typed, and keeps the list it had until then', async () => {
+    vi.useFakeTimers();
+    try {
+      const getTrackedOrders = vi.fn(() => NEVER);
+      const list = render({ api: { getTrackedOrders } }) as unknown as Letters;
+      TestBed.tick();
+      await type(list, 'e');
+      expect(lastSearch(getTrackedOrders)).toEqual({ term: 'e', scope: undefined });
+      const asked = getTrackedOrders.mock.calls.length;
+
+      list.searchIn.set('Letters');
+      TestBed.tick();
+      await type(list, 'e 1');
+      expect(getTrackedOrders).toHaveBeenCalledTimes(asked);
+
+      await type(list, 'R İ M E');
+      expect(lastSearch(getTrackedOrders)).toEqual({ term: 'R İ M E', scope: 'Letters' });
+
+      await type(list, 'R');
+      expect(lastSearch(getTrackedOrders)).toEqual({ term: 'R İ M E', scope: 'Letters' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // An address holding one letter opens on the whole list, the box and the choice as they were.
+  it('opens an address of one letter on the whole list', () => {
+    const getTrackedOrders = vi.fn(() => NEVER);
+    const list = render({
+      api: { getTrackedOrders },
+      query: { q: 'e', in: 'Letters' },
+    }) as unknown as Letters;
+    TestBed.tick();
+
+    expect(list.searchIn()).toBe('Letters');
+    expect(list.draft()).toMatchObject({ search: 'e' });
+    expect(lastSearch(getTrackedOrders)).toEqual({ term: undefined, scope: undefined });
+  });
+
+  // While too few letters are typed the screen says what is missing; in the other places one letter is a search.
+  it('says when a second letter is missing', () => {
+    const list = render({ query: { q: 'e', in: 'Letters' } }) as unknown as Letters;
+    expect(list.lettersMissing()).toBe(true);
+
+    list.draft.update((draft) => ({ ...draft, search: 'em' }));
+    expect(list.lettersMissing()).toBe(false);
+
+    list.draft.update((draft) => ({ ...draft, search: 'e' }));
+    list.searchIn.set('Personalization');
+    expect(list.lettersMissing()).toBe(false);
+  });
+
+  // The Excel is what the list shows: one letter is not sent, two are.
+  it('sends the Excel the letters once there are two', () => {
+    const exportTrackedOrders = vi.fn(() => NEVER);
+    const list = render({
+      api: { exportTrackedOrders },
+      query: { q: 'e', in: 'Letters' },
+    }) as unknown as Letters;
+    TestBed.tick();
+
+    list.exportFn();
+    expect(exportTrackedOrders).toHaveBeenLastCalledWith(
+      expect.objectContaining({ SearchTerm: undefined, SearchIn: undefined, Format: 'Excel' }),
+    );
+
+    list.draft.update((draft) => ({ ...draft, search: 'em' }));
+    list.exportFn();
+    expect(exportTrackedOrders).toHaveBeenLastCalledWith(
+      expect.objectContaining({ SearchTerm: 'em', SearchIn: 'Letters', Format: 'Excel' }),
+    );
+  });
+});

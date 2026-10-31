@@ -20,7 +20,15 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
             .Property(l => l.SearchKey)
             .HasMaxLength(TrackedOrderLine.SearchKeyMaxLength)
             .UseCollation("Latin1_General_100_BIN2");
+        builder
+            .Property(l => l.LetterKey)
+            .HasMaxLength(TrackedOrderLine.LetterKeyMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
         builder.Ignore(l => l.LineTotal);
+
+        // "Harflerle" (TrackedOrderFilterExtensions): a tenant's letter keys in a few pages, each with its order, so the
+        // pattern is read here and not from every piece's row, and the exact set — the list's first sort key — is a seek.
+        builder.HasIndex(l => new { l.TenantId, l.LetterKey }).IncludeProperties(l => l.TrackedOrderId);
 
         // An order's pieces by the pair the foreign key to the order is made of, with the name the duplicate rule
         // matches them by (OrderDuplicates.CandidatesAsync) and the key the search box reads

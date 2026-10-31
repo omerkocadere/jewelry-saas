@@ -828,6 +828,7 @@
   "Validation.OrderTracking.Lines.TooMany": "Ein Auftrag kann höchstens {0} Artikel enthalten.",
   "PropertyName.Stage": "Fertigungsstufe",
   "Validation.OrderTracking.LineIds.TooMany": "Höchstens {0} Teile können auf einmal ausgewählt werden.",
+  "Validation.OrderTracking.Letters.TooFew": "Geben Sie für die Suche nach Buchstaben mindestens {0} Buchstaben ein.",
   "PropertyName.ReturnedOn": "Rücksendung am",
   "PropertyName.ShippedOn": "Versandt am",
   "PropertyName.CustomerChange": "Änderung",

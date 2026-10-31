@@ -61,6 +61,12 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
     public const int PersonalizationMaxLength = 500;
     public const int SearchKeyMaxLength = PersonalizationMaxLength;
 
+    /// <summary>
+    /// The most letter charms a piece's writing holds: each is a part of its own, with a separator before the next, so
+    /// at most every other character.
+    /// </summary>
+    public const int LetterKeyMaxLength = (PersonalizationMaxLength + 1) / 2;
+
     /// <summary>The order's tenant: taken from the order on the save, and held by the database to it.</summary>
     public int TenantId { get; set; }
 
@@ -100,6 +106,13 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
     /// </summary>
     public string SearchKey { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// The letter charms written on the piece, folded and sorted (<see cref="OrderSearchText.LetterKeyOf"/>):
+    /// "İ+R+E+M+SONSUZ" → "eimr"; empty when it holds none. The list's "Harflerle" finds a piece by it, the letters in any
+    /// order.
+    /// </summary>
+    public string LetterKey { get; private set; } = string.Empty;
+
     public decimal LineTotal => Quantity * UnitPrice;
 
     private TrackedOrderLine() { }
@@ -125,6 +138,7 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
         TakeChoices(draft.Attributes.Choices ?? []);
         FontByImage = draft.FontByImage;
         SearchKey = OrderSearchText.Compact(Personalization);
+        LetterKey = OrderSearchText.LetterKeyOf(Personalization);
     }
 
     /// <summary>

@@ -214,8 +214,28 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   finds "Aile Kolyesi ( 3 harfli )". A tenant's catalogue is its web shop's products, tens to a few hundred:
   scanning them costs nothing an index would save.
 - **Where the box looks is a choice** (`OrderSearchScope`, the list's "Nerede aransın"): everywhere, or
-  only what is written, the customer, the phone or the numbers — "nkc" in what is written only does not
-  bring Cüneyt Dinkçi. **"Everywhere" leaves the phone out**: its digits would answer every number typed.
+  only what is written, its letters in any order ("Harflerle"), the customer, the phone or the numbers — "nkc"
+  in what is written only does not bring Cüneyt Dinkçi. **"Everywhere" leaves the phone out**: its digits would
+  answer every number typed.
+- **"Harflerle" finds a letter necklace by its letters in any order** (`OrderSearchScope.Letters`): staff remember
+  the letters, not the order they were typed in, so "mire" finds `İ+R+E+M+SONSUZ+BOŞ KALP`.
+  - Each piece keeps its letter charms, folded and sorted, in `TrackedOrderLine.LetterKey`
+    (`OrderSearchText.LetterKeyOf`), written with the writing; "" when it holds none. The writing is cut at any space,
+    comma, `+`, `-`, `/` and `.`; a part whose fold is exactly one letter is a charm, `"S"` and `(H)` included, and
+    words, numbers and `M3` are not. A letter written twice is kept twice. Nothing beyond the Basic Multilingual Plane
+    counts. `&` parts nothing ("O&İ").
+  - The term's letters are folded and sorted the same way (`OrderSearchText.LettersOf`), digits and the rest left
+    out. Two at least: the validators refuse fewer, and the list sends nothing until the second is typed and keeps
+    the rows it had.
+  - A piece matches when its key holds each of the term's letters as often as the term does, others allowed: the
+    term's sorted letters joined by `%` (`LIKE '%e%i%m%r%'`) say exactly that. An order with a piece of exactly those
+    letters comes first, then the rest, each group in the list's order (`InListOrder`, the Excel's too); with a piece
+    filter set, the piece it chose.
+  - `IX_TrackedOrderLines_TenantId_LetterKey (TenantId, LetterKey) INCLUDE (TrackedOrderId)` answers both: the
+    pattern is read from the tenant's keys there, never from each piece's row, and the exact set is a seek.
+  - **A stored key is the rule of the day it was written.** Changing `LetterKeyOf` re-keys a piece only when it is
+    next saved; the pieces already taken need a backfill of their own, generated from the new rule as the first
+    one was (`PieceLetterKeys.LetterMap`).
 - **Never searched: a product's name or a place.** "Altın Kaplama" is on nearly every piece, and "Ordu" or
   "Adana" sit inside names; the kind, group, product, province and district filters find those. Province
   and district match the place list exactly (`turkey-places.json`), which both channels store by.

@@ -104,6 +104,7 @@ import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
 import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
 import { OrderProductFilter } from './product-filter/product-filter';
+import { letterCount, MIN_LETTERS } from './search-letters';
 
 /** The order-day periods the list offers, beside "Tümü" — the Faturalar list's. */
 const PERIODS = ['today', 'week', 'month', 'custom'] as const;
@@ -186,14 +187,27 @@ interface Filters {
   district: string | null;
 }
 
-/** Where the search box looks; "Everywhere" is the box's default and stays out of the address. */
+/**
+ * Where the search box looks; "Everywhere" is the box's default and stays out of the address. "Harflerle" sits beside
+ * what is written, the other way of reading it: its letters in any order.
+ */
 const SEARCH_SCOPES: readonly OrderSearchScope[] = [
   'Everywhere',
   'Personalization',
+  'Letters',
   'Customer',
   'Phone',
   'Number',
 ];
+
+/** What the list asks of its search box: the term, and where it looks — none for everywhere. */
+interface Search {
+  term: string | undefined;
+  scope: OrderSearchScope | undefined;
+}
+
+/** No search: the whole list, as an empty box asks it. */
+const NO_SEARCH: Search = { term: undefined, scope: undefined };
 
 /** Past this many days in the tenant's hands an order is late — the sheet's "sevk gecikme" turned red. */
 const LATE_AFTER_DAYS = 3;
@@ -484,6 +498,25 @@ export class OrderList {
    */
   protected readonly searchIn = signal<OrderSearchScope>(this.fromAddress().searchIn);
 
+  /**
+   * The search the list asks. By letters, a term of fewer than {@link MIN_LETTERS} is not asked — the server refuses
+   * it: the list keeps the search before it, as a box too short keeps it on every other list, and the line under the
+   * box says what is missing ({@link lettersMissing}). An address that opens on one letter opens on the whole list.
+   */
+  private readonly askedSearch = linkedSignal<Search, Search>({
+    source: () => this.searchOf((this.orders.appliedCriteria() as Criteria<Filters>).search),
+    computation: (search, previous) =>
+      this.tooFewLetters(search) ? (previous?.value ?? NO_SEARCH) : search,
+    equal: (a, b) => a.term === b.term && a.scope === b.scope,
+  });
+
+  protected readonly minLetters = MIN_LETTERS;
+
+  /** By letters, a term typed with fewer than two: nothing is asked until the next one comes. */
+  protected readonly lettersMissing = computed(() =>
+    this.tooFewLetters(this.searchOf(this.draft().search)),
+  );
+
   // ── the order open in the drawer ─────────────────────────────────────────
 
   /** The order open over the list. */
@@ -556,7 +589,10 @@ export class OrderList {
         clear: () => this.draft.set(OrderList.noFilters()),
         // The newest number, the latest day and the biggest sum first — the name and the state keep A to Z.
         descendingFirst: ['number', 'orderedAt', 'created', 'lastActivityAt', 'total'],
-        params: (f, page): GetTrackedOrdersParams => ({ ...page, ...this.question(f) }),
+        params: (f, page): GetTrackedOrdersParams => ({
+          ...page,
+          ...this.question(f, this.askedSearch()),
+        }),
         // Suppressed: the list draws its own failure, with a retry.
         fetch: (params) => this.api.getTrackedOrders(params, suppressErrors()),
       });
@@ -731,14 +767,20 @@ export class OrderList {
     }));
   }
 
-  /** What the list asks the server, without the page: the filters — the list and its Excel alike. */
-  private question(f: Partial<Filters>): Omit<ExportTrackedOrdersParams, 'Format'> {
+  /**
+   * What the list asks the server, without the page: the filters and the search — their own box's unless another is
+   * named (the one the list holds, by letters) — the list and its Excel alike.
+   */
+  private question(
+    f: Partial<Filters>,
+    search: Search = this.searchOf(f.search),
+  ): Omit<ExportTrackedOrdersParams, 'Format'> {
     return {
       Statuses: f.status ? [f.status] : undefined,
       ...presetWindow(f.period ?? 'all', f.from, f.to),
       DateOf: f.period ? (f.dateOf ?? undefined) : undefined,
-      SearchTerm: f.search,
-      SearchIn: this.searchedIn(f.search),
+      SearchTerm: search.term,
+      SearchIn: search.scope,
       Channel: f.channel ?? undefined,
       Kind: f.orderKind ?? undefined,
       ProductKindId: f.productKindId ?? undefined,
@@ -771,6 +813,16 @@ export class OrderList {
     return search?.trim() && scope !== 'Everywhere' ? scope : undefined;
   }
 
+  /** The search a term in the box asks, where the choice under it says to look. */
+  private searchOf(term: string | undefined): Search {
+    return { term, scope: this.searchedIn(term) };
+  }
+
+  /** A search by letters with fewer than the server takes. */
+  private tooFewLetters(search: Search): boolean {
+    return search.scope === 'Letters' && letterCount(search.term) < MIN_LETTERS;
+  }
+
   /** Whether the choice of where to look is shown: only while something is typed. */
   protected readonly searching = computed(() => !!this.draft().search.trim());
 
@@ -782,7 +834,7 @@ export class OrderList {
   protected readonly searchNote = computed(() => {
     const f = this.draft();
     const scope = this.searchIn();
-    if (!f.search.trim() || (scope !== 'Everywhere' && scope !== 'Personalization')) return null;
+    if (!f.search.trim() || !SCOPES_READING_PIECES.includes(scope)) return null;
     const setup = this.setup();
     const kind = setup?.kinds.find((k) => k.id === f.productKindId);
     const group = setup?.kinds.flatMap((k) => k.groups).find((g) => g.id === f.productGroupId);
@@ -833,9 +885,17 @@ export class OrderList {
       : null,
   );
 
-  /** The orders the list shows, as the Excel — the same filter, one row per piece. */
+  /**
+   * The orders the list shows, as the Excel — the same filter, one row per piece. By letters with one typed, the search
+   * the list still shows.
+   */
   protected readonly exportFn = () => {
-    return this.api.exportTrackedOrders({ ...this.question(this.draft()), Format: 'Excel' });
+    const typed = this.searchOf(this.draft().search);
+    const search = this.tooFewLetters(typed) ? this.askedSearch() : typed;
+    return this.api.exportTrackedOrders({
+      ...this.question(this.draft(), search),
+      Format: 'Excel',
+    });
   };
 
   protected readonly exportFileName = () => `siparisler-${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
@@ -1051,6 +1111,13 @@ export class OrderList {
     };
   }
 }
+
+/** The places that read what is written on a piece: the note under the box says how, and on which pieces. */
+const SCOPES_READING_PIECES: readonly OrderSearchScope[] = [
+  'Everywhere',
+  'Personalization',
+  'Letters',
+];
 
 /** The address's `call` value for each call filter. */
 const CALL_IN_ADDRESS = {

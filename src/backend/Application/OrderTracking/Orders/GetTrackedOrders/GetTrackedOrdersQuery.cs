@@ -76,13 +76,7 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
         var ids = await PaginatedList<int>.CreateAsync(
             context
                 .TrackedOrders.Filter(request, context, timeProvider.GetTenantToday(), duplicateIds)
-                // "Aranacaklar" and "Günü gelmiş" are a call queue: the soonest call-back first, the overdue ones on top.
-                // The id the sort adds settles orders of one day, so a page never repeats or skips one. "Aranmışlar" and
-                // "Hiç aranmamışlar" have no day to run by, so they stay newest first.
-                .OrderBy(
-                    request.OrderBy ?? (request.Call.RunsByDay() ? "callBackOn asc" : "orderedAt desc"),
-                    GetTrackedOrdersQuery.Sorts
-                )
+                .InListOrder(request, context, request.OrderBy, GetTrackedOrdersQuery.Sorts)
                 .Select(o => o.Id),
             request.PageNumberValue,
             request.PageSizeValue,

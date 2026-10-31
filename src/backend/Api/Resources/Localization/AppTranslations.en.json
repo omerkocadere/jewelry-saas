@@ -828,6 +828,7 @@
   "Validation.OrderTracking.Lines.TooMany": "An order can have at most {0} items.",
   "PropertyName.Stage": "Production stage",
   "Validation.OrderTracking.LineIds.TooMany": "At most {0} pieces can be ticked at once.",
+  "Validation.OrderTracking.Letters.TooFew": "Type at least {0} letters to search by letters.",
   "PropertyName.ReturnedOn": "Returned on",
   "PropertyName.ShippedOn": "Shipped on",
   "PropertyName.CustomerChange": "Change",

@@ -1,6 +1,7 @@
 using System.Globalization;
 using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Domain.OrderTracking;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -67,11 +68,8 @@ internal sealed class ExportTrackedOrdersQueryHandler(
         var found = context
             .TrackedOrders.AsNoTracking()
             .Filter(request, context, timeProvider.GetTenantToday(), duplicateIds);
-        // The sheet runs the way the list does by default: newest first, and with "Aranacaklar" or "Günü gelmiş" on,
-        // the soonest call-back first (GetTrackedOrdersQueryHandler).
-        var sorted = request.Call.RunsByDay()
-            ? found.OrderBy(o => o.CallBackOn).ThenBy(o => o.Id)
-            : found.OrderByDescending(o => o.OrderedAt).ThenByDescending(o => o.Id);
+        // The sheet runs the way the list does by default, the exact letters first included.
+        var sorted = found.InListOrder(request, context, orderBy: null, GetTrackedOrdersQuery.Sorts);
         // Read with the filter, split in three, so a search runs three times; not by id, as the list reads its page
         // (GetTrackedOrdersQueryHandler). A sheet holds up to 20,000 orders, and past 2,100 ids EF sends them as one JSON
         // parameter, which SQL Server reads with a lookup per id: for a 6,216-order tenant the three reads by id took

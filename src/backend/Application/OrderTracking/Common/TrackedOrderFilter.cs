@@ -110,7 +110,10 @@ public interface ITrackedOrderFilter
     /// </summary>
     string? SearchTerm { get; }
 
-    /// <summary>Where <see cref="SearchTerm"/> is looked for; none is everywhere.</summary>
+    /// <summary>
+    /// Where <see cref="SearchTerm"/> is looked for; none is everywhere. <see cref="OrderSearchScope.Letters"/> reads it
+    /// otherwise: its letters in any order, on a piece's letter charms.
+    /// </summary>
     OrderSearchScope? SearchIn { get; }
 }
 
@@ -127,6 +130,9 @@ internal static class TrackedOrderFilterExtensions
     /// in the letters only does not bring Cüneyt Dinkçi.</para>
     /// <para><b>The letters are looked for on the piece the filters chose.</b> With "Bileklik" picked, "NKC" written on
     /// the order's Kolye does not bring the order: the tenant asked for the bracelet with those letters.</para>
+    /// <para><b>"Harflerle"</b> (<see cref="OrderSearchScope.Letters"/>) finds a piece whose letter charms hold the term's
+    /// letters, each as often as the term has it, in any order (<see cref="HoldingAll"/>). It reads the same orders the
+    /// substring search does; <see cref="InListOrder"/> puts the exact set first.</para>
     /// </remarks>
     /// <param name="duplicateIds">
     /// With "Mükerrerler" on, the orders that may duplicate another, read first (<see cref="OrderDuplicates.FlaggedIdsAsync"/>);
@@ -140,9 +146,12 @@ internal static class TrackedOrderFilterExtensions
         IReadOnlyCollection<int>? duplicateIds
     )
     {
-        var term = OrderSearchText.Compact(filter.SearchTerm);
-        var piece = filter.Piece(context);
         var scope = filter.SearchIn ?? OrderSearchScope.Everywhere;
+        // By letters the term is read as letters alone: no substring of it is looked for anywhere.
+        var term = scope == OrderSearchScope.Letters ? string.Empty : OrderSearchText.Compact(filter.SearchTerm);
+        var letters = filter.SearchedLetters();
+        var holdingAll = HoldingAll(letters);
+        var piece = filter.Piece(context);
         var inLetters = scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization;
         var inCustomer = scope is OrderSearchScope.Everywhere or OrderSearchScope.Customer;
         var inPhone = scope is OrderSearchScope.Phone;
@@ -174,8 +183,56 @@ internal static class TrackedOrderFilterExtensions
                     || (inPhone && o.PhoneSearchKey.Contains(term))
                     || (inNumber && o.NumberSearchKey.Contains(term))
                     || (inLetters && o.Lines.AsQueryable().Where(piece).Any(l => l.SearchKey.Contains(term)))
+            )
+            .WhereIf(
+                letters.Length > 0,
+                o => o.Lines.AsQueryable().Where(piece).Any(l => EF.Functions.Like(l.LetterKey, holdingAll))
             );
     }
+
+    /// <summary>
+    /// The list's order, and its Excel's: the sort asked for, else newest first, and with "Aranacaklar" or "Günü gelmiş"
+    /// on the soonest call-back first, the overdue ones on top; the id after it, so a page never repeats or skips an
+    /// order. Searched by letters, an order with a piece of exactly the term's letters comes before one whose piece only
+    /// holds them, each group in that order; with a piece filter set, it is the piece the filter chose.
+    /// </summary>
+    /// <remarks>"Aranmışlar" and "Hiç aranmamışlar" have no day to run by, so they stay newest first.</remarks>
+    public static IQueryable<TrackedOrder> InListOrder(
+        this IQueryable<TrackedOrder> orders,
+        ITrackedOrderFilter filter,
+        IApplicationDbContext context,
+        string? orderBy,
+        SortColumns columns
+    )
+    {
+        var sort = orderBy ?? (filter.Call.RunsByDay() ? "callBackOn asc" : "orderedAt desc");
+        var letters = filter.SearchedLetters();
+        if (letters.Length == 0)
+            return orders.OrderBy(sort, columns);
+
+        var piece = filter.Piece(context);
+        return orders
+            .OrderByDescending(o => o.Lines.AsQueryable().Where(piece).Any(l => l.LetterKey == letters))
+            .ThenBy(sort, columns);
+    }
+
+    /// <summary>
+    /// The term's letters, folded and sorted (<see cref="OrderSearchText.LettersOf"/>), when the list searches by
+    /// letters; empty otherwise.
+    /// </summary>
+    private static string SearchedLetters(this ITrackedOrderFilter filter) =>
+        filter.SearchIn == OrderSearchScope.Letters ? OrderSearchText.LettersOf(filter.SearchTerm) : string.Empty;
+
+    /// <summary>
+    /// The pattern of a letter key holding <paramref name="letters"/>: each of them in order, anything between them.
+    /// "eimr" is "%e%i%m%r%", and "aab" is "%a%a%b%".
+    /// </summary>
+    /// <remarks>
+    /// Both sorted, a key matches exactly when it holds each of the term's letters at least as often as the term does:
+    /// the term's letters, read in order, are then found in the key in order, and a key short of one letter has too few
+    /// of it to place them all. Letters only, so no character of it is a wildcard.
+    /// </remarks>
+    private static string HoldingAll(string letters) => $"%{string.Join('%', letters.AsEnumerable())}%";
 
     /// <summary>"Arama": the orders to call, or the ones called (<see cref="CallFilter"/>).</summary>
     private static IQueryable<TrackedOrder> WithCall(
@@ -232,14 +289,26 @@ internal static class TrackedOrderFilterExtensions
         var term = scope is OrderSearchScope.Everywhere or OrderSearchScope.Personalization
             ? OrderSearchText.Compact(filter.SearchTerm)
             : string.Empty;
+        var letters = filter.SearchedLetters();
         var narrows = filter.NarrowsThePiece();
-        if (orderIds.Count == 0 || (term.Length == 0 && !narrows))
+        if (orderIds.Count == 0 || (term.Length == 0 && letters.Length == 0 && !narrows))
             return new Dictionary<int, bool>();
 
-        // With no piece filter every piece passes it: only the letters chose one — the others are listed, not marked.
-        return await context
+        var pieces = context
             .TrackedOrders.Where(o => orderIds.Contains(o.Id))
-            .SelectMany(o => o.Lines.AsQueryable().Where(filter.Piece(context)))
+            .SelectMany(o => o.Lines.AsQueryable().Where(filter.Piece(context)));
+
+        // With no piece filter every piece passes it: only the letters chose one — the others are listed, not marked.
+        if (letters.Length > 0)
+        {
+            var holdingAll = HoldingAll(letters);
+            return await pieces
+                .WhereIf(!narrows, l => EF.Functions.Like(l.LetterKey, holdingAll))
+                .Select(l => new { l.Id, Letters = EF.Functions.Like(l.LetterKey, holdingAll) })
+                .ToDictionaryAsync(l => l.Id, l => l.Letters, cancellationToken);
+        }
+
+        return await pieces
             .WhereIf(!narrows, l => l.SearchKey.Contains(term))
             .Select(l => new { l.Id, Letters = term.Length > 0 && l.SearchKey.Contains(term) })
             .ToDictionaryAsync(l => l.Id, l => l.Letters, cancellationToken);
@@ -297,4 +366,24 @@ internal static class TrackedOrderFilterExtensions
             && (stageId == null || l.ProductionStageId == stageId)
             && (!withoutStage || l.ProductionStageId == null);
     }
+}
+
+/// <summary>What the list's question must be, on the list and on its Excel alike.</summary>
+internal static class TrackedOrderFilterRules
+{
+    /// <summary>
+    /// The fewest letters "Harflerle" looks for: one letter is on nearly every letter necklace, so it would bring the
+    /// whole list back in another order.
+    /// </summary>
+    public const int MinimumLetters = 2;
+
+    /// <summary>By letters, the term holds <see cref="MinimumLetters"/> at least (<see cref="OrderSearchText.LettersOf"/>).</summary>
+    public static void ApplyLettersRule<T>(this AbstractValidator<T> validator, ILocalizer localizer)
+        where T : ITrackedOrderFilter =>
+        validator
+            .RuleFor(x => x.SearchTerm)
+            .Must(term => OrderSearchText.LettersOf(term).Length >= MinimumLetters)
+            .When(x => x.SearchIn == OrderSearchScope.Letters)
+            .WithMessage(localizer.Format("Validation.OrderTracking.Letters.TooFew", MinimumLetters))
+            .WithName(localizer["PropertyName.SearchTerm"]);
 }

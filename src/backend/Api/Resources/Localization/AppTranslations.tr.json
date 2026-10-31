@@ -828,6 +828,7 @@
   "Validation.OrderTracking.Lines.TooMany": "Bir siparişte en fazla {0} ürün olabilir.",
   "PropertyName.Stage": "Üretim aşaması",
   "Validation.OrderTracking.LineIds.TooMany": "Tek seferde en fazla {0} ürün seçilebilir.",
+  "Validation.OrderTracking.Letters.TooFew": "Harflerle aramak için en az {0} harf yazın.",
   "PropertyName.ReturnedOn": "İade tarihi",
   "PropertyName.ShippedOn": "Kargoya verildiği gün",
   "PropertyName.CustomerChange": "Değişiklik",

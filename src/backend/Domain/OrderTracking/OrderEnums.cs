@@ -87,6 +87,13 @@ public enum OrderSearchScope
 
     /// <summary>The tenant's order number, the web shop's, and the parcel's tracking number.</summary>
     Number = 4,
+
+    /// <summary>
+    /// "Harflerle": a piece's letter charms in any order (<see cref="TrackedOrderLine.LetterKey"/>) — "mire" finds
+    /// "İ+R+E+M+SONSUZ". Letters the term leaves out may be on the piece; a piece of exactly the term's letters comes
+    /// first. Two letters at least.
+    /// </summary>
+    Letters = 5,
 }
 
 /// <summary>Which of an order's days the list's period reads.</summary>

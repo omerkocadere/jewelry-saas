@@ -3200,6 +3200,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("LetterKey")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<string>("Personalization")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -3237,6 +3243,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "CatalogProductId");
+
+                    b.HasIndex("TenantId", "LetterKey");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "LetterKey"), new[] { "TrackedOrderId" });
 
                     b.HasIndex("TenantId", "ProductionStageId");
 

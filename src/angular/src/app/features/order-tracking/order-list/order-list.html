@@ -524,12 +524,15 @@
   }
 
   <!-- Where the box looks, while something is typed — under the panel, so it shows with the panel folded too:
-       everywhere, or only what is written, the customer, the phone or the numbers ("nkc" in what is written
-       only does not bring Cüneyt Dinkçi). Beside it, what the choice cannot say: that the product's name is
-       never searched, and which pieces the letters are looked for on. -->
+       everywhere, or only what is written, by its letters in any order, the customer, the phone or the numbers
+       ("nkc" in what is written only does not bring Cüneyt Dinkçi). Six choices wrap on a phone rather than
+       push the page sideways. Beside it, what the choice cannot say: that the product's name is never searched,
+       that the letters may come in any order, and which pieces they are looked for on — and, by letters with one
+       typed, that the list waits for a second. -->
   @if (searching()) {
     <div class="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
       <p-selectbutton
+        class="flex-wrap"
         [options]="scopeOptions()"
         optionLabel="label"
         optionValue="value"
@@ -538,6 +541,12 @@
         size="small"
         [attr.aria-label]="t('orderTracking.list.searchIn.label')"
       />
+      @if (lettersMissing()) {
+        <p class="text-accent-warn flex min-w-0 items-start gap-2 text-sm" role="status">
+          <i class="pi pi-exclamation-circle mt-0.5 shrink-0" aria-hidden="true"></i>
+          <span>{{ t('orderTracking.list.searchNote.tooFewLetters', { count: minLetters }) }}</span>
+        </p>
+      }
       @if (searchNote(); as note) {
         <p class="text-muted-color flex min-w-0 items-start gap-2 text-sm" role="status">
           <i class="pi pi-info-circle mt-0.5 shrink-0" aria-hidden="true"></i>
