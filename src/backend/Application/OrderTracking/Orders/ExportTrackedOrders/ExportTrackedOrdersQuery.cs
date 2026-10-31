@@ -78,12 +78,14 @@ internal sealed class ExportTrackedOrdersQueryHandler(
         // 120,587 pages, and these take 1,357.
         var orders = await sorted.Take(ExportLimit).Include(o => o.Lines).AsSplitQuery().ToListAsync(cancellationToken);
 
-        // The sheet has no duplicates column: the filter narrows it, and no order's others are looked up.
+        // The sheet has no duplicates column: the filter narrows it, and no order's others are looked up. Nor does it say
+        // what an order's latest step was, or who took it, only when: one look-up per order buys nothing it prints.
         var read = await TrackedOrderReadModel.ForAsync(
             context,
             orders,
             timeProvider,
             duplicateWindowDays: null,
+            latestSteps: false,
             cancellationToken
         );
         var rows = orders

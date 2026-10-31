@@ -296,6 +296,12 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   waited, the ship-after day and the notes.
 - **"Son işlem" is the latest timeline step** (`TrackedOrder.LastActivityAt`, written by `Record`), never
   `LastModified`: that moves when a new order recounts the customer's older ones, and not when a piece changes stage.
+  What the step was and who took it are read for the page's orders one by one (`TrackedOrderReadModel`): each order's
+  newest step, of two at one instant the one saved last, a `TOP(1)` per order on
+  `IX_TrackedOrderEvents_TenantId_TrackedOrderId_At_Id (TenantId, TrackedOrderId, At, Id) INCLUDE (Kind, CreatedBy)`.
+  The step takes its order's id from the order: from the step's own column, EF numbers the tenant's whole timeline
+  (`ROW_NUMBER`) and joins it, which read 975 pages for a page of 25 on KuyumSmartTest and grows with every step. The
+  Excel prints the step's day alone and reads no step.
 - **The ship day is on every row and a day the period can read.** The list item carries `ShippedAt`: the parcel's cell
   and the phone's head show "Kargo: 30.10.2026", the drawer shows it with the tracking number, and the Excel has a
   "Kargo tarihi" column. The period's own dropdown offers it — "Kargo tarihine göre" (`OrderDate.Shipped`), beside the
@@ -395,7 +401,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the customer (`WhatsAppCustomer.Note`), shown in their drawer and in the entry form once they are typed; a merge
   joins the two notes, and two that do not fit together refuse the merge (`NotesTooLongToMerge`) — never cut.
 - **The customer drawer is the one place a customer is read** — their counts, note, address and orders of both
-  channels — opened by the name on the customers page, the order list, the order drawer and the entry form. Orders
+  channels — opened by the name on the customers page, the order list, the order drawer and the entry form. The
+  drawer and the customers page count a customer one way (`CustomerRow.Of`): the record's orders read once, grouped by
+  record, and the web returns of its phone and name sought by key, customer by customer. The page takes its ids first
+  and reads its rows by them, so those returns are sought for its own rows only, unless it is sorted by returns. With a
+  subquery per figure, worked out for every customer before the page was cut, it read 12,465 pages on KuyumSmartTest. Orders
   and customers stack: an order tapped in the customer drawer opens over it and closing it shows the customer again;
   the customer opened from an order opens over the order. "Düzenle" turns the drawer into the form in place; the
   dialog is for "Yeni müşteri" and the page's pencil. Hosted by the entry form, the drawers' actions that leave the

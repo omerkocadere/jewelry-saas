@@ -90,7 +90,14 @@ internal sealed class GetTrackedOrdersQueryHandler(IApplicationDbContext context
         );
         var orders = await OrdersAsync(ids.Items, cancellationToken);
 
-        var read = await TrackedOrderReadModel.ForAsync(context, orders, timeProvider, window, cancellationToken);
+        var read = await TrackedOrderReadModel.ForAsync(
+            context,
+            orders,
+            timeProvider,
+            window,
+            latestSteps: true,
+            cancellationToken
+        );
         var matching = await context.MatchingLinesAsync(request, ids.Items, cancellationToken);
         return new PaginatedList<TrackedOrderListItemDto>(
             [.. orders.Select(order => read.ListItem(order, matching))],

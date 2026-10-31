@@ -33,6 +33,7 @@ internal sealed class GetTrackedOrderQueryHandler(
             [order],
             timeProvider,
             await OrderDuplicates.WindowAsync(context, cancellationToken),
+            latestSteps: true,
             cancellationToken
         );
         // A web order's customer has no record; the WhatsApp customer of the same phone and name is the same person.

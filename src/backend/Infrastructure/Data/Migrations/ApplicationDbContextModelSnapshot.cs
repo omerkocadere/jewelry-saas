@@ -3153,7 +3153,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "TrackedOrderId");
+                    b.HasIndex("TenantId", "TrackedOrderId", "At", "Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "TrackedOrderId", "At", "Id"), new[] { "Kind", "CreatedBy" });
 
                     b.ToTable("TrackedOrderEvents", (string)null);
                 });

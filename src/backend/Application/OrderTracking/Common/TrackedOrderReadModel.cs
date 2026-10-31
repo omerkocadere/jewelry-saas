@@ -47,11 +47,17 @@ internal sealed class TrackedOrderReadModel
     /// looked up for their customers only (<see cref="OrderDuplicates.OfAsync"/>). Null where none is shown — the Excel
     /// has no column for them.
     /// </param>
+    /// <param name="latestSteps">
+    /// Whether each order's latest step is read — what it was and who took it, the list's and the detail's "Son işlem".
+    /// False for the Excel, which prints only the step's day, the order's own <see cref="TrackedOrder.LastActivityAt"/>:
+    /// its rows name the order's creation instead.
+    /// </param>
     public static async Task<TrackedOrderReadModel> ForAsync(
         IApplicationDbContext context,
         IReadOnlyCollection<TrackedOrder> orders,
         TimeProvider timeProvider,
         int? duplicateWindowDays,
+        bool latestSteps,
         CancellationToken cancellationToken
     )
     {
@@ -103,26 +109,30 @@ internal sealed class TrackedOrderReadModel
             : new Dictionary<int, IReadOnlyList<DuplicateOrderDto>>();
 
         // Each order's latest timeline step — its "Son işlem" — and who took it; the step's day is the order's own
-        // LastActivityAt, the one the list sorts and filters by.
+        // LastActivityAt, the one the list sorts and filters by. The step carries its order's id from the order, not from
+        // its own column: that keeps EF's APPLY, a TOP(1) per order on the timeline's index, where the step's column
+        // lets EF number the tenant's whole timeline and join it — on KuyumSmartTest 975 pages and 47 ms for a page of
+        // 25 orders.
         var orderIds = orders.Select(o => o.Id).ToList();
-        var latestSteps =
-            orderIds.Count == 0
+        var steps =
+            !latestSteps || orderIds.Count == 0
                 ? []
-                : await context
-                    .TrackedOrders.Where(o => orderIds.Contains(o.Id))
-                    .Select(o => new
-                    {
-                        o.Id,
-                        Step = o
-                            .Events.OrderByDescending(e => e.At)
-                            .ThenByDescending(e => e.Id)
-                            .Select(e => new { e.Kind, e.CreatedBy })
-                            .FirstOrDefault(),
-                    })
-                    .Where(o => o.Step != null)
-                    .ToDictionaryAsync(o => o.Id, o => (o.Step!.Kind, o.Step.CreatedBy), cancellationToken);
+                : await (
+                    from o in context.TrackedOrders.Where(o => orderIds.Contains(o.Id))
+                    from step in o
+                        .Events.OrderByDescending(e => e.At)
+                        .ThenByDescending(e => e.Id)
+                        .Select(e => new
+                        {
+                            OrderId = o.Id,
+                            e.Kind,
+                            e.CreatedBy,
+                        })
+                        .Take(1)
+                    select step
+                ).ToDictionaryAsync(s => s.OrderId, s => (s.Kind, s.CreatedBy), cancellationToken);
         var names = await context.Users.ResolveAsync(
-            orders.Select(o => o.CreatedBy).Concat(latestSteps.Values.Select(s => s.CreatedBy)),
+            orders.Select(o => o.CreatedBy).Concat(steps.Values.Select(s => s.CreatedBy)),
             cancellationToken
         );
 
@@ -133,7 +143,7 @@ internal sealed class TrackedOrderReadModel
             timeProvider.GetTenantToday(),
             customers,
             duplicates,
-            latestSteps,
+            steps,
             names
         );
     }

@@ -82,10 +82,23 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             .WhereIf(request.City, c => c.City == request.City)
             .WhereIf(request.District, c => c.District == request.District)
             .WhereIf(flagged is not null, c => flagged!.Records.Contains(c.Id) || flagged.WebKeys.Contains(c.Key));
-        var page = await CustomerRow
-            .Of(context, customers)
-            .OrderBy(request.OrderBy ?? "lastOrderedAt desc", GetOrderCustomersQuery.Sorts)
-            .PageByAsync(request, cancellationToken);
+        // The page's ids first, then its rows by them (RowsAsync): the ids' statement works out only the figure the sort
+        // runs by, and a figure read customer by customer, the web returns, is read for the page's rows alone.
+        var ids = await PaginatedList<int>.CreateAsync(
+            CustomerRow
+                .Of(context, customers)
+                .OrderBy(request.OrderBy ?? "lastOrderedAt desc", GetOrderCustomersQuery.Sorts)
+                .Select(c => c.Id),
+            request.PageNumberValue,
+            request.PageSizeValue,
+            cancellationToken
+        );
+        var page = new PaginatedList<CustomerRow>(
+            await RowsAsync(ids.Items, cancellationToken),
+            ids.TotalCount,
+            ids.PageNumber,
+            ids.PageSize
+        );
         // Otherwise only the page's own customers are marked — the entry form's name box asks on every keystroke.
         flagged ??= await DuplicateOwnersAsync(page.Items, cancellationToken);
 
@@ -103,6 +116,18 @@ internal sealed class GetOrderCustomersQueryHandler(IApplicationDbContext contex
             c.LastOrderedAt,
             flagged.Records.Contains(c.Id) || flagged.WebKeys.Contains(c.Key)
         ));
+    }
+
+    /// <summary>The page's customers, in its order, with their figures. One removed between the two reads is left out.</summary>
+    private async Task<List<CustomerRow>> RowsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+            return [];
+
+        var byId = await CustomerRow
+            .Of(context, context.WhatsAppCustomers.Where(c => ids.Contains(c.Id)))
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+        return [.. ids.Where(byId.ContainsKey).Select(id => byId[id])];
     }
 
     /// <summary>
