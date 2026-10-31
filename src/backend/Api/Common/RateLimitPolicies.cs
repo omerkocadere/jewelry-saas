@@ -26,6 +26,9 @@ public static class RateLimitPolicies
     /// <summary>A signed-in account changing its own password, per user.</summary>
     public const string PasswordChange = "password-change";
 
+    /// <summary>An admin resetting another account's password, per user.</summary>
+    public const string PasswordReset = "password-reset";
+
     /// <summary>A TV opening a pairing code — anonymous, per client network.</summary>
     public const string PriceScreenCode = "price-screen-code";
 

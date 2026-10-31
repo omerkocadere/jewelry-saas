@@ -20,7 +20,7 @@ Identity's own endpoints (`MapIdentityApi`) are mapped; `AccountRoutesTests` fai
 - **No tokens in the frontend** — browser manages the HttpOnly cookie automatically
 - **No refresh mechanism** — sliding expiration (7 days) replaces the refresh token flow
 - **No Authorization header** — cookie is sent by the browser on every request
-- **A bearer scheme nothing issues** — `AddIdentityApiEndpoints` registers `BearerScheme` beside the cookie and makes their composite the default. No endpoint mints a bearer token; the scheme stays because its challenge is the `401` (`WWW-Authenticate: Bearer`) every anonymous API call gets. Replacing the registration would change that default for every endpoint.
+- **A bearer scheme nothing issues** — `AddIdentityApiEndpoints` registers `BearerScheme` beside the cookie and makes their composite the default. Sign-in and sign-out default to the cookie instead (`IdentityServiceExtensions`, pinned by `AuthenticationSchemesTests`), so even a sign-in that names no scheme writes the cookie and no bearer token is ever minted. Authenticate and challenge stay the composite's, whose challenge is the `401` (`WWW-Authenticate: Bearer`) every anonymous API call gets; replacing the registration would change that for every endpoint.
 
 ---
 
@@ -121,12 +121,17 @@ ImpersonatorId  // null if not impersonating
 | RequireUppercase       | `false`                           |
 | RequireNonAlphanumeric | `false`                           |
 | RequiredLength         | `6` (only active constraint)      |
+| Longest password       | `256`, the login's ceiling        |
 | RequiredUniqueChars    | `0` (disabled)                    |
 | Lockout after          | 5 failed attempts → 5 min lockout |
 | RequireConfirmedEmail  | `false` (SMTP not configured yet) |
 | RequireUniqueEmail     | `true`                            |
 
 > Complexity rules are intentionally disabled. Brute-force protection is provided by the lockout policy above.
+> Every password the app sets — a new user, a registration, a new tenant's admin, a SuperAdmin, an admin's reset and
+> the owner's own change — is held to one rule, `PasswordRules` (`PasswordRuleBuilder.NewPassword`): at least 6 and at
+> most 256 characters, the longest the login accepts, so no account can be given a password it could never sign in
+> with. The Angular twin is `newPassword()`.
 
 ## Login Flow
 
@@ -169,7 +174,15 @@ to prove it.
   session that ended and sign the user out for a typo.
 - **Its own rate limit** (`RateLimitPolicies.PasswordChange`, per user): a wrong guess does not count towards the
   lockout, so nothing else slows a session that is not the owner's.
-- The new password follows the app's rules (6 characters at least) and is at most 256, the longest the login accepts.
+- The new password follows `PasswordRules`, like every password the app sets.
+- **Whatever the subscription.** A suspended or payment-only tenant still changes its own password: the route is on
+  `SubscriptionStatusMiddleware`'s whitelist, because a security act is never gated by billing.
+- **Never while impersonating.** A SuperAdmin acting as the user is refused with a 403
+  (`User.Password.ImpersonatedChange`), whatever password they type: the secret is the user's
+  ([IMPERSONATION.md](IMPERSONATION.md)).
+- **An admin's reset is for other accounts.** `POST /api/Users/{id}/reset-password` asks for no current password, so it
+  refuses the caller's own id (`User.Password.ResetOwn`, 403): an admin changes their own here. It has a per-user
+  budget of its own (`RateLimitPolicies.PasswordReset`).
 
 ---
 
@@ -556,7 +569,7 @@ None of ASP.NET Identity's own endpoints are mapped (`AccountRoutesTests`). Ever
 | `Suspended` | ReadOnly     | GET/HEAD only — mutations return 403     |
 | `Inactive`  | PaymentOnly  | 402 Payment Required — payment page only |
 
-**Bypasses**: SuperAdmin (no TenantId), unauthenticated users, whitelisted paths (login, logout, profile, impersonation, subscription payment). The password change is not whitelisted: for a suspended tenant it is a write like any other.
+**Bypasses**: SuperAdmin (no TenantId), unauthenticated users, whitelisted paths (login, logout, profile, the password change, impersonation, subscription payment).
 
 **Custom response headers** (on every authenticated+tenant response):
 
@@ -644,7 +657,7 @@ src/angular/src/app/
 | Impersonation cookie      | Session cookie (`IsPersistent=false`)         | Ends on browser close — prevents accidental persistent impersonation             |
 | Impersonation exit        | Claim-based (`impersonator_id`)               | No backup cookie — no size/serialization/concurrency risks                       |
 | Client-side token storage | **None**                                      | No localStorage, no sessionStorage, no memory tokens                             |
-| Bearer scheme             | Registered, never issued                      | `AddIdentityApiEndpoints`' default; its challenge is the anonymous 401           |
+| Bearer scheme             | Registered, never issued                      | Sign-in defaults to the cookie; the composite's challenge is the anonymous 401   |
 | HSTS                      | 365 days, includeSubDomains (production)      | Force HTTPS after first visit                                                    |
 
 ---

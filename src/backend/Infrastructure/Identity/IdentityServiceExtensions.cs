@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Data;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,8 +18,8 @@ public static class IdentityServiceExtensions
     /// <summary>
     /// Adds ASP.NET Core Identity services configured for cookie-based authentication.
     /// AddIdentityApiEndpoints is kept for the authentication it sets up, not for its endpoints: the app maps none of
-    /// them (MapIdentityApi is gone), and only POST /api/Users/login signs in, always with the cookie. Its default
-    /// scheme reads the cookie (and a bearer token, which nothing issues) and answers an anonymous call with a 401.
+    /// them (MapIdentityApi is gone). Its default scheme reads the cookie and answers an anonymous call with a 401; every
+    /// sign-in, a scheme-less one included, writes the cookie, so no bearer token is ever issued.
     ///
     /// Cookie Authentication:
     /// - Auth cookie: 7 days sliding expiration (inactive users auto-logout)
@@ -44,7 +46,7 @@ public static class IdentityServiceExtensions
                 options.Password.RequireLowercase = false; // Default: true  - disabled: complexity not enforced
                 options.Password.RequireUppercase = false; // Default: true  - disabled: complexity not enforced
                 options.Password.RequireNonAlphanumeric = false; // Default: true  - disabled: complexity not enforced
-                options.Password.RequiredLength = 6; // Default: 6     - Minimum 6 characters (only active constraint)
+                options.Password.RequiredLength = PasswordRules.MinLength; // Default: 6 - the only active constraint
                 options.Password.RequiredUniqueChars = 0; // Default: 1     - disabled: no unique-character requirement
 
                 // ═══════════════════════════════════════════════════════════════
@@ -74,6 +76,16 @@ public static class IdentityServiceExtensions
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddErrorDescriber<LocalizedIdentityErrorDescriber>() // Localized via Accept-Language header
             .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>();
+
+        // AddIdentityApiEndpoints makes its composite the default for every action, and the composite forwards to the
+        // bearer: a sign-in that named no scheme would hand out a bearer token, which no cookie check revokes and which
+        // outlives a password change. Sign-in and sign-out are the cookie's; authenticate and challenge stay the
+        // composite's, whose challenge is the 401 an anonymous API call gets.
+        services.Configure<AuthenticationOptions>(options =>
+        {
+            options.DefaultSignInScheme = IdentityConstants.ApplicationScheme;
+            options.DefaultSignOutScheme = IdentityConstants.ApplicationScheme;
+        });
 
         // ═══════════════════════════════════════════════════════════════════════
         // COOKIE AUTHENTICATION CONFIGURATION

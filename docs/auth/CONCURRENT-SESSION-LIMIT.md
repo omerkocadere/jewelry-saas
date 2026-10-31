@@ -243,7 +243,7 @@ The default ASP.NET Core value is 30 minutes. 3 minutes was chosen as the balanc
 
 **File:** `src/angular/src/app/core/auth/auth.interceptor.ts`
 
-On a 401 response from any non-identity endpoint:
+On a 401 response from any endpoint but the two credential ones (`isCredentialEndpoint()`):
 
 ```typescript
 if (error.headers.get("X-Session-Takeover") === "true") {

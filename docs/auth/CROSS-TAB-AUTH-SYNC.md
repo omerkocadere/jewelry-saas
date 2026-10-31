@@ -211,7 +211,7 @@ SuperAdmin'in bir tenant kullanıcısının oturumunu devralması. Cookie + clai
 | **Same-origin policy**      | `BroadcastChannel` farklı origin'den mesaj almaz. Ek doğrulama gerekmez.                                                                                                                               |
 | **Cascade döngüsü yok**     | LOGOUT handler broadcast **yapmaz**; SESSION_UPDATED handler logout **yapmaz**. Döngü imkansız.                                                                                                        |
 | **Cookie'ler değişmez**     | HttpOnly, SameSite=Lax, Secure (prod) ayarları bu mekanizmadan bağımsız çalışır.                                                                                                                       |
-| **Identity endpoint guard** | Login/register 401'leri logout tetiklemez — interceptor `isCredentialEndpoint()` ile filtreler.                                                                                                          |
+| **Credential endpoint guard** | Login/register 401'leri logout tetiklemez — interceptor `isCredentialEndpoint()` ile filtreler.                                                                                                        |
 | **Fail-safe switch**        | `messages$` loose bir `typeof data.type === 'string'` filtresi kullanır — ancak `listenCrossTab()` içindeki `switch` statement tanınmayan message type'ları sessizce drop eder (default case = no-op). |
 
 ---

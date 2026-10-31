@@ -32,17 +32,23 @@ internal sealed class IdentityHost : IAsyncDisposable
 
     private readonly ServiceProvider _services;
 
-    public IdentityHost(SqlServerFixture fixture)
+    /// <param name="fixture">The database.</param>
+    /// <param name="more">Whatever else the test resolves — <see cref="CommandPipeline.AddCommandPipeline"/> to send
+    /// commands through the app's own behaviours.</param>
+    public IdentityHost(SqlServerFixture fixture, Action<IServiceCollection>? more = null)
     {
         _services = FixtureServices.Create(
             fixture,
             services =>
+            {
                 services
                     .AddLocalization()
                     .AddIdentityServices(new HostingEnvironment { EnvironmentName = Environments.Development })
                     .AddAuthenticationServices()
                     .AddSingleton<ISubscriptionStatusService>(new FixedSubscription(AccessLevel.Full))
-                    .AddSingleton<IAuthenticationService>(SignIns)
+                    .AddSingleton<IAuthenticationService>(SignIns);
+                more?.Invoke(services);
+            }
         );
     }
 

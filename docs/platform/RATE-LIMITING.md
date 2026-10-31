@@ -38,6 +38,7 @@ Budgets live in `appsettings.json`; this table says what each policy keys on and
 | `PublicImage`            | client network                            | same, sized for an RFID sweep                         |
 | `AiGeneration`           | **tenant**, admitted roles only           | bursting the GPU render queue                         |
 | `PasswordChange`         | **user** (network fallback)               | a stolen session guessing the account's password      |
+| `PasswordReset`          | **user** (network fallback)               | a stolen admin session taking accounts over by reset  |
 | `PriceScreenCode`        | client network                            | a TV's code holding server memory                     |
 | `PriceScreenClaim`       | **user** (network fallback)               | guessing another tenant's TV code                       |
 | `IntegrationCredentials` | **tenant**, owner only                    | guessing a third party's credentials through us       |

@@ -21,6 +21,11 @@ public sealed class ChangePasswordCommandHandler(ICurrentUser currentUser, IUser
         if (currentUser.UserId is not { } userId)
             return Result.Failure(UserErrors.Unauthorized);
 
+        // The password is the user's own secret, and the change would be recorded as theirs. Support resets it from the
+        // user list instead.
+        if (currentUser.ImpersonatorId is not null)
+            return Result.Failure(UserErrors.ImpersonatedPasswordChange);
+
         var user = await userManager.FindByIdAsync(userId);
         if (user is null)
             return Result.Failure(UserErrors.NotFound(userId));

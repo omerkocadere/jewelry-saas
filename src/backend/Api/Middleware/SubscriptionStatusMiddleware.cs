@@ -52,6 +52,8 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users/login",
         "/api/users/register",
         "/api/users/profile",
+        // A security act is never gated by billing: whatever the tenant owes, its users can change their own password.
+        "/api/users/change-password",
         "/api/users/logout",
         "/api/impersonation",
         "/swagger/",

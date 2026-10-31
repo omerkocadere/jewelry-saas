@@ -1,10 +1,11 @@
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Users.ChangePassword;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Tests.TestSupport;
+using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,19 +15,22 @@ namespace KuyumSmart.Tests.Users;
 /// A signed-in account changes its own password by naming the current one. The change rotates the security stamp, so
 /// every session the account holds — this device's and any other — fails its next three-minute check; it is no login,
 /// so the session version stays where it is and no session reads as taken over. A wrong current password changes
-/// nothing and is refused on that field, as a 400: a 401 would read to the SPA as a session that ended.
+/// nothing and is refused on that field, as a 400: a 401 would read to the SPA as a session that ended. Nobody changes
+/// it on the owner's behalf: an impersonated session is refused.
 /// </summary>
+/// <remarks>
+/// Each command goes through <c>ISender</c> and the app's own behaviours, as a request's does: the validator, the
+/// tenant gate and the handler all have their say.
+/// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class PasswordChangeTests(SqlServerFixture fixture)
 {
     private const string NewPassword = "yeni-sifre-42";
 
-    private static ChangePasswordCommandHandler Handler(IServiceProvider services) =>
-        new(
-            services.GetRequiredService<ICurrentUser>(),
-            services.GetRequiredService<IUserManager>(),
-            new FakeLocalizer()
-        );
+    private IdentityHost Host() => new(fixture, services => services.AddCommandPipeline());
+
+    private static Task<Result> SendAsync(AsyncServiceScope request, string currentPassword) =>
+        request.ServiceProvider.GetRequiredService<ISender>().Send(new ChangePasswordCommand(currentPassword, NewPassword));
 
     private static bool Opens(ApplicationUser stored, string password) =>
         new PasswordHasher<ApplicationUser>().VerifyHashedPassword(stored, stored.PasswordHash!, password)
@@ -38,12 +42,11 @@ public class PasswordChangeTests(SqlServerFixture fixture)
         var tenant = await TenantSeed.TenantAsync(fixture);
         var user = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
         var session = IdentityHost.SessionOf(user, Roles.StoreStaff);
-        await using var host = new IdentityHost(fixture);
+        await using var host = Host();
 
         await using (var request = host.Request(DataScope.Tenant(tenant), session))
         {
-            var changed = await Handler(request.ServiceProvider)
-                .Handle(new ChangePasswordCommand(IdentityHost.Password, NewPassword), default);
+            var changed = await SendAsync(request, IdentityHost.Password);
 
             Assert.True(changed.IsSuccess, changed.IsFailure ? changed.Error.Code : null);
         }
@@ -68,12 +71,11 @@ public class PasswordChangeTests(SqlServerFixture fixture)
         var tenant = await TenantSeed.TenantAsync(fixture);
         var user = await IdentityHost.AccountAsync(fixture, tenant, Roles.TenantAdmin);
         var session = IdentityHost.SessionOf(user, Roles.TenantAdmin);
-        await using var host = new IdentityHost(fixture);
+        await using var host = Host();
 
         await using (var request = host.Request(DataScope.Tenant(tenant), session))
         {
-            var refused = await Handler(request.ServiceProvider)
-                .Handle(new ChangePasswordCommand("bu-degil", NewPassword), default);
+            var refused = await SendAsync(request, "bu-degil");
 
             Assert.True(refused.IsFailure);
             Assert.Equal(ErrorType.Validation, refused.Error.Type);
@@ -95,18 +97,68 @@ public class PasswordChangeTests(SqlServerFixture fixture)
         Assert.NotNull((await IdentityHost.CheckCookieAsync(check, session)).Principal);
     }
 
-    /// <summary>A SuperAdmin's request runs on the platform, where its own account lives.</summary>
+    /// <summary>
+    /// A SuperAdmin's request runs on the platform, where its own account lives, and has no tenant: the request must
+    /// pass the tenant gate as well as the handler.
+    /// </summary>
     [RequiresDockerFact]
     public async Task A_SuperAdmin_changes_their_own_password_from_the_platform()
     {
         var admin = await IdentityHost.AccountAsync(fixture, tenant: null, Roles.SuperAdmin);
-        await using var host = new IdentityHost(fixture);
+        await using var host = Host();
         await using var request = host.Request(DataScope.Platform, IdentityHost.SessionOf(admin, Roles.SuperAdmin));
 
-        var changed = await Handler(request.ServiceProvider)
-            .Handle(new ChangePasswordCommand(IdentityHost.Password, NewPassword), default);
+        var changed = await SendAsync(request, IdentityHost.Password);
 
         Assert.True(changed.IsSuccess, changed.IsFailure ? changed.Error.Code : null);
         Assert.True(Opens(await IdentityHost.StoredAsync(fixture, admin.Id), NewPassword));
+    }
+
+    /// <summary>
+    /// A password is its owner's secret, and the record would name the owner: a SuperAdmin acting as the user is
+    /// refused even with the right current password, and nothing changes. Support resets it through the admin route.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task An_impersonated_session_is_refused_and_changes_nothing()
+    {
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var admin = await IdentityHost.AccountAsync(fixture, tenant: null, Roles.SuperAdmin);
+        var user = await IdentityHost.AccountAsync(fixture, tenant, Roles.StoreStaff);
+        await using var host = Host();
+
+        await using (
+            var request = host.Request(
+                DataScope.Tenant(tenant),
+                IdentityHost.SessionOf(user, Roles.StoreStaff, impersonatorId: admin.Id)
+            )
+        )
+        {
+            var refused = await SendAsync(request, IdentityHost.Password);
+
+            Assert.Equal(UserErrors.ImpersonatedPasswordChange, refused.Error);
+            Assert.Equal(ErrorType.Forbidden, refused.Error.Type);
+        }
+
+        var stored = await IdentityHost.StoredAsync(fixture, user.Id);
+        Assert.True(Opens(stored, IdentityHost.Password));
+        Assert.Equal(user.SecurityStamp, stored.SecurityStamp);
+    }
+}
+
+/// <summary>
+/// A security act is never gated by billing: a suspended tenant, or one down to the payment page, still changes its own
+/// password, while its other writes stay closed.
+/// </summary>
+public class PasswordChangeSubscriptionGateTests
+{
+    [Theory]
+    [InlineData(AccessLevel.ReadOnly)]
+    [InlineData(AccessLevel.PaymentOnly)]
+    public async Task A_tenant_behind_on_payment_still_changes_its_own_password(AccessLevel level)
+    {
+        Assert.True(await SubscriptionGate.LetsThroughAsync("POST", "/api/Users/change-password", level));
+        // The same tenant's other account writes stay closed: the exemption is this route's alone.
+        Assert.False(await SubscriptionGate.LetsThroughAsync("POST", "/api/Users", level));
+        Assert.False(await SubscriptionGate.LetsThroughAsync("POST", "/api/Users/7/reset-password", level));
     }
 }

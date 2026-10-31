@@ -314,6 +314,7 @@ counts rejections per policy.
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
 | `PasswordChange`     | 5 / 15 min · **user** — a signed-in account changing its own password |
+| `PasswordReset`      | 10 / 10 min · **user** — an admin resetting another account's password |
 | `PriceScreenCode`    | 10 / min · IP         |
 | `PriceScreenClaim`   | 10 / min · **user**   |
 | `IntegrationCredentials` | 5 / 10 min · **tenant** |

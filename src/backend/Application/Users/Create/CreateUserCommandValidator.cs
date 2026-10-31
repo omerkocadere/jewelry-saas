@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Users.Common;
+
 namespace KuyumSmart.Application.Users.Create;
 
 public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
@@ -6,7 +8,7 @@ public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCom
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(50).WithName(localizer["PropertyName.Email"]);
 
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.Password"]);
+        RuleFor(x => x.Password).NewPassword(localizer).WithName(localizer["PropertyName.Password"]);
 
         RuleFor(x => x.FirstName).NotEmpty().MaximumLength(50).WithName(localizer["PropertyName.FirstName"]);
 

@@ -74,6 +74,14 @@ public sealed class RateLimitingOptions
     public RateLimit PasswordChange { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) };
 
     /// <summary>
+    /// An admin resetting another account's password, per user. Each reset sets a password with no current one and ends
+    /// that account's sessions, so a session that is not its admin's could take a whole staff's accounts in a minute. An
+    /// admin resets one or two at a time, a few for a new store.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit PasswordReset { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) };
+
+    /// <summary>
     /// A TV opening a pairing code, per client network. Each code holds server memory for ten minutes; a TV
     /// opens one every ten minutes, and a tenant setting up ten TVs opens ten at once. Polling for a claim is
     /// not counted here — it holds nothing and answers only to the code's own secret.

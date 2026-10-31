@@ -69,11 +69,7 @@ public static class RateLimitingExtensions
         );
         options.AddPolicy(
             RateLimitPolicies.PriceScreenClaim,
-            context =>
-                TokenBucket(
-                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
-                    limits.PriceScreenClaim
-                )
+            context => TokenBucket(UserOrNetwork(context), limits.PriceScreenClaim)
         );
 
         // Per tenant, the billing unit, spent by the roles the CanManageStore endpoints carrying it admit.
@@ -93,22 +89,19 @@ public static class RateLimitingExtensions
         // Anyone else reaching the SuperAdmin endpoint spends only their own bucket before authorization refuses them.
         options.AddPolicy(
             RateLimitPolicies.PlatformCredentials,
-            context =>
-                TokenBucket(
-                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
-                    limits.PlatformCredentials
-                )
+            context => TokenBucket(UserOrNetwork(context), limits.PlatformCredentials)
         );
 
-        // Per user: the account whose password is being guessed. The limiter runs before authorization, so a caller with
-        // no session spends its network's bucket until authorization refuses it.
+        // Per user, both: the account whose password is being guessed, and the admin whose resets take accounts over.
+        // The limiter runs before authorization, so a caller with no session spends its network's bucket until
+        // authorization refuses it.
         options.AddPolicy(
             RateLimitPolicies.PasswordChange,
-            context =>
-                TokenBucket(
-                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
-                    limits.PasswordChange
-                )
+            context => TokenBucket(UserOrNetwork(context), limits.PasswordChange)
+        );
+        options.AddPolicy(
+            RateLimitPolicies.PasswordReset,
+            context => TokenBucket(UserOrNetwork(context), limits.PasswordReset)
         );
 
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -210,6 +203,10 @@ public static class RateLimitingExtensions
         context.User.GetUserId() is int userId && ReadsOwnTenantOnly(context.Request)
             ? TokenBucket($"user:{userId}", limits.StaffScan)
             : TokenBucket(context.GetClientNetwork(), limits.PublicScan);
+
+    /// <summary>The signed-in caller's own bucket, or its network's when it has no session.</summary>
+    private static string UserOrNetwork(HttpContext context) =>
+        context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork();
 
     /// <summary>True when the request leaves <c>codeType</c> at its own-tenant default, or names exactly
     /// that.</summary>

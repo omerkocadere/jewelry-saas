@@ -244,6 +244,18 @@ Impersonation:        ICurrentUser.TenantId = <target_tenant>,   ImpersonatorId 
 
 All Application layer query handlers automatically scope to the impersonated tenant's data without any impersonation-specific logic.
 
+### What an Impersonated Session May Not Do
+
+The session acts as the user, but an act the record would attribute to the user as their own is refused while
+`ICurrentUser.ImpersonatorId` is set, in the handler:
+
+- **The password change** (`ChangePasswordCommand` → `User.Password.ImpersonatedChange`, 403), even with the right
+  current password. The password is the user's secret; support resets it from the user list instead.
+- **The price screens' currency consent** (`UpdatePriceScreenCurrenciesCommand` → `PriceScreen.Currencies.ImpersonatedConsent`):
+  the record would name the owner as having accepted the legal notice.
+
+A new act of that kind follows the same pattern.
+
 ### Endpoint Authorization
 
 | Endpoint                           | Policy                   | Reason                                                                                                                                                                          |

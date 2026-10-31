@@ -112,7 +112,8 @@ export class UserProfile {
 
   protected readonly passwordForm = form(
     this.passwordChange,
-    // Bounds mirror `ChangePasswordCommandValidator`; 256 is the longest password the login accepts.
+    // Bounds mirror `ChangePasswordCommandValidator`: `newPassword` carries the server's rule for a
+    // password being set, and the current one gets only the login's ceiling.
     (path) => {
       // No floor on the current password — it is being matched, not authored. A length rule here
       // would lock anyone whose password predates the six-character policy out of the very screen
@@ -121,7 +122,6 @@ export class UserProfile {
       maxLength(path.currentPassword, 256);
 
       newPassword(path.newPassword);
-      maxLength(path.newPassword, 256);
 
       requiredWhenTouched(path.confirmPassword);
       matches(path.confirmPassword, path.newPassword, 'passwordMismatch');
