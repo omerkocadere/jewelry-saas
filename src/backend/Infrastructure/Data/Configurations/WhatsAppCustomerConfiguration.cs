@@ -28,6 +28,9 @@ public sealed class WhatsAppCustomerConfiguration : IEntityTypeConfiguration<Wha
         // here.
         builder.HasIndex(c => new { c.TenantId, c.Key }).IsUnique();
 
+        // Their orders carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(c => new { c.TenantId, c.Id });
+
         // A customer is never recorded without a number: every form refuses one, and the table holds the line.
         builder.ToTable(table => table.HasCheckConstraint("CK_WhatsAppCustomers_Phone", "[Phone] <> N''"));
     }

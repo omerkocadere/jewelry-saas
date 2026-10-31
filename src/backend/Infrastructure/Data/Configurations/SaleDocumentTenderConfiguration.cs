@@ -43,6 +43,11 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
         // Where this line's money landed, when it did not land in the drawer the fiş was rung on: a
         // vault of kind Bank. The kind is not expressible as a foreign key, so the command checks it.
         // An account is closed, never deleted while documents name it.
-        builder.HasOne<Vault>().WithMany().HasForeignKey(t => t.SettlementVaultId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Vault>()
+            .WithMany()
+            .HasForeignKey(t => new { t.TenantId, t.SettlementVaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

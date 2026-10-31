@@ -45,7 +45,12 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Ignore(o => o.IsManual);
 
         // A WhatsApp order's customer: a record with orders is never deleted from under them.
-        builder.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(o => o.Customer)
+            .WithMany()
+            .HasForeignKey(o => new { o.TenantId, o.CustomerId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // A piece carries its order's tenant, and the key to the order is the pair: the database refuses a piece under
         // another tenant's number, or under none — the sync saves with no tenant session, so nothing else would stop
@@ -110,7 +115,8 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder
             .HasOne<TrackedOrder>()
             .WithMany()
-            .HasForeignKey(o => o.SourceOrderId)
+            .HasForeignKey(o => new { o.TenantId, o.SourceOrderId })
+            .HasPrincipalKey(o => new { o.TenantId, o.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // The drawer's copies of an order — its resends and its repairs: the filtered index below holds only resends.

@@ -22,9 +22,21 @@ public sealed class VaultCountConfiguration : IEntityTypeConfiguration<VaultCoun
         // "This drawer's counts, newest first" — the history screen.
         builder.HasIndex(c => new { c.VaultId, c.StartedAt });
 
-        builder.HasOne(c => c.Vault).WithMany().HasForeignKey(c => c.VaultId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(c => c.Vault)
+            .WithMany()
+            .HasForeignKey(c => new { c.TenantId, c.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(c => c.Lines).WithOne().HasForeignKey(l => l.VaultCountId).OnDelete(DeleteBehavior.Cascade);
+        // Its lines carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(c => new { c.TenantId, c.Id });
+        builder
+            .HasMany(c => c.Lines)
+            .WithOne()
+            .HasForeignKey(l => new { l.TenantId, l.VaultCountId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

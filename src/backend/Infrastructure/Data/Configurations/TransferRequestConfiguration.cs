@@ -26,13 +26,15 @@ public sealed class TransferRequestConfiguration : IEntityTypeConfiguration<Tran
         builder
             .HasOne(x => x.SourceStore)
             .WithMany()
-            .HasForeignKey(x => x.SourceStoreId)
+            .HasForeignKey(x => new { x.TenantId, x.SourceStoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder
             .HasOne(x => x.TargetStore)
             .WithMany()
-            .HasForeignKey(x => x.TargetStoreId)
+            .HasForeignKey(x => new { x.TenantId, x.TargetStoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // CreatedBy (long?) is the audit FK for the requester; cast to int to match ApplicationUser PK.

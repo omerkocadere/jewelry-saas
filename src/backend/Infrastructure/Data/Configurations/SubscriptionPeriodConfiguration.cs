@@ -22,6 +22,7 @@ public sealed class SubscriptionPeriodConfiguration : IEntityTypeConfiguration<S
             .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.ClientSetNull);
 
-        // NOTE: Payment relationship is configured from PaymentConfiguration (one-to-many)
+        // Its payments carry this tenant and are held to it by the pair (PaymentConfiguration).
+        builder.HasAlternateKey(sp => new { sp.TenantId, sp.Id });
     }
 }

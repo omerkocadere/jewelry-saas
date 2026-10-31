@@ -62,7 +62,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   under `Ignored`), also sets `Field` on every stored choice made under that type, in the mapping's transaction — marked
   web orders and typed orders follow, so a type first met as ignored and later filed under Boy / ölçü is found by the
   size filter on every order.
-- **The tenant number on pieces and choices is enforced by composite keys**, as on every child table added since
+- **The tenant number on pieces and choices is enforced by composite keys**, as on every key between two tenant tables
   ([TENANT-ISOLATION.md](../platform/TENANT-ISOLATION.md)): the foreign keys are the pairs `(TenantId, TrackedOrderId)`
   and `(TenantId, TrackedOrderLineId)`, so a row under another tenant's number is refused by the database, and setting
   the order's `TenantId` fills its pieces' and choices' even from a save whose scope stamps nothing

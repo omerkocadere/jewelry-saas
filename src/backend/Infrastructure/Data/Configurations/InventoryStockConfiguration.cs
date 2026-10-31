@@ -34,7 +34,12 @@ public sealed class InventoryStockConfiguration : IEntityTypeConfiguration<Inven
         builder.Property(s => s.MissingGrossWeightTotal).HasPrecision(9, 2).HasDefaultValue(0m).HasSentinel(0m);
         builder.Property(s => s.SurplusGrossWeightTotal).HasPrecision(9, 2).HasDefaultValue(0m).HasSentinel(0m);
 
-        builder.HasOne(s => s.Store).WithMany().HasForeignKey(s => s.StoreId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(s => s.Store)
+            .WithMany()
+            .HasForeignKey(s => new { s.TenantId, s.StoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // A count's reads, frozen rows and counters carry its tenant and are held to it by this pair. The device's
         // procedures write them by hand (Scripts/RFID_SPs.sql, QR_SPs.sql), so they name the tenant too.

@@ -36,7 +36,7 @@ internal sealed class CreateStoreCommandHandler(
         if (await context.Stores.AnyAsync(s => s.Name == request.Name, cancellationToken))
             return Result.Failure<int>(StoreErrors.NameAlreadyExists(request.Name));
 
-        // TenantId on both rows is set by TenantEntityInterceptor.
+        // TenantId on both rows is the data scope's, stamped when each is added (ApplicationDbContext).
         var store = new Store { Name = request.Name, Description = request.Description };
         context.Stores.Add(store);
 

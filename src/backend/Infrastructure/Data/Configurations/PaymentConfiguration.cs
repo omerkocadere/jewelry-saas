@@ -26,11 +26,15 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
 
-        // Multiple payments can belong to one period (primary + supplementary payments like upgrade price difference)
+        // Multiple payments can belong to one period (primary + supplementary payments like upgrade price difference).
+        // Held to the period's tenant by the pair, so the database cannot set the key null on delete: SQL Server would
+        // null the payment's TenantId with it. Nothing deletes a period; were one deleted with its payments loaded, EF
+        // would null only SubscriptionPeriodId, and a period with payments not loaded is refused.
         builder
             .HasOne(p => p.Period)
             .WithMany(sp => sp.Payments)
-            .HasForeignKey(p => p.SubscriptionPeriodId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .HasForeignKey(p => new { p.TenantId, p.SubscriptionPeriodId })
+            .HasPrincipalKey(sp => new { sp.TenantId, sp.Id })
+            .OnDelete(DeleteBehavior.ClientSetNull);
     }
 }

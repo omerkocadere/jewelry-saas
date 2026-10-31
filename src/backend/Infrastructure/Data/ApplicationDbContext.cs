@@ -32,6 +32,7 @@ using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Infrastructure.Data;
@@ -54,10 +55,18 @@ namespace KuyumSmart.Infrastructure.Data;
 /// the application's data model to ASP.NET Core Identity. All migrations and schema changes will include Identity tables.
 /// </para>
 /// </summary>
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IDataScope dataScope)
-    : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
-        IApplicationDbContext
+public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>, IApplicationDbContext
 {
+    private readonly IDataScope dataScope;
+
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IDataScope dataScope)
+        : base(options)
+    {
+        this.dataScope = dataScope;
+        ChangeTracker.Tracked += (_, e) => TakeTheScopesTenant(e.Entry);
+        ChangeTracker.StateChanged += (_, e) => TakeTheScopesTenant(e.Entry);
+    }
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
@@ -174,6 +183,27 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     /// <inheritdoc />
     public DataScope DataScope => dataScope.Current;
+
+    /// <summary>
+    /// A tenant's row added without a tenant takes the data scope's the moment it is tracked as added. A row given one
+    /// keeps it; a scope that names no tenant — the platform's, or none — gives none, so a platform write of a tenant's
+    /// row sets it.
+    /// </summary>
+    /// <remarks>
+    /// Before anything is saved, not at the save: the save first looks for changes, and copies each new parent's key —
+    /// its tenant with it — into the rows that point at it. A saved row's tenant is part of its key to a parent and
+    /// cannot change, so a saved order moved to a customer record made in the same save would take tenant 0 and throw.
+    /// Such a parent is added (<c>Add</c>): one EF finds only through a saved row's navigation has its key copied before
+    /// EF raises any event (TenantStampTests).
+    /// </remarks>
+    private void TakeTheScopesTenant(EntityEntry entry)
+    {
+        if (
+            entry is { State: EntityState.Added, Entity: ITenantEntity { TenantId: 0 } }
+            && dataScope.Current.TenantId is { } tenantId
+        )
+            entry.Property(nameof(ITenantEntity.TenantId)).CurrentValue = tenantId;
+    }
 
     /// <summary>
     /// The tenant the data scope names. Consumed by the global query filters registered in

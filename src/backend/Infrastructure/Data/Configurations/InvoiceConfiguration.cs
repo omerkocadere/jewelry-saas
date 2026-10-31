@@ -14,7 +14,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
     public const string ElsewhereKeepsItsStatusConstraint = "CK_Invoices_ElsewhereKeepsItsStatus";
 
     /// <summary>The foreign key from an invoice to the fiş it is for.</summary>
-    public const string SaleDocumentForeignKey = "FK_Invoices_SaleDocuments_SaleDocumentId";
+    public const string SaleDocumentForeignKey = "FK_Invoices_SaleDocuments_TenantId_SaleDocumentId";
 
     public void Configure(EntityTypeBuilder<Invoice> builder)
     {
@@ -58,7 +58,8 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder
             .HasOne<SaleDocument>()
             .WithMany()
-            .HasForeignKey(i => i.SaleDocumentId)
+            .HasForeignKey(i => new { i.TenantId, i.SaleDocumentId })
+            .HasPrincipalKey(d => new { d.TenantId, d.Id })
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName(SaleDocumentForeignKey);
 

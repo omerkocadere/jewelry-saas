@@ -59,7 +59,12 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
 
         // The product row is a snapshot source, not an owner: it is soft-deleted while the line that
         // sold it must still read.
-        builder.HasOne<Product>().WithMany().HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(i => new { i.TenantId, i.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<GoldCoin>().WithMany().HasForeignKey(i => i.GoldCoinId).OnDelete(DeleteBehavior.Restrict);
     }

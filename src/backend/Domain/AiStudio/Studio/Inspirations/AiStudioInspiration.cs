@@ -55,7 +55,7 @@ public sealed class AiStudioInspiration : FullAuditableEntity<int>
     // ── Provenance: audit only, never on a tenant-reachable DTO ───────────────
 
     /// <summary>Tenant that generated the source image. Named <c>SourceTenantId</c> and not <c>TenantId</c> on
-    /// purpose: every tenant convention in the stack (the global query filter, <c>TenantEntityInterceptor</c>,
+    /// purpose: every tenant convention in the stack (the global query filter, the tenant stamp on a new row,
     /// the automatic index) keys off the <see cref="ITenantEntity"/> marker, and a reader must never mistake
     /// this column for ownership. It is provenance, and it is never disclosed to another tenant.</summary>
     public int SourceTenantId { get; set; }

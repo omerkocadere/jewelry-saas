@@ -42,7 +42,7 @@ internal sealed class PairPriceScreenCommandHandler(
 
         var coins = await coinCatalog.AllAsync(cancellationToken);
 
-        // TenantId is stamped by TenantEntityInterceptor, as on every tenant row.
+        // TenantId is the data scope's, stamped when the row is added (ApplicationDbContext), as on every tenant row.
         var screen = new PriceScreen
         {
             StoreId = request.StoreId,

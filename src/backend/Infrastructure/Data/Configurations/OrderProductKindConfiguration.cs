@@ -9,5 +9,8 @@ public sealed class OrderProductKindConfiguration : IEntityTypeConfiguration<Ord
     {
         builder.Property(k => k.Name).HasMaxLength(OrderProductKind.NameMaxLength);
         builder.HasIndex(k => new { k.TenantId, k.Name }).IsUnique();
+
+        // Its groups and catalogue products carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(k => new { k.TenantId, k.Id });
     }
 }

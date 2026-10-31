@@ -20,6 +20,7 @@ using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Transfers;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Tests.TestSupport;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
@@ -34,8 +35,8 @@ namespace KuyumSmart.Tests.Tenancy;
 
 /// <summary>
 /// Every table that holds a tenant's rows carries the tenant itself (spec §8.5): a child row is filtered on its own
-/// column, not only through its parent, and the database holds it to its parent's tenant by the pair the foreign key is
-/// made of.
+/// column, not only through its parent. The database holds a row to the tenant of each tenant row it points at by the
+/// pair its foreign key is made of, but for the keys <see cref="KeysOutsideThePair"/> lists with their reasons.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class TenantOwnedTablesTests(SqlServerFixture fixture)
@@ -197,8 +198,10 @@ public class TenantOwnedTablesTests(SqlServerFixture fixture)
     ];
 
     /// <summary>
-    /// Every child is held to its parent's tenant by the pair: its key is <c>(TenantId, ParentId)</c> to the parent's
-    /// <c>(TenantId, Id)</c>, so the database refuses a child under another tenant's parent, and it deletes as it did.
+    /// Each child listed in <see cref="OwningKeys"/> is held to its parent's tenant by the pair: its key is
+    /// <c>(TenantId, ParentId)</c> to the parent's <c>(TenantId, Id)</c>, so the database refuses a child under another
+    /// tenant's parent, and it deletes as it did. Every other key is held by
+    /// <see cref="Every_key_between_two_tenant_tables_holds_the_tenant"/>.
     /// </summary>
     [Fact]
     public void Each_child_is_held_to_its_parents_tenant_by_the_pair()
@@ -233,6 +236,92 @@ public class TenantOwnedTablesTests(SqlServerFixture fixture)
             .ToList();
 
         Assert.True(wrong.Count == 0, string.Join("; ", wrong));
+    }
+
+    /// <summary>An account's <c>TenantId</c> may be empty — a platform account has none — so no pair can name it.</summary>
+    private const string ToAnAccount =
+        "an account's TenantId may be empty (a platform account has none), so the pair cannot name it";
+
+    /// <summary>
+    /// The keys between two tenant tables that are not the pair, each with why the database holds the row's tenant
+    /// without it, or cannot.
+    /// </summary>
+    private static readonly (Type Child, Type Parent, string Key, string Reason)[] KeysOutsideThePair =
+    [
+        (
+            typeof(InventoryStockParticipant),
+            typeof(ApplicationUser),
+            nameof(InventoryStockParticipant.UserId),
+            ToAnAccount
+        ),
+        (typeof(Product), typeof(ApplicationUser), nameof(Product.SoldByUserId), ToAnAccount),
+        (typeof(TransferRequest), typeof(ApplicationUser), nameof(TransferRequest.CreatedBy), ToAnAccount),
+        (typeof(TransferRequest), typeof(ApplicationUser), nameof(TransferRequest.ReviewedByUserId), ToAnAccount),
+        (typeof(VaultUser), typeof(ApplicationUser), nameof(VaultUser.UserId), ToAnAccount),
+        (
+            typeof(VaultMovement),
+            typeof(VaultTransaction),
+            nameof(VaultMovement.VaultTransactionId),
+            "held through VaultId: the key is (VaultTransactionId, VaultId), so the transaction is on the movement's own "
+                + "drawer, and the pair holds both the movement and the transaction to that drawer's tenant"
+        ),
+    ];
+
+    /// <summary>
+    /// Every key from a tenant's row to another tenant's row is the pair — <c>(TenantId, ParentId)</c> to the parent's
+    /// <c>(TenantId, Id)</c> — so the database refuses a row that points at another tenant's, whatever wrote it. Only
+    /// the keys written down above are not, each with its reason, and each is still there.
+    /// </summary>
+    /// <remarks>
+    /// Derived from the model, not listed: a key added tomorrow is held to the rule without anyone remembering to. A
+    /// pair key never sets its columns null on delete, because SQL Server would null the row's tenant with its parent.
+    /// </remarks>
+    [Fact]
+    public void Every_key_between_two_tenant_tables_holds_the_tenant()
+    {
+        using var db = ModelOnlyContext.Create();
+        var keys = db
+            .Model.GetEntityTypes()
+            .Where(t => IsTenants(t) && !t.IsOwned())
+            .SelectMany(t => t.GetForeignKeys())
+            .Where(fk => IsTenants(fk.PrincipalEntityType))
+            .ToList();
+
+        var wrong = keys.Where(fk => !KeysOutsideThePair.Any(k => IsKey(fk, k.Child, k.Parent, k.Key)))
+            .Select(TenantFault)
+            .OfType<string>()
+            .Order()
+            .ToList();
+
+        Assert.True(wrong.Count == 0, $"{wrong.Count} keys do not hold the tenant: {string.Join("; ", wrong)}");
+        // Each one excused is still a key outside the pair: one paired since, or gone, excuses nothing.
+        Assert.All(
+            KeysOutsideThePair,
+            k =>
+                Assert.Single(
+                    keys,
+                    fk => IsKey(fk, k.Child, k.Parent, k.Key) && fk.Properties[0].Name != nameof(ITenantEntity.TenantId)
+                )
+        );
+    }
+
+    private static bool IsKey(IForeignKey fk, Type child, Type parent, string key) =>
+        fk.DeclaringEntityType.ClrType == child
+        && fk.PrincipalEntityType.ClrType == parent
+        && fk.Properties.Any(p => p.Name == key);
+
+    /// <summary>What lets <paramref name="fk"/> point at another tenant's row, or none.</summary>
+    private static string? TenantFault(IForeignKey fk)
+    {
+        var name = $"{fk.DeclaringEntityType.ClrType.Name} → {fk.PrincipalEntityType.ClrType.Name}";
+        string[] parentPair = [nameof(ITenantEntity.TenantId), "Id"];
+        if (
+            fk.Properties.Count != 2
+            || fk.Properties[0].Name != nameof(ITenantEntity.TenantId)
+            || !fk.PrincipalKey.Properties.Select(p => p.Name).SequenceEqual(parentPair)
+        )
+            return $"{name} by ({Names(fk.Properties)}) to ({Names(fk.PrincipalKey.Properties)})";
+        return fk.DeleteBehavior == DeleteBehavior.SetNull ? $"{name} sets its tenant null with its parent" : null;
     }
 
     private static string Names(IEnumerable<IReadOnlyProperty> properties) =>

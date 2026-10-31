@@ -45,14 +45,16 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
         builder
             .HasOne<OrderCatalogProduct>()
             .WithMany()
-            .HasForeignKey(l => l.CatalogProductId)
+            .HasForeignKey(l => new { l.TenantId, l.CatalogProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // A stage is retired, not deleted, while a line stands on it.
         builder
             .HasOne<ProductionStage>()
             .WithMany()
-            .HasForeignKey(l => l.ProductionStageId)
+            .HasForeignKey(l => new { l.TenantId, l.ProductionStageId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

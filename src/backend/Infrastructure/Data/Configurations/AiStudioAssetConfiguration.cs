@@ -24,7 +24,7 @@ public class AiStudioAssetConfiguration : IEntityTypeConfiguration<AiStudioAsset
         // (Dilim 2) bounds the content. Channel/Tier/SourceRecipeAssetId/Seed/IsFavorite map by EF
         // convention (enum→int, int?→nullable int, bool→bit) — no explicit configuration needed.
 
-        // No HasIndex(JobId): EF Core auto-indexes the FK column by convention.
+        // No HasIndex on the job: EF Core indexes the key to it, (TenantId, JobId), by convention.
 
         // The library list (GetAiStudioLibraryQuery) is the primary user-facing query: paged, newest-first
         // within a tenant (WHERE TenantId = x ORDER BY Created DESC). The auto {TenantId} index alone forces

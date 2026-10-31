@@ -17,7 +17,12 @@ public sealed class OrderCatalogProductConfiguration : IEntityTypeConfiguration<
         // The values a product is sold in, read by the entry form whole: one JSON column.
         builder.ComplexCollection(p => p.Variants, variants => variants.ToJson());
 
-        builder.HasOne<OrderProductKind>().WithMany().HasForeignKey(p => p.KindId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<OrderProductKind>()
+            .WithMany()
+            .HasForeignKey(p => new { p.TenantId, p.KindId })
+            .HasPrincipalKey(k => new { k.TenantId, k.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // Its group rows carry this tenant and are held to it by the pair.
         builder.HasAlternateKey(p => new { p.TenantId, p.Id });

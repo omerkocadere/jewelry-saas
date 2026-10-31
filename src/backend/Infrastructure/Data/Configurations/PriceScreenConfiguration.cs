@@ -14,7 +14,12 @@ public sealed class PriceScreenConfiguration : IEntityTypeConfiguration<PriceScr
         // the screen and never queried into, so a child table would be a join for nothing.
         builder.PrimitiveCollection(s => s.VisibleAssets).HasMaxLength(4000);
 
-        builder.HasOne(s => s.Store).WithMany().HasForeignKey(s => s.StoreId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(s => s.Store)
+            .WithMany()
+            .HasForeignKey(s => new { s.TenantId, s.StoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // The admin list filters by tenant and shows the branch; the composite also serves a bare
         // WHERE TenantId = @t as its left prefix, so EntityIndexConventions adds no standalone one.

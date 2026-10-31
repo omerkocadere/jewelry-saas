@@ -10,7 +10,7 @@ namespace KuyumSmart.Domain.Subscriptions;
 /// </summary>
 public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 {
-    public int TenantId { get; set; } // ITenantEntity requires set — used by TenantEntityInterceptor
+    public int TenantId { get; set; } // ITenantEntity requires set — the data scope's tenant is stamped on a new row
 
     /// <summary>FK to the active plan. The plan is a template; per-tenant overrides live on this entity.</summary>
     public int PlanId { get; private set; }

@@ -557,9 +557,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
     )
     {
         var user = asUser ?? new FakeCurrentUser { UserId = tenant.OwnerId };
-        List<IInterceptor> interceptors = [new TenantEntityInterceptor(TestDataScope.Of(user))];
-        if (racer is not null)
-            interceptors.Add(racer);
+        List<IInterceptor> interceptors = racer is null ? [] : [racer];
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)

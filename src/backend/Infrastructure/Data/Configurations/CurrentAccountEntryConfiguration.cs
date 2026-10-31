@@ -16,7 +16,8 @@ public sealed class CurrentAccountEntryConfiguration : IEntityTypeConfiguration<
         builder
             .HasOne<IdentityVerification>()
             .WithMany()
-            .HasForeignKey(e => e.IdentityVerificationId)
+            .HasForeignKey(e => new { e.TenantId, e.IdentityVerificationId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // A statement is "this account, this unit, this date range, in order" — the one query this
@@ -29,8 +30,8 @@ public sealed class CurrentAccountEntryConfiguration : IEntityTypeConfiguration<
         });
 
         // Cancelling a fiş has to find the entries it produced, to reverse them. Led by the source rather
-        // than the tenant: the tenant filter is an OR that also admits a SuperAdmin, so a leading TenantId
-        // is never sought on — measured, that shape was a scan of the whole index.
+        // than the tenant: measured when the tenant filter was an OR that also admitted a SuperAdmin, a leading
+        // TenantId was a scan of the whole index. The filter is one equality now, and a source still seeks.
         builder.HasIndex(e => new { e.SourceKind, e.SourceId }).HasFilter("[SourceId] IS NOT NULL");
 
         // "Was anything ever settled through this drawer?" — one of the questions VaultHistory asks before

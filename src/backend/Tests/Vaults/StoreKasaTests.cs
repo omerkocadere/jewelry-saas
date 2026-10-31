@@ -138,15 +138,12 @@ public class StoreKasaTests(SqlServerFixture fixture)
         await db.VaultBalances.ExecuteDeleteAsync();
     }
 
-    /// <summary>A context that soft-deletes, as production's does — the fixture's only stamps tenants.</summary>
+    /// <summary>A context that soft-deletes, as production's does.</summary>
     private ApplicationDbContext SoftDeletingContext(ICurrentUser user) =>
         new(
             new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer(fixture.ConnectionString)
-                .AddInterceptors(
-                    new TenantEntityInterceptor(TestDataScope.Of(user)),
-                    new SoftDeleteInterceptor(TimeProvider.System, user)
-                )
+                .AddInterceptors(new SoftDeleteInterceptor(TimeProvider.System, user))
                 .Options,
             TestDataScope.Of(user)
         );

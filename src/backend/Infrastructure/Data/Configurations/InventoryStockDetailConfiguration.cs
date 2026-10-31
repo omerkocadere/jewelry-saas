@@ -19,7 +19,8 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
         builder
             .HasOne(d => d.Product)
             .WithMany()
-            .HasForeignKey(d => d.ProductId)
+            .HasForeignKey(d => new { d.TenantId, d.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 

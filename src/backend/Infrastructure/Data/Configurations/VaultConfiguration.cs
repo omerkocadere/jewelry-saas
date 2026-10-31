@@ -50,7 +50,8 @@ public sealed class VaultConfiguration : IEntityTypeConfiguration<Vault>
             .WithMany()
             // Optional: a bank account stands in no branch. A drawer's own store is required by
             // Vault.OpenDrawer, which is the only way to make one.
-            .HasForeignKey(v => v.StoreId)
+            .HasForeignKey(v => new { v.TenantId, v.StoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .IsRequired(false)
             // A store with drawers cannot be deleted out from under them: the balances would survive
             // with nowhere to be, and the movements that explain them would go.

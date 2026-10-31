@@ -115,19 +115,58 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A close asked under another tenant than the count's: the key to the count refuses the Surplus row, and the
-    /// whole close goes with it — the count stays open, its baseline as the open froze it, rather than closing with an
-    /// empty Surplus bucket.
+    /// A count of one tenant cannot read another tenant's piece: the read is held to the piece by the pair, so the
+    /// database refuses it whatever wrote it — and no close can then turn it into a Surplus row of the wrong tenant.
     /// </summary>
     [RequiresDockerFact]
-    public async Task A_QR_close_whose_surplus_row_is_refused_leaves_the_count_open()
+    public async Task A_count_cannot_read_another_tenants_piece()
     {
         var shelf = await ShelfAsync();
         var other = await TenantSeed.TenantAsync(fixture);
         var theirs = (await TenantSeed.ProductsAsync(fixture, other, 1))[0];
         try
         {
+            var counter = new FakeCurrentUser { TenantId = shelf.Tenant, UserId = shelf.User };
+            await using var db = fixture.CreateContext(counter);
+            var opened = await new StartQrScanCommandHandler(db, counter).Handle(
+                new StartQrScanCommand(shelf.Store),
+                CancellationToken.None
+            );
+            Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
+            db.InventoryStockDetails.Add(
+                new InventoryStockDetail { InventoryStockId = opened.Value, ProductId = theirs }
+            );
+
+            var refused = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+
+            Assert.Equal(547, Assert.IsType<SqlException>(refused.InnerException).Number);
+        }
+        finally
+        {
+            await ClearAsync(shelf.Tenant);
+            await TenantSeed.ClearShelvesAsync(fixture, other);
+        }
+    }
+
+    /// <summary>
+    /// A close one of whose statements fails goes whole: the count stays open, its baseline as the open froze it,
+    /// rather than half closed. Here the last statement fails — two pieces of six tonnes each overflow the count's
+    /// weight total — after the first has frozen every piece's state at the close.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_QR_close_whose_statement_fails_leaves_the_count_open()
+    {
+        var shelf = await ShelfAsync();
+        try
+        {
             await CreateProceduresAsync("QR_SPs.sql");
+            await using (var heavy = await OpenAsync())
+                await ExecAsync(
+                    heavy,
+                    "UPDATE Products SET GrossWeight = 6000000 WHERE Id IN (@a, @b)",
+                    ("@a", shelf.Counted[0]),
+                    ("@b", shelf.Counted[1])
+                );
             var counter = new FakeCurrentUser { TenantId = shelf.Tenant, UserId = shelf.User };
             int scan;
             await using (var db = fixture.CreateContext(counter))
@@ -138,8 +177,6 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
                 );
                 Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
                 scan = opened.Value;
-                db.InventoryStockDetails.Add(new InventoryStockDetail { InventoryStockId = scan, ProductId = theirs });
-                await db.SaveChangesAsync();
             }
 
             await using var connection = await OpenAsync();
@@ -148,12 +185,13 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
                     connection,
                     "EXEC QR_FinalizeInventoryStock @ScanId = @id, @TenantId = @t, @UserId = @u",
                     ("@id", scan),
-                    ("@t", other),
+                    ("@t", shelf.Tenant),
                     ("@u", shelf.User)
                 )
             );
 
-            Assert.Equal(547, refused.Number);
+            // Arithmetic overflow converting the weight total to the count's column.
+            Assert.Equal(8115, refused.Number);
             Assert.Equal(
                 (int)InventoryStockStatus.Open,
                 await ScalarAsync(connection, "SELECT Status FROM InventoryStocks WHERE Id = @id", ("@id", scan))
@@ -171,7 +209,6 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
         finally
         {
             await ClearAsync(shelf.Tenant);
-            await TenantSeed.ClearShelvesAsync(fixture, other);
         }
     }
 

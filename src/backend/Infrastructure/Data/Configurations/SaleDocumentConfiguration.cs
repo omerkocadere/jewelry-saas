@@ -59,7 +59,8 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder
             .HasOne<IdentityVerification>()
             .WithMany()
-            .HasForeignKey(d => d.IdentityVerificationId)
+            .HasForeignKey(d => new { d.TenantId, d.IdentityVerificationId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // Gold, so an existing fiş reads as what it was: every one of them predates the silver and
@@ -141,17 +142,28 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
 
         builder.Property(d => d.RowVersion).IsRowVersion();
 
-        builder.HasOne<Store>().WithMany().HasForeignKey(d => d.StoreId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Store>()
+            .WithMany()
+            .HasForeignKey(d => new { d.TenantId, d.StoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // A drawer is closed, never deleted out from under the documents that explain its contents.
-        builder.HasOne<Vault>().WithMany().HasForeignKey(d => d.VaultId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Vault>()
+            .WithMany()
+            .HasForeignKey(d => new { d.TenantId, d.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // Restrict, not SetNull: a customer with documents is soft-deleted, and dropping the link
         // would orphan a debt from the person who owes it.
         builder
             .HasOne<Counterparty>()
             .WithMany()
-            .HasForeignKey(d => d.CounterpartyId)
+            .HasForeignKey(d => new { d.TenantId, d.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // Its lines, tenders and profits carry this tenant and are held to it by the pair.

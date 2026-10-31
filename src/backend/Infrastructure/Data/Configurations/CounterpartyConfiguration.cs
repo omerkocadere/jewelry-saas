@@ -52,23 +52,27 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
         builder
             .HasOne(c => c.CurrentAccount)
             .WithOne(a => a.Counterparty)
-            .HasForeignKey<Domain.CurrentAccounts.CurrentAccount>(a => a.CounterpartyId)
+            .HasForeignKey<Domain.CurrentAccounts.CurrentAccount>(a => new { a.TenantId, a.CounterpartyId })
+            .HasPrincipalKey<Counterparty>(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder
             .HasMany(c => c.SpecialDates)
             .WithOne(d => d.Counterparty)
-            .HasForeignKey(d => d.CounterpartyId)
+            .HasForeignKey(d => new { d.TenantId, d.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
         builder
             .HasMany(c => c.Measurements)
             .WithOne(m => m.Counterparty)
-            .HasForeignKey(m => m.CounterpartyId)
+            .HasForeignKey(m => new { m.TenantId, m.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
         builder
             .HasMany(c => c.CounterpartyNotes)
             .WithOne(n => n.Counterparty)
-            .HasForeignKey(n => n.CounterpartyId)
+            .HasForeignKey(n => new { n.TenantId, n.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
         // Its tag links (CounterpartyTagLinkConfiguration) carry this tenant and are held to it by the pair.
         builder.HasAlternateKey(c => new { c.TenantId, c.Id });

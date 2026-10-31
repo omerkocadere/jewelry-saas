@@ -22,7 +22,6 @@ public static class DatabaseServiceExtensions
         // Register interceptors
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<SoftDeleteInterceptor>();
-        services.AddScoped<TenantEntityInterceptor>();
         services.AddScoped<OrderChangeInterceptor>();
 
         services.AddDbContext<ApplicationDbContext>(
@@ -58,7 +57,6 @@ public static class DatabaseServiceExtensions
                 options.AddInterceptors(
                     serviceProvider.GetRequiredService<AuditableEntityInterceptor>(),
                     serviceProvider.GetRequiredService<SoftDeleteInterceptor>(),
-                    serviceProvider.GetRequiredService<TenantEntityInterceptor>(),
                     serviceProvider.GetRequiredService<OrderChangeInterceptor>()
                 );
 

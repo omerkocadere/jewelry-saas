@@ -22,10 +22,14 @@ public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<Curre
         // precision(18,2) covers a lira limit; a gram limit fits comfortably inside it. One column
         // rather than two because CreditLimitUnit already says which it is.
 
+        // Its balances and entries carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(a => new { a.TenantId, a.Id });
+
         builder
             .HasMany(a => a.Balances)
             .WithOne()
-            .HasForeignKey(b => b.CurrentAccountId)
+            .HasForeignKey(b => new { b.TenantId, b.CurrentAccountId })
+            .HasPrincipalKey(a => new { a.TenantId, a.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
         // Restrict, not Cascade: the ledger is the audit trail. Deleting an account must not be able
@@ -33,7 +37,8 @@ public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<Curre
         builder
             .HasMany(a => a.Entries)
             .WithOne()
-            .HasForeignKey(e => e.CurrentAccountId)
+            .HasForeignKey(e => new { e.TenantId, e.CurrentAccountId })
+            .HasPrincipalKey(a => new { a.TenantId, a.Id })
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

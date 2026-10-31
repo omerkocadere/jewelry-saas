@@ -1,5 +1,5 @@
-using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
@@ -18,7 +18,8 @@ public sealed class VaultTransferConfiguration : IEntityTypeConfiguration<VaultT
         builder
             .HasOne(t => t.SourceVault)
             .WithMany()
-            .HasForeignKey(t => t.SourceVaultId)
+            .HasForeignKey(t => new { t.TenantId, t.SourceVaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             // Both ends restrict for the same reason the movements do: a drawer is closed, never
             // deleted out from under the transfers that explain where its contents went.
             .OnDelete(DeleteBehavior.Restrict);
@@ -26,10 +27,18 @@ public sealed class VaultTransferConfiguration : IEntityTypeConfiguration<VaultT
         builder
             .HasOne(t => t.TargetVault)
             .WithMany()
-            .HasForeignKey(t => t.TargetVaultId)
+            .HasForeignKey(t => new { t.TenantId, t.TargetVaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(t => t.Items).WithOne().HasForeignKey(i => i.VaultTransferId).OnDelete(DeleteBehavior.Cascade);
+        // Its items carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(t => new { t.TenantId, t.Id });
+        builder
+            .HasMany(t => t.Items)
+            .WithOne()
+            .HasForeignKey(i => new { i.TenantId, i.VaultTransferId })
+            .HasPrincipalKey(t => new { t.TenantId, t.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

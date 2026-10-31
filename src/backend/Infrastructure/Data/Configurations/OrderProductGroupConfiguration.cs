@@ -9,7 +9,12 @@ public sealed class OrderProductGroupConfiguration : IEntityTypeConfiguration<Or
     {
         builder.Property(g => g.Name).HasMaxLength(OrderProductGroup.NameMaxLength);
 
-        builder.HasOne<OrderProductKind>().WithMany().HasForeignKey(g => g.KindId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<OrderProductKind>()
+            .WithMany()
+            .HasForeignKey(g => new { g.TenantId, g.KindId })
+            .HasPrincipalKey(k => new { k.TenantId, k.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // Its products' membership rows (OrderCatalogProductGroupConfiguration) carry this tenant and are held to it
         // by the pair.

@@ -74,8 +74,8 @@ internal sealed class CreateCreditPurchaseCommandHandler(IApplicationDbContext d
                 dbContext.Payments.Add(payment);
                 await dbContext.SaveChangesAsync(ct); // assigns payment.Id — the lot snapshot links to it
 
-                // Explicit TenantId: this purchase is recorded by SuperAdmin on behalf of a tenant, so the
-                // TenantEntityInterceptor (which derives TenantId from the current user) must not apply.
+                // Explicit TenantId: this purchase is recorded by SuperAdmin on behalf of a tenant, in the platform
+                // scope, which stamps no tenant on a new row.
                 var (lot, transaction) = CreditGrant.Create(
                     request.TenantId,
                     package.Credits,

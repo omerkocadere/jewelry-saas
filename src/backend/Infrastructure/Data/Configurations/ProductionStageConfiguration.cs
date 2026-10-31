@@ -9,5 +9,8 @@ public sealed class ProductionStageConfiguration : IEntityTypeConfiguration<Prod
     {
         builder.Property(s => s.Name).HasMaxLength(ProductionStage.NameMaxLength);
         builder.HasIndex(s => new { s.TenantId, s.Name }).IsUnique();
+
+        // The order pieces standing on it carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(s => new { s.TenantId, s.Id });
     }
 }

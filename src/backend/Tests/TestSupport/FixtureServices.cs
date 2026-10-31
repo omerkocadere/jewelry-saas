@@ -13,8 +13,8 @@ namespace KuyumSmart.Tests.TestSupport;
 /// scope from the container, as the app's does — for a test of work that opens scopes of its own.
 /// </summary>
 /// <remarks>
-/// Every <see cref="IInterceptor"/> the container holds goes on the context beside the app's
-/// <see cref="TenantEntityInterceptor"/>: a test that watches what the work sends registers its spy as one.
+/// Every <see cref="IInterceptor"/> the container holds goes on the context: a test that watches what the work sends
+/// registers its spy as one.
 /// </remarks>
 internal static class FixtureServices
 {
@@ -23,13 +23,9 @@ internal static class FixtureServices
     public static ServiceProvider Create(SqlServerFixture fixture, Action<IServiceCollection>? more = null)
     {
         var services = new ServiceCollection().AddLogging().AddDataScope();
-        services.AddScoped<TenantEntityInterceptor>();
         services.AddDbContext<ApplicationDbContext>(
             (provider, options) =>
-                options
-                    .UseSqlServer(fixture.ConnectionString)
-                    .AddInterceptors(provider.GetRequiredService<TenantEntityInterceptor>())
-                    .AddInterceptors(provider.GetServices<IInterceptor>())
+                options.UseSqlServer(fixture.ConnectionString).AddInterceptors(provider.GetServices<IInterceptor>())
         );
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
         more?.Invoke(services);

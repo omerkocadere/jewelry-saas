@@ -180,9 +180,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LotId");
-
                     b.HasIndex("TenantId", "Created");
+
+                    b.HasIndex("TenantId", "LotId");
 
                     b.ToTable("CreditTransactions");
                 });
@@ -276,9 +276,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("IsDeleted");
 
-                    b.HasIndex("JobId");
-
                     b.HasIndex("TenantId", "Created");
+
+                    b.HasIndex("TenantId", "JobId");
 
                     b.ToTable("AiStudioAssets");
                 });
@@ -379,8 +379,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasFilter("[Status] <> 4 AND [Status] <> 5");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Created"), new[] { "Status" });
-
-                    b.HasIndex("TenantId");
 
                     b.ToTable("AiStudioJobs");
                 });
@@ -656,8 +654,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("VaultId");
-
                     b.HasIndex("TenantId", "VaultId", "Instalments")
                         .IsUnique();
 
@@ -838,8 +834,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CounterpartyId");
-
                     b.HasIndex("TenantId", "Status", "Created");
 
                     b.HasIndex("TenantId", "CounterpartyId", "EntryFingerprint", "CardFingerprint")
@@ -878,8 +872,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CounterpartyId");
 
                     b.HasIndex("VersionId");
 
@@ -1043,8 +1035,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CounterpartyId");
 
                     b.HasIndex("TenantId", "CounterpartyId", "VerifiedAt");
 
@@ -1271,10 +1261,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("CounterpartyId", "MeasurementType")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "CounterpartyId");
 
                     b.ToTable("CounterpartyMeasurements");
                 });
@@ -1326,9 +1316,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("IsDeleted");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("CounterpartyId", "Created");
+
+                    b.HasIndex("TenantId", "CounterpartyId");
 
                     b.ToTable("CounterpartyNotes");
                 });
@@ -1382,6 +1372,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CounterpartyId", "Kind");
+
+                    b.HasIndex("TenantId", "CounterpartyId");
 
                     b.HasIndex("TenantId", "Month", "Day");
 
@@ -1515,7 +1507,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("IsDeleted");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "CounterpartyId")
+                        .IsUnique();
 
                     b.ToTable("CurrentAccounts");
                 });
@@ -1561,10 +1554,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("CurrentAccountId", "Unit")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "CurrentAccountId");
 
                     b.ToTable("CurrentAccountBalances");
                 });
@@ -1641,15 +1634,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IdentityVerificationId");
-
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("VaultId")
                         .HasFilter("[VaultId] IS NOT NULL");
 
                     b.HasIndex("SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CurrentAccountId");
+
+                    b.HasIndex("TenantId", "IdentityVerificationId");
 
                     b.HasIndex("CurrentAccountId", "Unit", "OccurredAt");
 
@@ -1823,8 +1816,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StoreId");
-
                     b.HasIndex("TenantId", "Created");
 
                     b.HasIndex("TenantId", "StoreId")
@@ -1871,8 +1862,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
-
                     b.HasIndex("InventoryStockId", "Epc")
                         .IsUnique()
                         .HasFilter("[EPC] IS NOT NULL");
@@ -1881,6 +1870,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "InventoryStockId");
+
+                    b.HasIndex("TenantId", "ProductId");
 
                     b.ToTable("InventoryStockDetails");
                 });
@@ -2213,8 +2204,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         });
 
                     b.HasKey("Id");
-
-                    b.HasIndex("SaleDocumentId");
 
                     b.HasIndex("TenantId", "InvoiceNumberReversed");
 
@@ -2608,10 +2597,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("KindId");
-
                     b.HasIndex("TenantId", "ExternalProductId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "KindId");
 
                     b.ToTable("OrderCatalogProducts");
                 });
@@ -2671,8 +2660,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("KindId");
 
                     b.HasIndex("TenantId", "KindId", "Name")
                         .IsUnique();
@@ -3044,12 +3031,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerId");
-
                     b.HasIndex("SourceOrderId")
                         .IsUnique()
                         .HasDatabaseName("IX_TrackedOrders_SourceOrderId_Resend")
                         .HasFilter("[Kind] = 2 AND [SourceOrderId] IS NOT NULL AND [Status] <> 4");
+
+                    b.HasIndex("TenantId", "CustomerId");
 
                     b.HasIndex("TenantId", "CustomerKey");
 
@@ -3234,9 +3221,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CatalogProductId");
+                    b.HasIndex("TenantId", "CatalogProductId");
 
-                    b.HasIndex("ProductionStageId");
+                    b.HasIndex("TenantId", "ProductionStageId");
 
                     b.HasIndex("TenantId", "TrackedOrderId");
 
@@ -3462,9 +3449,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SubscriptionPeriodId");
-
                     b.HasIndex("TenantId", "PaidAt");
+
+                    b.HasIndex("TenantId", "SubscriptionPeriodId");
 
                     b.HasIndex("TenantId", "TransactionReference")
                         .IsUnique()
@@ -3520,8 +3507,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(4000)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("StoreId");
 
                     b.HasIndex("TenantId", "StoreId");
 
@@ -3732,8 +3717,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasFilter("[ShortCode] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("SoldByUserId");
-
-                    b.HasIndex("StoreId");
 
                     b.HasIndex("TrashedAt");
 
@@ -3995,14 +3978,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CounterpartyId");
-
-                    b.HasIndex("IdentityVerificationId");
-
-                    b.HasIndex("StoreId");
-
                     b.HasIndex("TenantId", "DocumentNo")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "IdentityVerificationId");
 
                     b.HasIndex("TenantId", "OccurredAt");
 
@@ -4011,6 +3990,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "RateLockId")
                         .IsUnique()
                         .HasFilter("[RateLockId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "StoreId");
+
+                    b.HasIndex("TenantId", "VaultId");
 
                     b.HasIndex("VaultId", "OccurredAt");
 
@@ -4125,6 +4108,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("ProductId")
                         .HasFilter("[ProductId] IS NOT NULL");
 
+                    b.HasIndex("TenantId", "ProductId");
+
                     b.HasIndex("TenantId", "SaleDocumentId");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "SaleDocumentId"), new[] { "ProductId", "Kind", "GoldCoinId", "Purity", "Quantity", "LineTotal", "FineValue", "NetWeight" });
@@ -4222,7 +4207,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("GoldCoinId");
 
-                    b.HasIndex("SettlementVaultId");
+                    b.HasIndex("TenantId", "SettlementVaultId");
 
                     b.HasIndex("TenantId", "SaleDocumentId", "TenderKind");
 
@@ -4297,15 +4282,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CounterpartyId");
-
-                    b.HasIndex("StoreId");
-
-                    b.HasIndex("VaultId");
-
                     b.HasIndex("TenantId", "CounterpartyId");
 
                     b.HasIndex("TenantId", "OccurredAt");
+
+                    b.HasIndex("TenantId", "StoreId");
+
+                    b.HasIndex("TenantId", "VaultId");
 
                     b.ToTable("StockPurchases");
                 });
@@ -4811,10 +4794,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("ReviewedByUserId");
 
-                    b.HasIndex("SourceStoreId");
-
-                    b.HasIndex("TargetStoreId");
-
                     b.HasIndex("TenantId", "Created");
 
                     b.HasIndex("TenantId", "SourceStoreId");
@@ -4858,7 +4837,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
+                    b.HasIndex("TenantId", "ProductId");
 
                     b.HasIndex("TenantId", "TransferRequestId");
 
@@ -5241,8 +5220,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("IsDeleted");
 
-                    b.HasIndex("StoreId");
-
                     b.HasIndex("TenantId", "Name")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
@@ -5306,7 +5283,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "VaultId");
 
                     b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId")
                         .IsUnique();
@@ -5364,11 +5341,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("VaultId")
                         .IsUnique()
                         .HasFilter("[Status] = 1");
+
+                    b.HasIndex("TenantId", "VaultId");
 
                     b.HasIndex("VaultId", "StartedAt");
 
@@ -5427,7 +5404,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "VaultCountId");
 
                     b.HasIndex("VaultCountId", "Kind", "Currency", "Purity", "GoldCoinId")
                         .IsUnique();
@@ -5500,7 +5477,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "VaultId");
 
                     b.HasIndex("VaultTransactionId", "VaultId");
 
@@ -5560,10 +5537,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "VaultId");
 
                     b.HasIndex("VaultId", "OccurredAt", "Id");
 
@@ -5637,11 +5614,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("SourceVaultId", "OccurredAt");
 
                     b.HasIndex("TargetVaultId", "Status");
+
+                    b.HasIndex("TenantId", "SourceVaultId");
+
+                    b.HasIndex("TenantId", "TargetVaultId");
 
                     b.ToTable("VaultTransfers");
                 });
@@ -5690,7 +5669,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "VaultTransferId");
 
                     b.HasIndex("VaultTransferId", "Kind", "Currency", "Purity", "GoldCoinId")
                         .IsUnique();
@@ -5991,16 +5970,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Credits.CreditTransaction", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.AiStudio.Credits.CreditLot", "Lot")
-                        .WithMany()
-                        .HasForeignKey("LotId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.AiStudio.Credits.CreditLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LotId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Lot");
                 });
@@ -6009,7 +5989,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.AiStudio.Studio.AiStudioJob", "Job")
                         .WithMany("Assets")
-                        .HasForeignKey("JobId")
+                        .HasForeignKey("TenantId", "JobId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -6030,7 +6011,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
                         .WithMany()
-                        .HasForeignKey("VaultId")
+                        .HasForeignKey("TenantId", "VaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -6039,23 +6021,25 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
                         .WithMany()
-                        .HasForeignKey("CounterpartyId")
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListScreening", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
-                        .WithMany()
-                        .HasForeignKey("CounterpartyId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("KuyumSmart.Domain.Compliance.FreezeListVersion", null)
                         .WithMany()
                         .HasForeignKey("VersionId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Compliance.FreezeListStatus", b =>
@@ -6070,7 +6054,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
                         .WithMany()
-                        .HasForeignKey("CounterpartyId")
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -6079,7 +6064,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
                         .WithMany("Measurements")
-                        .HasForeignKey("CounterpartyId")
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -6090,7 +6076,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
                         .WithMany("CounterpartyNotes")
-                        .HasForeignKey("CounterpartyId")
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -6101,7 +6088,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
                         .WithMany("SpecialDates")
-                        .HasForeignKey("CounterpartyId")
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -6130,7 +6118,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", "Counterparty")
                         .WithOne("CurrentAccount")
-                        .HasForeignKey("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", "CounterpartyId")
+                        .HasForeignKey("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", "TenantId", "CounterpartyId")
+                        .HasPrincipalKey("KuyumSmart.Domain.Counterparties.Counterparty", "TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6141,7 +6130,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", null)
                         .WithMany("Balances")
-                        .HasForeignKey("CurrentAccountId")
+                        .HasForeignKey("TenantId", "CurrentAccountId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -6150,13 +6140,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.CurrentAccounts.CurrentAccount", null)
                         .WithMany("Entries")
-                        .HasForeignKey("CurrentAccountId")
+                        .HasForeignKey("TenantId", "CurrentAccountId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("KuyumSmart.Domain.Compliance.IdentityVerification", null)
                         .WithMany()
-                        .HasForeignKey("IdentityVerificationId")
+                        .HasForeignKey("TenantId", "IdentityVerificationId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -6164,7 +6156,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Stores.Store", "Store")
                         .WithMany()
-                        .HasForeignKey("StoreId")
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6173,16 +6166,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockDetail", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Products.Product", "Product")
-                        .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("KuyumSmart.Domain.InventoryStocks.InventoryStock", "InventoryStock")
                         .WithMany("Details")
                         .HasForeignKey("TenantId", "InventoryStockId")
                         .HasPrincipalKey("TenantId", "Id")
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Products.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("InventoryStock");
 
@@ -6223,16 +6217,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Sales.SaleDocument", null)
                         .WithMany()
-                        .HasForeignKey("SaleDocumentId")
+                        .HasForeignKey("TenantId", "SaleDocumentId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("FK_Invoices_SaleDocuments_SaleDocumentId");
+                        .HasConstraintName("FK_Invoices_SaleDocuments_TenantId_SaleDocumentId");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.OrderCatalogProduct", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.OrderTracking.OrderProductKind", null)
                         .WithMany()
-                        .HasForeignKey("KindId")
+                        .HasForeignKey("TenantId", "KindId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -6257,7 +6253,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.OrderTracking.OrderProductKind", null)
                         .WithMany()
-                        .HasForeignKey("KindId")
+                        .HasForeignKey("TenantId", "KindId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -6266,12 +6263,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.OrderTracking.WhatsAppCustomer", "Customer")
                         .WithMany()
-                        .HasForeignKey("CustomerId")
+                        .HasForeignKey("TenantId", "CustomerId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.OrderTracking.TrackedOrder", null)
                         .WithMany()
-                        .HasForeignKey("SourceOrderId")
+                        .HasForeignKey("TenantId", "SourceOrderId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Customer");
@@ -6301,12 +6300,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.OrderTracking.OrderCatalogProduct", null)
                         .WithMany()
-                        .HasForeignKey("CatalogProductId")
+                        .HasForeignKey("TenantId", "CatalogProductId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.OrderTracking.ProductionStage", null)
                         .WithMany()
-                        .HasForeignKey("ProductionStageId")
+                        .HasForeignKey("TenantId", "ProductionStageId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.OrderTracking.TrackedOrder", null)
@@ -6329,16 +6330,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", "Period")
-                        .WithMany("Payments")
-                        .HasForeignKey("SubscriptionPeriodId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", "Period")
+                        .WithMany("Payments")
+                        .HasForeignKey("TenantId", "SubscriptionPeriodId")
+                        .HasPrincipalKey("TenantId", "Id");
 
                     b.Navigation("Period");
                 });
@@ -6347,7 +6348,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Stores.Store", "Store")
                         .WithMany()
-                        .HasForeignKey("StoreId")
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6367,15 +6369,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("SoldByUserId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("KuyumSmart.Domain.Stores.Store", "Store")
-                        .WithMany("Products")
-                        .HasForeignKey("StoreId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Stores.Store", "Store")
+                        .WithMany("Products")
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6400,23 +6403,27 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
                         .WithMany()
-                        .HasForeignKey("CounterpartyId")
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.Compliance.IdentityVerification", null)
                         .WithMany()
-                        .HasForeignKey("IdentityVerificationId")
+                        .HasForeignKey("TenantId", "IdentityVerificationId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.Stores.Store", null)
                         .WithMany()
-                        .HasForeignKey("StoreId")
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
                         .WithMany()
-                        .HasForeignKey("VaultId")
+                        .HasForeignKey("TenantId", "VaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6458,7 +6465,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasOne("KuyumSmart.Domain.Products.Product", null)
                         .WithMany()
-                        .HasForeignKey("ProductId")
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("KuyumSmart.Domain.Sales.SaleDocument", null)
@@ -6476,36 +6484,40 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("GoldCoinId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
-                        .WithMany()
-                        .HasForeignKey("SettlementVaultId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("KuyumSmart.Domain.Sales.SaleDocument", null)
                         .WithMany("Tenders")
                         .HasForeignKey("TenantId", "SaleDocumentId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SettlementVaultId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.StockPurchases.StockPurchase", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.Counterparties.Counterparty", null)
                         .WithMany()
-                        .HasForeignKey("CounterpartyId")
+                        .HasForeignKey("TenantId", "CounterpartyId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("KuyumSmart.Domain.Stores.Store", null)
                         .WithMany()
-                        .HasForeignKey("StoreId")
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
                         .WithMany()
-                        .HasForeignKey("VaultId")
+                        .HasForeignKey("TenantId", "VaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -6602,13 +6614,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasOne("KuyumSmart.Domain.Stores.Store", "SourceStore")
                         .WithMany()
-                        .HasForeignKey("SourceStoreId")
+                        .HasForeignKey("TenantId", "SourceStoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("KuyumSmart.Domain.Stores.Store", "TargetStore")
                         .WithMany()
-                        .HasForeignKey("TargetStoreId")
+                        .HasForeignKey("TenantId", "TargetStoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6625,7 +6639,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Products.Product", "Product")
                         .WithMany()
-                        .HasForeignKey("ProductId");
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id");
 
                     b.HasOne("KuyumSmart.Domain.Transfers.TransferRequest", "TransferRequest")
                         .WithMany("Items")
@@ -6653,7 +6668,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Stores.Store", "Store")
                         .WithMany()
-                        .HasForeignKey("StoreId")
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Store");
@@ -6663,7 +6679,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
                         .WithMany("Balances")
-                        .HasForeignKey("VaultId")
+                        .HasForeignKey("TenantId", "VaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -6672,7 +6689,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", "Vault")
                         .WithMany()
-                        .HasForeignKey("VaultId")
+                        .HasForeignKey("TenantId", "VaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6683,7 +6701,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.VaultCount", null)
                         .WithMany("Lines")
-                        .HasForeignKey("VaultCountId")
+                        .HasForeignKey("TenantId", "VaultCountId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -6692,7 +6711,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
                         .WithMany()
-                        .HasForeignKey("VaultId")
+                        .HasForeignKey("TenantId", "VaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6710,7 +6730,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
                         .WithMany()
-                        .HasForeignKey("VaultId")
+                        .HasForeignKey("TenantId", "VaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -6719,13 +6740,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", "SourceVault")
                         .WithMany()
-                        .HasForeignKey("SourceVaultId")
+                        .HasForeignKey("TenantId", "SourceVaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("KuyumSmart.Domain.Vaults.Vault", "TargetVault")
                         .WithMany()
-                        .HasForeignKey("TargetVaultId")
+                        .HasForeignKey("TenantId", "TargetVaultId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -6738,7 +6761,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Vaults.VaultTransfer", null)
                         .WithMany("Items")
-                        .HasForeignKey("VaultTransferId")
+                        .HasForeignKey("TenantId", "VaultTransferId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

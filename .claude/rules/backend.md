@@ -12,9 +12,10 @@ Base class by need: `BaseEntity<T>` (id) → `BaseAuditableEntity<T>` (+ audit s
 (`TenantId`); `IMayBelongToTenant` is for optional ownership (the accounts).
 
 **Adding a table that holds a tenant's rows:** it carries `TenantId` and is an `ITenantEntity`, a child table
-too. A new child's foreign key is the pair `(TenantId, ParentId)` to its parent's `(TenantId, Id)`; add the pair
-to `TenantOwnedTablesTests.OwningKeys`, which the model test does not derive. The older children that still point
-at their parent by its id alone (account entries, vault lines, a customer's notes) are no pattern to copy. A
+too. Every foreign key between two tenant tables is the pair `(TenantId, ParentId)` to the parent's `(TenantId, Id)`,
+a reference (a store, a drawer, a customer) as much as a child's key to its parent, and never deletes `SetNull`.
+`TenantOwnedTablesTests` derives the keys from the model and excuses only `KeysOutsideThePair`: the keys to an account,
+and one held through another key. A new child also adds its key to `OwningKeys`, with its delete behaviour. A
 migration adding the column to existing rows backfills it from the parent and fails, dropping nothing, on a row
 with no parent.
 → [docs/platform/TENANT-ISOLATION.md](../../docs/platform/TENANT-ISOLATION.md)
@@ -107,8 +108,8 @@ order list's way (all three in `docs/order-tracking/ORDER-TRACKING.md`).
 ## Infrastructure
 
 Configurations are `IEntityTypeConfiguration<T>` in `Infrastructure/Data/Configurations/`.
-Interceptors already handle audit stamps, soft-delete cascades and `TenantId` assignment, from the data scope
-(none in the platform scope: a platform write of a tenant's row sets it).
+Interceptors already handle audit stamps and soft-delete cascades. A new tenant row takes `TenantId` from the data
+scope when it is added (`ApplicationDbContext`; none in the platform scope: a platform write of a tenant's row sets it).
 
 > **Soft-delete and tenant filters are global.** The tenant filter is `TenantId =` the data scope's tenant,
 > never `ICurrentUser`'s, and a scope with no tenant reads no tenant's rows. Never hand-write

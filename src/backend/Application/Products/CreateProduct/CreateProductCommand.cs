@@ -200,8 +200,8 @@ internal sealed partial class CreateProductCommandHandler(
             async ct =>
             {
                 // Mapster copies scalar fields. Pricing and sale fields are set explicitly below to guarantee
-                // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is stamped by
-                // TenantEntityInterceptor.
+                // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is the data scope's,
+                // stamped when the row is added (ApplicationDbContext).
                 var product = request.Adapt<Product>();
                 product.Code = code;
                 product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied

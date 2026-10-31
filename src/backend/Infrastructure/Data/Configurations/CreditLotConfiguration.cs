@@ -27,5 +27,8 @@ public sealed class CreditLotConfiguration : IEntityTypeConfiguration<CreditLot>
         });
 
         builder.HasOne<Tenant>().WithMany().HasForeignKey(l => l.TenantId).OnDelete(DeleteBehavior.Restrict);
+
+        // The ledger entries drawn from it carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(l => new { l.TenantId, l.Id });
     }
 }

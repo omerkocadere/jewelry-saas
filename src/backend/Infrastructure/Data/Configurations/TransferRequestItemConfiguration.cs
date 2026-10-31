@@ -17,8 +17,14 @@ public sealed class TransferRequestItemConfiguration : IEntityTypeConfiguration<
         // No explicit index on TransferRequestId — EF auto-creates an index for FK columns.
 
         // The piece carries the soft-delete filter and the item does not: optional at the EF model level only, so an
-        // item read with its piece keeps a binned one. The column stays NOT NULL. The request's side is configured
-        // with the request (TransferRequestConfiguration). → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
-        builder.HasOne(x => x.Product).WithMany().IsRequired(false);
+        // item read with its piece keeps a binned one. Both columns stay NOT NULL, and the pair holds the item to its
+        // piece's tenant. The request's side is configured with the request (TransferRequestConfiguration).
+        // → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        builder
+            .HasOne(x => x.Product)
+            .WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .IsRequired(false);
     }
 }

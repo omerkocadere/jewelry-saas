@@ -9,8 +9,8 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
 
 - **Two questions, two services.** `ICurrentUser` (the claims) answers who is asking: roles, policies,
   `ITenantScoped`'s refusal, the owner check. The data scope (`IDataScope.Current`, a `DataScope` of `None`,
-  `Tenant(id)` or `Platform`) answers whose rows: the tenant filter compares with it, `TenantEntityInterceptor` stamps
-  new rows with it, the caching behaviours prefix keys with it, and `AcrossTenants()` asks it. In a tenant user's
+  `Tenant(id)` or `Platform`) answers whose rows: the tenant filter compares with it, a new row takes it when it is
+  added, the caching behaviours prefix keys with it, and `AcrossTenants()` asks it. In a tenant user's
   request both name the same tenant. They part in a runner's child scope and for a paired TV, so what belongs to the
   rows (a cache key, a version) takes the scope's.
 - **One scope per unit of work, set once** (`DataScopeHolder`; its remarks say why a second value and an unset read
@@ -48,8 +48,10 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
     own rows otherwise.
   - A platform read for one named tenant is either of them plus an explicit `Where(x => x.TenantId == id)`. No other
     EF read names a tenant by hand.
-- **A platform write stamps nothing** (`TenantEntityInterceptor` stamps the scope's tenant): a platform write of a
-  tenant's row sets `TenantId` itself; a period a payment opens takes its subscription's.
+- **A new row takes the scope's tenant when it is added** (`ApplicationDbContext.TakeTheScopesTenant`), before EF
+  copies a new parent's key into the rows that point at it: a saved row's tenant is part of its key and cannot change
+  (`TenantStampTests`). A new parent is added (`Add`), not left for EF to find through a saved row's navigation. A
+  platform write stamps nothing: it sets `TenantId` itself, and a period a payment opens takes its subscription's.
 - **Raw SQL is outside the filter.** `Database.SqlQuery`, `ExecuteSql` and the stored procedures read and write past
   it, so each names its tenant, or a parent the filter has already checked.
 - **No other lift, and every scope opened is listed.** `TenancyArchitectureTests` parse the production sources as C#
@@ -99,21 +101,24 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   tenant's row by a foreign key that cannot be empty must be one. ASP.NET Identity's role, claim, login and token rows
   are excused: they are reached by user id through `UserManager` and hold no business data. A platform table (a
   catalogue, `Tenants` itself) has neither a tenant column nor a tenant foreign key.
-- **A new child is held to its parent's tenant by the pair.** Its foreign key is `(TenantId, ParentId)` to the
-  parent's alternate key `(TenantId, Id)` (`TrackedOrderConfiguration` is the pattern). The database refuses a child
-  under another tenant's parent, and setting the parent's `TenantId` fills its children's through the key
+- **Every key between two tenant tables is the pair**: `(TenantId, ParentId)` to the parent's alternate key
+  `(TenantId, Id)`, a child's key to its parent and a reference that places a row (its store, drawer, piece or
+  customer) alike (`TrackedOrderConfiguration` is the pattern). The database refuses a row that points at another
+  tenant's, whatever wrote it, and setting a parent's `TenantId` fills its new children's through the key
   (`LineChoiceTenancyTests`).
-  - The pair holds the keys in `TenantOwnedTablesTests.OwningKeys`, which lists each with its delete behaviour, and the
-    order's lines and their choices. The model test does not derive that list, so **a new child table uses the pair
-    and adds it there**, or a single-column key passes unseen.
-  - **The older children keep a single-column key.** Tables that carried their own `TenantId` before the pair (the
-    current account's entries and balances, a vault's balances, counts and movements, a customer's notes,
-    measurements and special dates, and more) point at their parent by its id alone, so the database would take one
-    under another tenant's parent. Their writers load the parent through the tenant filter first. Moving them onto
-    the pair is not built; they are no pattern for a new table.
+  - `TenantOwnedTablesTests.Every_key_between_two_tenant_tables_holds_the_tenant` derives the keys from the model, so a
+    new key is held without anyone listing it. It excuses only `KeysOutsideThePair`, each with its reason, and fails
+    on an entry that is gone or paired since: the keys to an account (`AspNetUsers.TenantId` may be empty, so no pair
+    can name it) and a vault movement's key to its transaction, `(VaultTransactionId, VaultId)`, which holds the tenant
+    through the drawer.
+  - A pair key never sets null on delete: SQL Server would null the row's tenant with its parent. The payment's key to
+    its period, `SetNull` before, is `ClientSetNull`: nothing deletes a period.
+  - `OwningKeys` holds a child table's key with its delete behaviour, and an owned type's; a new child adds itself
+    there.
 - **A migration that adds `TenantId` to existing rows backfills it from the parent**, and fails without dropping
   anything if a row has no parent: the count guard of `TenantOwnedChildTables`. The rule then holds as `NOT NULL` and
-  as the composite key.
+  as the composite key. One that makes a key the pair counts the rows that point at another tenant's parent first, and
+  stops before any key is dropped (`TenantPairKeys`).
 - **The stored procedures ship in migrations.** The scan procedures write tenant tables too: they write the
   count's `TenantId` they are handed (`@TenantId`), and the pair refuses a row whose tenant is not its count's. A
   migration `CREATE OR ALTER`s them in its own transaction, and

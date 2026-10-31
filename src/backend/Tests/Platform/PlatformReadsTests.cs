@@ -896,10 +896,7 @@ public class PlatformReadsTests(SqlServerFixture fixture)
             var scope = TestDataScope.Of(DataScope.Tenant(tenant.Id));
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseSqlServer(Db.Database.GetDbConnection())
-                .AddInterceptors(
-                    new TenantEntityInterceptor(scope),
-                    new SoftDeleteInterceptor(TimeProvider.System, FakeCurrentUser.OnTenant(tenant.Id))
-                )
+                .AddInterceptors(new SoftDeleteInterceptor(TimeProvider.System, FakeCurrentUser.OnTenant(tenant.Id)))
                 .Options;
             var context = new ApplicationDbContext(options, scope);
             await context.Database.UseTransactionAsync(_transaction.GetDbTransaction());

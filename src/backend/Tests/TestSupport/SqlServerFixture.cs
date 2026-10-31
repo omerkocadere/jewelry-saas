@@ -197,14 +197,13 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// (<see cref="TestDataScope.Of(ICurrentUser)"/>): its tenant, the platform for a SuperAdmin with none,
     /// and nothing for anyone else.</para>
     ///
-    /// <para>Carries the app's own <see cref="TenantEntityInterceptor"/>, so a handler that adds rows — a
-    /// drawer movement, a balance opened on first arrival — stamps them with the session's tenant exactly
-    /// as it does in production. Rows a test seeds with an explicit tenant keep it. And its
-    /// <see cref="SoftDeleteInterceptor"/>, so a removed store or tenant is soft-deleted and cascades as it
-    /// does in production, rather than hard-deleted past everything that hangs off it. And a
+    /// <para>The context stamps a handler's new rows — a drawer movement, a balance opened on first arrival —
+    /// with the scope's tenant exactly as it does in production; rows a test seeds with an explicit tenant keep
+    /// it. It carries the app's <see cref="SoftDeleteInterceptor"/>, so a removed store or tenant is soft-deleted
+    /// and cascades as it does in production, rather than hard-deleted past everything that hangs off it. And a
     /// <see cref="CreatedStamp"/>, so no row is saved with the year one for its creation.</para>
     /// </remarks>
-    /// <param name="more">An interceptor of the app's the test is about, run after these three.</param>
+    /// <param name="more">An interceptor of the app's the test is about, run after these two.</param>
     public ApplicationDbContext CreateContext(ICurrentUser? asUser = null, params IInterceptor[] more)
     {
         var user = asUser ?? new FakeCurrentUser();
@@ -237,7 +236,6 @@ public sealed class SqlServerFixture : IAsyncLifetime
     {
         IInterceptor[] interceptors =
         [
-            new TenantEntityInterceptor(scope),
             new SoftDeleteInterceptor(TimeProvider.System, user),
             new CreatedStamp(),
             .. more,

@@ -25,11 +25,16 @@ public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         // the table without it (#239).
         builder.HasIndex(s => s.IsDeleted);
 
+        // Everything a branch holds — its pieces, drawers, counts, fişler, purchases, transfers and screens — carries
+        // this tenant and is held to it by the pair.
+        builder.HasAlternateKey(s => new { s.TenantId, s.Id });
+
         // Configure Products relationship
         builder
             .HasMany(s => s.Products)
             .WithOne(p => p.Store)
-            .HasForeignKey(p => p.StoreId)
+            .HasForeignKey(p => new { p.TenantId, p.StoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Restrict); // Soft delete handles cascade
     }
 }
