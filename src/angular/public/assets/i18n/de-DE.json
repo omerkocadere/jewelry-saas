@@ -2089,6 +2089,7 @@
   "profilePage.passwordChanged": "Passwort geändert. Bitte melden Sie sich erneut an.",
   "profilePage.passwordSection": "Passwort ändern",
   "profilePage.passwordWarning": "Sie müssen sich nach der Passwortänderung erneut anmelden. Sie können sich mit Ihrem neuen Passwort anmelden.",
+  "profilePage.passwordWhileImpersonating": "Das Passwort kann nicht geändert werden, während Sie als dieser Benutzer angemeldet sind.",
   "profilePage.personalInfo": "Profilinformationen",
   "profilePage.phone": "Telefon",
   "profilePage.save": "Speichern",

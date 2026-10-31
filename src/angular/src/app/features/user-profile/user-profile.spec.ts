@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { UsersService } from '@core/api/users/users.service';
 import { AuthManager } from '@core/auth';
@@ -99,5 +100,52 @@ describe('UserProfile — password change', () => {
 
     draft.set({ currentPassword: 'eski', newPassword: 'a'.repeat(257), confirmPassword: '' });
     expect(form.newPassword().invalid()).toBe(true);
+  });
+});
+
+/** The page as it renders, for a session that is or is not an impersonation. */
+async function renderPage(impersonating: boolean) {
+  TestBed.configureTestingModule({
+    imports: [UserProfile],
+    providers: [
+      provideTranslocoTesting(),
+      provideRouter([]),
+      { provide: UsersService, useValue: { changePassword: vi.fn() } },
+      { provide: ToastHelper, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: AuthManager, useValue: { logout: vi.fn(), refreshSession: vi.fn() } },
+      {
+        provide: SessionStore,
+        useValue: {
+          user: signal({ id: 7, firstName: 'Ada', lastName: 'Yılmaz', email: 'ada@example.com' }),
+          isImpersonating: signal(impersonating),
+        },
+      },
+      { provide: LanguageManager, useValue: { currentLang: signal('tr-TR') } },
+    ],
+  });
+  const fixture = TestBed.createComponent(UserProfile);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  return fixture.nativeElement as HTMLElement;
+}
+
+describe('UserProfile — the password card', () => {
+  it('offers the change to the account’s own session', async () => {
+    const page = await renderPage(false);
+
+    expect(page.querySelector('#currentPassword')).not.toBeNull();
+    expect(page.textContent).not.toContain('profilePage.passwordWhileImpersonating');
+  });
+
+  // The server refuses a password change while a SuperAdmin acts as the user; the card says so in
+  // place of a form that could only fail.
+  it('says the password cannot be changed while impersonating, and offers no form', async () => {
+    const page = await renderPage(true);
+
+    expect(page.querySelector('#currentPassword')).toBeNull();
+    expect(page.querySelector('#newPassword')).toBeNull();
+    expect(page.textContent).toContain('profilePage.passwordWhileImpersonating');
+    // The rest of the profile is still the user's to edit.
+    expect(page.querySelector('#firstName')).not.toBeNull();
   });
 });

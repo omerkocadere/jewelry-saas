@@ -67,79 +67,86 @@
     </p-card>
 
     <p-card [header]="t('profilePage.passwordSection')" class="h-full">
-      <p-message severity="warn" size="small" class="mb-4"
-        >{{ t('profilePage.passwordWarning') }}
-      </p-message>
+      @if (isImpersonating()) {
+        <!-- The server refuses the change while a SuperAdmin acts as this user. -->
+        <p-message severity="secondary" size="small" variant="simple">{{
+          t('profilePage.passwordWhileImpersonating')
+        }}</p-message>
+      } @else {
+        <p-message severity="warn" size="small" class="mb-4"
+          >{{ t('profilePage.passwordWarning') }}
+        </p-message>
 
-      <form [formRoot]="passwordForm" class="flex flex-col gap-4 mt-3">
-        <div class="grid grid-cols-1 gap-3">
-          <!-- Current Password -->
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input
-                pInputPassword
-                id="currentPassword"
-                fluid
-                autocomplete="current-password"
-                [formField]="passwordForm.currentPassword"
+        <form [formRoot]="passwordForm" class="flex flex-col gap-4 mt-3">
+          <div class="grid grid-cols-1 gap-3">
+            <!-- Current Password -->
+            <div class="flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <input
+                  pInputPassword
+                  id="currentPassword"
+                  fluid
+                  autocomplete="current-password"
+                  [formField]="passwordForm.currentPassword"
+                />
+                <label for="currentPassword">{{ t('profilePage.currentPassword') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="passwordForm.currentPassword"
+                [label]="t('profilePage.currentPassword')"
               />
-              <label for="currentPassword">{{ t('profilePage.currentPassword') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="passwordForm.currentPassword"
-              [label]="t('profilePage.currentPassword')"
-            />
+            </div>
+
+            <!-- New Password -->
+            <div class="flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <input
+                  pInputPassword
+                  id="newPassword"
+                  fluid
+                  autocomplete="new-password"
+                  [formField]="passwordForm.newPassword"
+                />
+                <label for="newPassword">{{ t('profilePage.newPassword') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="passwordForm.newPassword"
+                [label]="t('profilePage.newPassword')"
+              />
+            </div>
+
+            <!-- Confirm Password -->
+            <div class="flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <input
+                  pInputPassword
+                  id="confirmPassword"
+                  fluid
+                  autocomplete="new-password"
+                  [formField]="passwordForm.confirmPassword"
+                />
+                <label for="confirmPassword">{{ t('profilePage.confirmPassword') }}</label>
+              </p-floatlabel>
+              <app-field-error
+                [field]="passwordForm.confirmPassword"
+                [label]="t('profilePage.confirmPassword')"
+              />
+            </div>
           </div>
 
-          <!-- New Password -->
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input
-                pInputPassword
-                id="newPassword"
-                fluid
-                autocomplete="new-password"
-                [formField]="passwordForm.newPassword"
-              />
-              <label for="newPassword">{{ t('profilePage.newPassword') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="passwordForm.newPassword"
-              [label]="t('profilePage.newPassword')"
-            />
+          <app-field-error [field]="passwordForm" />
+
+          <div class="flex justify-end">
+            <button pButton type="submit" [disabled]="passwordForm().submitting()">
+              <i
+                class="pi"
+                [class]="passwordForm().submitting() ? 'pi-spinner pi-spin' : 'pi-lock'"
+              ></i>
+              {{ t('profilePage.changePasswordButton') }}
+            </button>
           </div>
-
-          <!-- Confirm Password -->
-          <div class="flex flex-col gap-2">
-            <p-floatlabel variant="on">
-              <input
-                pInputPassword
-                id="confirmPassword"
-                fluid
-                autocomplete="new-password"
-                [formField]="passwordForm.confirmPassword"
-              />
-              <label for="confirmPassword">{{ t('profilePage.confirmPassword') }}</label>
-            </p-floatlabel>
-            <app-field-error
-              [field]="passwordForm.confirmPassword"
-              [label]="t('profilePage.confirmPassword')"
-            />
-          </div>
-        </div>
-
-        <app-field-error [field]="passwordForm" />
-
-        <div class="flex justify-end">
-          <button pButton type="submit" [disabled]="passwordForm().submitting()">
-            <i
-              class="pi"
-              [class]="passwordForm().submitting() ? 'pi-spinner pi-spin' : 'pi-lock'"
-            ></i>
-            {{ t('profilePage.changePasswordButton') }}
-          </button>
-        </div>
-      </form>
+        </form>
+      }
     </p-card>
   </div>
 

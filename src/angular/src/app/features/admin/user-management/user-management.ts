@@ -24,6 +24,11 @@ interface UserRow extends UserProfileDto {
   roleLabel: string;
   roleSeverity: TagSeverity;
   storeName: string | null;
+  /**
+   * The signed-in account's own row. The server refuses a reset of one's own password (it is changed
+   * from the profile, with the current one) and a delete of oneself, so the row offers neither.
+   */
+  isSelf: boolean;
 }
 
 /**
@@ -105,15 +110,17 @@ export class UserManagement {
   protected readonly usage = computed(() => (this.#usage.hasValue() ? this.#usage.value() : null));
 
   readonly #userList = computed<UserProfileDto[]>(() => {
-    // Deleted accounts are dropped, not marked: every row here offers Edit, Delete and Reset
-    // password, none of which mean anything for an account that is already gone. `LookupData` carries
+    // Deleted accounts are dropped, not marked: the rows offer Edit, Delete and Reset password,
+    // none of which mean anything for an account that is already gone. `LookupData` carries
     // them because the filter dropdowns need them; this is the one reader that does not.
     if (this.#useLookup()) return this.lookup.users().filter((u) => !u.isDeleted);
     return this.#users.hasValue() ? this.#users.value() : [];
   });
 
-  protected readonly rows = computed<UserRow[]>(() =>
-    this.#userList().map((user) => {
+  protected readonly rows = computed<UserRow[]>(() => {
+    const self = this.sessionStore.user()?.id;
+
+    return this.#userList().map((user) => {
       const display = roleDisplayOf(user.roles);
       const store = user.storeId ? this.lookup.getStoreById(user.storeId) : undefined;
 
@@ -122,9 +129,10 @@ export class UserManagement {
         roleLabel: this.t(display.labelKey),
         roleSeverity: display.severity,
         storeName: store?.name ?? null,
+        isSelf: user.id === self,
       };
-    }),
-  );
+    });
+  });
 
   protected reload(): void {
     // Refreshing the lookup rather than a local copy also un-stales every user dropdown elsewhere.

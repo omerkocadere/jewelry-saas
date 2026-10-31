@@ -51,6 +51,9 @@ export class UserProfile {
   // Single source of truth: SessionStore's user signal (no API call on init!)
   protected readonly userProfile = this.sessionStore.user;
 
+  /** A SuperAdmin acting as this user: the server refuses the password change, so the card offers none. */
+  protected readonly isImpersonating = this.sessionStore.isImpersonating;
+
   /** Re-seeded whenever the session profile changes; edits in between stay put. */
   private readonly profile = linkedSignal({
     source: this.userProfile,

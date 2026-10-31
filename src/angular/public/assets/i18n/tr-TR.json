@@ -2089,6 +2089,7 @@
   "profilePage.passwordChanged": "Şifre değiştirildi. Lütfen yeniden giriş yapın.",
   "profilePage.passwordSection": "Şifre Değiştir",
   "profilePage.passwordWarning": "Şifrenizi değiştirdikten sonra tekrar giriş yapmanız gerekecektir. Yeni şifreniz ile giriş yapabilirsiniz.",
+  "profilePage.passwordWhileImpersonating": "Kullanıcı adına oturum açmışken şifre değiştirilemez.",
   "profilePage.personalInfo": "Profil Bilgileri",
   "profilePage.phone": "Telefon",
   "profilePage.save": "Kaydet",

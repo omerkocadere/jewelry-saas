@@ -5,6 +5,7 @@ import { UsersService } from '@core/api/users/users.service';
 import { ImpersonationManager } from '@core/auth';
 import { AppRoles, ROLE_DISPLAY, roleDisplayOf } from '@core/constants';
 import { injectT } from '@core/i18n';
+import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { ResetPasswordDialog } from '@features/admin/user-management/reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
@@ -24,6 +25,8 @@ type EnrichedUser = UserProfileDto & {
   roleLabel: string;
   roleSeverity: TagSeverity;
   isSuperAdmin: boolean;
+  /** The signed-in SuperAdmin's own row: the server refuses a reset of one's own password there. */
+  isSelf: boolean;
 };
 
 @Component({
@@ -58,6 +61,7 @@ export class PlatformUserManagement {
   private readonly usersClient = inject(UsersService);
   private readonly impersonationService = inject(ImpersonationManager);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  private readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
   readonly usersTable = inject(TableState<UserProfileDto>);
@@ -89,8 +93,10 @@ export class PlatformUserManagement {
     ROLE_DISPLAY.map((entry) => ({ label: this.t(entry.labelKey), value: entry.role })),
   );
 
-  readonly enrichedUsers = computed<EnrichedUser[]>(() =>
-    this.usersTable.items().map((user) => {
+  readonly enrichedUsers = computed<EnrichedUser[]>(() => {
+    const self = this.sessionStore.user()?.id;
+
+    return this.usersTable.items().map((user) => {
       const roles = user.roles ?? [];
       const display = roleDisplayOf(roles);
       return {
@@ -98,9 +104,10 @@ export class PlatformUserManagement {
         roleLabel: this.t(display.labelKey),
         roleSeverity: display.severity,
         isSuperAdmin: roles.includes(AppRoles.SuperAdmin),
+        isSelf: user.id === self,
       };
-    }),
-  );
+    });
+  });
 
   constructor() {
     this.usersTable.connectSource({
