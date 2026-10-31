@@ -107,6 +107,32 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
 
             await AssertRowsAsync(connection, "InventoryStockProductSnapshots", scan, 3, shelf.Tenant);
             await AssertRowsAsync(connection, "InventoryStockDetails", scan, 1, shelf.Tenant);
+
+            // Closed under its own tenant: the baseline frozen at the close, and the buckets: neither piece of the
+            // store was read (missing), the one of another store was (surplus).
+            Assert.Equal(
+                (int)InventoryStockStatus.Closed,
+                await ScalarAsync(connection, "SELECT Status FROM InventoryStocks WHERE Id = @id", ("@id", scan))
+            );
+            Assert.Equal(
+                2,
+                await ScalarAsync(
+                    connection,
+                    "SELECT COUNT(*) FROM InventoryStockProductSnapshots "
+                        + "WHERE InventoryStockId = @id AND Kind = 1 AND StateAtClose = 1",
+                    ("@id", scan)
+                )
+            );
+            Assert.Equal(
+                "stock 2, found 0, missing 2, surplus 1, read 1, changed 0",
+                await TextAsync(
+                    connection,
+                    "SELECT CONCAT('stock ', StockAtCount, ', found ', FoundCount, ', missing ', MissingCount, "
+                        + "', surplus ', SurplusCount, ', read ', TagsScanned, ', changed ', StateChangedCount) "
+                        + "FROM InventoryStocks WHERE Id = @id",
+                    ("@id", scan)
+                )
+            );
         }
         finally
         {
@@ -367,6 +393,16 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
     {
         await using var command = Command(connection, sql, args);
         return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<string> TextAsync(
+        SqlConnection connection,
+        string sql,
+        params (string Name, object Value)[] args
+    )
+    {
+        await using var command = Command(connection, sql, args);
+        return Convert.ToString(await command.ExecuteScalarAsync()) ?? string.Empty;
     }
 
     private static SqlCommand Command(SqlConnection connection, string sql, (string Name, object Value)[] args)

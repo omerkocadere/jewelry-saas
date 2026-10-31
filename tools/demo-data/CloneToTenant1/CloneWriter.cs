@@ -393,7 +393,7 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
             if (state.CreatedStoreId is { } storeId)
             {
                 var stillUsed = await connection.ScalarIntAsync(
-                    $"SELECT COUNT(*) FROM Products WHERE StoreId = {storeId}",
+                    $"SELECT COUNT(*) FROM Products WHERE TenantId = {tenantId} AND StoreId = {storeId}",
                     transaction
                 );
 

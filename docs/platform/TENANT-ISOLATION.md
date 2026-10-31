@@ -57,7 +57,8 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
 - **Raw SQL is outside the filter.** `Database.SqlQuery`, `ExecuteSql` and the stored procedures read and write past
   it, so each names its tenant, or a parent the filter has already checked.
 - **No other lift, and every scope opened is listed.** `TenancyArchitectureTests` parse the production sources as C#
-  syntax trees, so no spelling, alias or line split gets past them:
+  syntax trees, and the tenant-scope guard compiles them and resolves each call through the semantic model, so no
+  spelling, `using static`, alias or line split gets past them:
   - no unnamed `IgnoreQueryFilters()`;
   - filters are lifted only in `TenancyQueryExtensions` (the tenant filter) and `QueryableExtensions` (soft delete:
     `WithDeleted()`, `OnlyDeleted()`);
@@ -65,9 +66,9 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
     `PlatformScopeOpeners`, each with why it is no tenant's request or which fact it returns. A new dispatcher or
     sweep adds itself there;
   - a tenant's scope is opened, set or named — `InTenantAsync`, `DataScopeHolder.SetOnce`, `PrincipalScope.Of`,
-    `DataScope.Tenant` — or a tenant handed to a service that opens one (the credit wallet, the subscription status),
-    only by the members in `TenantScopeOpeners`, keyed by type and member, each with where its tenant comes from. A
-    new caller adds itself there;
+    `DataScope.Tenant` — or a tenant handed to a service that opens one (the credit wallet, the subscription status,
+    the order sync's run-now, the tenant-invoicing reading of a plan), only by the members in `TenantScopeOpeners`,
+    keyed by type and member, each with where its tenant comes from. A new caller adds itself there;
   - both lists are exact both ways;
   - production code has no `#if`, the generated PayFlex client (`Reference.cs`) aside. The guards parse with no
     symbols, so code behind one would go unseen.

@@ -2,6 +2,8 @@ using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Subscriptions;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Tenancy;
 using KuyumSmart.Tests.TestSupport;
@@ -87,6 +89,55 @@ public class TenantStampTests(SqlServerFixture fixture)
             db.Stores.Add(new Store { TenantId = tenant, Name = "Kapsamsız" });
             await db.SaveChangesAsync();
         });
+
+        Assert.StartsWith("No data scope", refused.Message);
+    }
+
+    /// <summary>
+    /// A saved row moved to a new parent that is never added — EF finds the parent through the row's navigation — throws at
+    /// the save: EF copies the parent's key, tenant 0, before any event lets the stamp in, and a saved order's tenant is
+    /// part of its key. Nothing is written; the order keeps its tenant and its customer.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_saved_row_moved_to_a_parent_never_added_throws_and_keeps_its_tenant()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SavedOrderAsync(tenant);
+        int? customer;
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            var order = await db.TrackedOrders.SingleAsync(o => o.Id == id);
+            customer = order.CustomerId;
+            order.BelongTo(WhatsAppCustomer.Create("ayşe", "+905329876543"));
+
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+
+            Assert.StartsWith("The property 'TrackedOrder.TenantId' is part of a key", refused.Message);
+        }
+
+        await using var read = fixture.CreateContext(tenant);
+        var saved = await read.TrackedOrders.SingleAsync(o => o.Id == id);
+        Assert.Equal((tenant.TenantId!.Value, customer), (saved.TenantId, saved.CustomerId));
+    }
+
+    /// <summary>
+    /// The save itself asks for the scope, whatever it writes: a row that is no tenant's — a plan — is added without the
+    /// scope being asked, and in work whose scope was never set the save refuses it, by either door.
+    /// </summary>
+    [RequiresDockerTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_save_of_a_row_no_tenant_owns_still_needs_a_scope(bool saveAsync)
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(fixture.ConnectionString)
+            .Options;
+        await using var db = new ApplicationDbContext(options, new DataScopeHolder());
+        db.SubscriptionPlans.Add(SubscriptionPlan.Create($"Plan {Guid.NewGuid():N}", TenantModules.Core, null));
+
+        var refused = saveAsync
+            ? await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync())
+            : Assert.Throws<InvalidOperationException>(() => db.SaveChanges());
 
         Assert.StartsWith("No data scope", refused.Message);
     }
