@@ -152,6 +152,10 @@ convention adds is in `.claude/rules/backend.md` → Conventions; reads per inde
   `SqlServerFixture.CreateDatabaseAsync` and checked by `AssertAsProdAsync`; a test that changes a whole database
   takes its own (`OwnDatabase`).
 - A test reads in a scope it names: `fixture.CreateContext(DataScope.Tenant(id))`, or `DataScope.Platform`.
+- **The fixture's database holds tenant 1**, the one `FakeCurrentUser` stands in by default
+  (`FakeCurrentUser.DefaultTenant`): `SqlServerFixture` writes its bare row under that id before any test runs. A test
+  that seeds through the default session finds it there; one that changes, deletes or counts a tenant makes its own
+  (`TenantSeed.TenantAsync`). Every class passes alone, in any subset and in the whole suite.
 - `FailClosedFilterTests` runs the isolation matrix over every tenant entity of the model. `BackgroundEntryPointTests`
   runs the seeder, every hosted service and every Hangfire job once, and fails on any that reads before it names its
   scope.

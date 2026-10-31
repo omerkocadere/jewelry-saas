@@ -14,7 +14,6 @@ using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -38,7 +37,7 @@ namespace KuyumSmart.Tests.StockPurchases;
 [Collection(SqlServerCollection.Name)]
 public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Morning = new(2026, 10, 6, 9, 0, 0, TimeSpan.Zero);
 
@@ -84,12 +83,6 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.IgnoreQueryFilters().ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var kuyumcukent = new Store { TenantId = Tenant, Name = "Kuyumcukent" };
         var avcilar = new Store { TenantId = Tenant, Name = "Avcılar" };

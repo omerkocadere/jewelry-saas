@@ -18,8 +18,10 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </remarks>
 internal static class CounterSeller
 {
-    /// <summary>Finds or creates the account on tenant 1, and returns a session as it.</summary>
-    /// <remarks>The tenant has to exist first: the account carries a foreign key to it.</remarks>
+    /// <summary>
+    /// Finds or creates the account on <see cref="FakeCurrentUser.DefaultTenant"/>, whose row the fixture holds, and
+    /// returns a session as it.
+    /// </summary>
     public static async Task<FakeCurrentUser> EnsureAsync(ApplicationDbContext db)
     {
         var account = await db.Users.FirstOrDefaultAsync(u => u.NormalizedUserName == "TEZGAH");
@@ -32,7 +34,7 @@ internal static class CounterSeller
                 NormalizedUserName = "TEZGAH",
                 Email = "tezgah@example.com",
                 NormalizedEmail = "TEZGAH@EXAMPLE.COM",
-                TenantId = 1,
+                TenantId = FakeCurrentUser.DefaultTenant,
             };
             db.Users.Add(account);
             await db.SaveChangesAsync();

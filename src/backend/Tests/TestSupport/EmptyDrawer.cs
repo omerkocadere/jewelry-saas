@@ -1,6 +1,5 @@
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +15,7 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </remarks>
 internal static class EmptyDrawer
 {
-    public const int Tenant = 1;
+    public const int Tenant = FakeCurrentUser.DefaultTenant;
 
     /// <summary>Clears every drawer and the tenant's rows around them, then opens one drawer; its id.</summary>
     public static async Task<int> SeedAsync(SqlServerFixture fixture)
@@ -33,12 +32,6 @@ internal static class EmptyDrawer
         await db.Vaults.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         db.Stores.Add(store);

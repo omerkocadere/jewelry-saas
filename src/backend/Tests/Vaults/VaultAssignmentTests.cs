@@ -1,7 +1,6 @@
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Tests.TestSupport;
@@ -22,7 +21,7 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class VaultAssignmentTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     [RequiresDockerFact]
     public async Task ALeaverOnTheDrawer_StaysUntilUnticked_AndNoLeaverIsEverAdded()
@@ -35,12 +34,6 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
 
         await using (var seed = fixture.CreateContext())
         {
-            if (!await seed.Tenants.AnyAsync())
-            {
-                seed.Tenants.Add(new Tenant { Name = "Goldman" });
-                await seed.SaveChangesAsync();
-            }
-
             var store = new Store { TenantId = Tenant, Name = $"Avcılar {Guid.NewGuid():N}"[..20] };
             seed.Stores.Add(store);
             await seed.SaveChangesAsync();
@@ -110,15 +103,6 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnotherTenantsMember_OrAPlatformAccount_IsNeverAdded()
     {
-        await using (var seed = fixture.CreateContext())
-        {
-            if (!await seed.Tenants.AnyAsync())
-            {
-                seed.Tenants.Add(new Tenant { Name = "Goldman" });
-                await seed.SaveChangesAsync();
-            }
-        }
-
         var other = await TenantSeed.TenantAsync(fixture);
         var stranger = await IdentityHost.AccountAsync(fixture, other, Roles.StoreStaff);
         var platform = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);

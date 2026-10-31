@@ -8,7 +8,6 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -35,7 +34,7 @@ namespace KuyumSmart.Tests.Sales;
 public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
 {
     /// <summary><see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.</summary>
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private sealed record Seeded(int VaultId, int GoldRingId, int SilverBraceletId);
 
@@ -187,14 +186,6 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a real
-        // foreign key to it.
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         var category = new Category { Code = "YZK", Name = "Yüzük" };

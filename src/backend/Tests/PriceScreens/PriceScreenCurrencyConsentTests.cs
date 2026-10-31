@@ -39,7 +39,7 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AcceptingTheNotice_RecordsWhoAndWhen_AndSwitchingOffKeepsTheRecord()
     {
-        var us = await EnsureSettingsAsync();
+        var us = await TenantWithSettingsAsync();
         var admin = new FakeCurrentUser { TenantId = us, UserId = 42 };
 
         await using (var db = fixture.CreateContext(admin))
@@ -77,22 +77,13 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnImpersonatingSuperAdmin_CannotAcceptTheNotice_ButCanTurnCurrenciesOff()
     {
-        var us = await EnsureSettingsAsync();
+        var us = await TenantWithSettingsAsync();
         var support = new FakeCurrentUser
         {
             TenantId = us,
             UserId = 42,
             ImpersonatorId = 1,
         };
-
-        await using (var db = fixture.CreateContext())
-            await db
-                .TenantSettings.IgnoreQueryFilters()
-                .Where(s => s.TenantId == us)
-                .ExecuteUpdateAsync(s =>
-                    s.SetProperty(x => x.ShowCurrenciesOnPriceScreens, false)
-                        .SetProperty(x => x.PriceScreenCurrencyConsentBy, (int?)null)
-                );
 
         Result on;
         await using (var db = fixture.CreateContext(support))
@@ -117,24 +108,14 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
         Assert.Null(settings.PriceScreenCurrencyConsentBy);
     }
 
-    /// <summary>A tenant with a settings row; its id.</summary>
-    private async Task<int> EnsureSettingsAsync()
+    /// <summary>A tenant of its own with a settings row as a new tenant has it, currencies off; its id.</summary>
+    private async Task<int> TenantWithSettingsAsync()
     {
+        var tenantId = await TenantSeed.TenantAsync(fixture);
+
         await using var db = fixture.CreateContext();
-
-        if (!await db.Tenants.IgnoreQueryFilters().AnyAsync())
-        {
-            db.Tenants.Add(new Domain.Tenants.Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
-
-        var tenantId = await db.Tenants.IgnoreQueryFilters().OrderBy(t => t.Id).Select(t => t.Id).FirstAsync();
-
-        if (!await db.TenantSettings.IgnoreQueryFilters().AnyAsync(s => s.TenantId == tenantId))
-        {
-            db.TenantSettings.Add(new Domain.Tenants.TenantSettings { TenantId = tenantId });
-            await db.SaveChangesAsync();
-        }
+        db.TenantSettings.Add(new Domain.Tenants.TenantSettings { TenantId = tenantId });
+        await db.SaveChangesAsync();
 
         return tenantId;
     }

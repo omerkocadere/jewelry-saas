@@ -2,7 +2,6 @@ using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Invoicing.GetInvoices;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
@@ -16,7 +15,7 @@ namespace KuyumSmart.Tests.Invoicing;
 [Collection(SqlServerCollection.Name)]
 public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     public async Task InitializeAsync()
     {
@@ -25,12 +24,6 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
 
         // No settings row, so the tenant invoices in the demo — the mode a tenant that never opened the settings is in.
         await db.InvoicingSettings.IgnoreQueryFilters().Where(s => s.TenantId == Tenant).ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
     }
 
     public async Task DisposeAsync()

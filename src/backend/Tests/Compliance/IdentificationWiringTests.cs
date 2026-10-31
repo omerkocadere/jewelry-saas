@@ -37,7 +37,7 @@ namespace KuyumSmart.Tests.Compliance;
 [Collection(SqlServerCollection.Name)]
 public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset RungAt = new(2026, 9, 16, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = RungAt.AddHours(1);
@@ -79,12 +79,6 @@ public class IdentificationWiringTests(SqlServerFixture fixture) : IAsyncLifetim
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var owner = await CounterSeller.EnsureAsync(db);
 

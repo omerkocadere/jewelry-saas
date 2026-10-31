@@ -5,7 +5,6 @@ using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultActors;
 using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -37,7 +36,7 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
     private const int Ayse = 11;
     private const int Mehmet = 12;
 
@@ -63,12 +62,6 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         db.Stores.Add(store);

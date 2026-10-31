@@ -33,6 +33,10 @@ internal sealed class BalanceAfterRow
 {
     public int MovementId { get; init; }
 
+    // An ad-hoc SqlQuery type takes neither the model's configurations nor its decimal convention, so the
+    // provider warns at the first read unless the type says its store type: the columns' own, a balance less
+    // and plus movements of it (VaultBalances.Quantity, VaultMovements.Quantity).
+    [Precision(18, 2)]
     public decimal Quantity { get; init; }
 }
 

@@ -10,7 +10,6 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
@@ -35,7 +34,7 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class StoreKasaTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Morning = new(2026, 9, 22, 9, 0, 0, TimeSpan.Zero);
 
@@ -71,12 +70,6 @@ public class StoreKasaTests(SqlServerFixture fixture)
         await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.IgnoreQueryFilters().ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var seller = await CounterSeller.EnsureAsync(db);
 

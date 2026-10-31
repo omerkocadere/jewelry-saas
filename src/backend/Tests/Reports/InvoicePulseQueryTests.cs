@@ -2,7 +2,6 @@ using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Application.Reports.GetInvoicePulse;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
@@ -20,7 +19,7 @@ namespace KuyumSmart.Tests.Reports;
 [Collection(SqlServerCollection.Name)]
 public class InvoicePulseQueryTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     /// <summary>Thursday 1 October 2026, noon: the week opened on Monday the 28th, the month this morning.</summary>
     private static readonly DateTimeOffset Today = Now;
@@ -41,12 +40,6 @@ public class InvoicePulseQueryTests(SqlServerFixture fixture) : IAsyncLifetime
             // No settings row, so the tenant invoices in the demo — the mode a tenant that never opened the
             // settings is in.
             await db.InvoicingSettings.IgnoreQueryFilters().Where(s => s.TenantId == Tenant).ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
         }
 
         _fis = await FisSeed.BareAsync(fixture, Tenant, "2026-91001", Today);

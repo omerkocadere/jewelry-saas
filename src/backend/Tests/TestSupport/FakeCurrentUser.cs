@@ -18,6 +18,13 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </remarks>
 internal sealed class FakeCurrentUser : ICurrentUser
 {
+    /// <summary>The tenant this session stands in unless it is told otherwise.</summary>
+    /// <remarks>
+    /// <see cref="SqlServerFixture"/> writes its row before any test runs, so a test that seeds through the default
+    /// session, or names this tenant, finds it there whatever ran before it.
+    /// </remarks>
+    public const int DefaultTenant = 1;
+
     /// <summary>The same TenantAdmin, standing in another tenant.</summary>
     public static FakeCurrentUser OnTenant(int tenantId) => new() { TenantId = tenantId };
 
@@ -46,7 +53,7 @@ internal sealed class FakeCurrentUser : ICurrentUser
     /// <summary>The single role this session carries.</summary>
     public string Role { get; init; } = AppRoles.TenantAdmin;
 
-    public int? TenantId { get; init; } = 1;
+    public int? TenantId { get; init; } = DefaultTenant;
 
     /// <summary>
     /// Which user this is. Only a store-bound role's answers depend on it; a SQL test that needs one

@@ -2,7 +2,6 @@ using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
@@ -25,7 +24,7 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class VaultTransferAudienceTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     [RequiresDockerFact]
     public async Task TheAudience_IsEveryoneWhoWorksEitherEnd_AndTheAdmins_ButNeverTheActor()
@@ -35,12 +34,6 @@ public class VaultTransferAudienceTests(SqlServerFixture fixture)
 
         try
         {
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
-
             var avcilar = new Store { TenantId = Tenant, Name = "Avcılar" };
             var kadikoy = new Store { TenantId = Tenant, Name = "Kadıköy" };
             db.Stores.AddRange(avcilar, kadikoy);

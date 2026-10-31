@@ -2,8 +2,10 @@ using System.Collections.Concurrent;
 using DotNet.Testcontainers.Builders;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Tenancy;
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Interceptors;
 using Microsoft.Data.SqlClient;
@@ -116,6 +118,37 @@ public sealed class SqlServerFixture : IAsyncLifetime
             await db.Database.EnsureCreatedAsync();
 
         await AssertAsProdAsync(ConnectionString);
+        await SeedDefaultTenantAsync();
+    }
+
+    /// <summary>
+    /// Writes the row of <see cref="FakeCurrentUser.DefaultTenant"/>, the tenant the default session stands in, under
+    /// that id, unless it is there.
+    /// </summary>
+    /// <remarks>
+    /// <para>Every class that seeds through the default session writes stores, drawers and accounts for this tenant,
+    /// each with a foreign key to its row, so the row is the fixture's to hold rather than the first class's to make.
+    /// It was the first class's: each made a tenant when it found none, and took the id it got for tenant 1. A tenant
+    /// added in a transaction that rolls back still spends its identity value, and one a class deletes after itself
+    /// takes its id with it, so a run that opened with such a class left the next tenant past 1 and every store for
+    /// tenant 1 refused, and only the whole suite's order hid it.</para>
+    /// <para>The id is written, not drawn (<c>IDENTITY_INSERT</c>), and the identity carries on past it, so a tenant a
+    /// test makes for itself is never this one. Only the bare row: a class that needs its settings or its plan writes
+    /// them itself.</para>
+    /// </remarks>
+    private async Task SeedDefaultTenantAsync()
+    {
+        await using var db = CreateContext(DataScope.Platform);
+        if (await db.Tenants.WithDeleted().AnyAsync(t => t.Id == FakeCurrentUser.DefaultTenant))
+            return;
+
+        // One transaction, so the switch and the insert share a connection: IDENTITY_INSERT is per session.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("SET IDENTITY_INSERT [Tenants] ON;");
+        db.Tenants.Add(new Tenant { Id = FakeCurrentUser.DefaultTenant, Name = "Goldman" });
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync("SET IDENTITY_INSERT [Tenants] OFF;");
+        await transaction.CommitAsync();
     }
 
     /// <summary>

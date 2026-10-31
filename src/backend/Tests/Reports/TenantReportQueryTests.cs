@@ -3,7 +3,6 @@ using KuyumSmart.Application.Reports.GetTenantReport;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,7 +26,7 @@ namespace KuyumSmart.Tests.Reports;
 public class TenantReportQueryTests(SqlServerFixture fixture)
 {
     /// <summary><see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.</summary>
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Now = new(2026, 9, 19, 9, 0, 0, TimeSpan.Zero);
 
@@ -87,12 +86,6 @@ public class TenantReportQueryTests(SqlServerFixture fixture)
             await db.Categories.ExecuteDeleteAsync();
             await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
 
             var store = new Store { TenantId = Tenant, Name = "Avcılar" };
             var rings = new Category { Code = "YUZ", Name = "Yüzük" };

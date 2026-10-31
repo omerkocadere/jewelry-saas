@@ -701,7 +701,6 @@ public class PlatformReadsTests(SqlServerFixture fixture)
 
         public static async Task<PlatformRun> StartAsync(SqlServerFixture fixture)
         {
-            await EnsureTenantOneAsync(fixture);
             var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
             var transaction = await db.Database.BeginTransactionAsync();
             return new PlatformRun(db, transaction);
@@ -907,25 +906,6 @@ public class PlatformReadsTests(SqlServerFixture fixture)
         {
             await _transaction.DisposeAsync();
             await Db.DisposeAsync();
-        }
-
-        /// <summary>
-        /// The container's first tenant, committed before any of this class's own: the classes that seed through the
-        /// default session stand in tenant 1, and make it only when no tenant exists at all.
-        /// </summary>
-        /// <remarks>
-        /// A rolled-back insert still spends the identity value it took. Run first on a fresh container, this class
-        /// would leave the table empty and the next id past 1, and every one of those classes would then seed a store
-        /// for a tenant that is not there.
-        /// </remarks>
-        private static async Task EnsureTenantOneAsync(SqlServerFixture fixture)
-        {
-            await using var db = fixture.CreateContext();
-            if (await db.Tenants.AnyAsync())
-                return;
-
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
         }
 
         private async Task<SeededTenant> TenantAsync(string letter)

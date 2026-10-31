@@ -6,7 +6,6 @@ using KuyumSmart.Application.CounterpartyTags.GetCounterpartyTags;
 using KuyumSmart.Application.CounterpartyTags.UpdateCounterpartyTag;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Counterparties;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using AppRoles = KuyumSmart.Domain.Common.Roles;
@@ -32,7 +31,7 @@ namespace KuyumSmart.Tests.Counterparties;
 [Collection(SqlServerCollection.Name)]
 public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly FakeCurrentUser Owner = new();
 
@@ -61,12 +60,6 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
     private async Task<Cards> SeedAsync()
     {
         await using var db = fixture.CreateContext(Owner);
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var counterparty = new Counterparty
         {

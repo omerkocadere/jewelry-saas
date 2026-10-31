@@ -18,7 +18,6 @@ using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
@@ -49,7 +48,7 @@ namespace KuyumSmart.Tests.Counterparties;
 [Collection(SqlServerCollection.Name)]
 public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Morning = new(2026, 10, 6, 9, 0, 0, TimeSpan.Zero);
 
@@ -101,12 +100,6 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.IgnoreQueryFilters().ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
         }
 
         Seeded tenant;
