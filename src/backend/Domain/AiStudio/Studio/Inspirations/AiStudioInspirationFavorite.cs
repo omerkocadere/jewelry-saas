@@ -11,8 +11,8 @@ namespace KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 /// <c>Add</c>/<c>Remove</c> with nothing to reconcile.</para>
 ///
 /// <para>Hard delete, not soft: a star is a preference, not paid content, and un-starring means the row should
-/// stop existing. It is <see cref="ITenantEntity"/> so the global tenant filter scopes reads and the tenant
-/// interceptor stamps <see cref="TenantId"/> on insert — one tenant can never see or write another's stars.</para>
+/// stop existing. It is <see cref="ITenantEntity"/> so the global tenant filter scopes reads and a new star takes
+/// the scope's <see cref="TenantId"/> as it is added — one tenant can never see or write another's stars.</para>
 /// </summary>
 public sealed class AiStudioInspirationFavorite : ITenantEntity
 {

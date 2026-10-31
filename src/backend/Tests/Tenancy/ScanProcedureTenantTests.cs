@@ -212,6 +212,64 @@ public partial class ScanProcedureTenantTests(SqlServerFixture fixture)
         }
     }
 
+    /// <summary>
+    /// A close asked under another tenant than the count's changes nothing: every statement of the close names the
+    /// tenant it was handed, so the count stays open, its baseline unfrozen, and no Surplus row is written.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_QR_close_asked_under_another_tenant_changes_nothing()
+    {
+        var shelf = await ShelfAsync();
+        var other = await TenantSeed.TenantAsync(fixture);
+        try
+        {
+            await CreateProceduresAsync("QR_SPs.sql");
+            var counter = new FakeCurrentUser { TenantId = shelf.Tenant, UserId = shelf.User };
+            int scan;
+            await using (var db = fixture.CreateContext(counter))
+            {
+                var opened = await new StartQrScanCommandHandler(db, counter).Handle(
+                    new StartQrScanCommand(shelf.Store),
+                    CancellationToken.None
+                );
+                Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
+                scan = opened.Value;
+                db.InventoryStockDetails.Add(
+                    new InventoryStockDetail { InventoryStockId = scan, ProductId = shelf.Elsewhere }
+                );
+                await db.SaveChangesAsync();
+            }
+
+            await using var connection = await OpenAsync();
+            await ExecAsync(
+                connection,
+                "EXEC QR_FinalizeInventoryStock @ScanId = @id, @TenantId = @t, @UserId = @u",
+                ("@id", scan),
+                ("@t", other),
+                ("@u", shelf.User)
+            );
+
+            Assert.Equal(
+                (int)InventoryStockStatus.Open,
+                await ScalarAsync(connection, "SELECT Status FROM InventoryStocks WHERE Id = @id", ("@id", scan))
+            );
+            Assert.Equal(
+                0,
+                await ScalarAsync(
+                    connection,
+                    "SELECT COUNT(*) FROM InventoryStockProductSnapshots "
+                        + "WHERE InventoryStockId = @id AND (StateAtClose IS NOT NULL OR Kind = 2)",
+                    ("@id", scan)
+                )
+            );
+        }
+        finally
+        {
+            await ClearAsync(shelf.Tenant);
+            await TenantSeed.ClearShelvesAsync(fixture, other);
+        }
+    }
+
     /// <summary>A tenant and its counter, two active pieces in the store counted and one in another store.</summary>
     private async Task<Shelf> ShelfAsync()
     {

@@ -424,7 +424,8 @@ object — annotate it with its `Get*Params` type so a renamed backend field bec
 
 Two named EF query filters on every query: `SoftDelete` (`IsDeleted = 0`) and `TenantFilter` (`TenantId =` the
 data scope's tenant, one equality). A scope with no tenant, a SuperAdmin's included, reads no tenant's rows.
-Interceptors set audit stamps, convert deletes to soft deletes, and stamp a new row's `TenantId` from the scope.
+Interceptors set audit stamps and convert deletes to soft deletes; the context stamps a new row's `TenantId` from the
+scope as the row is added, and saves nothing for work whose scope was never set.
 
 > **Never hand-write `WHERE TenantId = X` or `WHERE IsDeleted = 0`** — you will double-filter. A platform read
 > for one named tenant is the exception: `AcrossTenants()` or `WithinScope()` plus its `Where`.

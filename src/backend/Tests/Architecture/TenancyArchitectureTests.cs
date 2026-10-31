@@ -1,3 +1,4 @@
+using System.Reflection;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -102,8 +103,8 @@ public class TenancyArchitectureTests
         var sources = Sources();
         Assert.NotEmpty(sources);
 
-        var opening = sources
-            .SelectMany(source => TenantScopes(source.File, source.Text))
+        var opening = CompiledSources
+            .Value.SelectMany(source => TenantScopes(source.File, source.Tree, source.Model))
             .Select(found => found.Opener)
             .ToHashSet();
 
@@ -154,18 +155,22 @@ public class TenancyArchitectureTests
         Assert.Equal([9, 13, 15, 17, 18], UnnamedLifts(file, Evasions).Select(found => found.Line));
         Assert.Equal([19, 20], PlatformScopes(file, Evasions).Select(found => found.Line));
         Assert.Equal([1, 2, 3, 11, 13], PlatformScopes(file, PlatformEvasions).Select(found => found.Line));
+        var sample = CSharpSyntaxTree.ParseText(TenantEvasions, ParseOptions);
+        var model = Compilation("Sample", [sample, ImplicitUsings("Application")]).GetSemanticModel(sample);
         Assert.Equal(
             [
-                (9, $"{file}: Sample.Open"),
-                (10, $"{file}: Sample.Open"),
-                (12, $"{file}: Sample.Open"),
-                (13, $"{file}: Sample.Open"),
-                (14, $"{file}: Sample.Open"),
-                (19, $"{file}: Sample.Kind"),
-                (26, $"{file}: Other.Open"),
-                (27, $"{file}: Other.Open"),
+                (16, $"{file}: Sample.Open"),
+                (17, $"{file}: Sample.Open"),
+                (19, $"{file}: Sample.Open"),
+                (20, $"{file}: Sample.Open"),
+                (21, $"{file}: Sample.Open"),
+                (26, $"{file}: Sample.Kind"),
+                (34, $"{file}: Other.Open"),
+                (35, $"{file}: Other.Open"),
+                (36, $"{file}: Other.Open"),
+                (37, $"{file}: Other.Open"),
             ],
-            TenantScopes(file, TenantEvasions).Select(found => (found.Line, found.Opener))
+            TenantScopes(file, sample, model).Select(found => (found.Line, found.Opener))
         );
         Assert.Equal(
             [2, 4],
@@ -200,27 +205,35 @@ public class TenancyArchitectureTests
 
     /// <summary>
     /// The ways to open, set or name a tenant's scope: the runner by either overload, split across lines and as a
-    /// method group, the factory, the kind it is made of, the holder's setter, the principal's scope and a service
-    /// handed a tenant — each counted in the type and member it sits in (lines 9, 10, 12-14, 19, 26 and 27), so a
-    /// second <c>Open</c> in another class is its own entry. A comment, a string and a tenant's id that is no scope
-    /// count for nothing.
+    /// method group, the factory, the kind it is made of, the holder's setter, the principal's scope bare under a
+    /// <c>using static</c> and through an alias, and services handed a tenant — each counted in the type and member it
+    /// sits in (lines 16, 17, 19-21, 26 and 34-37), so a second <c>Open</c> in another class is its own entry. A
+    /// comment, a string, a tenant's id that is no scope, and members of another type that share the names count for
+    /// nothing.
     /// </summary>
     private const string TenantEvasions = """
+        using System.Security.Claims;
+        using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+        using KuyumSmart.Application.Common.Interfaces.Subscriptions;
+        using KuyumSmart.Application.Common.Interfaces.Tenancy;
         using KuyumSmart.Application.Common.Tenancy;
+        using KuyumSmart.Infrastructure.Tenancy;
+        using static KuyumSmart.Infrastructure.Tenancy.PrincipalScope;
+        using Scopes = KuyumSmart.Infrastructure.Tenancy.PrincipalScope;
 
         class Sample
         {
             // scopes.InTenantAsync(7, work) and DataScope.Tenant(7), in a comment
-            void Open(IDataScopeRunner scopes, DataScopeHolder holder, Request request)
+            void Open(IDataScopeRunner scopes, DataScopeHolder holder, int requested)
             {
-                var text = "scopes.InTenantAsync(request.TenantId, work)";
-                scopes.InTenantAsync(request.TenantId, _ => Task.CompletedTask);
+                var text = "scopes.InTenantAsync(requested, work)";
+                scopes.InTenantAsync(requested, _ => Task.CompletedTask);
                 scopes.InTenantAsync<int>(
-                    request.TenantId, _ => Task.FromResult(1));
+                    requested, _ => Task.FromResult(1));
                 Func<int, Func<IServiceProvider, Task>, Task> group = scopes.InTenantAsync;
-                holder.SetOnce(DataScope.Tenant(request.TenantId));
-                holder.SetOnce(new DataScope(DataScopeKind.Tenant, request.TenantId));
-                var id = request.Scope.TenantId;
+                holder.SetOnce(DataScope.Tenant(requested));
+                var kind = DataScopeKind.Tenant;
+                var id = holder.Current.TenantId;
             }
 
             bool Kind(DataScope scope) =>
@@ -229,11 +242,23 @@ public class TenancyArchitectureTests
 
         class Other
         {
-            Task Open(DataScopeHolder holder, ClaimsPrincipal user, ISubscriptionStatusService status, int tenant)
+            Task Open(ClaimsPrincipal user, ISubscriptionStatusService status, IOrderTrackingSyncScheduler sync,
+                int tenant)
             {
-                holder.SetOnce(PrincipalScope.Of(user));
+                var bare = Of(user);
+                var aliased = Scopes.Of(user);
+                sync.RunNow(tenant);
                 return status.GetStatusAsync(tenant);
             }
+        }
+
+        class Unrelated
+        {
+            int Of(int value) => value;
+
+            Task GetStatusAsync(int value) => Task.CompletedTask;
+
+            Task Call() => GetStatusAsync(Of(1));
         }
         """;
 
@@ -365,6 +390,18 @@ public class TenancyArchitectureTests
             "Hangfire turn: a tenant its dispatcher listed in the platform scope.",
         ["Application/Marketplace/Invoicing/AutoIssue/InvoiceAutoIssueRun.cs: InvoiceAutoIssueRun.RunAsync"] =
             "The turn's tenant (InvoiceAutoIssueJob.RunTenantAsync).",
+        [
+            "Application/OrderTracking/Setup/SetImportFrom/SetOrderImportFromCommand.cs: "
+                + "SetOrderImportFromCommandHandler.Handle"
+        ] = "ITenantScoped: the caller's tenant claim, for its run-now sync.",
+        [
+            "Application/OrderTracking/Setup/SetVariantMapping/SetVariantMappingCommand.cs: "
+                + "SetVariantMappingCommandHandler.Handle"
+        ] = "ITenantScoped: the caller's tenant claim, for its run-now sync.",
+        [
+            "Application/OrderTracking/Setup/SyncNow/SyncOrderTrackingNowCommand.cs: "
+                + "SyncOrderTrackingNowCommandHandler.Handle"
+        ] = "ITenantScoped: the caller's tenant claim, for its run-now sync.",
         ["Infrastructure/Services/Background/OrderTrackingSyncJob.cs: OrderTrackingSyncJob.RunTenantAsync"] =
             "Hangfire turn: a tenant its dispatcher listed, or the claim of an owner's ITenantScoped sync-now.",
         ["Application/OrderTracking/Sync/OrderTrackingSync.cs: OrderTrackingSync.MayRunAsync"] =
@@ -380,6 +417,14 @@ public class TenancyArchitectureTests
             "The signed-in account's own row.",
         ["Application/PriceScreens/Common/PriceScreenSheet.cs: PriceScreenSheet.IsPausedAsync"] =
             "The board's data scope: the paired TV's tenant claim, or the signed-in person's.",
+        ["Application/TenantInvoicing/Common/TenantInvoicingService.cs: TenantInvoicingService.DescribeAsync"] =
+            "The tenant a SuperAdmin's request names (SuperAdminPolicy, /api/tenants/{tenantId}/invoicing).",
+        [
+            "Application/TenantInvoicing/SavePayFlexAccount/SaveTenantPayFlexAccountCommandValidator.cs: "
+                + "SaveTenantPayFlexAccountCommandValidator.SaveTenantPayFlexAccountCommandValidator"
+        ] =
+            "The tenant a SuperAdmin's request names in its route (SuperAdminPolicy, "
+            + "/api/tenants/{tenantId}/invoicing).",
         ["Application/TenantInvoicing/Common/TenantInvoicingService.cs: TenantInvoicingService.SellingWaysAsync"] =
             "The tenant a SuperAdmin's request names (SuperAdminPolicy, /api/tenants/{tenantId}/invoicing).",
         ["Api/Common/PriceScreenStream.cs: PriceScreenStream.TouchAsync"] =
@@ -456,48 +501,191 @@ public class TenancyArchitectureTests
         RightmostName(expression) is "DataScope" or "DataScopeKind";
 
     /// <summary>
-    /// The services that take a tenant as an <c>int</c> and read that tenant's rows in its own scope: a caller of one
-    /// hands it a tenant as surely as a caller of <c>InTenantAsync</c> does. The credit wallet
-    /// (<c>IAiStudioCreditService</c>) and the subscription status (<c>ISubscriptionStatusService</c>).
+    /// The members whose call opens, sets or names a tenant's scope, or hands a tenant to a service that opens one, by
+    /// the type that declares them; a class's implementation of an interface member here counts as it.
     /// </summary>
-    private static readonly string[] TenantParameterEntryPoints =
+    /// <remarks>
+    /// The services handed a tenant as an <c>int</c> read that tenant's rows in its own scope, so a caller of one hands
+    /// it a tenant as surely as a caller of <c>InTenantAsync</c> does: the credit wallet, the subscription status, the
+    /// order sync's run-now and the tenant-invoicing reading of a plan. The guard follows these named entry points to
+    /// their callers; a member that only passes such an <c>int</c> on is found as the caller of the one it reaches.
+    /// </remarks>
+    private static readonly HashSet<(string Type, string Member)> TenantDoors =
     [
-        "ConsumeAsync",
-        "RefundConsumedAsync",
-        "GetBalanceAsync",
-        "EnsureSufficientBalanceAsync",
-        "GetStatusAsync",
+        ("IDataScopeRunner", "InTenantAsync"),
+        ("DataScopeHolder", "SetOnce"),
+        ("PrincipalScope", "Of"),
+        ("DataScope", "Tenant"),
+        ("DataScopeKind", "Tenant"),
+        ("IAiStudioCreditService", "ConsumeAsync"),
+        ("IAiStudioCreditService", "RefundConsumedAsync"),
+        ("IAiStudioCreditService", "GetBalanceAsync"),
+        ("IAiStudioCreditService", "EnsureSufficientBalanceAsync"),
+        ("ISubscriptionStatusService", "GetStatusAsync"),
+        ("IOrderTrackingSyncScheduler", "RunNow"),
+        ("TenantInvoicingService", "SellingWaysAsync"),
     ];
 
     /// <summary>
-    /// Every place the source opens a tenant's scope, sets one or names one — <c>InTenantAsync</c>, a caller of
-    /// <see cref="TenantParameterEntryPoints"/>, <c>DataScopeHolder.SetOnce</c>, <c>PrincipalScope.Of</c>,
-    /// <c>DataScope.Tenant</c> or <c>DataScopeKind.Tenant</c> — with the member it sits in, as
-    /// <c>file: Type.Member</c>.
+    /// Every place a compiled source calls, passes or names one of <see cref="TenantDoors"/>, with the member it sits
+    /// in, as <c>file: Type.Member</c>.
     /// </summary>
     /// <remarks>
-    /// <c>DataScope</c> has no public constructor and no settable part, so neither <c>new</c> nor <c>with</c> makes a
-    /// tenant's scope outside its factory; reflection is not guarded.
+    /// <para>Each name is resolved through the semantic model to the member it means, so its spelling does not matter —
+    /// a <c>using static</c>, an alias, a method group — and a member of another type that shares the name is not one.
+    /// A name the model cannot resolve counts, so a compile error never hides a door.</para>
+    /// <para><c>DataScope</c> has no public constructor and no settable part, so neither <c>new</c> nor <c>with</c>
+    /// makes a tenant's scope outside its factory; reflection is not guarded.</para>
     /// </remarks>
-    private static IEnumerable<(int Line, string Opener)> TenantScopes(string file, string source)
+    private static IEnumerable<(int Line, string Opener)> TenantScopes(
+        string file,
+        SyntaxTree tree,
+        SemanticModel model
+    )
     {
-        var tree = CSharpSyntaxTree.ParseText(source);
-        var opened = new[] { "InTenantAsync", "SetOnce" }
-            .Concat(TenantParameterEntryPoints)
-            .SelectMany(member => References(tree, member))
-            .Cast<SyntaxNode>();
-        var named = tree.GetRoot()
+        var names = TenantDoors.Select(door => door.Member).ToHashSet();
+        return tree.GetRoot()
             .DescendantNodes()
-            .OfType<MemberAccessExpressionSyntax>()
-            .Where(access =>
-                (access.Name.Identifier.Text == "Tenant" && IsScopeType(access.Expression))
-                || (access.Name.Identifier.Text == "Of" && RightmostName(access.Expression) == "PrincipalScope")
-            );
-        return opened
-            .Concat(named)
-            .Select(node => (Line: LineOf(tree, node), Opener: $"{file}: {MemberOf(node)}"))
+            .OfType<SimpleNameSyntax>()
+            .Where(name => names.Contains(name.Identifier.Text))
+            .Where(name =>
+                model.GetSymbolInfo(name) switch
+                {
+                    { Symbol: { } symbol } => IsTenantDoor(symbol),
+                    { CandidateSymbols: [_, ..] candidates } => candidates.Any(IsTenantDoor),
+                    _ => true,
+                }
+            )
+            .Select(name => (Line: LineOf(tree, name), Opener: $"{file}: {MemberOf(name)}"))
             .Distinct()
             .OrderBy(found => found.Line);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="symbol"/> is one of <see cref="TenantDoors"/>, or a class's implementation of one.
+    /// </summary>
+    private static bool IsTenantDoor(ISymbol symbol)
+    {
+        var member = (symbol is IMethodSymbol { ReducedFrom: { } extension } ? extension : symbol).OriginalDefinition;
+        if (member.ContainingType is not { } type)
+            return false;
+
+        return TenantDoors.Contains((type.Name, member.Name))
+            || type.AllInterfaces.Any(contract =>
+                TenantDoors.Contains((contract.Name, member.Name))
+                && contract
+                    .GetMembers(member.Name)
+                    .Any(declared =>
+                        SymbolEqualityComparer.Default.Equals(
+                            type.FindImplementationForInterfaceMember(declared)?.OriginalDefinition,
+                            member
+                        )
+                    )
+            );
+    }
+
+    /// <summary>
+    /// Each production project compiled from its sources against the built assemblies it references, once per run: what
+    /// <see cref="TenantScopes"/> resolves names through.
+    /// </summary>
+    private static readonly Lazy<List<(string File, SyntaxTree Tree, SemanticModel Model)>> CompiledSources = new(() =>
+        [.. Compile()]
+    );
+
+    private static IEnumerable<(string File, SyntaxTree Tree, SemanticModel Model)> Compile()
+    {
+        var sources = Sources();
+        foreach (var project in ProductionProjects)
+        {
+            var own = sources.Where(source => source.File.StartsWith($"{project}/", StringComparison.Ordinal)).ToList();
+            var trees = own.Select(source => CSharpSyntaxTree.ParseText(source.Text, ParseOptions, source.File))
+                .ToList();
+            var compilation = Compilation($"KuyumSmart.{project}", [.. trees, ImplicitUsings(project)]);
+            for (var i = 0; i < own.Count; i++)
+                yield return (own[i].File, trees[i], compilation.GetSemanticModel(trees[i]));
+        }
+    }
+
+    private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Preview);
+
+    /// <summary>
+    /// <paramref name="trees"/> compiled as <paramref name="assembly"/>, against every assembly the tests run with but
+    /// that one and the tests'.
+    /// </summary>
+    private static CSharpCompilation Compilation(string assembly, IEnumerable<SyntaxTree> trees) =>
+        CSharpCompilation.Create(
+            assembly,
+            trees,
+            RunningAssemblies
+                .Value.Where(a => a.Name != assembly && a.Name != "KuyumSmart.Tests")
+                .Select(a => a.Reference),
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable
+            )
+        );
+
+    /// <summary>The managed assemblies of the test run: the platform's and those beside the tests, once each.</summary>
+    private static readonly Lazy<List<(string Name, MetadataReference Reference)>> RunningAssemblies = new(() =>
+    {
+        var platform = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? string.Empty).Split(
+            Path.PathSeparator,
+            StringSplitOptions.RemoveEmptyEntries
+        );
+        var found = new Dictionary<string, MetadataReference>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in platform.Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll")))
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            if (found.ContainsKey(name) || !IsManaged(path))
+                continue;
+            found[name] = MetadataReference.CreateFromFile(path);
+        }
+        return [.. found.Select(pair => (pair.Key, pair.Value))];
+    });
+
+    private static bool IsManaged(string path)
+    {
+        try
+        {
+            AssemblyName.GetAssemblyName(path);
+            return true;
+        }
+        catch (BadImageFormatException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The SDK's implicit global usings: the build writes them under <c>obj</c>, not into source.</summary>
+    private static SyntaxTree ImplicitUsings(string project)
+    {
+        string[] sdk =
+        [
+            "System",
+            "System.Collections.Generic",
+            "System.IO",
+            "System.Linq",
+            "System.Net.Http",
+            "System.Threading",
+            "System.Threading.Tasks",
+        ];
+        string[] web =
+        [
+            "Microsoft.AspNetCore.Builder",
+            "Microsoft.AspNetCore.Hosting",
+            "Microsoft.AspNetCore.Http",
+            "Microsoft.AspNetCore.Routing",
+            "Microsoft.Extensions.Configuration",
+            "Microsoft.Extensions.DependencyInjection",
+            "Microsoft.Extensions.Hosting",
+            "Microsoft.Extensions.Logging",
+            "System.Net.Http.Json",
+        ];
+        var usings = project == "Api" ? sdk.Concat(web) : sdk;
+        return CSharpSyntaxTree.ParseText(
+            string.Join("\n", usings.Select(name => $"global using {name};")),
+            ParseOptions
+        );
     }
 
     /// <summary>

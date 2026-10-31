@@ -187,7 +187,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     /// <summary>
     /// A tenant's row added without a tenant takes the data scope's the moment it is tracked as added. A row given one
     /// keeps it; a scope that names no tenant — the platform's, or none — gives none, so a platform write of a tenant's
-    /// row sets it.
+    /// row sets it. The scope is read for every new tenant row, so work nobody scoped adds none (DataScopeHolder).
     /// </summary>
     /// <remarks>
     /// Before anything is saved, not at the save: the save first looks for changes, and copies each new parent's key —
@@ -198,10 +198,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     /// </remarks>
     private void TakeTheScopesTenant(EntityEntry entry)
     {
-        if (
-            entry is { State: EntityState.Added, Entity: ITenantEntity { TenantId: 0 } }
-            && dataScope.Current.TenantId is { } tenantId
-        )
+        if (entry is not { State: EntityState.Added, Entity: ITenantEntity row })
+            return;
+
+        var scopesTenant = dataScope.Current.TenantId;
+        if (row.TenantId == 0 && scopesTenant is { } tenantId)
             entry.Property(nameof(ITenantEntity.TenantId)).CurrentValue = tenantId;
     }
 
@@ -253,6 +254,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     /// </remarks>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        // A unit of work that never named whose rows it touches saves nothing, whatever it writes (DataScopeHolder).
+        _ = dataScope.Current;
         try
         {
             return base.SaveChanges(acceptAllChangesOnSuccess);
@@ -269,6 +272,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         CancellationToken cancellationToken = default
     )
     {
+        _ = dataScope.Current;
         try
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

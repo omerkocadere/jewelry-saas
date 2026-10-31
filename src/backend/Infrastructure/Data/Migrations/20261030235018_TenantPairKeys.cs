@@ -11,10 +11,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
     /// the migration before any key is dropped if a row already points at another tenant's parent.
     /// </summary>
     /// <remarks>
-    /// No column is added and no row is changed. Each key keeps its delete action but one: a payment's key to its
-    /// period set the payment's column null when the period was deleted, and SQL Server would null the payment's tenant
-    /// with it (PaymentConfiguration). An index that led with the parent's id alone gives way to one that leads with
-    /// the pair, and a <c>TenantId</c> index to the pair's: every read of these rows names the tenant.
+    /// No column is added and no row is changed, and the QR close comes to name its tenant in every statement. Each
+    /// key keeps its delete action but one: a payment's key to its period set the payment's column null when the
+    /// period was deleted, and SQL Server would null the payment's tenant with it (PaymentConfiguration). An index that
+    /// led with the parent's id alone gives way to one that leads with the pair, and a <c>TenantId</c> index to the
+    /// pair's: every read of these rows names the tenant. The account's one-live-account index keeps its filter on
+    /// the pair (CurrentAccountConfiguration).
     /// </remarks>
     public partial class TenantPairKeys : Migration
     {
@@ -91,13 +93,19 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 END
                 """;
 
+        /// <summary>
+        /// A step wrapped in <c>EXEC</c>, as Task 8's are: the idempotent script puts every step inside
+        /// <c>IF … BEGIN … END</c>, and a procedure must start its batch.
+        /// </summary>
+        private static void Exec(MigrationBuilder migrationBuilder, string sql) =>
+            migrationBuilder.Sql($"EXEC(N'{sql.Replace("'", "''")}')");
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // 1. Every row already points at its own tenant's parent, or nothing changes. Wrapped in EXEC, as Task 8's:
-            //    the idempotent script puts every step inside IF … BEGIN … END.
+            // 1. Every row already points at its own tenant's parent, or nothing changes.
             foreach (var (child, parent, key) in PairKeys)
-                migrationBuilder.Sql($"EXEC(N'{GuardSql($"[{child}]", $"[{parent}]", key).Replace("'", "''")}')");
+                Exec(migrationBuilder, GuardSql($"[{child}]", $"[{parent}]", key));
 
             // 2. The keys to the parent's id alone, and the indexes that led with it or with TenantId alone, give way.
             migrationBuilder.DropForeignKey(name: "FK_AiStudioAssets_AiStudioJobs_JobId", table: "AiStudioAssets");
@@ -346,6 +354,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             migrationBuilder.DropIndex(name: "IX_FreezeListMatches_CounterpartyId", table: "FreezeListMatches");
 
+            migrationBuilder.DropIndex(name: "IX_CurrentAccounts_CounterpartyId", table: "CurrentAccounts");
+
             migrationBuilder.DropIndex(name: "IX_CurrentAccounts_TenantId", table: "CurrentAccounts");
 
             migrationBuilder.DropIndex(
@@ -572,7 +582,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "IX_CurrentAccounts_TenantId_CounterpartyId",
                 table: "CurrentAccounts",
                 columns: new[] { "TenantId", "CounterpartyId" },
-                unique: true
+                unique: true,
+                filter: "[IsDeleted] = 0"
             );
 
             migrationBuilder.CreateIndex(
@@ -1034,11 +1045,21 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 principalColumns: new[] { "TenantId", "Id" },
                 onDelete: ReferentialAction.Restrict
             );
+
+            // 4. The QR close names its tenant in every statement (Procedures.cs). A procedure keeps the SET options it
+            //    was created under, and one without QUOTED_IDENTIFIER fails at its first INSERT into a table with a
+            //    filtered index (error 1934), so they are set here.
+            migrationBuilder.Sql("SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;");
+            Exec(migrationBuilder, QrFinalizeInventoryStock);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // The QR close as it was.
+            migrationBuilder.Sql("SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;");
+            Exec(migrationBuilder, QrFinalizeInventoryStockBefore);
+
             migrationBuilder.DropForeignKey(
                 name: "FK_AiStudioAssets_AiStudioJobs_TenantId_JobId",
                 table: "AiStudioAssets"
@@ -1526,6 +1547,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "IX_FreezeListMatches_CounterpartyId",
                 table: "FreezeListMatches",
                 column: "CounterpartyId"
+            );
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CurrentAccounts_CounterpartyId",
+                table: "CurrentAccounts",
+                column: "CounterpartyId",
+                unique: true,
+                filter: "[IsDeleted] = 0"
             );
 
             migrationBuilder.CreateIndex(

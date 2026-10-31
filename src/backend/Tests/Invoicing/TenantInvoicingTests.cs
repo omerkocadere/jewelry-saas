@@ -26,7 +26,7 @@ namespace KuyumSmart.Tests.Invoicing;
 /// </summary>
 /// <remarks>
 /// <b>Against a real server</b>, because what is under test is which row a query finds and which tenant a new row is
-/// stamped with — the filter, the unique index and the interceptor — none of which an in-memory provider has.
+/// stamped with — the filter, the unique index and the stamp — none of which an in-memory provider has.
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class TenantInvoicingTests(SqlServerFixture fixture)
@@ -103,7 +103,7 @@ public class TenantInvoicingTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ATenantThatNeverSavedAnySettings_GetsARowOfItsOwn_NotOneBelongingToNoTenant()
     {
-        // The interceptor that stamps a new row with the session's tenant has none to stamp for a platform admin.
+        // The stamp that gives a new row the scope's tenant has none to give in a platform admin's scope.
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
         var tenant = await TenantAsync(db, "Goldman", withSettings: false);

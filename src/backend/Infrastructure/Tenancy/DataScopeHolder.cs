@@ -13,8 +13,9 @@ namespace KuyumSmart.Infrastructure.Tenancy;
 /// allowed.</para>
 ///
 /// <para><b>Read while unset, it throws.</b> Work that reaches the database before anything said whose rows it may touch
-/// is a path that skipped the pipeline or the runner; it fails there, rather than reading as no one, or as
-/// everyone.</para>
+/// is a path that skipped the pipeline or the runner; it fails there, rather than reading as no one, or as everyone.
+/// The context reads it for every query (the tenant filter), for every tenant row it adds (the stamp) and at every
+/// save, so such work neither reads, adds nor saves.</para>
 /// </remarks>
 public sealed class DataScopeHolder : IDataScope
 {

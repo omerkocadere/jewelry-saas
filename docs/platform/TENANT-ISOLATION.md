@@ -53,6 +53,7 @@ is the EF tenant filter fed by the data scope. Each part's own remarks hold its 
   copies a new parent's key into the rows that point at it: a saved row's tenant is part of its key and cannot change
   (`TenantStampTests`). A new parent is added (`Add`), not left for EF to find through a saved row's navigation. A
   platform write stamps nothing: it sets `TenantId` itself, and a period a payment opens takes its subscription's.
+  Work whose scope was never set adds no tenant row and saves nothing: it throws `No data scope`.
 - **Raw SQL is outside the filter.** `Database.SqlQuery`, `ExecuteSql` and the stored procedures read and write past
   it, so each names its tenant, or a parent the filter has already checked.
 - **No other lift, and every scope opened is listed.** `TenancyArchitectureTests` parse the production sources as C#

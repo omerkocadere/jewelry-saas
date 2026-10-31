@@ -28,8 +28,8 @@ internal sealed class GrantAiStudioCreditsCommandHandler(IApplicationDbContext d
         return await dbContext.ExecuteInTransactionAsync<int>(
             async ct =>
             {
-                // Explicit TenantId: granted by SuperAdmin on behalf of a tenant, so the interceptor's
-                // current-user tenant derivation must not apply. UnitPrice 0 — gifted credits are free.
+                // Explicit TenantId: granted by SuperAdmin on behalf of a tenant, in the platform scope, which
+                // stamps no tenant on a new row. UnitPrice 0 — gifted credits are free.
                 var (lot, transaction) = CreditGrant.Create(
                     request.TenantId,
                     request.Credits,

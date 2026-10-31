@@ -111,8 +111,8 @@ public sealed class TenantProvisioningService(
                     return Result.Failure<ProvisionedTenant>(UserErrors.RoleAssignmentFailed);
                 }
 
-                // 4. Create the Store and its kasa. TenantId is explicit on both: neither caller has a
-                //    tenant for the interceptor to derive — the kasa takes it from the store.
+                // 4. Create the Store and its kasa. TenantId is explicit on both: neither caller's scope
+                //    names a tenant to stamp — the kasa takes it from the store.
                 var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
                 dbContext.Stores.Add(store);
                 StoreKasa.OpenInNewTenant(dbContext, localizer, store);
@@ -138,8 +138,8 @@ public sealed class TenantProvisioningService(
                 //    AI Studio before buying. Trial tenants only — a paid (SuperAdmin-provisioned) tenant has
                 //    already committed, so the try-before-you-buy incentive doesn't apply. No Payment row —
                 //    the PromoGrant transaction type is the audit trail. Explicit TenantId: neither an
-                //    anonymous registrant nor the SuperAdmin caller has a tenant for the interceptor to
-                //    derive. Only Add() here — the final SaveChangesAsync below flushes this together with
+                //    anonymous registrant's scope nor the SuperAdmin's names a tenant to stamp. Only Add()
+                //    here — the final SaveChangesAsync below flushes this together with
                 //    Store/Subscription in one round-trip.
                 if (_welcomeCredit.Enabled && request.IsTrial)
                 {

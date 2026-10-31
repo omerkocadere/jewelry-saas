@@ -36,8 +36,8 @@ public class SaleSearchTests(SqlServerFixture fixture)
     /// <see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.
     /// </summary>
     /// <remarks>
-    /// The fixture's context carries the app's tenant interceptor, which would stamp this same tenant on
-    /// a row left at 0. Named here anyway, because the global filter is what these documents have to
+    /// The fixture's context stamps the scope's tenant on a row left at 0 as the app's does, and it would
+    /// be this same tenant. Named here anyway, because the global filter is what these documents have to
     /// pass to come back at all, and a test that says which tenant it wrote under says which filter that
     /// is.
     /// </remarks>

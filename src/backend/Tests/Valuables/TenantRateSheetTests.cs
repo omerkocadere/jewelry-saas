@@ -331,8 +331,8 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
 
     /// <summary>Two tenants, each counting and paying for 14K differently.</summary>
     /// <remarks>
-    /// <para>Seeded through one context with <c>TenantId</c> stamped by hand. The fixture's tenant
-    /// interceptor stamps only rows left at 0, and with the session's own tenant — so the second tenant's
+    /// <para>Seeded through one context with <c>TenantId</c> stamped by hand. The context stamps only
+    /// rows left at 0, and with the scope's own tenant — so the second tenant's
     /// rows have to say whose they are, and the tenant filter is a read-side rule that does not stop a
     /// write.</para>
     ///

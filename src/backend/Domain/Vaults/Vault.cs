@@ -125,8 +125,8 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
     /// Takes the store rather than its id: the kasa is opened in the same unit of work as the store,
     /// before the store has an id, and the navigation is what lets one save write both. A store that
     /// already has one is named by it as well, so the kasa knows where it stands before it is saved.
-    /// The tenant is the store's own — set by hand when a tenant is being provisioned, and left for the
-    /// tenant interceptor to fill otherwise, exactly as it is for the store.
+    /// The tenant is the store's own — set by hand when a tenant is being provisioned, and stamped with
+    /// the scope's when the kasa is added otherwise, exactly as it is for the store.
     /// </remarks>
     public static Vault OpenStoreDefault(Store store, string name)
     {

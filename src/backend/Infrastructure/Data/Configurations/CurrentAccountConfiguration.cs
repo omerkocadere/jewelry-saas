@@ -11,8 +11,10 @@ public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<Curre
         // and EF would then drop it from the INSERT — an account could never be created closed. The
         // Open factory sets it, the same way TenantSettings.AllowPublicProducts is handled.
 
-        // One account per customer. The 1:1 relationship itself is configured on the Customer side.
-        builder.HasIndex(a => a.CounterpartyId).IsUnique().HasFilter("[IsDeleted] = 0");
+        // One live account per customer: a card whose account was deleted may open another. It is also the index of
+        // the 1:1 key to the card, the pair (TenantId, CounterpartyId), configured on the Customer side; without it EF
+        // would make the key its own unique index over every row, deleted ones included.
+        builder.HasIndex(a => new { a.TenantId, a.CounterpartyId }).IsUnique().HasFilter("[IsDeleted] = 0");
 
         // A tenant's count can intersect this with the TenantId index under the tenant filter's equality, as the AI
         // Studio library's does. PROD has no history of that plan yet: the index audit 30 days after release decides

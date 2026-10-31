@@ -70,7 +70,7 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
         return await dbContext.ExecuteInTransactionAsync<int>(
             async ct =>
             {
-                // 3. Create the scan header. TenantId stamped by interceptor.
+                // 3. Create the scan header. TenantId is the data scope's, stamped when it is added.
                 var scan = new InventoryStock
                 {
                     StoreId = request.StoreId,
@@ -90,7 +90,8 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
                 //    regardless of product count (vs ~N/42 roundtrips with AddRange for large stores).
                 //    Raw SQL is required because EF Core has no built-in INSERT...SELECT API.
                 //    NOTE: Global query filters don't apply to raw SQL — IsDeleted filter is explicit, and so is
-                //    the tenant the interceptor stamped on the scan, which the rows are held to.
+                //    the scan's tenant: the rows are written under it and held to the scan by it, and the pieces are
+                //    read under it, which seeks (TenantId, StoreId).
                 await dbContext.Database.ExecuteSqlAsync(
                     $"""
                     INSERT INTO InventoryStockProductSnapshots
@@ -105,7 +106,8 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
                         (SELECT TOP 1 pi.[ImageKey] FROM ProductImages pi WHERE pi.ProductId = p.Id ORDER BY pi.DisplayOrder)
                     FROM Products p
                     LEFT JOIN Categories c ON c.Id = p.CategoryId
-                    WHERE p.StoreId = {request.StoreId}
+                    WHERE p.TenantId = {scan.TenantId}
+                      AND p.StoreId = {request.StoreId}
                       AND p.State = {(int)ProductState.Active}
                       AND p.IsDeleted = 0
                       AND ({request.CategoryId} IS NULL OR p.CategoryId = {request.CategoryId})

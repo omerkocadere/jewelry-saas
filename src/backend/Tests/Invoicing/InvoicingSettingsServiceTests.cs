@@ -19,7 +19,7 @@ namespace KuyumSmart.Tests.Invoicing;
 /// their own tenant's row and no other, the next one finds that row rather than making a second, and the tenant next
 /// door comes out as it went in.</para>
 /// <para><b>Against a real server</b>, for the reason the platform's tests are: which row a query finds and which
-/// tenant a new row is stamped with are the filter's, the unique index's and the interceptor's to say.</para>
+/// tenant a new row is stamped with are the filter's, the unique index's and the context's stamp's to say.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class InvoicingSettingsServiceTests(SqlServerFixture fixture)

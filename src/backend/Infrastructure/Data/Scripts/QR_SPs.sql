@@ -2,7 +2,8 @@
 -- QR Inventory Scan Stored Procedures
 -- =============================================================================
 -- Deployed by the migrations, not by hand: this file holds each procedure's current text, and the migration
--- that changes a procedure CREATE OR ALTERs it with that text (TenantOwnedChildTables deploys all of them).
+-- that changes a procedure CREATE OR ALTERs it with that text (TenantOwnedChildTables deploys all of them;
+-- TenantPairKeys redeploys QR_FinalizeInventoryStock).
 -- A change here is a new migration carrying the new text; ProcedureScriptsTests fails while the two differ.
 
 
@@ -16,9 +17,9 @@
 --
 -- Parameters:
 --   @ScanId   — InventoryStocks.Id of the session to close
---   @TenantId — tenant scope guard (prevents cross-tenant Surplus inserts); the Surplus rows are written
---               under it, and the key to the count, (TenantId, InventoryStockId), refuses them if the
---               count is not this tenant's
+--   @TenantId — the count's tenant: every statement names it, so a close asked under another tenant
+--               freezes, adds and closes nothing; the Surplus rows are written under it, and the key to
+--               the count, (TenantId, InventoryStockId), refuses one if the count is not this tenant's
 --   @UserId   — operator closing the session (written to LastModifiedBy)
 --
 -- ProductState:   1=Active, 2=Archived, 3=Deleted, 4=Sold
@@ -47,6 +48,7 @@ BEGIN
     FROM   dbo.InventoryStockProductSnapshots ips
     LEFT JOIN dbo.Products p ON p.Id = ips.ProductId AND p.IsDeleted = 0
     WHERE  ips.InventoryStockId = @ScanId
+      AND  ips.TenantId         = @TenantId
       AND  ips.Kind             = 1;  -- SnapshotKind.Stock
 
     -- Pass 2: Materialise Surplus snapshot rows for scanned products absent from
@@ -122,7 +124,8 @@ BEGIN
            i.LastModifiedBy               = @UserId
     FROM   dbo.InventoryStocks i
     CROSS APPLY Stats ss
-    WHERE  i.Id = @ScanId;
+    WHERE  i.Id       = @ScanId
+      AND  i.TenantId = @TenantId;  -- closed only under its own tenant
 
     COMMIT TRANSACTION;
 END;

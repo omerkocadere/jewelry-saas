@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.Common.Interfaces.Messaging;
 /// <remarks>
 /// <para><b>That refusal is what a handler may lean on.</b> Behind this marker
 /// <c>ICurrentUser.TenantId!.Value</c> cannot throw, the global tenant filter narrows every read to the
-/// caller's tenant, and the interceptor stamps every new row with it. A SuperAdmin stands in no tenant and is
+/// caller's tenant, and every new row is stamped with it as it is added. A SuperAdmin stands in no tenant and is
 /// refused with everyone else, unless the request also declares <see cref="IOpenToSuperAdmin"/> — and then
 /// none of the three holds, and the handler says for itself what "no tenant" means.</para>
 ///
