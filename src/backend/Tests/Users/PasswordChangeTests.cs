@@ -161,4 +161,22 @@ public class PasswordChangeSubscriptionGateTests
         Assert.False(await SubscriptionGate.LetsThroughAsync("POST", "/api/Users", level));
         Assert.False(await SubscriptionGate.LetsThroughAsync("POST", "/api/Users/7/reset-password", level));
     }
+
+    /// <summary>
+    /// The exemption is the one endpoint, exactly: its method and its whole path, in any casing. A longer name, a path
+    /// under it, another method on it, or the same name under a user's id all stay closed.
+    /// </summary>
+    [Theory]
+    [InlineData("POST", "/api/users/CHANGE-PASSWORD", true)]
+    [InlineData("POST", "/api/Users/change-password-x", false)]
+    [InlineData("POST", "/api/Users/change-passwords", false)]
+    [InlineData("POST", "/api/Users/7/change-password", false)]
+    [InlineData("POST", "/api/Users/change-password/reset-password", false)]
+    [InlineData("PUT", "/api/Users/change-password", false)]
+    [InlineData("DELETE", "/api/Users/change-password", false)]
+    public async Task Only_the_password_change_itself_is_let_through(string method, string path, bool open)
+    {
+        Assert.Equal(open, await SubscriptionGate.LetsThroughAsync(method, path, AccessLevel.ReadOnly));
+        Assert.Equal(open, await SubscriptionGate.LetsThroughAsync(method, path, AccessLevel.PaymentOnly));
+    }
 }

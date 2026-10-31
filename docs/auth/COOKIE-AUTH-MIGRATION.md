@@ -9,8 +9,8 @@
 
 KuyumSmart uses **HttpOnly cookie-based authentication** on ASP.NET Core Identity. Every account endpoint is the app's
 own (`Api/Endpoints/Users.cs`): sign-in is `POST /api/Users/login`, which always signs in with the cookie. None of
-Identity's own endpoints (`MapIdentityApi`) are mapped; `AccountRoutesTests` fails if a route appears under
-`/api/Users/identity`.
+Identity's own endpoints (`MapIdentityApi`) are mapped. `AccountRoutesTests` fails if one of the bundle's handlers is
+mapped under any prefix, or if any backend source calls `MapIdentityApi<`.
 
 > "We recommend using cookies in browser-based applications, because, by default, the browser automatically handles them without exposing them to JavaScript."
 > — [Microsoft Learn](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-api-authorization)
@@ -128,10 +128,12 @@ ImpersonatorId  // null if not impersonating
 | RequireUniqueEmail     | `true`                            |
 
 > Complexity rules are intentionally disabled. Brute-force protection is provided by the lockout policy above.
-> Every password the app sets — a new user, a registration, a new tenant's admin, a SuperAdmin, an admin's reset and
-> the owner's own change — is held to one rule, `PasswordRules` (`PasswordRuleBuilder.NewPassword`): at least 6 and at
-> most 256 characters, the longest the login accepts, so no account can be given a password it could never sign in
-> with. The Angular twin is `newPassword()`.
+> Every password the app sets — a new user, a registration, a new tenant's admin, a SuperAdmin, an admin's reset, the
+> owner's own change and the SuperAdmin seeded from configuration — is held to one rule, `PasswordRules`
+> (`PasswordRuleBuilder.NewPassword`): at least 6 and at most 256 characters, the longest the login accepts, so no
+> account can be given a password it could never sign in with. A seeded password outside it stops startup. The Angular
+> twin is `core/constants/password.constants.ts`, read by `newPassword()`; `PasswordRulesTests` finds every command
+> that sets a password and reads the two Angular numbers, so neither side drifts unseen.
 
 ## Login Flow
 
@@ -175,8 +177,8 @@ to prove it.
 - **Its own rate limit** (`RateLimitPolicies.PasswordChange`, per user): a wrong guess does not count towards the
   lockout, so nothing else slows a session that is not the owner's.
 - The new password follows `PasswordRules`, like every password the app sets.
-- **Whatever the subscription.** A suspended or payment-only tenant still changes its own password: the route is on
-  `SubscriptionStatusMiddleware`'s whitelist, because a security act is never gated by billing.
+- **Whatever the subscription.** A suspended or payment-only tenant still changes its own password: `POST` on exactly
+  this path is on `SubscriptionStatusMiddleware`'s whitelist, because a security act is never gated by billing.
 - **Never while impersonating.** A SuperAdmin acting as the user is refused with a 403
   (`User.Password.ImpersonatedChange`), whatever password they type: the secret is the user's
   ([IMPERSONATION.md](IMPERSONATION.md)).

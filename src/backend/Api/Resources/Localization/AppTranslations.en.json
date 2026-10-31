@@ -46,7 +46,7 @@
   "User.Password.AdminResetFailed": "Password reset by an administrator has failed.",
   "User.Password.CurrentPasswordIncorrect": "Your current password is incorrect.",
   "User.Password.ResetOwn": "Change your own password from your profile, with your current password.",
-  "User.Password.ImpersonatedChange": "A password cannot be changed while acting as its user. Reset it from the user list instead.",
+  "User.Password.ImpersonatedChange": "A password cannot be changed while acting as its user. Leave the impersonation, then reset it from the platform user list.",
   "User.Update.Failed": "Failed to update user profile.",
   "User.Update.EmailAlreadyInUse": "This email address is already in use by another user.",
   "User.Update.InvalidUserType": "User type mismatch.",

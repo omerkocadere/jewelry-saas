@@ -67,7 +67,7 @@ public static class UserErrors
 
     public static readonly Error ImpersonatedPasswordChange = Error.Forbidden(
         "User.Password.ImpersonatedChange",
-        "A password cannot be changed while acting as its user. Reset it from the user list instead."
+        "A password cannot be changed while acting as its user. Leave the impersonation, then reset it from the platform user list."
     );
 
     // Profile update errors

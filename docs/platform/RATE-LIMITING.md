@@ -52,6 +52,8 @@ Budgets live in `appsettings.json`; this table says what each policy keys on and
   limiter runs before authorization (Microsoft's order, so a flood is shed before any work). A bucket
   keyed by tenant alone could therefore be drained by a StoreStaff about to be refused, locking the
   owner out.
+- **A per-user bucket belongs to the person sending the request** (`UserOrNetwork`): an impersonating SuperAdmin
+  spends their own, never the budget of the user whose session they wear.
 - **`PasswordChange` is the only brake on guessing through the profile.** A wrong current password does
   not count towards Identity's lockout (`UserManager.ChangePasswordAsync` never records a failure), so a
   session that is not the owner's could otherwise guess at the global rate.

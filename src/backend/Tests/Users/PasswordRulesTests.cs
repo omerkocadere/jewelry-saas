@@ -1,109 +1,169 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using FluentValidation;
-using KuyumSmart.Application.Tenants.Create;
+using KuyumSmart.Application.Common.Interfaces.Localization;
+using KuyumSmart.Application.Common.Interfaces.Messaging;
+using KuyumSmart.Application.TenantInvoicing.SavePayFlexAccount;
 using KuyumSmart.Application.Users.ChangePassword;
-using KuyumSmart.Application.Users.Create;
-using KuyumSmart.Application.Users.CreateSuperAdmin;
 using KuyumSmart.Application.Users.Login;
-using KuyumSmart.Application.Users.Register;
-using KuyumSmart.Application.Users.ResetPassword;
-using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Tests.TestSupport;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Tests.Users;
 
 /// <summary>
 /// Every way a password is set holds it to one rule, the login's: a password the login would refuse could never be
-/// used, so no entry point may set one. The limit is <see cref="PasswordRules.MaxLength"/>, and the login is held to it
-/// too.
+/// used, so no entry point may set one. The limit is <see cref="PasswordRules.MaxLength"/>, the login is held to it too,
+/// and the Angular forms carry the same two numbers.
 /// </summary>
+/// <remarks>
+/// The entry points are found, not listed: every command whose property is named for a password sets one, unless it
+/// is one of the few that only match one (<see cref="Matched"/>). A command added tomorrow is checked the day it lands.
+/// </remarks>
 public class PasswordRulesTests
 {
-    private static readonly FakeLocalizer Localizer = new();
+    /// <summary>Password properties that are matched or belong to someone else, never set as an account's password.</summary>
+    private static readonly HashSet<(Type Command, string Property)> Matched =
+    [
+        // The sign-in matches the password it is given; its ceiling is the rule's, tested below.
+        (typeof(LoginCommand), nameof(LoginCommand.Password)),
+        // The owner proves who they are with the password they have.
+        (typeof(ChangePasswordCommand), nameof(ChangePasswordCommand.CurrentPassword)),
+        // PayFlex's own credential for the tenant's institution, not an account of the app.
+        (typeof(SaveTenantPayFlexAccountCommand), nameof(SaveTenantPayFlexAccountCommand.Password)),
+    ];
 
-    /// <summary>Whether <paramref name="validator"/> refuses <paramref name="command"/> on <paramref name="property"/>.</summary>
-    private static bool Refuses<T>(IValidator<T> validator, T command, string property) =>
-        validator.Validate(command).Errors.Any(e => e.PropertyName == property);
+    /// <summary>Every command property that sets an account's password.</summary>
+    private static IEnumerable<(Type Command, PropertyInfo Property)> EntryPoints() =>
+        typeof(ICommandMarker)
+            .Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsAssignableTo(typeof(ICommandMarker)))
+            .SelectMany(type =>
+                type.GetProperties()
+                    .Where(property =>
+                        property.PropertyType == typeof(string)
+                        && property.Name.EndsWith("Password", StringComparison.Ordinal)
+                        && !Matched.Contains((type, property.Name))
+                    )
+                    .Select(property => (type, property))
+            );
 
-    /// <summary>Each entry point that sets a password, asked about a password of <c>length</c> characters.</summary>
-    public static TheoryData<string> EntryPoints => ["create-user", "register", "reset", "create-tenant", "create-superadmin", "change-password"];
+    public static TheoryData<string> EntryPointNames =>
+        [.. EntryPoints().Select(entry => $"{entry.Command.FullName}.{entry.Property.Name}")];
 
-    private static bool RefusesAt(string entryPoint, int length)
+    [Fact]
+    public void Every_known_entry_point_is_found()
     {
-        var password = new string('a', length);
-        return entryPoint switch
-        {
-            "create-user" => Refuses(
-                new CreateUserCommandValidator(Localizer),
-                new CreateUserCommand("u@example.com", password, "Ada", "Lovelace", null, Roles.TenantAdmin, null),
-                nameof(CreateUserCommand.Password)
-            ),
-            "register" => Refuses(
-                new RegisterUserCommandValidator(Localizer),
-                new RegisterUserCommand("Kuyum", "Merkez", "u@example.com", password),
-                nameof(RegisterUserCommand.Password)
-            ),
-            "reset" => Refuses(
-                new ResetUserPasswordCommandValidator(Localizer),
-                new ResetUserPasswordCommand("7", password),
-                nameof(ResetUserPasswordCommand.NewPassword)
-            ),
-            "create-tenant" => Refuses(
-                new CreateTenantCommandValidator(Localizer),
-                new CreateTenantCommand(
-                    "Kuyum",
-                    "Merkez",
-                    "u@example.com",
-                    password,
-                    null,
-                    null,
-                    DisplayCurrency.TRY,
-                    1,
-                    BillingCycle.Monthly,
-                    1,
-                    false
-                ),
-                nameof(CreateTenantCommand.AdminPassword)
-            ),
-            "create-superadmin" => Refuses(
-                new CreateSuperAdminCommandValidator(Localizer),
-                new CreateSuperAdminCommand("u@example.com", password, "Ada", "Lovelace"),
-                nameof(CreateSuperAdminCommand.Password)
-            ),
-            "change-password" => Refuses(
-                new ChangePasswordCommandValidator(Localizer),
-                new ChangePasswordCommand("eski-sifre", password),
-                nameof(ChangePasswordCommand.NewPassword)
-            ),
-            _ => throw new ArgumentOutOfRangeException(nameof(entryPoint)),
-        };
+        string[] known =
+        [
+            "CreateUserCommand.Password",
+            "RegisterUserCommand.Password",
+            "ResetUserPasswordCommand.NewPassword",
+            "CreateTenantCommand.AdminPassword",
+            "CreateSuperAdminCommand.Password",
+            "ChangePasswordCommand.NewPassword",
+        ];
+        var found = EntryPoints().Select(entry => $"{entry.Command.Name}.{entry.Property.Name}").ToHashSet();
+
+        Assert.All(known, name => Assert.Contains(name, found));
     }
 
     [Theory]
-    [MemberData(nameof(EntryPoints))]
-    public void A_password_over_the_logins_limit_is_refused(string entryPoint)
+    [MemberData(nameof(EntryPointNames))]
+    public async Task A_password_over_the_logins_limit_is_refused(string entryPoint)
     {
-        Assert.False(RefusesAt(entryPoint, PasswordRules.MaxLength), $"{entryPoint} refuses a password the login accepts.");
-        Assert.True(RefusesAt(entryPoint, PasswordRules.MaxLength + 1), $"{entryPoint} sets a password the login refuses.");
+        Assert.False(await RefusesAsync(entryPoint, PasswordRules.MaxLength), $"{entryPoint} refuses a password the login accepts.");
+        Assert.True(await RefusesAsync(entryPoint, PasswordRules.MaxLength + 1), $"{entryPoint} sets a password the login refuses.");
     }
 
     [Theory]
-    [MemberData(nameof(EntryPoints))]
-    public void A_password_under_six_characters_is_refused(string entryPoint)
+    [MemberData(nameof(EntryPointNames))]
+    public async Task A_password_under_the_minimum_is_refused(string entryPoint)
     {
-        Assert.False(RefusesAt(entryPoint, PasswordRules.MinLength));
-        Assert.True(RefusesAt(entryPoint, PasswordRules.MinLength - 1));
+        Assert.False(await RefusesAsync(entryPoint, PasswordRules.MinLength));
+        Assert.True(await RefusesAsync(entryPoint, PasswordRules.MinLength - 1));
     }
 
     /// <summary>The limit is the login's: it accepts exactly what every entry point may set, and no floor.</summary>
     [Fact]
-    public void The_login_accepts_what_may_be_set_and_nothing_longer()
+    public async Task The_login_accepts_what_may_be_set_and_nothing_longer()
     {
         var login = new LoginCommandValidator();
 
-        Assert.False(Refuses(login, new LoginCommand("u@example.com", new string('a', PasswordRules.MaxLength)), "Password"));
-        Assert.True(Refuses(login, new LoginCommand("u@example.com", new string('a', PasswordRules.MaxLength + 1)), "Password"));
-        Assert.False(Refuses(login, new LoginCommand("u@example.com", "abc"), "Password"));
+        Assert.True((await login.ValidateAsync(new LoginCommand("u@example.com", new string('a', PasswordRules.MaxLength)))).IsValid);
+        Assert.False((await login.ValidateAsync(new LoginCommand("u@example.com", new string('a', PasswordRules.MaxLength + 1)))).IsValid);
+        Assert.True((await login.ValidateAsync(new LoginCommand("u@example.com", "abc"))).IsValid);
+    }
+
+    /// <summary>
+    /// The Angular forms hold the same two numbers, in one place: <c>core/constants/password.constants.ts</c>, which
+    /// <c>newPassword()</c> and the profile read.
+    /// </summary>
+    [Fact]
+    public void The_Angular_forms_hold_the_same_two_numbers()
+    {
+        var constants = File.ReadAllText(
+            Path.Combine(RepositoryRoot.Path, "src", "angular", "src", "app", "core", "constants", "password.constants.ts")
+        );
+
+        Assert.Equal(PasswordRules.MinLength, ClientConstant(constants, "PASSWORD_MIN_LENGTH"));
+        Assert.Equal(PasswordRules.MaxLength, ClientConstant(constants, "PASSWORD_MAX_LENGTH"));
+
+        // And the shared rule reads them rather than a number of its own.
+        var validators = File.ReadAllText(
+            Path.Combine(RepositoryRoot.Path, "src", "angular", "src", "app", "shared", "forms", "validators.ts")
+        );
+        var newPassword = Regex.Match(validators, @"export function newPassword\([^)]*\)[^{]*\{(?<body>[^}]*)\}");
+        Assert.True(newPassword.Success, "newPassword() is gone from shared/forms/validators.ts.");
+        Assert.Contains("minLength(path, PASSWORD_MIN_LENGTH)", newPassword.Groups["body"].Value, StringComparison.Ordinal);
+        Assert.Contains("maxLength(path, PASSWORD_MAX_LENGTH)", newPassword.Groups["body"].Value, StringComparison.Ordinal);
+    }
+
+    private static int ClientConstant(string source, string name)
+    {
+        var declaration = Regex.Match(source, $@"export const {name}\s*=\s*(?<value>[0-9_]+)\s*;");
+        Assert.True(declaration.Success, $"password.constants.ts no longer declares {name}.");
+        return int.Parse(declaration.Groups["value"].Value.Replace("_", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Whether the command's validator refuses a password of <paramref name="length"/> characters, on that property.
+    /// The command's other members are left empty: only the password's own messages are read.
+    /// </summary>
+    private static async Task<bool> RefusesAsync(string entryPoint, int length)
+    {
+        var (command, property) = EntryPoints().Single(entry => $"{entry.Command.FullName}.{entry.Property.Name}" == entryPoint);
+
+        var services = new ServiceCollection().AddSingleton<ILocalizer>(new FakeLocalizer()).BuildServiceProvider();
+        var validatorTypes = typeof(ICommandMarker)
+            .Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsAssignableTo(typeof(IValidator<>).MakeGenericType(command)))
+            .ToArray();
+        Assert.True(validatorTypes.Length > 0, $"{command.Name} sets a password and has no validator to hold it to the rule.");
+
+        var constructor = command.GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
+        var arguments = constructor
+            .GetParameters()
+            .Select(parameter =>
+                string.Equals(parameter.Name, property.Name, StringComparison.OrdinalIgnoreCase) ? new string('a', length)
+                : parameter.ParameterType == typeof(string) ? string.Empty
+                : parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType)
+                : null
+            )
+            .ToArray();
+        var instance = constructor.Invoke(arguments);
+
+        foreach (var validatorType in validatorTypes)
+        {
+            var validator = (IValidator)ActivatorUtilities.CreateInstance(services, validatorType);
+            var context = (IValidationContext)Activator.CreateInstance(typeof(ValidationContext<>).MakeGenericType(command), instance)!;
+            var result = await validator.ValidateAsync(context);
+            if (result.Errors.Any(error => error.PropertyName == property.Name))
+                return true;
+        }
+
+        return false;
     }
 }

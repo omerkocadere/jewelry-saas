@@ -46,7 +46,7 @@
   "User.Password.AdminResetFailed": "Yönetici tarafından şifre sıfırlama başarısız oldu.",
   "User.Password.CurrentPasswordIncorrect": "Mevcut şifreniz hatalı.",
   "User.Password.ResetOwn": "Kendi şifrenizi profilinizden, mevcut şifrenizle değiştirin.",
-  "User.Password.ImpersonatedChange": "Kullanıcı adına oturum açmışken şifre değiştirilemez. Şifreyi kullanıcı listesinden sıfırlayın.",
+  "User.Password.ImpersonatedChange": "Kullanıcı adına oturum açmışken şifre değiştirilemez. Kullanıcı adına oturumdan çıkın, sonra şifreyi platform kullanıcı listesinden sıfırlayın.",
   "User.Update.Failed": "Kullanıcı profili güncellenemedi.",
   "User.Update.EmailAlreadyInUse": "Bu e-posta adresi başka bir kullanıcı tarafından kullanılıyor.",
   "User.Update.InvalidUserType": "Kullanıcı türü uyumsuzluğu.",

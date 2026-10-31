@@ -46,7 +46,7 @@
   "User.Password.AdminResetFailed": "Das Zurücksetzen des Passworts durch den Administrator ist fehlgeschlagen.",
   "User.Password.CurrentPasswordIncorrect": "Ihr aktuelles Passwort ist falsch.",
   "User.Password.ResetOwn": "Ändern Sie Ihr eigenes Passwort in Ihrem Profil, mit Ihrem aktuellen Passwort.",
-  "User.Password.ImpersonatedChange": "Ein Passwort kann nicht geändert werden, während Sie als dessen Benutzer angemeldet sind. Setzen Sie es stattdessen in der Benutzerliste zurück.",
+  "User.Password.ImpersonatedChange": "Ein Passwort kann nicht geändert werden, während Sie als dessen Benutzer angemeldet sind. Beenden Sie die Anmeldung als Benutzer und setzen Sie es dann in der Plattform-Benutzerliste zurück.",
   "User.Update.Failed": "Benutzerprofil konnte nicht aktualisiert werden.",
   "User.Update.EmailAlreadyInUse": "Diese E-Mail-Adresse wird bereits von einem anderen Benutzer verwendet.",
   "User.Update.InvalidUserType": "Benutzertyp-Nichtübereinstimmung.",

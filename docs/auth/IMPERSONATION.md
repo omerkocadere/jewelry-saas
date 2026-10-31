@@ -250,7 +250,9 @@ The session acts as the user, but an act the record would attribute to the user 
 `ICurrentUser.ImpersonatorId` is set, in the handler:
 
 - **The password change** (`ChangePasswordCommand` → `User.Password.ImpersonatedChange`, 403), even with the right
-  current password. The password is the user's secret; support resets it from the user list instead.
+  current password. The password is the user's secret. Inside the impersonated session the user's own row offers no
+  reset either, so support leaves the impersonation, then resets it from the platform user list. A direct call spends the
+  SuperAdmin's own password-change budget, not the user's (`RATE-LIMITING.md`).
 - **The price screens' currency consent** (`UpdatePriceScreenCurrenciesCommand` → `PriceScreen.Currencies.ImpersonatedConsent`):
   the record would name the owner as having accepted the legal notice.
 

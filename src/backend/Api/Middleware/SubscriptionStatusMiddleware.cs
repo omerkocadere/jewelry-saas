@@ -52,14 +52,19 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users/login",
         "/api/users/register",
         "/api/users/profile",
-        // A security act is never gated by billing: whatever the tenant owes, its users can change their own password.
-        "/api/users/change-password",
         "/api/users/logout",
         "/api/impersonation",
         "/swagger/",
         // A TV's own endpoints. The screen decides its pause itself (GetPriceScreenQuery), and the session
         // this gate sees there is whatever staff login the TV's browser also holds — not the TV.
         "/api/pricescreens/screen",
+    ];
+
+    // Whitelist: single endpoints, exactly — one method on one whole path, matched in any casing.
+    private static readonly (string Method, string Path)[] WhitelistedEndpoints =
+    [
+        // A security act is never gated by billing: whatever the tenant owes, its users can change their own password.
+        (HttpMethods.Post, "/api/users/change-password"),
     ];
 
     // Read-only endpoints (GET requests that don't modify data)
@@ -132,7 +137,7 @@ public sealed partial class SubscriptionStatusMiddleware(
             AppendCustomHeaders(context.Response, status);
 
         // 5. Whitelisted paths: allow access regardless of subscription status (or DB failure).
-        if (IsWhitelisted(context.Request.Path))
+        if (IsWhitelisted(context.Request))
         {
             await next(context);
             return;
@@ -294,8 +299,12 @@ public sealed partial class SubscriptionStatusMiddleware(
             && IsReadOnlyPath(context.Request.Path);
     }
 
-    private static bool IsWhitelisted(PathString path) =>
-        WhitelistedPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+    private static bool IsWhitelisted(HttpRequest request) =>
+        WhitelistedPaths.Any(p => request.Path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase))
+        || WhitelistedEndpoints.Any(endpoint =>
+            HttpMethods.Equals(request.Method, endpoint.Method)
+            && string.Equals(request.Path.Value?.TrimEnd('/'), endpoint.Path, StringComparison.OrdinalIgnoreCase)
+        );
 
     private static bool IsReadOnlyPath(PathString path) =>
         ReadOnlyPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));

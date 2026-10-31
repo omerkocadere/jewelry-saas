@@ -204,9 +204,15 @@ public static class RateLimitingExtensions
             ? TokenBucket($"user:{userId}", limits.StaffScan)
             : TokenBucket(context.GetClientNetwork(), limits.PublicScan);
 
-    /// <summary>The signed-in caller's own bucket, or its network's when it has no session.</summary>
+    /// <summary>
+    /// The bucket of the person sending the request: an impersonating SuperAdmin's own (the attempts are theirs, and the
+    /// user whose session they wear keeps their budget), else the signed-in user's, else the network's when there is
+    /// no session.
+    /// </summary>
     private static string UserOrNetwork(HttpContext context) =>
-        context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork();
+        (context.User.GetImpersonatorId() ?? context.User.GetUserId()) is int userId
+            ? $"user:{userId}"
+            : context.GetClientNetwork();
 
     /// <summary>True when the request leaves <c>codeType</c> at its own-tenant default, or names exactly
     /// that.</summary>

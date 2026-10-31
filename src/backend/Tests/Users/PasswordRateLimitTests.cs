@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using KuyumSmart.Api.Common;
 using KuyumSmart.Api.Extensions;
+using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
@@ -48,19 +49,26 @@ public class PasswordRateLimitTests
             _app = pipeline.Build();
         }
 
-        /// <summary>Whether a request from <paramref name="userId"/> at <paramref name="address"/> is refused.</summary>
+        /// <summary>
+        /// Whether a request from <paramref name="userId"/> at <paramref name="address"/> is refused —
+        /// <paramref name="impersonatorId"/> acting as them, when one is named.
+        /// </summary>
         /// <remarks>Admitted, the request runs off the end of this bare pipeline (404); refused, the limiter answers 429.</remarks>
-        public async Task<bool> RefusesAsync(int userId, string address)
+        public async Task<bool> RefusesAsync(int userId, string address, int? impersonatorId = null)
         {
+            List<Claim> claims = [new(ClaimTypes.NameIdentifier, userId.ToString(CultureInfo.InvariantCulture))];
+            if (impersonatorId is { } impersonator)
+                claims.Add(
+                    new(
+                        ClaimsPrincipalExtensions.ImpersonatorIdClaimType,
+                        impersonator.ToString(CultureInfo.InvariantCulture)
+                    )
+                );
+
             var context = new DefaultHttpContext
             {
                 RequestServices = _provider,
-                User = new ClaimsPrincipal(
-                    new ClaimsIdentity(
-                        [new Claim(ClaimTypes.NameIdentifier, userId.ToString(CultureInfo.InvariantCulture))],
-                        "test"
-                    )
-                ),
+                User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")),
                 Connection = { RemoteIpAddress = IPAddress.Parse(address) },
             };
             await _app(context);
@@ -97,6 +105,24 @@ public class PasswordRateLimitTests
 
         Assert.True(await limiter.RefusesAsync(1, "203.0.113.99"));
         Assert.False(await limiter.RefusesAsync(2, "203.0.113.99"));
+    }
+
+    /// <summary>
+    /// A SuperAdmin acting as a user spends their own budget, not the user's: the attempts are theirs, and the user's own
+    /// session keeps its five. Across users they impersonate, it is still one budget.
+    /// </summary>
+    [Fact]
+    public async Task An_impersonated_attempt_spends_the_impersonators_budget_not_the_users()
+    {
+        await using var limiter = new Limiter(RateLimitPolicies.PasswordChange);
+        const int superAdmin = 1, user = 3, anotherUser = 4;
+
+        for (var i = 1; i <= 5; i++)
+            Assert.False(await limiter.RefusesAsync(user, "198.51.100.1", impersonatorId: superAdmin), $"Attempt {i} was refused.");
+
+        Assert.True(await limiter.RefusesAsync(user, "198.51.100.1", impersonatorId: superAdmin));
+        Assert.False(await limiter.RefusesAsync(user, "203.0.113.5"), "The user's own session paid for the SuperAdmin's attempts.");
+        Assert.True(await limiter.RefusesAsync(anotherUser, "198.51.100.1", impersonatorId: superAdmin));
     }
 
     /// <summary>The budgets the deployed app reads are the ones the defaults state, and the ones above.</summary>

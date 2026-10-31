@@ -1,6 +1,7 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { email, form, maxLength } from '@angular/forms/signals';
 import { AuthManager } from '@core/auth';
+import { PASSWORD_MAX_LENGTH } from '@core/constants';
 import { LanguageManager, SupportedLang, injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
@@ -122,7 +123,7 @@ export class UserProfile {
       // would lock anyone whose password predates the six-character policy out of the very screen
       // that would let them fix it, and tell a shoulder-surfer what that policy is.
       requiredWhenTouched(path.currentPassword);
-      maxLength(path.currentPassword, 256);
+      maxLength(path.currentPassword, PASSWORD_MAX_LENGTH);
 
       newPassword(path.newPassword);
 
