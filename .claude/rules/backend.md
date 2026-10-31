@@ -96,8 +96,10 @@ rejects anything else with a 400.
 
 **Search boxes** (`app-filter-panel`'s one term across several columns) must be answerable from an
 index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix match on indexed
-columns or a full-text index, and read the query plan. Fold the term the way the column is collated:
-a Turkish name typed with or without its marks finds the same row. Four lists are exempt: the ikas list,
+columns or a full-text index, and read the query plan. A Turkish name typed with or without its marks
+finds the same row: the row keeps its name folded in a key of its own (`TextFolding.FoldDiacritics`,
+collated `Latin1_General_100_BIN2`, e.g. `Counterparty.NameSearchKey`), and the term goes through the
+same fold. Four lists are exempt: the ikas list,
 since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking list, a
 substring match on pre-folded columns of one tenant's orders; the order-tracking catalogue, one tenant's
 web-shop products, tens to a few hundred; and the WhatsApp customers, one tenant's customer records, searched the

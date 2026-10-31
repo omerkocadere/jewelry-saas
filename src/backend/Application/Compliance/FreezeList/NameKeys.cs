@@ -22,7 +22,7 @@ public static partial class NameKeys
     }
 
     /// <summary>Upper-case ASCII where Turkish has a letter of its own: İ/ı → I, Ş → S, Ğ → G, Ü → U, Ö → O, Ç → C.</summary>
-    /// <remarks>The fold itself is <see cref="StringExtensions.FoldDiacritics"/> — one reading of Turkish letters for
+    /// <remarks>The fold itself is <see cref="TextFolding.FoldDiacritics"/> — one reading of Turkish letters for
     /// the search boxes and for this, so a letter taught to one is taught to both.</remarks>
     public static string Fold(string text) => text.FoldDiacritics().ToUpperInvariant();
 

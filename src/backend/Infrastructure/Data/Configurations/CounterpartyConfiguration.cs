@@ -7,7 +7,13 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
 {
     public void Configure(EntityTypeBuilder<Counterparty> builder)
     {
-        builder.Property(c => c.FullName).HasMaxLength(200);
+        builder.Property(c => c.FullName).HasMaxLength(Counterparty.FullNameMaxLength);
+        // Folded before it is stored, and the term the same way before it is sent, so the database compares them exactly:
+        // the Turkish collation would keep "i" and "ı" apart, which the fold has already made one.
+        builder
+            .Property(c => c.NameSearchKey)
+            .HasMaxLength(Counterparty.FullNameMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
         builder.Property(c => c.PhoneNumber).HasMaxLength(30);
         builder.Property(c => c.Email).HasMaxLength(256);
         builder.Property(c => c.NationalId).HasMaxLength(11);
@@ -39,8 +45,10 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
             .IsUnique()
             .HasFilter("[PhoneNumber] IS NOT NULL AND [IsDeleted] = 0");
 
-        // Name search is the other way in, and the list defaults to it.
-        builder.HasIndex(c => new { c.TenantId, c.FullName });
+        // Name search is the other way in, and the list defaults to it. It carries the key the search box reads
+        // (CounterpartyQueryExtensions.WhereMatchesSearch), so a search reads the tenant's names here and looks up only the
+        // cards that match, as it did when it read FullName.
+        builder.HasIndex(c => new { c.TenantId, c.FullName }).IncludeProperties(c => c.NameSearchKey);
 
         // Customer lists page newest-first; index-ordered Top-N, mirroring Product/TransferRequest.
         builder.HasIndex(c => new { c.TenantId, c.Created });

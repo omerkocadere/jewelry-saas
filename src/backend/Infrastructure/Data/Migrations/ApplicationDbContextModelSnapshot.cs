@@ -1097,6 +1097,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("MarketingConsentAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("NameSearchKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<string>("NationalId")
                         .HasMaxLength(11)
                         .HasColumnType("nvarchar(11)");
@@ -1214,6 +1220,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "Created");
 
                     b.HasIndex("TenantId", "FullName");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "FullName"), new[] { "NameSearchKey" });
 
                     b.HasIndex("TenantId", "PhoneNumber")
                         .IsUnique()
@@ -1418,6 +1426,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -1425,7 +1439,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("IsDeleted");
 
-                    b.HasIndex("TenantId", "Name")
+                    b.HasIndex("TenantId", "NameKey")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 

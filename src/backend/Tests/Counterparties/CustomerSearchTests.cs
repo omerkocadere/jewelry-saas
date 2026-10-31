@@ -48,6 +48,22 @@ public class CustomerSearchTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(["Ahmet Yılmaz"], await PickedAsync("YILMAZ"));
     }
 
+    /// <summary>
+    /// A Turkish name typed with or without its marks is one name: "yilmaz", "YILMAZ" and "Yılmaz" each find Ahmet
+    /// Yılmaz, and "demır" finds Mehmet Demir.
+    /// </summary>
+    [RequiresDockerTheory]
+    [InlineData("yilmaz", "Ahmet Yılmaz")]
+    [InlineData("YILMAZ", "Ahmet Yılmaz")]
+    [InlineData("Yılmaz", "Ahmet Yılmaz")]
+    [InlineData("ahmet yil", "Ahmet Yılmaz")]
+    [InlineData("demır", "Mehmet Demir")]
+    public async Task ANameIsFoundWithOrWithoutItsMarks(string term, string name)
+    {
+        Assert.Equal([name], await ListedAsync(term));
+        Assert.Equal([name], await PickedAsync(term));
+    }
+
     private async Task<List<string>> ListedAsync(string term)
     {
         await using var db = fixture.CreateContext(_owner);

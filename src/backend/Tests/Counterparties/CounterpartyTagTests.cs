@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Counterparties.Crm.SetCounterpartyTags;
 using KuyumSmart.Application.Counterparties.DeleteCounterparty;
+using KuyumSmart.Application.CounterpartyTags.CreateCounterpartyTag;
 using KuyumSmart.Application.CounterpartyTags.DeleteCounterpartyTag;
 using KuyumSmart.Application.CounterpartyTags.GetCounterpartyTags;
 using KuyumSmart.Application.CounterpartyTags.UpdateCounterpartyTag;
@@ -227,12 +228,11 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
-    /// A rename that only changes the case is the tag itself, not a clash: the name column is compared
-    /// case-insensitively, and the duplicate check leaves the tag being renamed out.
+    /// A rename that only changes the case is the tag itself, not a clash: names are compared as a user reads
+    /// them (<see cref="CounterpartyTag.NameKey"/>), and the duplicate check leaves the tag being renamed out.
     /// </summary>
     /// <remarks>
-    /// The case is Turkish, as PROD's collation has it: "Eski" in capitals is "ESKİ", and "VIP" in small letters is
-    /// "vıp".
+    /// The case is Turkish: "Eski" in capitals is "ESKİ", and "VIP" in small letters is "vıp".
     /// </remarks>
     [RequiresDockerFact]
     public async Task ALabel_CanBeRenamedToItsOwnNameInAnotherCase()
@@ -257,6 +257,84 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
         }
 
         Assert.Contains("ESKİ", (await CountsAsync(Owner)).Keys);
+    }
+
+    /// <summary>
+    /// A name is compared as a user reads it, case and marks aside: "vip" is VIP, "ISIK" is ışık. A second one is
+    /// refused with the duplicate's own error, and the first stays the only one.
+    /// </summary>
+    [RequiresDockerTheory]
+    [InlineData("VIP", "vip")]
+    [InlineData("ışık", "ISIK")]
+    [InlineData("Düzenli Müşteri", "DUZENLI MUSTERI")]
+    public async Task ASecondTag_NamedAsAUserReadsTheFirst_IsRefused(string first, string second)
+    {
+        await using var db = fixture.CreateContext(Owner);
+        var handler = new CreateCounterpartyTagCommandHandler(db);
+
+        var created = await handler.Handle(new CreateCounterpartyTagCommand(first, null), CancellationToken.None);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Code : null);
+
+        var clash = await handler.Handle(new CreateCounterpartyTagCommand(second, null), CancellationToken.None);
+
+        Assert.Equal("Counterparty.Tag.NameAlreadyExists", clash.Error.Code);
+        Assert.Equal(ErrorType.Conflict, clash.Error.Type);
+        Assert.Equal([first], await db.CounterpartyTags.Select(t => t.Name).ToListAsync());
+    }
+
+    /// <summary>
+    /// A rename to another tag's name as a user reads it is refused: "duzenli" is Düzenli. To its own name in other
+    /// letters it is the tag itself, and goes through.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ARename_ToAnotherTagsNameAsAUserReadsIt_IsRefused()
+    {
+        var cards = await SeedAsync();
+
+        await using var db = fixture.CreateContext(Owner);
+        var handler = new UpdateCounterpartyTagCommandHandler(db);
+
+        var clash = await handler.Handle(
+            new UpdateCounterpartyTagCommand(cards.Old, "duzenli", "secondary"),
+            CancellationToken.None
+        );
+        var itself = await handler.Handle(
+            new UpdateCounterpartyTagCommand(cards.Regular, "DUZENLI", "success"),
+            CancellationToken.None
+        );
+
+        Assert.Equal("Counterparty.Tag.NameAlreadyExists", clash.Error.Code);
+        Assert.True(itself.IsSuccess, itself.IsFailure ? itself.Error.Code : null);
+    }
+
+    /// <summary>
+    /// Two tabs past the handler's check, or any writer that skips it: the table refuses a second live "vip" beside
+    /// "VIP".
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheTable_RefusesASecondLiveTagOfTheSameName()
+    {
+        await SeedAsync();
+
+        await using var db = fixture.CreateContext(Owner);
+        db.CounterpartyTags.Add(new CounterpartyTag { TenantId = Tenant, Name = "vip" });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    /// <summary>A deleted tag frees its name: the rule holds among the live ones.</summary>
+    [RequiresDockerFact]
+    public async Task ADeletedTag_FreesItsName()
+    {
+        await using var db = fixture.CreateContext(Owner);
+        var create = new CreateCounterpartyTagCommandHandler(db);
+
+        var first = await create.Handle(new CreateCounterpartyTagCommand("Kampanya", null), CancellationToken.None);
+        Assert.True((await DeleteTagAsync(first.Value)).IsSuccess);
+
+        var again = await create.Handle(new CreateCounterpartyTagCommand("KAMPANYA", null), CancellationToken.None);
+
+        Assert.True(again.IsSuccess, again.IsFailure ? again.Error.Code : null);
     }
 
     /// <summary>A card tagged a moment ago is counted at once: nothing is held back from the next read.</summary>

@@ -16,10 +16,26 @@ namespace KuyumSmart.Domain.Counterparties;
 /// </remarks>
 public class Counterparty : FullAuditableEntity<int>, ITenantEntity
 {
+    public const int FullNameMaxLength = 200;
+
     public int TenantId { get; set; }
 
     /// <summary>Person's full name, or the company's trading name.</summary>
-    public string FullName { get; set; } = string.Empty;
+    public string FullName
+    {
+        get;
+        set
+        {
+            field = value;
+            NameSearchKey = NameSearchKeyOf(value);
+        }
+    } = string.Empty;
+
+    /// <summary>
+    /// <see cref="FullName"/> as the search box reads it, case and marks aside (<see cref="NameSearchKeyOf"/>): "yilmaz",
+    /// "YILMAZ" and "Yılmaz" all find Ahmet Yılmaz. Kept with every change of the name.
+    /// </summary>
+    public string NameSearchKey { get; private set; } = string.Empty;
 
     public CounterpartyType Type { get; set; }
 
@@ -88,4 +104,15 @@ public class Counterparty : FullAuditableEntity<int>, ITenantEntity
     public virtual ICollection<CounterpartyNote> CounterpartyNotes { get; set; } = [];
 
     public virtual ICollection<CounterpartyTagLink> TagLinks { get; set; } = [];
+
+    /// <summary>
+    /// A name, or a typed term, as <see cref="NameSearchKey"/> holds it: <see cref="TextFolding.FoldDiacritics"/>, clipped
+    /// to the name's length.
+    /// </summary>
+    /// <remarks>The clip is for a script whose letters come apart into more than one (a Hangul syllable into its jamo).</remarks>
+    public static string NameSearchKeyOf(string name)
+    {
+        var folded = name.FoldDiacritics();
+        return folded.Length > FullNameMaxLength ? folded[..FullNameMaxLength] : folded;
+    }
 }

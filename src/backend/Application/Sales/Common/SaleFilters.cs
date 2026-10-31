@@ -63,8 +63,11 @@ internal static class SaleFilters
         var toExclusiveUtc = filter.To?.AtMidnightUtc().EndOfDayExclusive();
 
         // Trimmed once: a term arriving with a trailing space from a phone keyboard would otherwise
-        // match nothing and look like a fiş that is not there.
+        // match nothing and look like a fiş that is not there. The name half is folded as the card's
+        // key is (Counterparty.NameSearchKey), so "yilmaz" finds Yılmaz's fiş; the number half is
+        // matched as typed.
         var term = filter.SearchTerm?.Trim();
+        var name = Counterparty.NameSearchKeyOf(term ?? string.Empty);
 
         return query
             .Where(d => reachableVaultIds.Contains(d.VaultId))
@@ -77,7 +80,7 @@ internal static class SaleFilters
                 term,
                 d =>
                     d.DocumentNo.Contains(term!)
-                    || counterparties.Any(c => c.Id == d.CounterpartyId && c.FullName.Contains(term!))
+                    || counterparties.Any(c => c.Id == d.CounterpartyId && c.NameSearchKey.Contains(name))
             );
     }
 }

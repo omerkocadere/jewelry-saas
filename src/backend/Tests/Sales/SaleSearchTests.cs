@@ -148,6 +148,15 @@ public class SaleSearchTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACustomersNameIsFoundInTurkishCase() => Assert.Equal(["2026-00001"], await SearchAsync("YILMAZ"));
 
+    /// <summary>A Turkish name typed with or without its marks is one name: each spelling finds Ahmet Yılmaz's fiş.</summary>
+    [RequiresDockerTheory]
+    [InlineData("yilmaz")]
+    [InlineData("YILMAZ")]
+    [InlineData("Yılmaz")]
+    [InlineData("AHMET YIL")]
+    public async Task ACustomersNameIsFoundWithOrWithoutItsMarks(string term) =>
+        Assert.Equal(["2026-00001"], await SearchAsync(term));
+
     [RequiresDockerFact]
     public async Task SurroundingSpaceIsTrimmedAway() =>
         // A phone keyboard adds one after an autocompleted word. Untrimmed it matches nothing, which

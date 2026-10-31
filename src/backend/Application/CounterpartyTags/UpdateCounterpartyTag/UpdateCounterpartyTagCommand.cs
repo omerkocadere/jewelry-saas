@@ -16,13 +16,11 @@ internal sealed class UpdateCounterpartyTagCommandHandler(IApplicationDbContext 
             return Result.Failure(CounterpartyErrors.TagNotFound(request.Id));
 
         var name = request.Name.Trim();
+        var key = CounterpartyTag.NameKeyOf(name);
 
-        // This tag left out: the column's collation is case-insensitive, so a rename that only changes the
-        // case ("gold" to "Gold") would otherwise find the tag itself and refuse it.
-        if (
-            name != tag.Name
-            && await context.CounterpartyTags.AnyAsync(t => t.Id != request.Id && t.Name == name, cancellationToken)
-        )
+        // As a user reads it, and this tag left out: a rename that only changes the case or the marks ("gold" to
+        // "Gold") is the tag itself, and would otherwise be refused.
+        if (await context.CounterpartyTags.AnyAsync(t => t.Id != request.Id && t.NameKey == key, cancellationToken))
             return Result.Failure(CounterpartyErrors.TagNameAlreadyExists(name));
 
         tag.Name = name;

@@ -277,11 +277,12 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
                                          PlanIdSnapshot, EnabledModulesSnapshot, SeatCountSnapshot, IsTrial, Created)
         VALUES (@t, @subscription, '2026-10-01', '2026-10-31', '2026-11-07', 0, @plan, 1, 1, 1, @now);
 
-        INSERT INTO Counterparties (TenantId, FullName, Type, Role, MarketingConsent, Identity_IsForeignNational,
-                                    Representative_Details_IsForeignNational, Created, IsDeleted)
-        VALUES (@t, N'Ayşe Yılmaz', 1, 1, 0, 0, 0, @now, 0);
+        INSERT INTO Counterparties (TenantId, FullName, NameSearchKey, Type, Role, MarketingConsent,
+                                    Identity_IsForeignNational, Representative_Details_IsForeignNational, Created,
+                                    IsDeleted)
+        VALUES (@t, N'Ayşe Yılmaz', N'ayse yilmaz', 1, 1, 0, 0, 0, @now, 0);
         SET @customer = SCOPE_IDENTITY();
-        INSERT INTO CounterpartyTags (TenantId, Name, Created, IsDeleted) VALUES (@t, N'VIP', @now, 0);
+        INSERT INTO CounterpartyTags (TenantId, Name, NameKey, Created, IsDeleted) VALUES (@t, N'VIP', N'vip', @now, 0);
         SET @tag = SCOPE_IDENTITY();
         INSERT INTO CounterpartyTagLinks (TenantId, CounterpartyId, CounterpartyTagId) VALUES (@t, @customer, @tag);
 
