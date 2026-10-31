@@ -34,7 +34,7 @@ public class ScanBreakdownRowMappingTests
     public void ScanBreakdownRow_DeclaresAnExplicitStoreTypeForEveryDecimalBucket()
     {
         List<string> warnings = [];
-        using var db = ModelOnlyContext.Create(o =>
+        using var db = ModelOnlyContext.WithOwnModel(o =>
             o.LogTo(warnings.Add, [SqlServerEventId.DecimalTypeDefaultWarning])
         );
 

@@ -173,9 +173,7 @@ public class VaultTransactionConstraintTests(SqlServerFixture fixture)
             // Its own drawer is fine; the other drawer would move one balance and list in another history.
             await InsertMovementAsync(accounts.First, onFirst);
 
-            var refused = await Assert.ThrowsAnyAsync<DbException>(() =>
-                InsertMovementAsync(accounts.Second, onFirst)
-            );
+            var refused = await Assert.ThrowsAnyAsync<DbException>(() => InsertMovementAsync(accounts.Second, onFirst));
 
             Assert.Contains("FK_VaultMovements_VaultTransactions_VaultTransactionId_VaultId", refused.Message);
         });

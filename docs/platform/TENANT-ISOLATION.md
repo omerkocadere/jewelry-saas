@@ -153,9 +153,11 @@ convention adds is in `.claude/rules/backend.md` → Conventions; reads per inde
   takes its own (`OwnDatabase`).
 - A test reads in a scope it names: `fixture.CreateContext(DataScope.Tenant(id))`, or `DataScope.Platform`.
 - **The fixture's database holds tenant 1**, the one `FakeCurrentUser` stands in by default
-  (`FakeCurrentUser.DefaultTenant`): `SqlServerFixture` writes its bare row under that id before any test runs. A test
-  that seeds through the default session finds it there; one that changes, deletes or counts a tenant makes its own
-  (`TenantSeed.TenantAsync`). Every class passes alone, in any subset and in the whole suite.
+  (`FakeCurrentUser.DefaultTenant`): `SqlServerFixture` writes its bare row under that id before any test runs, so it
+  does not depend on which class runs first. A test that seeds through the default session finds it there; one that
+  changes, deletes or counts a tenant makes its own (`TenantSeed.TenantAsync`). An `OwnDatabase` holds no tenant 1.
+  Measured 2026-10-31: every test folder passes alone, and 373 of 374 classes do; the one that did not,
+  `PriceScreenStreamTests`, fails under CPU load (its fake clock outruns the stream loop), not by order.
 - `FailClosedFilterTests` runs the isolation matrix over every tenant entity of the model. `BackgroundEntryPointTests`
   runs the seeder, every hosted service and every Hangfire job once, and fails on any that reads before it names its
   scope.

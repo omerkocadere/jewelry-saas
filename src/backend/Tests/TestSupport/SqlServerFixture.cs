@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using DotNet.Testcontainers.Builders;
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Tenancy;
-using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Tenants;
@@ -142,12 +142,19 @@ public sealed class SqlServerFixture : IAsyncLifetime
         if (await db.Tenants.WithDeleted().AnyAsync(t => t.Id == FakeCurrentUser.DefaultTenant))
             return;
 
-        // One transaction, so the switch and the insert share a connection: IDENTITY_INSERT is per session.
+        // One transaction, so the switch and the insert share a connection: IDENTITY_INSERT is per session, and is
+        // switched off again whatever the insert did, so the connection goes back to the pool as it came.
         await using var transaction = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync("SET IDENTITY_INSERT [Tenants] ON;");
-        db.Tenants.Add(new Tenant { Id = FakeCurrentUser.DefaultTenant, Name = "Goldman" });
-        await db.SaveChangesAsync();
-        await db.Database.ExecuteSqlRawAsync("SET IDENTITY_INSERT [Tenants] OFF;");
+        try
+        {
+            db.Tenants.Add(new Tenant { Id = FakeCurrentUser.DefaultTenant, Name = "Goldman" });
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("SET IDENTITY_INSERT [Tenants] OFF;");
+        }
         await transaction.CommitAsync();
     }
 

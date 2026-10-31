@@ -30,4 +30,20 @@ internal static class ModelOnlyContext
 
         return new ApplicationDbContext(builder.Options, TestDataScope.Of(scope));
     }
+
+    /// <summary>
+    /// A context in the default session's tenant on a model built for it alone, for a test of what EF logs while it
+    /// builds the model or an ad-hoc <c>SqlQuery</c> type.
+    /// </summary>
+    /// <remarks>
+    /// The shared model is built once per process and keeps every ad-hoc type added to it, so only the first context to
+    /// compile a query over a type hears that type's warnings. A guard on such a warning would pass whenever another test
+    /// compiled the query first, which in a whole run it usually has.
+    /// </remarks>
+    internal static ApplicationDbContext WithOwnModel(Action<DbContextOptionsBuilder> configure) =>
+        Create(options =>
+        {
+            options.EnableServiceProviderCaching(false);
+            configure(options);
+        });
 }

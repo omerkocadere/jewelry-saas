@@ -29,7 +29,7 @@ namespace KuyumSmart.Tests.Valuables;
 [Collection(SqlServerCollection.Name)]
 public class TenantBoardSettingsTests(SqlServerFixture fixture)
 {
-    private const int Us = 1;
+    private const int Us = FakeCurrentUser.DefaultTenant;
 
     /// <summary>A bar hallmark of this class's own — see the class remarks.</summary>
     private const Karat Bar = Karat.Silver999;

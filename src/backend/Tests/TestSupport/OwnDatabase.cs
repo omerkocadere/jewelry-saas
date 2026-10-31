@@ -13,7 +13,9 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </summary>
 /// <remarks>
 /// <para>Made as the fixture's own database is (<see cref="SqlServerFixture.CreateDatabaseAsync"/>), under PROD's
-/// collation, and asserted as it is (<see cref="SqlServerFixture.AssertAsProdAsync"/>) once its tables are in.</para>
+/// collation, and asserted as it is (<see cref="SqlServerFixture.AssertAsProdAsync"/>) once its tables are in. It holds no
+/// tenant, not even tenant 1 (<see cref="FakeCurrentUser.DefaultTenant"/>), whose row only the fixture's own database is
+/// given: a test here makes every tenant it writes rows for, the default session's included.</para>
 /// <para>A drop that fails is handed to the fixture, which reports it when the collection ends: thrown from
 /// <see cref="DisposeAsync"/>, it would take the place of the failure of the test that was disposing it.</para>
 /// </remarks>

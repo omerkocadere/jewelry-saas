@@ -168,8 +168,11 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
     public void TheBalanceRead_IsOneStatement_ForEveryValuableOnThePage_WithTheDrawersBalanceInIt()
     {
         List<string> warnings = [];
-        using var context = ModelOnlyContext.Create(o =>
-            o.LogTo(warnings.Add, [Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.DecimalTypeDefaultWarning])
+        using var context = ModelOnlyContext.WithOwnModel(o =>
+            o.LogTo(
+                warnings.Add,
+                [Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.DecimalTypeDefaultWarning]
+            )
         );
 
         var sql = VaultBalancesAfter.Read(context, [1, 2, 9]).ToQueryString();

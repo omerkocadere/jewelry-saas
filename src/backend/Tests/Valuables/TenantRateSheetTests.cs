@@ -29,7 +29,7 @@ namespace KuyumSmart.Tests.Valuables;
 [Collection(SqlServerCollection.Name)]
 public class TenantRateSheetTests(SqlServerFixture fixture)
 {
-    private const int Us = 1;
+    private const int Us = FakeCurrentUser.DefaultTenant;
     private const int TheOtherTenant = 2;
 
     /// <summary>The hallmark both tenants price — and neither of them counts at.</summary>
