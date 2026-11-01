@@ -221,11 +221,12 @@
             </div>
           }
 
-          <!-- "Çakışma": cancelled here while ikas has not cancelled the order. Red when its parcel has left — the tenant says
-               which is true, reopen it or stop the parcel — amber while it is only the cancel in ikas still to be made. The
-               panel never writes there. The button sits here, not at the foot of a long drawer. -->
+          <!-- "Çakışma": cancelled or returned here while ikas has closed the order neither way. A cancel is red when its
+               parcel has left — the tenant says which is true, reopen it or stop the parcel — amber while it is only the
+               cancel in ikas still to be made; a return is amber, its parcel is back. The panel never writes there. The
+               button (a cancel's only; the server says whether) sits here, not at the foot of a long drawer. -->
           @if (o.hasChannelConflict) {
-            @let left = parcelHasLeft(o.channelStatus);
+            @let left = conflictIsUrgent(o.status, o.channelStatus);
             <div class="flex flex-wrap items-start gap-2" data-testid="channel-conflict">
               <p-message [severity]="left ? 'error' : 'warn'" class="min-w-0 flex-1">
                 <span>{{ conflictMessage() }}</span>

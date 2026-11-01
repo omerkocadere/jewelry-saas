@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   choiceOf,
   choiceSlots,
+  conflictIsUrgent,
   parcelHasLeft,
   setAttributes,
   type ChoiceSlot,
@@ -15,6 +16,19 @@ describe('parcelHasLeft', () => {
     expect(parcelHasLeft('Delivered')).toBe(true);
     for (const status of ['Open', 'Returned', 'Cancelled', null, undefined] as const)
       expect(parcelHasLeft(status), `${status}`).toBe(false);
+  });
+});
+
+// Red is a parcel to stop: a cancelled order whose parcel has left in ikas. A returned order's parcel is already back,
+// whatever ikas shows, so what is left there is only the return to be made — amber.
+describe('conflictIsUrgent', () => {
+  it('is red for a cancelled order whose parcel has left, and for nothing else', () => {
+    expect(conflictIsUrgent('Cancelled', 'Shipped')).toBe(true);
+    expect(conflictIsUrgent('Cancelled', 'Delivered')).toBe(true);
+    expect(conflictIsUrgent('Cancelled', 'Open')).toBe(false);
+    expect(conflictIsUrgent('Cancelled', null)).toBe(false);
+    for (const ikas of ['Open', 'Shipped', 'Delivered', null] as const)
+      expect(conflictIsUrgent('Returned', ikas), `Returned / ${ikas}`).toBe(false);
   });
 });
 

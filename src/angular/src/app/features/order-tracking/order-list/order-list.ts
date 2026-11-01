@@ -90,13 +90,13 @@ import { filterOptions, listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
   CALL_FILTERS,
+  conflictIsUrgent,
   FULFILMENTS,
   ORDER_CHANNELS,
   ORDER_KINDS,
   ORDER_MARK_PT,
   ORDER_PAYMENT_STATUSES,
   ORDER_STATUSES,
-  parcelHasLeft,
   PAYMENT_METHODS,
   READ_ORDER,
   statusSeverity,
@@ -329,7 +329,7 @@ export class OrderList {
   protected readonly lateAfterDays = LATE_AFTER_DAYS;
   protected readonly statusSeverity = statusSeverity;
   protected readonly markPt = ORDER_MARK_PT;
-  protected readonly parcelHasLeft = parcelHasLeft;
+  protected readonly conflictIsUrgent = conflictIsUrgent;
 
   // ── what the filters choose from ─────────────────────────────────────────
 

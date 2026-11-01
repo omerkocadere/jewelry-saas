@@ -482,22 +482,31 @@ describe('OrderList — the duplicates line, drawn', () => {
     expect(document.body.textContent).not.toContain('orderTracking.conflict.chip');
   });
 
-  // The chip is red once ikas's parcel has left — a parcel to stop — and amber while it is only the cancel in ikas still to be made.
-  it('colours the chip by what the tenant owes: red for a parcel that has left, amber for a cancel to make', async () => {
+  // The chip is red once a cancel's parcel has left in ikas — a parcel to stop — and amber while it is only the cancel in
+  // ikas still to be made, or a return: its parcel is back, whatever ikas shows.
+  it('colours the chip by what the tenant owes: red for a cancel whose parcel has left, amber for a cancel or a return to make', async () => {
     // The whole chip, whichever element PrimeNG puts its colour class on.
     const chip = () =>
       [...document.querySelectorAll('p-tag')].find((tag) =>
         tag.textContent?.includes('orderTracking.conflict.chip'),
       )?.outerHTML;
+    const conflict = { ...sold, hasChannelConflict: true };
 
     await renderOnPhone(undefined, undefined, [
-      { ...sold, hasChannelConflict: true, channelStatus: 'Shipped' },
+      { ...conflict, status: 'Cancelled', channelStatus: 'Shipped' },
     ]);
     expect(chip()).toContain('p-tag-danger');
 
     TestBed.resetTestingModule();
     await renderOnPhone(undefined, undefined, [
-      { ...sold, hasChannelConflict: true, channelStatus: 'Open' },
+      { ...conflict, status: 'Cancelled', channelStatus: 'Open' },
+    ]);
+    expect(chip()).toContain('p-tag-warn');
+    expect(chip()).not.toContain('p-tag-danger');
+
+    TestBed.resetTestingModule();
+    await renderOnPhone(undefined, undefined, [
+      { ...conflict, status: 'Returned', channelStatus: 'Delivered' },
     ]);
     expect(chip()).toContain('p-tag-warn');
     expect(chip()).not.toContain('p-tag-danger');

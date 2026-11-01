@@ -1,6 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: October 30, 2026 (a cancel says why — required at the box, the domain and the table; reopening a cancelled order; the "Çakışma" flag and filter — every cancel ikas has not made, red once its parcel has left; why a web order is not deleted)
+**Last Updated**: November 1, 2026 (the "Çakışma" flag is every order the panel closed — cancelled or returned — that ikas has not, red only for a cancel whose parcel has left; ikas's cancel leaves a returned order returned; earlier: a cancel says why — required at the box, the domain and the table; reopening a cancelled order; why a web order is not deleted)
 
 A tenant's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -108,7 +108,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   panel owns it and ikas still writes only (`TakeOverMark`): its order number and the customer's order count (facts
   the tenant never edits); a parcel field the panel holds empty — the link only while the panel holds no tracking
   number or the same one, so ikas's link never lands on another parcel; ikas's own cancel; and ikas's own status, which
-  only moves the order forward (shipped → delivered → returned), never back. A WhatsApp order belongs to the panel
+  only moves the order forward (shipped → delivered → returned), never back; its cancel does not cancel an order the
+  panel holds returned (ikas closes an unpaid order it never shipped by cancelling it, and the return stands). A WhatsApp order belongs to the panel
   whole, and the mark changes nothing on it. What the tenant decides — ship-after date, urgency, notes, payment note,
   whether the money came ("Bekleniyor / Alındı"), each piece's stage and "Görsele göre punta" — is the panel's on
   both channels, and the sync never touches it.
@@ -134,16 +135,18 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   offered back; a web one where ikas says (`ChannelStatus`; a marked one the further of that and its parcel, as
   `TakeOverMark`). **Refused when ikas cancelled it too** (`ChannelCancelled`): the sync's next turn would cancel it
   again.
-- **"Çakışma"** (`TrackedOrder.InChannelConflict`): a web order cancelled here that ikas has not cancelled — still open
-  there, or its parcel has left (Shipped, Delivered). The panel never writes to ikas, so the tenant owes the cancel there
-  either way, and a parcel to stop when it has left. Computed, never stored: the list flags, filters and counts it
-  (`HasChannelConflict`, `ConflictsOnly`), so the line over the list is the tenant's list of cancels still to be made in
-  ikas; the drawer offers the reopen beside it. **Urgency is ikas's status** (`Order.ChannelStatus`,
-  `parcelHasLeft`): red once the parcel has left, amber while it is only the cancel. Two answers are no conflict
-  because nothing is left to do: ikas cancelled it too, and ikas has it returned (a returned order is not cancelled
-  there, so the flag could never go). The flag goes when ikas reads Cancelled, the order is reopened, or the parcel
-  comes back. The other way the panel and ikas differ — the panel ahead, on a "Güncellendi" order whose parcel the
-  tenant typed — is no conflict: that order is the panel's.
+- **"Çakışma"** (`TrackedOrder.InChannelConflict`): a web order the panel has **closed** — cancelled or returned — that
+  ikas has closed neither way: still open there, or its parcel has left (Shipped, Delivered). The panel never writes to
+  ikas, so the tenant owes the close there. ikas cancels only an unfulfilled order still awaiting payment; any other it
+  refunds, which the sync reads as Returned (`IkasOrderTranslator.StatusOf`). Computed, never stored: the list flags,
+  filters and counts it (`HasChannelConflict`, `ConflictsOnly`), so the line over the list is the tenant's list of closes
+  still to be made in ikas; the drawer offers the reopen beside a cancel's, a return has none. **Urgency**
+  (`conflictIsUrgent`): red only for a cancel whose parcel has left in ikas — a parcel to stop; amber for a cancel ikas
+  still has open and for every return (its parcel is back). Two answers are no conflict because nothing is left to do:
+  ikas has it returned (a refund; for a cancel the flag could never go otherwise), and ikas cancelled it (a returned
+  order stays returned: `TakeOverMark`). An order still on its way (Open, Shipped, Delivered) is never a conflict: a
+  "Güncellendi" order whose parcel the tenant typed is the panel's. **Trap, unverified:** ikas says an amount-based refund
+  leaves the order's status as it was and the sync reads no payment status, so such a refund may not clear a conflict.
 - **What marks a web order by itself**, in the domain and in the same step as the change, so no path can skip it: a
   form save that changes what ikas owns (customer, address, pieces, amount, payment method, the gift note, the order
   day), a payment method change in the drawer, a parcel change in "Kargo bilgisi". **Never**: terms, the payment

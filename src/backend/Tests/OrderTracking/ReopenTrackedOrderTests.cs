@@ -64,6 +64,16 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
         return order;
     }
 
+    /// <summary>A web order the tenant marked and typed as returned, then ikas says <paramref name="ikas"/> of it.</summary>
+    private static TrackedOrder ReturnedWeb(int number, TrackedOrderStatus ikas)
+    {
+        var order = TrackedOrder.Import(number, Channel(number, TrackedOrderStatus.Open), Now);
+        order.SetMarkedUpdated(true, Now);
+        order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(1)), Now.AddDays(1));
+        order.ApplyChannel(Channel(number, ikas, Now.AddDays(2)), Now.AddDays(2));
+        return order;
+    }
+
     private static TrackedOrder Typed(int number, DateTimeOffset orderedAt, string address, int purchases) =>
         TrackedOrder
             .Enter(
@@ -150,8 +160,8 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The list's flag and its "Çakışmalar" filter are one rule: cancelled here, and ikas has not cancelled it — still open
-    /// there, shipped or delivered — not one that came back, one ikas cancelled too, one nobody cancelled, or a typed one.
+    /// The list's flag and its "Çakışmalar" filter are one rule: closed here — cancelled or returned — and ikas has closed
+    /// it neither way: still open there, shipped or delivered. Not one ikas closed too, one nobody closed, or a typed one.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheListsConflictFilter_FindsOnlyTheOrdersTheRowsFlag()
@@ -168,7 +178,10 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
                 Web(4, TrackedOrderStatus.Returned, cancelledHere: true),
                 Web(5, TrackedOrderStatus.Cancelled, cancelledHere: true),
                 Web(6, TrackedOrderStatus.Shipped, cancelledHere: false),
-                typed
+                typed,
+                ReturnedWeb(8, TrackedOrderStatus.Open),
+                ReturnedWeb(9, TrackedOrderStatus.Returned),
+                ReturnedWeb(10, TrackedOrderStatus.Cancelled)
             );
             await db.SaveChangesAsync();
         }
@@ -176,12 +189,12 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
         var all = await ListAsync(tenant, conflictsOnly: false);
         var filtered = await ListAsync(tenant, conflictsOnly: true);
 
-        Assert.Equal(7, all.Count);
-        Assert.Equal([1, 2, 3], filtered.Select(o => o.Number).Order());
-        Assert.Equal([1, 2, 3], all.Where(o => o.HasChannelConflict).Select(o => o.Number).Order());
+        Assert.Equal(10, all.Count);
+        Assert.Equal([1, 2, 3, 8], filtered.Select(o => o.Number).Order());
+        Assert.Equal([1, 2, 3, 8], all.Where(o => o.HasChannelConflict).Select(o => o.Number).Order());
         // The row carries ikas's own status, so the screen can tell a parcel that left from a cancel still to be made.
         Assert.Equal(
-            [TrackedOrderStatus.Shipped, TrackedOrderStatus.Open, TrackedOrderStatus.Delivered],
+            [TrackedOrderStatus.Shipped, TrackedOrderStatus.Open, TrackedOrderStatus.Delivered, TrackedOrderStatus.Open],
             all.Where(o => o.HasChannelConflict).OrderBy(o => o.Number).Select(o => o.ChannelStatus)
         );
     }

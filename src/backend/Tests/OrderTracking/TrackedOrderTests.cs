@@ -1258,9 +1258,69 @@ public class TrackedOrderTests
         Assert.False(order.HasChannelConflict);
     }
 
-    /// <summary>Nothing disagrees about an order that is not cancelled, and a typed order has no web shop to disagree.</summary>
+    /// <summary>A marked web order whose parcel the tenant typed as returned — the panel says Returned.</summary>
+    private static TrackedOrder ReturnedHere()
+    {
+        var order = Marked();
+        order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(1)), Now.AddDays(1));
+        return order;
+    }
+
+    /// <summary>
+    /// Returned in the panel is as closed as cancelled: the panel never writes to ikas, so an order ikas still has open
+    /// — or shipped, or delivered — is a return still to be made there (a refund, which ikas reads as Returned). Two
+    /// answers leave nothing to do: ikas has it returned, and ikas cancelled it (the way it closes an order it never
+    /// shipped and was not paid).
+    /// </summary>
+    [Theory]
+    [InlineData(TrackedOrderStatus.Open, true)]
+    [InlineData(TrackedOrderStatus.Shipped, true)]
+    [InlineData(TrackedOrderStatus.Delivered, true)]
+    [InlineData(TrackedOrderStatus.Returned, false)]
+    [InlineData(TrackedOrderStatus.Cancelled, false)]
+    public void AReturnedWebOrder_IsInConflict_WhileIkasHasNotClosedItEither(TrackedOrderStatus ikas, bool conflict)
+    {
+        var order = ReturnedHere();
+        Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+
+        var later = Now.AddDays(2);
+        order.ApplyChannel(Channel(ikas, "1", changedAt: later), later);
+
+        Assert.Equal(ikas, order.ChannelStatus);
+        Assert.Equal(conflict, order.HasChannelConflict);
+    }
+
+    /// <summary>
+    /// The way to close an unpaid order that was never shipped is a cancel in ikas. On an order the panel holds returned
+    /// that cancel is only ikas catching up: the return stands, with its day and its place in the customer's returns,
+    /// and the history says nothing new.
+    /// </summary>
     [Fact]
-    public void AnOrderNotCancelledHere_OrATypedOne_IsInNoConflict()
+    public void IkasCancellingAnOrderReturnedInThePanel_LeavesItReturned()
+    {
+        var order = ReturnedHere();
+        var steps = order.Events.Count;
+
+        var later = Now.AddDays(2);
+        var changed = order.ApplyChannel(
+            Channel(TrackedOrderStatus.Cancelled, changedAt: later) with
+            {
+                CancelledAt = later,
+            },
+            later
+        );
+
+        Assert.False(changed);
+        Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.ChannelStatus);
+        Assert.Null(order.CancelledAt);
+        Assert.Null(order.CancelReason);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>Nothing disagrees about an order that is not closed here, and a typed order has no web shop to disagree.</summary>
+    [Fact]
+    public void AnOrderNotClosedHere_OrATypedOne_IsInNoConflict()
     {
         var sent = Imported();
         var later = Now.AddDays(1);
@@ -1270,6 +1330,11 @@ public class TrackedOrderTests
         var typed = Typed();
         typed.Cancel(Now, "Müşteri vazgeçti");
         Assert.False(typed.HasChannelConflict);
+
+        var typedReturned = Typed();
+        typedReturned.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(1)), Now.AddDays(1));
+        Assert.Equal(TrackedOrderStatus.Returned, typedReturned.Status);
+        Assert.False(typedReturned.HasChannelConflict);
     }
 
     [Fact]

@@ -97,11 +97,22 @@ export const ORDER_MARK_PT = {
 } as const;
 
 /**
- * Whether ikas's parcel has left — Kargolandı or Teslim edildi: what makes a conflict urgent. A cancelled order whose
- * parcel has left has a parcel to stop (red); one ikas still has open only has its cancel there left to make (amber).
+ * Whether ikas's parcel has left — Kargolandı or Teslim edildi: what makes a cancel's conflict urgent. A cancelled
+ * order whose parcel has left has a parcel to stop (red); one ikas still has open only has its cancel there left to make
+ * (amber).
  */
 export const parcelHasLeft = (channelStatus: TrackedOrderStatus | null | undefined): boolean =>
   channelStatus === 'Shipped' || channelStatus === 'Delivered';
+
+/**
+ * Whether a conflict is red: only a cancelled order whose parcel has left in ikas, for it has a parcel to stop. A
+ * returned order's parcel is already back, so whatever ikas shows, what is left is only the return to be made there
+ * (amber) — the server's rule is `TrackedOrder.InChannelConflict`; this only colours it.
+ */
+export const conflictIsUrgent = (
+  status: TrackedOrderStatus,
+  channelStatus: TrackedOrderStatus | null | undefined,
+): boolean => status === 'Cancelled' && parcelHasLeft(channelStatus);
 
 /**
  * The carriers the tenant ships with, offered in "Kargo bilgisi" — brand names, the same in every language. The box

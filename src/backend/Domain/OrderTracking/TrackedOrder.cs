@@ -353,19 +353,23 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// "Çakışma": the panel says cancelled while the web shop does not (<see cref="ChannelStatus"/>) — ikas still has the
-    /// order open, or its parcel has left, shipped or delivered. The panel never writes to ikas, so the tenant owes the
-    /// cancel there either way, and when the parcel has left, a parcel to stop. Two answers are no conflict because
-    /// nothing is left to do: ikas cancelled it too, and ikas has it returned (the parcel is back, and a returned order
-    /// is not cancelled there — the flag could never go). Never a typed order: it has no web shop.
+    /// "Çakışma": the panel has closed the order — cancelled or returned — while the web shop has closed it neither way
+    /// (<see cref="ChannelStatus"/>): ikas still has the order open, or its parcel has left, shipped or delivered. The
+    /// panel never writes to ikas, so the tenant owes the close there either way — and ikas has no cancel for a paid or
+    /// shipped order, it is refunded, which ikas reads as Returned. For a cancel whose parcel has left there is also a
+    /// parcel to stop. Two answers are no conflict because nothing is left to do: ikas has it returned (a refund — and a
+    /// returned order is not cancelled there, so the flag of a cancel could never go), and ikas cancelled it. Never a
+    /// typed order: it has no web shop.
     /// </summary>
     /// <remarks>
     /// One rule, written once: the list's "Çakışmalar" filter reads it as the query, a row asks it of the order
     /// (<see cref="HasChannelConflict"/>) — computed, never stored, so a cancel, a reopen or a sync turn cannot leave it
-    /// stale. A web order whose ikas status is not read yet (null) counts: the cancel there is not known to be made.
+    /// stale. A web order whose ikas status is not read yet (null) counts: the close there is not known to be made.
+    /// An order still on its way (Open, Shipped, Delivered) is no conflict whatever ikas says: the panel is only further
+    /// along, and ikas catches up when its parcel does.
     /// </remarks>
     public static readonly Expression<Func<TrackedOrder, bool>> InChannelConflict = o =>
-        o.Status == TrackedOrderStatus.Cancelled
+        (o.Status == TrackedOrderStatus.Cancelled || o.Status == TrackedOrderStatus.Returned)
         && o.Channel == OrderChannel.Web
         && o.ChannelStatus != TrackedOrderStatus.Cancelled
         && o.ChannelStatus != TrackedOrderStatus.Returned;
@@ -930,7 +934,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// order count), each parcel field the panel holds empty — the tracking link only for the parcel the panel holds,
     /// the same tracking number or none — and ikas's cancel, the customer's, never a value the tenant typed. Otherwise the
     /// status goes the further of the parcel's and the web shop's own (<see cref="Further"/>): a web order's return
-    /// reaches the panel as a status, never as a day. A cancelled order stays cancelled.
+    /// reaches the panel as a status, never as a day. A cancelled order stays cancelled, and a returned one is not
+    /// cancelled by ikas's cancel (the way ikas closes an unpaid order it never shipped).
     /// </summary>
     private void TakeOverMark(ChannelOrder source, DateTimeOffset now)
     {
@@ -958,6 +963,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             return;
         if (source.Status == TrackedOrderStatus.Cancelled)
         {
+            // ikas closes an unpaid order it never shipped by cancelling it: on an order the panel holds returned that is
+            // only ikas catching up, and the return — its day, its place in the customer's returns — stands.
+            if (Status == TrackedOrderStatus.Returned)
+                return;
             Status = TrackedOrderStatus.Cancelled;
             CancelledAt = source.CancelledAt ?? now;
             CancelReason = ChannelCancelReason;

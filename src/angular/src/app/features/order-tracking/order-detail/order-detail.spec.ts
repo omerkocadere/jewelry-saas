@@ -295,6 +295,36 @@ describe('OrderDetail', () => {
       expect(text).toContain('orderTracking.conflict.messageUnread');
       expect(severityOf(root)).toBe('warn');
     });
+
+    // A return the panel holds and ikas has not recorded is a conflict too: amber whatever ikas shows (the parcel is
+    // back), worded as a return, and with no reopen — only a cancel is taken back.
+    it('says a return ikas has not recorded in amber, as a return, with no reopen button', async () => {
+      const held = cancelledOrder(
+        { canReopen: false },
+        { status: 'Returned', channelStatus: 'Delivered', hasChannelConflict: true },
+      );
+      const { fixture } = await render(held, true);
+      const root: HTMLElement = fixture.nativeElement;
+
+      expect(root.querySelector('[data-testid="channel-conflict"]')!.textContent).toContain(
+        'orderTracking.conflict.messageReturned',
+      );
+      expect(severityOf(root)).toBe('warn');
+      expect(reopenButtons(root)).toHaveLength(0);
+    });
+
+    it("says a return without naming a status when ikas's status is not read yet", async () => {
+      const held = cancelledOrder(
+        { canReopen: false },
+        { status: 'Returned', channelStatus: null, hasChannelConflict: true },
+      );
+      const { fixture } = await render(held, true);
+      const root: HTMLElement = fixture.nativeElement;
+
+      expect(root.querySelector('[data-testid="channel-conflict"]')!.textContent).toContain(
+        'orderTracking.conflict.messageReturnedUnread',
+      );
+    });
     // Every cancelled order holds a reason — one of the tenant's list, or ikas's — and says it under the tags, with the note
     // the tenant wrote beside it.
     it('says why the order was cancelled, and says nothing of one on an order nobody cancelled', async () => {

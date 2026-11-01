@@ -35,7 +35,7 @@ import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
-import { lineAttributes, ORDER_MARK_PT, parcelHasLeft, statusSeverity } from '../order-labels';
+import { conflictIsUrgent, lineAttributes, ORDER_MARK_PT, statusSeverity } from '../order-labels';
 import { CallBackDay } from '../call-back-day';
 import { OrderCancelDialog } from './order-cancel-dialog';
 import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
@@ -63,10 +63,11 @@ import { OrderTermsPanel } from './order-terms-panel';
  *
  * <p><b>Either channel is edited and cancelled here</b> (`TrackedOrder`): the form ("Güncelle"), the parcel
  * ("Kargo bilgisi"), the payment boxes. A web order so changed is marked "Güncellendi" by the server and ikas no longer
- * writes it back — said before each save on a web order not yet marked. A web order cancelled here is still to be
- * cancelled in ikas: until ikas reports the cancel (`order.channelStatus`) the drawer says "Çakışma"
- * (`order.hasChannelConflict`), amber while ikas has the order open and red once its parcel has left (`parcelHasLeft`),
- * and offers "Siparişi geri aç", as every cancelled order does but one ikas cancelled too (`canReopen`). The tenant's own decisions — the
+ * writes it back — said before each save on a web order not yet marked. A web order closed here, cancelled or returned,
+ * is still to be closed in ikas: until ikas reports it (`order.channelStatus`) the drawer says "Çakışma"
+ * (`order.hasChannelConflict`), amber while ikas has the order open and red once the parcel of a cancel has left
+ * (`conflictIsUrgent`), and offers "Siparişi geri aç" for a cancel, as every cancelled order does but one ikas cancelled
+ * too (`canReopen`). The tenant's own decisions — the
  * ship-after date, urgency, the mark, its notes — are edited where they are read, never in a dialog over the drawer:
  * `OrderTermsPanel` for the first three, `OrderNotesPanel` for the notes.</p>
  *
@@ -118,7 +119,7 @@ export class OrderDetail {
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
   protected readonly markPt = ORDER_MARK_PT;
-  protected readonly parcelHasLeft = parcelHasLeft;
+  protected readonly conflictIsUrgent = conflictIsUrgent;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
 
   /** The order on screen; null closes the drawer. */
@@ -159,17 +160,23 @@ export class OrderDetail {
   protected readonly loading = this.orderResource.isLoading;
 
   /**
-   * What the conflict says: ikas's own status named ("ikas'ta ise «Hazırlanıyor» görünüyor"), or — where it is not read
-   * yet — that the cancel there is not known to be made. A web order cancelled here that ikas has not cancelled is the
-   * conflict (`TrackedOrder.InChannelConflict`, the server's rule); the drawer only words it.
+   * What the conflict says: that the order is cancelled, or returned, here, and ikas's own status named ("ikas'ta ise
+   * «Hazırlanıyor» görünüyor") — or, where it is not read yet, that the close there is not known to be made. A web order
+   * closed here that ikas has closed neither way is the conflict (`TrackedOrder.InChannelConflict`, the server's rule);
+   * the drawer only words it.
    */
   protected readonly conflictMessage = computed(() => {
-    const status = this.detail()?.order.channelStatus;
-    return status
-      ? this.t('orderTracking.conflict.message', {
-          status: this.t(`orderTracking.status.${status}`),
-        })
-      : this.t('orderTracking.conflict.messageUnread');
+    const order = this.detail()?.order;
+    const returned = order?.status === 'Returned';
+    const status = order?.channelStatus;
+    if (!status)
+      return returned
+        ? this.t('orderTracking.conflict.messageReturnedUnread')
+        : this.t('orderTracking.conflict.messageUnread');
+    const named = { status: this.t(`orderTracking.status.${status}`) };
+    return returned
+      ? this.t('orderTracking.conflict.messageReturned', named)
+      : this.t('orderTracking.conflict.message', named);
   });
 
   /** The stages a piece can be moved to: the active ones. */
