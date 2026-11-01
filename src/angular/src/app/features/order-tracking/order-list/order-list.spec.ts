@@ -372,12 +372,16 @@ const sold = {
   duplicates: [{ id: 6, number: 1006, kind: 'NewSale', status: 'Open' }],
 } as unknown as TrackedOrderListItemDto;
 
-/** The list on a phone, drawn from its real template with one order that may be a duplicate. */
+/**
+ * The list on a phone — on a desk with `mobile` off — drawn from its real template with one order that may be a
+ * duplicate.
+ */
 async function renderOnPhone(
   alerts = { count: signal(0) },
   callBacks = { count: signal(0), refresh: vi.fn() },
   items: TrackedOrderListItemDto[] = [sold],
   conflicts = { count: signal(0), refresh: vi.fn() },
+  mobile = true,
 ) {
   const page = {
     items,
@@ -410,7 +414,7 @@ async function renderOnPhone(
       { provide: OrderConflictAlerts, useValue: conflicts },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
-      { provide: NavigationStore, useValue: { isMobile: signal(true) } },
+      { provide: NavigationStore, useValue: { isMobile: signal(mobile) } },
     ],
   });
   const fixture = TestBed.createComponent(OrderList);
@@ -657,6 +661,80 @@ describe('OrderList — a phone row', () => {
 
     link.click();
     expect(list.openOrderId()).toBe(5);
+  });
+
+  // The letters follow the picture ("Görsele göre punta"): the piece is tinted blue, the piece beside it stays plain.
+  // The edge is the search's mark and sits on the tint, so a piece both chosen and by picture shows both.
+  it('tints a piece whose letters follow the picture, and no other', async () => {
+    await renderOnPhone(undefined, undefined, [withPieces()]);
+
+    const tinted = (name: string) =>
+      pieceOnPhone(name).classList.contains('bg-accent-info-surface');
+    expect(tinted('Kolye 1')).toBe(true);
+    expect(tinted('Kolye 2')).toBe(false);
+    expect(tinted('Kolye 3')).toBe(true);
+    expect(pieceOnPhone('Kolye 3').classList).toContain('border-primary');
+    expect(pieceOnPhone('Kolye 1').classList).not.toContain('border-s-4');
+    expect(document.querySelector('.border-accent-info')).toBeNull();
+  });
+});
+
+/** One piece of the fixture order below: the fields its template reads, and the two that mark it. */
+function pieceOf(id: number, fontByImage: boolean, isMatch = false) {
+  return {
+    id,
+    productName: `Kolye ${id}`,
+    quantity: 1,
+    choices: [],
+    personalization: null,
+    fontByImage,
+    isMatch,
+  };
+}
+
+/** An order holding three pieces: by the picture, plain, and by the picture and chosen by the search. */
+function withPieces(): TrackedOrderListItemDto {
+  return {
+    ...sold,
+    lastActivity: { at: '2026-10-30T10:00:00Z', by: 'Ayşe', kind: 'Created' },
+    lines: [pieceOf(1, true), pieceOf(2, false), pieceOf(3, true, true)],
+  } as unknown as TrackedOrderListItemDto;
+}
+
+/** The box a phone draws one piece in — the element that takes its edge and its tint. */
+function pieceOnPhone(name: string): HTMLElement {
+  return [...document.querySelectorAll<HTMLElement>('span.items-start')].find((box) =>
+    box.textContent?.includes(name),
+  )!;
+}
+
+describe('OrderList — a desk row, drawn', () => {
+  beforeAll(() => {
+    Object.defineProperty(document.defaultView, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+  });
+
+  // The whole row takes the blue, not an edge of its first cell; a plain piece's row stays as the table draws it.
+  it('tints the whole row of a piece whose letters follow the picture, and no other', async () => {
+    await renderOnPhone(undefined, undefined, [withPieces()], undefined, false);
+
+    const row = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>('tbody tr')].find((tr) =>
+        tr.textContent?.includes(name),
+      )!;
+    expect(row('Kolye 1').classList).toContain('bg-accent-info-surface');
+    expect(row('Kolye 1').classList).toContain('[&>td]:border-accent-info-surface-edge');
+    expect(row('Kolye 2').classList).not.toContain('bg-accent-info-surface');
+    expect(row('Kolye 2').classList).not.toContain('[&>td]:border-accent-info-surface-edge');
+    expect(row('Kolye 3').classList).toContain('bg-accent-info-surface');
+    expect(document.querySelector('tbody td.border-l-4')).toBeNull();
   });
 });
 

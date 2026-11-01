@@ -834,13 +834,13 @@
                   [ngTemplateOutletContext]="{ $implicit: order }"
                 />
                 @for (line of order.lines; track line.id) {
-                  <!-- Its edge: the piece the search chose, else a piece whose letters follow the picture. -->
+                  <!-- Its edge marks the piece the search chose; a piece whose letters follow the picture is tinted. -->
                   <span
                     class="flex min-w-0 items-start gap-3"
-                    [class.border-s-4]="line.isMatch || line.fontByImage"
+                    [class.border-s-4]="line.isMatch"
                     [class.border-primary]="line.isMatch"
-                    [class.border-accent-info]="!line.isMatch && line.fontByImage"
-                    [class.ps-2]="line.isMatch || line.fontByImage"
+                    [class.ps-2]="line.isMatch"
+                    [class.bg-accent-info-surface]="line.fontByImage"
                   >
                     <ng-container
                       [ngTemplateOutlet]="pieceBody"
@@ -941,15 +941,19 @@
         <ng-template #body let-row let-rowgroup="rowgroup" let-rowspan="rowspan">
           @let order = row.order;
           @let line = row.line;
-          <tr class="cursor-pointer" (click)="openRow($event, order.id)">
-            <!-- A tick is not a click on the order: the cell keeps it from opening the drawer. A piece whose letters
-                 follow the picture ("Görsele göre punta") is striped at its edge, as the inventory list marks a row. -->
-            <td
-              class="border-l-4"
-              [class.border-l-accent-info]="line.fontByImage"
-              [class.border-l-transparent]="!line.fontByImage"
-              (click)="$event.stopPropagation()"
-            >
+          <!-- A piece whose letters follow the picture ("Görsele göre punta") tints its whole row; its lines take the
+               tint's own edge, since the table's grey is the tint's lightness and would not show on it. -->
+          <tr
+            class="cursor-pointer"
+            [class]="
+              line.fontByImage
+                ? 'bg-accent-info-surface [&>td]:border-accent-info-surface-edge'
+                : ''
+            "
+            (click)="openRow($event, order.id)"
+          >
+            <!-- A tick is not a click on the order: the cell keeps it from opening the drawer. -->
+            <td (click)="$event.stopPropagation()">
               <p-table-checkbox [value]="row" [ariaLabel]="pieceName(line)" />
             </td>
             @if (rowgroup) {
@@ -1010,11 +1014,11 @@
                         type="button"
                         class="text-primary min-w-0 cursor-pointer truncate font-medium hover:underline"
                         (click)="openCustomer(order.customerId, $event)"
+                        [title]="order.customerName"
                       >
                         {{ order.customerName }}
                       </button>
                     } @else {
-                        [title]="order.customerName"
                       <span class="truncate font-medium" [title]="order.customerName">{{
                         order.customerName
                       }}</span>
@@ -1181,11 +1185,11 @@
       />
     </p-card>
   }
+      role="region"
   @if (selected().length) {
     <!-- Sticky at the foot of the screen while pieces are ticked: the action stays under the thumb. -->
     <div
       class="bg-content border-surface rounded-border sticky bottom-2 z-20 flex flex-wrap items-center gap-2 border p-3 shadow-lg"
-      role="region"
       [attr.aria-label]="t('orderTracking.batch.title')"
     >
       <span class="font-medium">{{
