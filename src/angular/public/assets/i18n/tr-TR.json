@@ -3865,7 +3865,7 @@
   "orderTracking.conflict.messageReturned": "Panelde iade edilmiş, ikas'ta ise «{{status}}» görünüyor.",
   "orderTracking.conflict.messageReturnedUnread": "Panelde iade edilmiş; ikas'ta iade edildiği henüz görünmüyor.",
   "orderTracking.conflict.explain.title": "Çakışma nedir?",
-  "orderTracking.conflict.explain.body": "Sipariş panelde iptal ya da iade edilmiş ama ikas'ta kapanmamış. Panel ikas'a yazmaz: panelde yaptığınız doğruysa ikas'ta da yapın, çakışma kendiliğinden kalkar. ikas'ta yalnız kargolanmamış, ödemesi bekleyen sipariş iptal edilebilir; diğerleri iade edilir. Panelde iade ettiğiniz siparişi ikas'ta iptal ederseniz de panelde iade olarak kalır, çakışma kalkar. İptal edilen siparişin paketi ikas'ta yola çıkmışsa kargoyu da durdurun; paket geri dönünce çakışma kalkar. İptal yanlışsa «Siparişi geri aç».",
+  "orderTracking.conflict.explain.body": "Sipariş panelde iptal ya da iade edilmiş ama ikas'ta kapanmamış. Turuncu çip: ikas'ta yalnız kapatmak kalmış. Kırmızı çip: iptal ettiğiniz siparişin paketi ikas'ta yola çıkmış (kargolandı ya da teslim edildi); kapatmanın yanında kargoyu da durdurun, paket geri dönünce çakışma kalkar. Panel ikas'a yazmaz: panelde yaptığınız doğruysa ikas'ta da yapın, çakışma kendiliğinden kalkar. ikas'ta yalnız kargolanmamış, ödemesi bekleyen sipariş iptal edilebilir; diğerleri iade edilir. Panelde iade ettiğiniz siparişi ikas'ta iptal ederseniz de panelde iade olarak kalır, çakışma kalkar. İptal yanlışsa «Siparişi geri aç».",
   "orderTracking.list.dateOf.label": "Hangi tarih",
   "orderTracking.list.dateOf.Ordered": "Sipariş tarihine göre",
   "orderTracking.list.dateOf.Shipped": "Kargo tarihine göre",
