@@ -357,7 +357,7 @@
       />
       <!-- The parcel's province and district — the sheet's "ALICI İL / İLÇE" — never typed into the search box,
            where "Ordu" or "Adana" would answer for every name that holds it.
-           Every filtered box here compares with `filterLocale="en"`: given none, PrimeNG lowers with the browser's
+           Every filtered box here sets `filterLocale` to `en`: given none, PrimeNG lowers with the browser's
            own locale, and Chrome does that unevenly for Turkish text — measured, "isimli" found "İsimli Yüzük" but
            not "İsimli Bileklik" in the same list. `en` folds İ, I, ı and i alike every time. -->
       <p-select
@@ -542,16 +542,16 @@
         [attr.aria-label]="t('orderTracking.list.searchIn.label')"
       />
       @if (lettersMissing()) {
-        <p class="text-accent-warn flex min-w-0 items-start gap-2 text-sm" role="status">
+        <output class="text-accent-warn flex min-w-0 items-start gap-2 text-sm">
           <i class="pi pi-exclamation-circle mt-0.5 shrink-0" aria-hidden="true"></i>
           <span>{{ t('orderTracking.list.searchNote.tooFewLetters', { count: minLetters }) }}</span>
-        </p>
+        </output>
       }
       @if (searchNote(); as note) {
-        <p class="text-muted-color flex min-w-0 items-start gap-2 text-sm" role="status">
+        <output class="text-muted-color flex min-w-0 items-start gap-2 text-sm">
           <i class="pi pi-info-circle mt-0.5 shrink-0" aria-hidden="true"></i>
           <span>{{ note }}</span>
-        </p>
+        </output>
       }
     </div>
   }
@@ -805,6 +805,7 @@
                     [for]="'ot-pick-' + line.id"
                     class="flex min-w-0 cursor-pointer items-start gap-3"
                   >
+                    <span class="sr-only">{{ t('orderTracking.batch.pick') }}</span>
                     <p-checkbox
                       [inputId]="'ot-pick-' + line.id"
                       [binary]="true"
@@ -1013,8 +1014,8 @@
                       <button
                         type="button"
                         class="text-primary min-w-0 cursor-pointer truncate font-medium hover:underline"
-                        (click)="openCustomer(order.customerId, $event)"
                         [title]="order.customerName"
+                        (click)="openCustomer(order.customerId, $event)"
                       >
                         {{ order.customerName }}
                       </button>
@@ -1185,10 +1186,9 @@
       />
     </p-card>
   }
-      role="region"
   @if (selected().length) {
     <!-- Sticky at the foot of the screen while pieces are ticked: the action stays under the thumb. -->
-    <div
+    <section
       class="bg-content border-surface rounded-border sticky bottom-2 z-20 flex flex-wrap items-center gap-2 border p-3 shadow-lg"
       [attr.aria-label]="t('orderTracking.batch.title')"
     >
@@ -1225,7 +1225,7 @@
           {{ t('orderTracking.batch.apply') }}
         </button>
       </div>
-    </div>
+    </section>
   }
 </div>
 
