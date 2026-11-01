@@ -833,6 +833,7 @@
   "PropertyName.ShippedOn": "Versandt am",
   "PropertyName.CustomerChange": "Änderung",
   "Validation.OrderTracking.Shipment.DeliveredAndReturned": "Ein Paket kann nicht zugestellt und zurückgesandt sein.",
+  "Validation.OrderTracking.Shipment.ShipDayRequired": "Mit Versanddienst oder Sendungsnummer muss auch der Tag der Übergabe an den Versanddienst angegeben werden.",
   "Validation.OrderTracking.Day.BeforeOrder": "Darf nicht vor dem Bestelltag liegen.",
   "Validation.OrderTracking.Day.InFuture": "Darf nicht nach heute liegen.",
   "Validation.OrderTracking.OrderedAt.AfterParcel": "Der Bestelltag darf nicht nach dem Versand-, Zustell- oder Rücksendetag liegen.",

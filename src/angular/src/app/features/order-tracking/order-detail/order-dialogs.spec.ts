@@ -248,6 +248,61 @@ describe('OrderShipmentDialog', () => {
     expect(suggests(web('Delivered'))).toBe(false);
   });
 
+  // #1206: DHL saved with the day cleared left an order holding a carrier and no parcel. A carrier or a tracking number
+  // with no day at all is refused on the ship day; another day of the parcel is enough, and so are empty boxes (the way
+  // out of a parcel is "Kargo bilgisini kaldır").
+  it('asks for the ship day when a carrier or a tracking number has no day at all', () => {
+    const typed = {
+      ...detail(),
+      isManual: true,
+      order: { ...detail().order, status: 'Open' },
+    } as unknown as TrackedOrderDetailDto;
+    const { fixture, form } = open(typed);
+    const needs = () =>
+      (fixture.componentInstance as unknown as { needsShipDay(): boolean }).needsShipDay();
+
+    // It opens on DHL and today: nothing is missing.
+    expect(needs()).toBe(false);
+
+    form.shippedOn().value.set(null);
+    expect(needs()).toBe(true);
+    form.shippedOn().markAsTouched();
+    expect(form.shippedOn().errors().map((error) => error.kind)).toEqual(['shipDayRequired']);
+
+    form.deliveredOn().value.set(new Date(2026, 9, 30));
+    expect(needs()).toBe(false);
+
+    form.deliveredOn().value.set(null);
+    form.carrier().value.set('  ');
+    expect(needs()).toBe(false);
+    form.trackingNumber().value.set('8159620746');
+    expect(needs()).toBe(true);
+  });
+
+  // A parcel ikas says has left, with no ship day on record, asks for none: the day is ikas's to give. Not so while ikas
+  // still has the order open, nor once a day is on record and cleared.
+  it('asks no ship day of a parcel ikas says has left and holds no day for', () => {
+    const web = (channelStatus: string, shippedAt: string | null = null) =>
+      ({
+        ...detail(),
+        isManual: false,
+        carrier: 'DHL eCommerce',
+        order: { ...detail().order, status: 'Open', channelStatus, shippedAt },
+      }) as unknown as TrackedOrderDetailDto;
+    const needs = (order: TrackedOrderDetailDto, clearDay = false) => {
+      TestBed.resetTestingModule();
+      const { fixture, form } = open(order);
+      if (clearDay) form.shippedOn().value.set(null);
+      return (fixture.componentInstance as unknown as { needsShipDay(): boolean }).needsShipDay();
+    };
+
+    for (const channelStatus of ['Shipped', 'Delivered', 'Returned'])
+      expect(needs(web(channelStatus))).toBe(false);
+    expect(needs(web('Open'))).toBe(true);
+    expect(needs(web('Delivered', '2026-10-20T00:00:00+03:00'))).toBe(false);
+    expect(needs(web('Delivered', '2026-10-20T00:00:00+03:00'), true)).toBe(true);
+  });
+
   // "Kargo bilgisini kaldır" is offered where there is a parcel to take out — and, on a web order, one that is not ikas's.
   it('offers to remove a parcel the order holds, never one ikas holds', () => {
     const canRemove = (order: object) => {

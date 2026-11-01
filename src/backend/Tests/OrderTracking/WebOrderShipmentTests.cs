@@ -1,3 +1,4 @@
+using FluentValidation.TestHelper;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -14,7 +15,12 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 26, 9, 0, 0, TimeSpan.Zero);
 
-    private static TrackedOrder Delivered(string externalId, DateTimeOffset? shippedAt, DateTimeOffset? deliveredAt) =>
+    private static TrackedOrder Delivered(
+        string externalId,
+        DateTimeOffset? shippedAt,
+        DateTimeOffset? deliveredAt,
+        TrackedOrderStatus status
+    ) =>
         TrackedOrder.Import(
             600,
             new ChannelOrder(
@@ -40,7 +46,7 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
                 null,
                 null,
                 1,
-                TrackedOrderStatus.Delivered,
+                status,
                 new OrderShipment("DHL", "815962074690", "https://dhl.example/815962074690", shippedAt, deliveredAt),
                 null,
                 Now.AddDays(-1)
@@ -51,12 +57,13 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
     /// <summary>A web order ikas reports delivered — by default with no day behind it, as ikas often does.</summary>
     private async Task<(FakeCurrentUser Tenant, int Id)> SavedAsync(
         DateTimeOffset? shippedAt = null,
-        DateTimeOffset? deliveredAt = null
+        DateTimeOffset? deliveredAt = null,
+        TrackedOrderStatus status = TrackedOrderStatus.Delivered
     )
     {
         var tenant = FakeCurrentUser.ATenant();
         await using var db = fixture.CreateContext(tenant);
-        var order = Delivered("ikas-" + Guid.NewGuid().ToString("N")[..8], shippedAt, deliveredAt);
+        var order = Delivered("ikas-" + Guid.NewGuid().ToString("N")[..8], shippedAt, deliveredAt, status);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
         return (tenant, order.Id);
@@ -167,5 +174,31 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
         Assert.Equal(("DHL eCommerce", TrackedOrderStatus.Delivered), (order.Carrier, order.Status));
         Assert.Equal(Now, order.MarkedUpdatedAt);
+    }
+
+    /// <summary>
+    /// A carrier put right on a parcel ikas says has left, with no ship day on record, asks for no day: the day is ikas's to
+    /// give, and the tenant has none to type. Not so where ikas still has the order open, nor where a day is on record —
+    /// clearing it leaves a parcel with no day.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task IkasHoldsTheShipDay_OnlyOfAParcelItSaysHasLeft_WithNoneOnRecord()
+    {
+        static RecordTrackedOrderShipmentCommand CarrierOnly(int id) =>
+            new(id, "DHL eCommerce", "815962074690", null, null);
+        RecordTrackedOrderShipmentCommandValidator ValidatorFor(FakeCurrentUser tenant) =>
+            new(new FakeLocalizer(), new FixedTimeProvider(Now), fixture.CreateContext(tenant));
+
+        var (leftTenant, leftId) = await SavedAsync(status: TrackedOrderStatus.Shipped);
+        var (deliveredTenant, deliveredId) = await SavedAsync();
+        var (returnedTenant, returnedId) = await SavedAsync(status: TrackedOrderStatus.Returned);
+        var (openTenant, openId) = await SavedAsync(status: TrackedOrderStatus.Open);
+        var (datedTenant, datedId) = await SavedAsync(new DateTimeOffset(2026, 10, 20, 9, 12, 0, TimeSpan.FromHours(3)));
+
+        foreach (var (tenant, id) in new[] { (leftTenant, leftId), (deliveredTenant, deliveredId), (returnedTenant, returnedId) })
+            (await ValidatorFor(tenant).TestValidateAsync(CarrierOnly(id))).ShouldNotHaveAnyValidationErrors();
+
+        (await ValidatorFor(openTenant).TestValidateAsync(CarrierOnly(openId))).ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        (await ValidatorFor(datedTenant).TestValidateAsync(CarrierOnly(datedId))).ShouldHaveValidationErrorFor(x => x.ShippedOn);
     }
 }

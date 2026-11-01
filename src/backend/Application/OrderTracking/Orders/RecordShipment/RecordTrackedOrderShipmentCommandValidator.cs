@@ -6,7 +6,13 @@ namespace KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 
 public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidator<RecordTrackedOrderShipmentCommand>
 {
-    private const string OrderDayKey = "OrderTracking.OrderDay";
+    private const string PlacedKey = "OrderTracking.Placed";
+
+    /// <summary>
+    /// What the rules read of the order before they run: the tenant's day it was placed, and whether the day its parcel
+    /// went is ikas's to give.
+    /// </summary>
+    private sealed record Placed(DateOnly Day, bool IkasHoldsTheShipDay);
 
     private readonly IApplicationDbContext db;
 
@@ -45,8 +51,8 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
                         !(
                             followsTheLeaving
                             && command.ShippedOn is null
-                            && OrderDayOf(validation) is { } placed
-                            && on < placed
+                            && PlacedOf(validation) is { } placed
+                            && on < placed.Day
                         )
                 )
                 .WithMessage(localizer["Validation.OrderTracking.Day.BeforeOrder"])
@@ -55,6 +61,20 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
         ADayOfTheParcel(x => x.ShippedOn, "PropertyName.ShippedOn", followsTheLeaving: false);
         ADayOfTheParcel(x => x.DeliveredOn, "PropertyName.DeliveredOn", followsTheLeaving: true);
         ADayOfTheParcel(x => x.ReturnedOn, "PropertyName.ReturnedOn", followsTheLeaving: true);
+
+        // A carrier or a tracking number is a parcel handed over, and a parcel handed over left on some day: with no day
+        // written at all — not the day it left, nor the day it arrived or came back — it is no parcel yet. A delivery or a
+        // return on its own is enough, since nobody may have written down when it left. A web order ikas says has left,
+        // with no ship day on record, may stay as it is: the day is ikas's to give, and the tenant putting its carrier
+        // right has none to type. A parcel with nothing in it is "Kargo bilgisini kaldır", and asks for no day.
+        RuleFor(x => x.ShippedOn)
+            .NotNull()
+            .WithMessage(localizer["Validation.OrderTracking.Shipment.ShipDayRequired"])
+            .WithName(localizer["PropertyName.ShippedOn"])
+            .When(
+                (command, validation) =>
+                    HoldsAParcelWithNoDay(command) && PlacedOf(validation)?.IkasHoldsTheShipDay != true
+            );
 
         // A parcel arrives after it leaves.
         RuleFor(x => x.DeliveredOn)
@@ -73,9 +93,15 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
             .When(x => x.ReturnedOn is not null);
     }
 
-    /// <summary>The tenant's day the order was placed on, read before the rules; none for an order not found — the handler answers it.</summary>
-    private static DateOnly? OrderDayOf(ValidationContext<RecordTrackedOrderShipmentCommand> context) =>
-        context.RootContextData.TryGetValue(OrderDayKey, out var day) ? (DateOnly)day : null;
+    private static bool HoldsAParcelWithNoDay(RecordTrackedOrderShipmentCommand command) =>
+        (!string.IsNullOrWhiteSpace(command.Carrier) || !string.IsNullOrWhiteSpace(command.TrackingNumber))
+        && command.ShippedOn is null
+        && command.DeliveredOn is null
+        && command.ReturnedOn is null;
+
+    /// <summary>What was read of the order before the rules; none for an order not found — the handler answers it.</summary>
+    private static Placed? PlacedOf(ValidationContext<RecordTrackedOrderShipmentCommand> context) =>
+        context.RootContextData.TryGetValue(PlacedKey, out var placed) ? (Placed)placed : null;
 
     public override async Task<ValidationResult> ValidateAsync(
         ValidationContext<RecordTrackedOrderShipmentCommand> context,
@@ -83,13 +109,27 @@ public sealed class RecordTrackedOrderShipmentCommandValidator : AbstractValidat
     )
     {
         var id = context.InstanceToValidate.OrderId;
-        var orderedAt = await db
+        var order = await db
             .TrackedOrders.AsNoTracking()
             .Where(o => o.Id == id)
-            .Select(o => (DateTimeOffset?)o.OrderedAt)
+            .Select(o => new
+            {
+                o.OrderedAt,
+                o.Channel,
+                o.ChannelStatus,
+                o.ShippedAt,
+            })
             .FirstOrDefaultAsync(cancellation);
-        if (orderedAt is { } placed)
-            context.RootContextData[OrderDayKey] = placed.TenantDay();
+        if (order is not null)
+            context.RootContextData[PlacedKey] = new Placed(
+                order.OrderedAt.TenantDay(),
+                IkasHoldsTheShipDay: order.Channel == OrderChannel.Web
+                    && order.ShippedAt is null
+                    && order.ChannelStatus
+                        is TrackedOrderStatus.Shipped
+                            or TrackedOrderStatus.Delivered
+                            or TrackedOrderStatus.Returned
+            );
         return await base.ValidateAsync(context, cancellation);
     }
 }

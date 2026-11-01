@@ -833,6 +833,7 @@
   "PropertyName.ShippedOn": "Kargoya verildiği gün",
   "PropertyName.CustomerChange": "Değişiklik",
   "Validation.OrderTracking.Shipment.DeliveredAndReturned": "Bir paket hem teslim edilip hem iade gelemez.",
+  "Validation.OrderTracking.Shipment.ShipDayRequired": "Firma veya takip numarası yazıldıysa kargoya verildiği gün de yazılmalı.",
   "Validation.OrderTracking.Day.BeforeOrder": "Sipariş gününden önce olamaz.",
   "Validation.OrderTracking.Day.InFuture": "Bugünden sonra olamaz.",
   "Validation.OrderTracking.OrderedAt.AfterParcel": "Sipariş günü, kargoya verildiği, teslim ya da iade gününden sonra olamaz.",

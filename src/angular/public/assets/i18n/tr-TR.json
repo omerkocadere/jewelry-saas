@@ -3209,6 +3209,7 @@
   "validation.pureOverHallmark": "Damgayı ({{mark}}) geçemez",
   "validation.required": "{{field}} alanı zorunludur.",
   "validation.sellUnderPure": "Çarpanın altında olamaz",
+  "validation.shipDayRequired": "Firma veya takip numarası yazıldıysa kargoya verildiği gün de yazılmalı.",
   "validation.taxNumber": "Geçerli bir vergi kimlik numarası (VKN) ya da şahıs firması için T.C. kimlik numarası girin.",
   "validation.transferExceedsSourceStock": "Gönderen kasada yeterli yok — eksik: {{missing}}.",
   "validation.turkishId": "Geçerli bir T.C. kimlik numarası girin.",

@@ -167,14 +167,25 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   ship day has no lower bound**: an order is often typed after its parcel went, so it may be before the order's own day
   (neither the dialog's picker nor the validator holds it to the order). Like every parcel day it is never after today:
   no future ship day is entered. ikas's days are taken as they come: the sync refuses nothing.
-- **"Kargo bilgisi" opens on today and DHL, offers the tenant's carriers, and can be taken out whole.** A parcel with no
-  day yet, on an order still open or shipped, opens with the tenant's today as its ship day (`handsOverToday` — one
-  delivered or returned with no day, ikas's word, opens as it is). "Kargo firması" is an editable dropdown of `CARRIERS`
+- **"Kargo bilgisi" opens on today and DHL, offers the tenant's carriers, and can be taken out whole.** An order
+  holding no parcel at all (no carrier, tracking number or day — `holdsParcel`), still open or shipped, opens with the
+  tenant's today as its ship day (`handsOverToday`; one delivered or returned with no day, ikas's word, opens as it is),
+  and the dialog says the boxes are a suggestion: nothing is saved until Kaydet. A parcel the order holds, a carrier
+  alone too, opens as saved, so a day cleared and saved stays cleared (#1206: the suggestion drawn as if saved made a
+  removed parcel look still there, with no button to remove it). "Kargo firması" is an editable dropdown of `CARRIERS`
   (DHL eCommerce, Yurtiçi Kargo, PTT Kargo, Sürat Kargo), on `DEFAULT_CARRIER` (DHL) unless the order holds one: one
   not listed — ikas's own — is typed as it is. "Kargo
   bilgisini kaldır" (asked first) saves the parcel empty through the same `RecordTrackedOrderShipmentCommand`: every
   field goes, and the status goes back to "Hazırlanıyor" unless ikas says more. It is not offered on a web order whose
   ikas status is Shipped or Delivered — the next sync would fill every emptied field again, so the way back is in ikas.
+- **A carrier or a tracking number needs a day.** Saved with none of the parcel's days (shipped, delivered, returned),
+  the save is refused on the ship day (`Validation.OrderTracking.Shipment.ShipDayRequired`, the validator's rule, which
+  the dialog mirrors as `needsShipDay`): a parcel handed to a carrier left on some day, and a carrier alone left an
+  order "Hazırlanıyor" holding DHL and no parcel. A delivery or a return day on its own is enough, since nobody may have
+  written down when it left. A web order ikas says has left (Shipped, Delivered or Returned) with no ship day on record
+  needs none — the day is ikas's to give, and the tenant putting its carrier right has none to type; with a day on
+  record, clearing it is refused. A parcel with nothing in it is the removal and asks for none. The rule is the
+  validator's and the form's, not the table's: ikas's own rows and those saved before it carry a carrier with no day.
 - **ikas's ship day is its package's creation, which is often the delivery.** `ShippedAt` on a web order is
   `orderPackages[].createdAt` (`IkasShopDocuments`). On KuyumSmartTest 501 of 520 delivered web orders (2026-10-29)
   have it within milliseconds of `deliveredAt`, so a web order's "kargoya kadar" in the reports counts the carrier's

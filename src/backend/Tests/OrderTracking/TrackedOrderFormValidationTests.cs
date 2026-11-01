@@ -235,6 +235,30 @@ public class TrackedOrderShipmentValidationTests
             .ShouldNotHaveAnyValidationErrors();
     }
 
+    /// <summary>
+    /// #1206: a carrier saved with its day cleared left an order "Hazırlanıyor" holding DHL and no parcel. A carrier or a
+    /// tracking number with no day at all — not the day it left, nor one it arrived or came back — is no parcel yet, and
+    /// the ship day is asked for; spaces are none. (Whether ikas holds the day is ValidateAsync's read, run against a
+    /// database in <c>WebOrderShipmentTests</c>.)
+    /// </summary>
+    [Fact]
+    public void ACarrierOrATrackingNumber_WithNoDayAtAll_AsksForTheShipDay()
+    {
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL eCommerce", null, null, null))
+            .ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, null, "815962074690", null, null))
+            .ShouldHaveValidationErrorFor(x => x.ShippedOn);
+
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "  ", " ", null, null))
+            .ShouldNotHaveAnyValidationErrors();
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL eCommerce", null, Shipped, null))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
     /// <summary>A parcel is delivered or it comes back — never both.</summary>
     [Fact]
     public void AParcel_IsNotDeliveredAndReturned() =>

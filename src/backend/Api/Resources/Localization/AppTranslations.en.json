@@ -833,6 +833,7 @@
   "PropertyName.ShippedOn": "Shipped on",
   "PropertyName.CustomerChange": "Change",
   "Validation.OrderTracking.Shipment.DeliveredAndReturned": "A parcel cannot be both delivered and returned.",
+  "Validation.OrderTracking.Shipment.ShipDayRequired": "With a carrier or a tracking number, the day it was handed to the carrier is required.",
   "Validation.OrderTracking.Day.BeforeOrder": "Cannot be before the order day.",
   "Validation.OrderTracking.Day.InFuture": "Cannot be after today.",
   "Validation.OrderTracking.OrderedAt.AfterParcel": "The order day cannot be after the day the parcel was shipped, delivered or returned.",

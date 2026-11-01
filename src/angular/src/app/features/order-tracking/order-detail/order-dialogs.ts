@@ -56,6 +56,18 @@ const holdsParcel = (order: TrackedOrderDetailDto): boolean =>
   ].some(Boolean);
 
 /**
+ * ikas says the parcel has left — shipped, delivered or returned — and the order holds no ship day: the day is ikas's to
+ * give, and the tenant putting the carrier right has none to type. The server reads the same
+ * (`RecordTrackedOrderShipmentCommandValidator`).
+ */
+const ikasHoldsTheShipDay = (order: TrackedOrderDetailDto): boolean =>
+  !order.isManual &&
+  !order.order.shippedAt &&
+  (order.order.channelStatus === 'Shipped' ||
+    order.order.channelStatus === 'Delivered' ||
+    order.order.channelStatus === 'Returned');
+
+/**
  * The order holds no parcel and is still the tenant's to hand over: "Kargo bilgisi" opens on today, since the day it is
  * opened on is the day the parcel goes unless the tenant says otherwise. A parcel the order holds — a carrier alone too —
  * opens as it is, so a day cleared and saved stays cleared. An order delivered or returned with no day behind it (ikas's
@@ -416,26 +428,33 @@ export class OrderCallBackDialog {
             [label]="t('orderTracking.field.trackingNumber')"
           />
         </div>
-        <p-floatlabel variant="on">
-          <!-- The day the parcel went: any day up to today — one before the order was typed too, since an order is often
-               typed after its parcel went. It opens on today for an order holding no parcel, and as saved for any other.
-               Delivered and returned come after it. -->
-          <p-datepicker
-            #shippedOn
-            inputId="ot-ship-on"
-            [formField]="shipmentForm.shippedOn"
-            [maxDate]="today"
-            [showIcon]="true"
-            [showClear]="true"
-            [showButtonBar]="true"
-            fluid
-          >
-            <ng-template #buttonbar>
-              <app-date-presets [picker]="shippedOn" [days]="[0, -1, -2]" />
-            </ng-template>
-          </p-datepicker>
-          <label for="ot-ship-on">{{ t('orderTracking.field.shippedOn') }}</label>
-        </p-floatlabel>
+        <div class="flex flex-col gap-1">
+          <p-floatlabel variant="on">
+            <!-- The day the parcel went: any day up to today — one before the order was typed too, since an order is often
+                 typed after its parcel went. It opens on today for an order holding no parcel, and as saved for any other.
+                 A carrier or a tracking number needs it, unless the parcel has another day or ikas holds it. Delivered and
+                 returned come after it. -->
+            <p-datepicker
+              #shippedOn
+              inputId="ot-ship-on"
+              [formField]="shipmentForm.shippedOn"
+              [maxDate]="today"
+              [showIcon]="true"
+              [showClear]="true"
+              [showButtonBar]="true"
+              fluid
+            >
+              <ng-template #buttonbar>
+                <app-date-presets [picker]="shippedOn" [days]="[0, -1, -2]" />
+              </ng-template>
+            </p-datepicker>
+            <label for="ot-ship-on">{{ t('orderTracking.field.shippedOn') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="shipmentForm.shippedOn"
+            [label]="t('orderTracking.field.shippedOn')"
+          />
+        </div>
         <div class="flex flex-col gap-1">
           <p-floatlabel variant="on">
             <p-datepicker
@@ -597,6 +616,22 @@ export class OrderShipmentDialog {
   });
 
   /**
+   * A carrier or a tracking number with no day at all — not the day it left, nor one it arrived or came back — is no
+   * parcel yet: the ship day is asked for, as the server asks it. A delivery or a return alone is enough, and so is an
+   * ikas parcel with no ship day (`ikasHoldsTheShipDay`). With nothing in the boxes the save is "Kargo bilgisini kaldır".
+   */
+  protected readonly needsShipDay = computed(() => {
+    const d = this.draft();
+    return (
+      (!!text(d.carrier) || !!text(d.trackingNumber)) &&
+      !d.shippedOn &&
+      !d.deliveredOn &&
+      !d.returnedOn &&
+      !ikasHoldsTheShipDay(this.order())
+    );
+  });
+
+  /**
    * The order holds no parcel, so whatever the boxes show — DHL, today — is a suggestion and nothing is saved until the
    * tenant saves. Said on the dialog: otherwise a parcel just removed seems to be still there, with no way to remove it
    * again (nothing is held to remove).
@@ -640,6 +675,7 @@ export class OrderShipmentDialog {
     (path) => {
       maxLength(path.carrier, 100);
       maxLength(path.trackingNumber, 100);
+      requiredWhen(path.shippedOn, () => this.needsShipDay(), 'shipDayRequired');
       disabled(path.deliveredOn, { when: ({ valueOf }) => valueOf(path.returnedOn) !== null });
       disabled(path.returnedOn, { when: ({ valueOf }) => valueOf(path.deliveredOn) !== null });
     },

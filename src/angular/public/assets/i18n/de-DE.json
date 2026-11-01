@@ -3209,6 +3209,7 @@
   "validation.pureOverHallmark": "Darf den Stempel ({{mark}}) nicht überschreiten",
   "validation.required": "{{field}} ist erforderlich.",
   "validation.sellUnderPure": "Darf nicht unter dem Faktor liegen",
+  "validation.shipDayRequired": "Mit Versanddienst oder Sendungsnummer muss auch der Tag der Übergabe an den Versanddienst angegeben werden.",
   "validation.taxNumber": "Geben Sie eine gültige Steuernummer (VKN) oder die türkische Identitätsnummer eines Einzelunternehmens ein.",
   "validation.transferExceedsSourceStock": "Die sendende Kasse hat nicht genug — es fehlt: {{missing}}.",
   "validation.turkishId": "Geben Sie eine gültige türkische Identitätsnummer ein.",

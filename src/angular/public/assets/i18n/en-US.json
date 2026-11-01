@@ -3209,6 +3209,7 @@
   "validation.pureOverHallmark": "Cannot exceed the hallmark ({{mark}})",
   "validation.required": "{{field}} is required.",
   "validation.sellUnderPure": "Cannot fall under the conversion",
+  "validation.shipDayRequired": "With a carrier or a tracking number, the day it was handed to the carrier is required.",
   "validation.taxNumber": "Enter a valid tax number (VKN), or the Turkish ID number of a sole proprietor.",
   "validation.transferExceedsSourceStock": "The sending drawer does not hold enough — short: {{missing}}.",
   "validation.turkishId": "Enter a valid Turkish ID number.",

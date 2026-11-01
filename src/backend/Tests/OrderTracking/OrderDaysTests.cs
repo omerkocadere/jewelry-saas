@@ -123,6 +123,26 @@ public class OrderDaysTests(SqlServerFixture fixture)
         ).ShouldHaveValidationErrorFor(x => x.DeliveredOn);
     }
 
+    /// <summary>
+    /// #1206, a typed order: DHL saved with the day cleared is refused on the ship day, and the same parcel with a day is
+    /// taken — the day is the tenant's to give.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ACarrierWithNoDay_OnATypedOrder_AsksForTheShipDay()
+    {
+        var (tenant, id) = await SavedAsync(Placed);
+        var validator = ShipmentValidator(tenant);
+
+        (
+            await validator.TestValidateAsync(new RecordTrackedOrderShipmentCommand(id, "DHL eCommerce", null, null, null))
+        ).ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        (
+            await validator.TestValidateAsync(
+                new RecordTrackedOrderShipmentCommand(id, "DHL eCommerce", null, OrderDay, null)
+            )
+        ).ShouldNotHaveAnyValidationErrors();
+    }
+
     [RequiresDockerFact]
     public async Task TheOrderDay_IsNotMovedPastTheParcels()
     {
