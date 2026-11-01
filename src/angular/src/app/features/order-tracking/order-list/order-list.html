@@ -1007,27 +1007,31 @@
               }
               <td [attr.rowspan]="rowspan" class="align-top">
                 <div class="w-56">
-                  <div class="flex items-center gap-1.5">
-                    <!-- The customer's drawer — their note and orders — the row does not open. A web customer with
-                         no WhatsApp record has none. -->
-                    @if (order.customerId) {
-                      <button
-                        type="button"
-                        class="text-primary min-w-0 cursor-pointer truncate font-medium hover:underline"
-                        [title]="order.customerName"
-                        (click)="openCustomer(order.customerId, $event)"
-                      >
-                        {{ order.customerName }}
-                      </button>
-                    } @else {
-                      <span class="truncate font-medium" [title]="order.customerName">{{
-                        order.customerName
-                      }}</span>
-                    }
-                    @if (order.isUrgent) {
-                      <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
-                      <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
-                    }
+                  <!-- The name and its bolt are one item that may fill the line; the tags wrap beneath it when they
+                       do not fit beside it, so a long name is never squeezed to "Arzu Sa…" by the chips after it. -->
+                  <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span class="flex max-w-full min-w-0 items-center gap-1.5">
+                      <!-- The customer's drawer — their note and orders — the row does not open. A web customer with
+                           no WhatsApp record has none. -->
+                      @if (order.customerId) {
+                        <button
+                          type="button"
+                          class="text-primary min-w-0 cursor-pointer truncate font-medium hover:underline"
+                          [title]="order.customerName"
+                          (click)="openCustomer(order.customerId, $event)"
+                        >
+                          {{ order.customerName }}
+                        </button>
+                      } @else {
+                        <span class="truncate font-medium" [title]="order.customerName">{{
+                          order.customerName
+                        }}</span>
+                      }
+                      @if (order.isUrgent) {
+                        <i class="pi pi-bolt text-accent-warn shrink-0" aria-hidden="true"></i>
+                        <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
+                      }
+                    </span>
                     @if (order.kind !== 'NewSale') {
                       <p-tag [value]="t('orderTracking.kind.' + order.kind)" severity="warn" />
                     }
@@ -1066,7 +1070,9 @@
                   @if (order.hasChannelConflict) {
                     <p-tag
                       [value]="t('orderTracking.conflict.chip')"
-                      [severity]="conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'"
+                      [severity]="
+                        conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'
+                      "
                       icon="pi pi-exclamation-triangle"
                     />
                   }
