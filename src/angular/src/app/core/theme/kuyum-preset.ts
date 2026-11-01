@@ -143,9 +143,11 @@ export const KuyumPreset = definePreset(Aura, {
         // warning card bg — #ffedd5 light / #fb923c @30% dark → #5c3d25
         // uyarı kartı arka planı — açık modda #ffedd5 / koyu modda #fb923c %30 → #5c3d25
         warn: 'light-dark({orange.100}, color-mix(in srgb, {orange.400}, transparent 70%))',
-        // info card bg — #eff6ff @95% light / #60a5fa @16% dark
-        // bilgi kartı arka planı — açık modda #eff6ff %95 / koyu modda #60a5fa %16
-        info: 'light-dark(color-mix(in srgb, {blue.50}, transparent 5%), color-mix(in srgb, {blue.400}, transparent 84%))',
+        // info card bg — opaque #dbeafe light (1.22:1 on the page; the old #eff6ff @95% was 1.09:1 and a tinted
+        // row in it did not show) / #60a5fa @16% dark
+        // bilgi kartı arka planı — açık modda opak #dbeafe (sayfaya karşı 1.22:1; eski #eff6ff %95 1.09:1'di ve
+        // onunla boyanan satır görünmüyordu) / koyu modda #60a5fa %16
+        info: 'light-dark({blue.100}, color-mix(in srgb, {blue.400}, transparent 84%))',
         // success card bg — #f0fdf4 @95% light / #4ade80 @16% dark
         // başarı kartı arka planı — açık modda #f0fdf4 %95 / koyu modda #4ade80 %16
         success:
