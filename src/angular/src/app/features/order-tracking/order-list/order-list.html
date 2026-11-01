@@ -639,7 +639,9 @@
         <!-- Above the row's stretched link, so its tap opens the words and never the order. -->
         <app-duplicate-icon class="relative z-10" [duplicates]="order.duplicates" />
       }
-      <span class="truncate font-medium">{{ order.customerName }}</span>
+      <span class="truncate font-medium" [title]="order.customerName">{{
+        order.customerName
+      }}</span>
       @if (order.isUrgent) {
         <i class="pi pi-bolt text-accent-warn shrink-0" aria-hidden="true"></i>
         <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
@@ -681,7 +683,9 @@
         />
       }
       <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: order }" />
-      <span class="text-muted-color truncate">{{ order.district }} / {{ order.city }}</span>
+      <span class="text-muted-color truncate" [title]="order.district + ' / ' + order.city">
+        {{ order.district }} / {{ order.city }}
+      </span>
     </span>
     <ng-container [ngTemplateOutlet]="shipDays" [ngTemplateOutletContext]="{ $implicit: order }" />
     <ng-container
@@ -714,9 +718,11 @@
   <ng-template #pieceBody let-line let-order="order">
     <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: line }" />
     <span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-      <span class="truncate">{{ pieceName(line) }}</span>
+      <span class="truncate" [title]="pieceName(line)">{{ pieceName(line) }}</span>
       @if (line.personalization) {
-        <span class="truncate font-semibold">{{ line.personalization }}</span>
+        <span class="truncate font-semibold" [title]="line.personalization">{{
+          line.personalization
+        }}</span>
       }
       @if (line.fontByImage) {
         <span class="text-accent-info font-medium">{{ t('orderTracking.field.fontByImage') }}</span>
@@ -1008,7 +1014,10 @@
                         {{ order.customerName }}
                       </button>
                     } @else {
-                      <span class="truncate font-medium">{{ order.customerName }}</span>
+                        [title]="order.customerName"
+                      <span class="truncate font-medium" [title]="order.customerName">{{
+                        order.customerName
+                      }}</span>
                     }
                     @if (order.isUrgent) {
                       <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
@@ -1092,11 +1101,13 @@
                   [ngTemplateOutletContext]="{ $implicit: line }"
                 />
                 <div class="min-w-0">
-                  <div class="truncate">{{ pieceName(line) }}</div>
+                  <div class="truncate" [title]="pieceName(line)">{{ pieceName(line) }}</div>
                   @if (line.personalization) {
-                    <div class="truncate font-semibold">{{ line.personalization }}</div>
+                    <div class="truncate font-semibold" [title]="line.personalization">
+                      {{ line.personalization }}
+                    </div>
                   }
-                  <div class="text-muted-color truncate text-sm">
+                  <div class="text-muted-color truncate text-sm" [title]="attributesOf(line)">
                     {{ attributesOf(line) }}
                   </div>
                   @if (line.fontByImage) {
