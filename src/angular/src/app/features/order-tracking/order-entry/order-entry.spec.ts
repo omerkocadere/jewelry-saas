@@ -1,21 +1,37 @@
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import type { CatalogProductDto, TrackedOrderDetailDto, UserProfileDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { of, type Observable } from 'rxjs';
+import { TranslocoService } from '@jsverse/transloco';
+import { providePrimeNG } from 'primeng/config';
+import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { OrderDetail } from '../order-detail/order-detail';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { OrderEntry } from './order-entry';
+import { ProductPicker } from './product-picker/product-picker';
 
 /** The form's own members, which its template reaches and a spec has to as well. */
 interface Internals {
-  orderForm: FieldTree<{ markUpdated: boolean; orderedAt: Date | null }>;
+  orderForm: FieldTree<{
+    markUpdated: boolean;
+    orderedAt: Date | null;
+    total: number | null;
+    lines: { unitPrice: number | null }[];
+  }>;
   onPicked(product: CatalogProductDto): void;
   choiceLists(): { label: string; options: { name: string }[] | null }[][];
+  heading(): string;
+  subheading(): string | undefined;
+  amountKept(): boolean;
+  piecesTotal(): number;
 }
 
 type Ask = (options: { header: string; message: string }) => Promise<boolean>;
@@ -70,6 +86,8 @@ async function render(
   api: Partial<Record<keyof OrderTrackingService, unknown>> = {},
   /** The address: an edit of order 7 unless said — `{ query: { repairOf: '7' } }` is a repair of it. */
   route: { id?: string; query?: Record<string, string> } = { id: '7' },
+  /** What the translator says, where a spec reads the words and not the keys. */
+  translations: Record<string, string> = {},
 ) {
   const update = vi.fn<(id: number, body: unknown) => Observable<undefined>>(() => of(undefined));
   const create = vi.fn<(body: unknown) => Observable<number>>(() => of(42));
@@ -79,7 +97,7 @@ async function render(
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      provideTranslocoTesting(),
+      provideTranslocoTesting(translations),
       {
         provide: ActivatedRoute,
         useValue: {
@@ -114,6 +132,7 @@ async function render(
     tenantId: 7,
     enabledModules: ['OrderTracking'],
   } as unknown as UserProfileDto);
+  await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
   const fixture = TestBed.createComponent(OrderEntry);
   fixture.detectChanges();
   await fixture.whenStable();
@@ -524,3 +543,166 @@ describe('OrderEntry — a repair’s lists', () => {
     expect(plain(sentChoices(create)!).filter((s) => s.field === c.sent.field)).toEqual([c.sent]);
   });
 });
+
+describe('OrderEntry — which order is being changed', () => {
+  const words = {
+    'orderTracking.entry.newTitle': 'Yeni sipariş',
+    'orderTracking.entry.editTitle': 'Siparişi güncelle',
+    'orderTracking.entry.editTitleOf': 'Sipariş #{{number}} güncelle',
+    'orderTracking.entry.subtitle': 'WhatsApp’tan gelen siparişi girin',
+    'orderTracking.channel.Web': 'Web',
+    'orderTracking.channel.WhatsApp': 'WhatsApp',
+  };
+
+  /** The order as read, from the channel it came by. */
+  const from = (
+    channel: 'Web' | 'WhatsApp',
+    externalOrderNumber: string | null,
+  ): TrackedOrderDetailDto => {
+    const read = detail(null, channel === 'WhatsApp');
+    return { ...read, order: { ...read.order, channel, externalOrderNumber } };
+  };
+
+  // The form holds no number of its own: the heading says which order it is, and who it is for.
+  it('names a web order by its number, its customer and the web shop’s own number', async () => {
+    const { component } = await render(from('Web', '2706'), true, {}, { id: '7' }, words);
+
+    expect(component.heading()).toBe('Sipariş #1006 güncelle');
+    expect(component.subheading()).toBe('Ayşe Yılmaz · Web 2706');
+  });
+
+  it('names a WhatsApp order by its number, its customer and its channel', async () => {
+    const { component } = await render(from('WhatsApp', null), true, {}, { id: '7' }, words);
+
+    expect(component.heading()).toBe('Sipariş #1006 güncelle');
+    expect(component.subheading()).toBe('Ayşe Yılmaz · WhatsApp');
+  });
+
+  it('keeps the new order’s words on a new order', async () => {
+    const { component } = await render(from('Web', null), true, {}, {}, words);
+
+    expect(component.heading()).toBe('Yeni sipariş');
+    expect(component.subheading()).toBe('WhatsApp’tan gelen siparişi girin');
+  });
+});
+
+describe('OrderEntry — a piece’s price', () => {
+  // The web shop's figure is the order's amount, typed whole; the piece's own price is the tenant's to set right as well,
+  // and what the server stores and marks (`TrackedOrder.Edit`).
+  it('is sent as set by hand on a web order', async () => {
+    const { component, form, update } = await render(detail(MARKED));
+
+    form.lines[0].unitPrice().value.set(1500);
+    await submit(form);
+
+    expect(component.orderForm.lines[0].unitPrice().value()).toBe(1500);
+    const sent = update.mock.calls[0][1] as { lines: { unitPrice: number }[] };
+    expect(sent.lines[0].unitPrice).toBe(1500);
+  });
+
+  // The web shop's figure carries a discount no piece price does, so the amount does not follow the pieces: the form says
+  // so while the pieces differ from what was read and the amount is still ikas's figure, and what they now come to.
+  it('says a web order’s amount did not follow its pieces, until the amount is set too', async () => {
+    const { component, form } = await render(detail(MARKED));
+    expect(component.amountKept()).toBe(false);
+
+    form.lines[0].unitPrice().value.set(1500);
+    expect(component.amountKept()).toBe(true);
+    expect(component.piecesTotal()).toBe(1500);
+
+    form.total().value.set(1500);
+    expect(component.amountKept()).toBe(false);
+  });
+
+  it('says nothing on a WhatsApp order, whose total is its pieces', async () => {
+    const { component, form } = await render(detail(null, true));
+
+    form.lines[0].unitPrice().value.set(1500);
+
+    expect(component.amountKept()).toBe(false);
+  });
+
+  it('says it under the amount, in words', async () => {
+    const { fixture } = await renderDrawn(detail(null));
+    const entry = fixture.componentInstance as unknown as Internals;
+    expect(document.body.textContent).not.toContain('orderTracking.web.amountKept');
+
+    entry.orderForm.lines[0].unitPrice().value.set(1500);
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('orderTracking.web.amountKept');
+  });
+
+  it('has its box on a web order’s piece, as on a WhatsApp order’s', async () => {
+    const web = await renderDrawn(detail(null));
+    expect(document.getElementById('ot-price-0')).not.toBeNull();
+    web.fixture.destroy();
+
+    TestBed.resetTestingModule();
+    await renderDrawn(detail(null, true));
+    expect(document.getElementById('ot-price-0')).not.toBeNull();
+  });
+});
+
+/**
+ * The form from its real template, with the three drawers it opens left out: one web order, or a WhatsApp one with
+ * `isManual`. The panels place themselves with media queries, which jsdom has none of.
+ */
+async function renderDrawn(held: TrackedOrderDetailDto) {
+  Object.defineProperty(document.defaultView, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+  TestBed.overrideComponent(OrderEntry, {
+    remove: { imports: [ProductPicker, CustomerDrawer, OrderDetail] },
+    add: { schemas: [NO_ERRORS_SCHEMA] },
+  });
+  TestBed.configureTestingModule({
+    providers: [
+      providePrimeNG({}),
+      provideRouter([]),
+      provideTranslocoTesting(),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: convertToParamMap({ id: '7' }),
+            queryParamMap: convertToParamMap({}),
+          },
+        },
+      },
+      {
+        provide: OrderTrackingService,
+        useValue: {
+          getTrackedOrder: () => of(held),
+          getTurkeyPlaces: () => of([]),
+          getOrderTrackingSetup: () => of(null),
+          getCustomerHistory: () => of({ orderCount: 0, returnCount: 0 }),
+        },
+      },
+      { provide: ConfirmDialogHelper, useValue: { ask: vi.fn() } },
+      { provide: ToastHelper, useValue: { success: vi.fn() } },
+      { provide: NavigationStore, useValue: { isMobile: signal(false) } },
+    ],
+  });
+  TestBed.inject(SessionStore).setUser({
+    id: 1,
+    email: 'owner@tenant.test',
+    roles: ['TenantAdmin'],
+    tenantId: 7,
+    enabledModules: ['OrderTracking'],
+  } as unknown as UserProfileDto);
+  const fixture = TestBed.createComponent(OrderEntry);
+  await vi.waitFor(async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(document.getElementById('ot-qty-0')).not.toBeNull();
+  });
+  return { fixture };
+}

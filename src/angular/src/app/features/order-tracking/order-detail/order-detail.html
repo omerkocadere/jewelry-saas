@@ -91,6 +91,7 @@
             [routerLink]="['/order-tracking', d.order.id, 'edit']"
             [target]="inNewTab() ? '_blank' : undefined"
             [attr.aria-label]="t('orderTracking.detail.edit')"
+            (click)="followEdit($event, d.order.id)"
           >
             <i class="pi pi-pencil" aria-hidden="true"></i>
             @if (!mobile) {

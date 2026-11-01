@@ -140,7 +140,21 @@ export class OrderDetail {
   /** The customer was tapped: the host opens their drawer over this one — or, when it is open under it, comes back. */
   readonly customerOpened = output<number>();
 
+  /**
+   * "Güncelle" is about to leave the host for the order's edit page, by a plain click on the link: the host leaves a way
+   * back, so that Back opens this drawer again. A new tab leaves the host as it is, and Ctrl, Shift or a middle click
+   * leave the link to the browser, which opens one.
+   */
+  readonly editOpened = output<number>();
+
   protected readonly isOpen = computed(() => this.orderId() !== null);
+
+  protected followEdit(event: MouseEvent, orderId: number): void {
+    if (this.inNewTab() || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
+      return;
+    }
+    this.editOpened.emit(orderId);
+  }
 
   constructor() {
     // Back closes the order instead of leaving the list — the rule every modal here follows.

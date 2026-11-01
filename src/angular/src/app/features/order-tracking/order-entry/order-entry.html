@@ -16,11 +16,9 @@
   >
     <div class="flex min-w-0 flex-1 flex-col gap-4">
       <app-page-header
-        [title]="
-          orderId === null ? t('orderTracking.entry.newTitle') : t('orderTracking.entry.editTitle')
-        "
-        [subtitle]="t('orderTracking.entry.subtitle')"
-        tagline
+        [title]="heading()"
+        [subtitle]="subheading()"
+        [tagline]="orderId === null"
         backTo="/order-tracking"
         preferHistory
       />
@@ -478,31 +476,27 @@
                     [label]="t('orderTracking.field.quantity')"
                   />
                 </div>
-                <!-- A web order's pieces keep the web shop's prices: its amount is typed whole, in the order card. -->
-                @if (!isWeb()) {
-                  <div
-                    class="order-4 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-0 @3xl:col-start-4 @3xl:row-start-1"
-                  >
-                    <p-floatlabel variant="on">
-                      <p-inputnumber
-                        [inputId]="'ot-price-' + i"
-                        [formField]="line.unitPrice"
-                        mode="currency"
-                        currency="TRY"
-                        [locale]="locale"
-                        [min]="0"
-                        fluid
-                      />
-                      <label [for]="'ot-price-' + i">{{
-                        t('orderTracking.field.unitPrice')
-                      }}</label>
-                    </p-floatlabel>
-                    <app-field-error
-                      [field]="line.unitPrice"
-                      [label]="t('orderTracking.field.unitPrice')"
+                <!-- A web order's pieces have their price too; its amount is still typed whole, in the order card. -->
+                <div
+                  class="order-4 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-0 @3xl:col-start-4 @3xl:row-start-1"
+                >
+                  <p-floatlabel variant="on">
+                    <p-inputnumber
+                      [inputId]="'ot-price-' + i"
+                      [formField]="line.unitPrice"
+                      mode="currency"
+                      currency="TRY"
+                      [locale]="locale"
+                      [min]="0"
+                      fluid
                     />
-                  </div>
-                }
+                    <label [for]="'ot-price-' + i">{{ t('orderTracking.field.unitPrice') }}</label>
+                  </p-floatlabel>
+                  <app-field-error
+                    [field]="line.unitPrice"
+                    [label]="t('orderTracking.field.unitPrice')"
+                  />
+                </div>
 
                 <button
                   pButton
@@ -720,6 +714,14 @@
                     [field]="orderForm.total"
                     [label]="t('orderTracking.field.amount')"
                   />
+                  @if (amountKept()) {
+                    <!-- Said while the pieces differ from what was read and the amount is still ikas's figure. -->
+                    <p-message severity="info" size="small" class="w-full">{{
+                      t('orderTracking.web.amountKept', {
+                        sum: (piecesTotal() | currency: 'TRY' : 'symbol-narrow'),
+                      })
+                    }}</p-message>
+                  }
                 </div>
               }
             </div>

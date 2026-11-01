@@ -21,6 +21,7 @@ interface Internals {
   eventLabel(event: { kind: string; detail: string | null }): string;
   reopen(web: boolean): void;
   dismissDuplicate(dismissed: boolean): Promise<void>;
+  followEdit(event: MouseEvent, orderId: number): void;
 }
 
 type Confirm = (operation: () => Observable<unknown>, options: { message: string }) => void;
@@ -538,5 +539,46 @@ describe('OrderDetail', () => {
 
     expect(compare.visible()).toBe(true);
     expect(compare.current()).toBe(held);
+  });
+});
+
+describe('OrderDetail — "Güncelle"', () => {
+  /** A click on the edit link: plain, or with the key or button that leaves the link to the browser. */
+  const click = (init: MouseEventInit = {}) => new MouseEvent('click', { bubbles: true, ...init });
+
+  // The host leaves a way back before the router takes the page away, so Back opens this drawer again.
+  it('tells the host it is about to leave, on a plain click', async () => {
+    const { fixture, drawer } = await render();
+    const editOpened = vi.fn();
+    fixture.componentInstance.editOpened.subscribe(editOpened);
+
+    drawer.followEdit(click(), 7);
+
+    expect(editOpened).toHaveBeenCalledTimes(1);
+    expect(editOpened).toHaveBeenCalledWith(7);
+  });
+
+  it.each([{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }])(
+    'says nothing when %o leaves the link to the browser, which opens a tab',
+    async (init) => {
+      const { fixture, drawer } = await render();
+      const editOpened = vi.fn();
+      fixture.componentInstance.editOpened.subscribe(editOpened);
+
+      drawer.followEdit(click(init), 7);
+
+      expect(editOpened).not.toHaveBeenCalled();
+    },
+  );
+
+  it('says nothing where the link opens a new tab: the host stays as it is', async () => {
+    const { fixture, drawer } = await render();
+    fixture.componentRef.setInput('inNewTab', true);
+    const editOpened = vi.fn();
+    fixture.componentInstance.editOpened.subscribe(editOpened);
+
+    drawer.followEdit(click(), 7);
+
+    expect(editOpened).not.toHaveBeenCalled();
   });
 });

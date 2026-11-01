@@ -1241,6 +1241,7 @@
   [stages]="stages()"
   [noteChoices]="noteChoices()"
   (changed)="onOrderSaved()"
+  (editOpened)="leaveForEdit($event)"
   (customerOpened)="onCustomerOpened($event)"
 />
 

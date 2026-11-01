@@ -73,9 +73,11 @@ import { injectPlaceOptions } from '../place-options';
 import { defaultPlating } from './line-defaults';
 import { ProductPicker } from './product-picker/product-picker';
 import {
+  amountLeftBehind,
   changesWhatIkasOwns,
   markSwitchState,
   marksOnSave,
+  piecesSum,
   productChanged,
   unmarksOnSave,
   type OrderSave,
@@ -210,7 +212,8 @@ const ORDER_CARD: CardPassThrough = {
  * kept under the thumb at the foot of the screen.</p>
  *
  * <p><b>A web order is edited here too</b>, set right by hand: its amount is the web shop's figure, typed, not its
- * pieces summed (their prices stay as the web shop gave them); its customer is no record of the tenant's, so nothing is
+ * pieces summed (the web shop's figure carries its discount, which no piece price does) — each piece's price has its
+ * box all the same, as on a WhatsApp order, and changing one marks the order; its customer is no record of the tenant's, so nothing is
  * asked about their other orders; the customer's own note is shown, never edited. A change to what the web shop owns
  * marks it "Güncellendi" — the next sync then leaves it be — and the form says so before the save. A save that takes
  * the mark off asks first ({@link unmarksOnSave}).</p>
@@ -479,7 +482,7 @@ export class OrderEntry {
       : this.endOfToday;
   });
 
-  /** A web order is being edited: its amount typed, its pieces' prices the web shop's, its customer no record. */
+  /** A web order is being edited: its amount typed whole, its customer no record. */
   protected readonly isWeb = computed(() => this.edited()?.isManual === false);
 
   /** What the customer wrote in the web shop — shown, never edited. */
@@ -487,6 +490,31 @@ export class OrderEntry {
 
   /** When the edited order was marked "Güncellendi", if it is. */
   protected readonly markedUpdatedAt = computed(() => this.edited()?.order.markedUpdatedAt ?? null);
+
+  /**
+   * What the page is called: a new order, or — once it is read — the order being changed, by its number. The form's fields
+   * hold no number, so without this nothing on an edit says which order it is.
+   */
+  protected readonly heading = computed(() => {
+    if (this.orderId === null) return this.t('orderTracking.entry.newTitle');
+    const order = this.edited()?.order;
+    return order
+      ? this.t('orderTracking.entry.editTitleOf', { number: order.number })
+      : this.t('orderTracking.entry.editTitle');
+  });
+
+  /**
+   * Under the heading: the new order's line about WhatsApp — fixed words, left off a phone — or, on an edit, who the order
+   * is for and where it came by, with the web shop's own number for a web order. That is data, so a phone shows it.
+   */
+  protected readonly subheading = computed(() => {
+    if (this.orderId === null) return this.t('orderTracking.entry.subtitle');
+    const order = this.edited()?.order;
+    if (!order) return undefined;
+    const channel = this.t(`orderTracking.channel.${order.channel}`);
+    const came = order.externalOrderNumber ? `${channel} ${order.externalOrderNumber}` : channel;
+    return `${order.customerName} · ${came}`;
+  });
 
   /**
    * Each saved piece's product, by the piece's id. A piece holds its choices on the server only while it stays on that
@@ -621,11 +649,11 @@ export class OrderEntry {
   protected readonly total = computed(() => {
     const draft = this.draft();
     if (this.isWeb()) return draft.total ?? 0;
-    return (
-      draft.lines.reduce((sum, l) => sum + (l.quantity ?? 0) * (l.unitPrice ?? 0), 0) +
-      (draft.shippingFee ?? 0)
-    );
+    return this.piecesTotal() + (draft.shippingFee ?? 0);
   });
+
+  /** What the pieces as the form holds them come to — not a web order's amount, which carries the web shop's discount. */
+  protected readonly piecesTotal = computed(() => piecesSum(this.draft().lines));
 
   // ── "Güncellendi" ────────────────────────────────────────────────────────
 
@@ -639,6 +667,15 @@ export class OrderEntry {
   private readonly changesIkasOwned = computed(() => {
     const loaded = this.loaded();
     return loaded !== null && changesWhatIkasOwns(loaded, this.save());
+  });
+
+  /**
+   * A web order's pieces changed while its amount stayed the web shop's figure: the amount never follows them, so the form
+   * says what they now come to and leaves the amount to the tenant.
+   */
+  protected readonly amountKept = computed(() => {
+    const loaded = this.loaded();
+    return this.isWeb() && loaded !== null && amountLeftBehind(loaded, this.save());
   });
 
   protected readonly markSwitch = computed(() =>
@@ -852,7 +889,7 @@ export class OrderEntry {
         this.readyChoices()?.platingChoices ?? [],
       );
       if (index === null) lines.push(fresh);
-      else lines[index] = productChanged(lines[index], fresh, this.isWeb());
+      else lines[index] = productChanged(lines[index], fresh);
       return { ...d, lines };
     });
   }

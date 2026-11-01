@@ -73,24 +73,48 @@ export function markSwitchState(
 interface HeldPiece {
   id: number | null;
   quantity: number | null;
-  unitPrice: number | null;
   personalization: string;
   fontByImage: boolean;
 }
 
 /**
- * "Ürünü değiştir": another product, the same piece — what to write and how many stay; the choices are the new
- * product's. A web order's piece keeps its price too: the web shop's, with no box on the form to set it.
+ * "Ürünü değiştir": another product, the same piece — what to write and how many stay; the choices and the price are the
+ * new product's, the price set right in the piece's box on a web order as on any other.
  */
-export function productChanged<T extends HeldPiece>(held: T, fresh: T, isWeb: boolean): T {
+export function productChanged<T extends HeldPiece>(held: T, fresh: T): T {
   return {
     ...fresh,
     id: held.id,
     quantity: held.quantity,
     personalization: held.personalization,
     fontByImage: held.fontByImage,
-    ...(isWeb ? { unitPrice: held.unitPrice } : {}),
   };
+}
+
+/** What a piece adds to a sum: its count and its price, either one blank while the tenant is typing. */
+interface PricedPiece {
+  quantity: number | null;
+  unitPrice: number | null;
+}
+
+/** An order as far as its money goes: the amount typed, and the pieces. */
+interface PricedOrder {
+  total?: number | null;
+  lines: readonly PricedPiece[];
+}
+
+/** What the pieces come to — each count times its price, summed to the kuruş. */
+export function piecesSum(pieces: readonly PricedPiece[]): number {
+  const kurus = pieces.reduce((sum, p) => sum + (p.quantity ?? 0) * (p.unitPrice ?? 0) * 100, 0);
+  return Math.round(kurus) / 100;
+}
+
+/**
+ * Whether a web order's pieces come to something else than when it was read while its amount is still the web shop's
+ * figure. The amount never follows the pieces — it carries a discount no piece price does — so the form says so.
+ */
+export function amountLeftBehind(before: PricedOrder, after: PricedOrder): boolean {
+  return before.total === after.total && piecesSum(before.lines) !== piecesSum(after.lines);
 }
 
 /** Whether the save is about to mark a web order that was not marked: said under the save button before it is pressed. */

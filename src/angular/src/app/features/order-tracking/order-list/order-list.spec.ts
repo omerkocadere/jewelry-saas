@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { signal, type Signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
@@ -114,6 +115,49 @@ describe('OrderList — a desk row', () => {
 
     list.openRow(clickOn('td:last-child'), 5);
     expect(list.openOrderId()).toBe(5);
+  });
+});
+
+describe('OrderList — the order open in the drawer', () => {
+  // The edit page's way back is history: the entry a click-opened drawer sits on says nothing of the order, so Back
+  // would land on a list with no drawer. "Güncelle" writes the order onto that entry as it leaves; the list opens on it
+  // from the address, as it does for a link.
+  it('writes the order onto the entry "Güncelle" leaves, and keeps the entry’s state', () => {
+    const list = render() as unknown as Internals & { leaveForEdit(orderId: number): void };
+    const location = TestBed.inject(Location);
+    // The router's stamp, which the back arrow asks, and the drawer's mark, which Back closes it by.
+    const state = { navigationId: 3, modalDepth: 1 };
+    vi.spyOn(location, 'getState').mockReturnValue(state);
+    const replaceState = vi.spyOn(location, 'replaceState').mockImplementation(() => undefined);
+
+    list.leaveForEdit(5);
+
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith('/', 'order=5', state);
+  });
+
+  it('opens on the order its address names', () => {
+    const list = render({ query: { order: '5' } });
+
+    expect(list.openOrderId()).toBe(5);
+  });
+
+  it('leaves the address alone while a click opens and closes an order', () => {
+    const list = render() as unknown as Internals & { onOrderChange(orderId: number | null): void };
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    TestBed.tick();
+    const written = () =>
+      (navigate.mock.calls.at(-1)![1] as { queryParams: Record<string, unknown> }).queryParams;
+
+    // A rewrite of the address while the drawer opens or closes would trip the history guard that takes the drawer's
+    // own entry back off (`ModalHistory.pop`), leaving a dead step for Back to walk.
+    list.openRow(clickOn('td:last-child'), 5);
+    TestBed.tick();
+    expect(written()['order']).toBeNull();
+
+    list.onOrderChange(null);
+    TestBed.tick();
+    expect(written()['order']).toBeNull();
   });
 });
 

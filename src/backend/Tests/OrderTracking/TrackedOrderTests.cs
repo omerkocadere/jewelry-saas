@@ -812,6 +812,41 @@ public class TrackedOrderTests
     }
 
     /// <summary>
+    /// A web order's piece price set right in the form — its box is there on a web order as on any other: the piece keeps
+    /// it and the order is marked, the price being the web shop's to rewrite otherwise. The total stays as typed: the web
+    /// shop's figure carries a discount no piece price does, so the pieces are never summed into it.
+    /// </summary>
+    [Fact]
+    public void AWebOrdersPiecePriceSetRight_IsKept_MarksTheOrder_AndLeavesTheTotal()
+    {
+        var order = Imported();
+
+        var edited = order.Edit(
+            new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
+            new OrderTerms(null, false, null, null),
+            OrderPaymentMethod.CardOnDelivery,
+            0m,
+            null,
+            [Draft("l-1") with { UnitPrice = 1500m }],
+            [1],
+            Now,
+            paymentStatus: null,
+            orderedAt: null,
+            total: null,
+            markUpdated: false
+        );
+
+        Assert.True(edited.IsSuccess);
+        Assert.Equal(1500m, order.Lines.Single().UnitPrice);
+        Assert.Equal(1859m, order.Total);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+        Assert.Equal(
+            [(TrackedOrderEventKind.Edited, "Pieces"), (TrackedOrderEventKind.OrderMarkedUpdated, (string?)null)],
+            order.Events.Skip(1).Select(e => (e.Kind, e.Detail))
+        );
+    }
+
+    /// <summary>
     /// Saving a marked web order as it is, with the switch off, hands it back to ikas: the next sync rewrites it again.
     /// </summary>
     [Fact]

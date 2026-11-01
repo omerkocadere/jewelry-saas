@@ -157,7 +157,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the switch. Taking a web order's mark off is asked first — in the drawer on the tap, in the form on the save — with
   the fact "İşaret kalkınca ikas bu siparişin bilgilerini yeniden yazar."; declined, the switch is on again.
 - **A web order's amount is one typed figure** (`UpdateTrackedOrderCommand.Total`), stored as given: the web shop's
-  discount is already in it, and the pieces' prices are neither shown nor summed. A WhatsApp order's total stays its
+  discount is already in it, so the pieces' prices — each has its box, as on a WhatsApp order — are never summed into it. A WhatsApp order's total stays its
   pieces and shipping. The customer's own note stays read-only. A web order has no customer record, so editing it
   links and renames none; its "N. sipariş" stays ikas's, but a customer or a day set right counts the typed orders of
   the old and the new customer again (*A customer's purchases*). The "Kargo bilgisi" dialog opens on DHL when
@@ -301,6 +301,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   order's payment — method and "Bekleniyor / Alındı" — is changed the same way (`OrderPaymentPanel`,
   `PUT orders/{id}/payment`); on an unmarked web order the first change of the method asks, then marks it. Help
   beside a figure is `<app-explain>`, never a tooltip: the counter is worked from a phone.
+- **The open order is in the address only where a link put it.** `?order=` comes from a link, and from "Güncelle" onto
+  the history entry it leaves (`OrderList.leaveForEdit`), so Back from the edit page opens the drawer again. A click that
+  opens the drawer rewrites nothing: `ModalHistory` takes the drawer's own entry back off only while no navigation is in
+  flight and the URL is the one it was pushed at, so an address written on open or close leaves a dead step for Back.
 - **The kind is how an order came to be, never picked by hand.** Typed = Yeni satış; "İadeden yeniden sevk et" on a
   returned order = a new order, kind `ResendAfterReturn` (`TrackedOrder.ResendOf`, `POST orders/{id}/resend`):
   the same customer and pieces copied as they are, no stage, Havale/EFT + Bekleniyor, `SourceOrderId` the

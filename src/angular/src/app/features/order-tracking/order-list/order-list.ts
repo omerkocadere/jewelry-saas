@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, DatePipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -237,7 +237,8 @@ const ARRIVAL_REFRESH_MS = 1_000;
  *
  * <p><b>An order opens over the list</b>, in a drawer ({@link OrderDetail}): the filters and the place in
  * the list stay put while the tenant goes from one order to the next. A row's number is also a link —
- * `?order=` — so a second tab or a link sent to a colleague opens the list on that order.</p>
+ * `?order=` — so a second tab or a link sent to a colleague opens the list on that order. So does Back from the
+ * order's edit page: "Güncelle" writes the order onto the entry it leaves ({@link leaveForEdit}).</p>
  *
  * <p>Two lines an order on a phone, the picture first; a table on a desk.</p>
  */
@@ -293,6 +294,7 @@ export class OrderList {
   protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly api = inject(OrderTrackingService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   protected readonly orders = inject(
     TableState<TrackedOrderListItemDto, PaginatedListOfTrackedOrderListItemDto>,
@@ -560,6 +562,19 @@ export class OrderList {
 
   protected onOrderSaved(): void {
     this.orderChanged = true;
+  }
+
+  /**
+   * "Güncelle" leaves the list for the order's edit page, whose way back is history — and the entry the drawer sits on
+   * says nothing of the order, so Back would land on a list with no drawer. The order is written onto that entry just
+   * before the router leaves it; Back then opens the list on it, as a link does. Only the entry's address changes: the
+   * state stays, both the router's stamp (what the page's back arrow asks) and the drawer's mark (what Back closes it by).
+   */
+  protected leaveForEdit(orderId: number): void {
+    const address = this.router.parseUrl(this.router.url);
+    address.queryParams = { ...address.queryParams, order: String(orderId) };
+    const [path, query = ''] = this.router.serializeUrl(address).split('?');
+    this.location.replaceState(path, query, this.location.getState());
   }
 
   /** The address that opens the list on one order — what a row's number links to, for a second tab. */
