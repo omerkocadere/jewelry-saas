@@ -24,16 +24,24 @@ public class PieceLettersTests
     [Theory]
     [InlineData("A+A+B", "aab")]
     [InlineData("B A A", "aab")]
-    [InlineData("Z Z (HER İKİSİDE Z HARFİ)", "zzz")]
     public void ARepeatedLetter_IsKeptEachTime(string written, string key) =>
         Assert.Equal(key, OrderSearchText.LetterKeyOf(written));
+
+    /// <summary>
+    /// A known limit of a rule that reads letters, not intent: a lone letter in a note is a charm too. The customer
+    /// ordered two Z charms and explained "both are the letter Z"; the note's Z makes three, so "zz" finds the piece but
+    /// does not rank it as the exact set.
+    /// </summary>
+    [Fact]
+    public void ALoneLetterInANote_IsCountedToo_AKnownLimit() =>
+        Assert.Equal("zzz", OrderSearchText.LetterKeyOf("Z Z (HER İKİSİDE Z HARFİ)"));
 
     /// <summary>Turkish letters fold as the search box folds them: İ, I, ı and i are one letter, Ş is s.</summary>
     [Theory]
     [InlineData("İ I ı i", "iiii")]
     [InlineData("Ş Ç Ğ Ü Ö", "cgosu")]
     [InlineData("ş+ç+ğ+ü+ö", "cgosu")]
-    [InlineData("İ", "i")]
+    [InlineData("I\u0307", "i")]
     public void TurkishLetters_FoldAsTheSearchFolds(string written, string key) =>
         Assert.Equal(key, OrderSearchText.LetterKeyOf(written));
 
@@ -47,8 +55,8 @@ public class PieceLettersTests
     public void WordsAndNumbers_AreNotLetters(string written) => Assert.Equal("", OrderSearchText.LetterKeyOf(written));
 
     /// <summary>
-    /// Spaces, commas, plus and minus signs, slashes and full stops part the letters, and so does any space, tab or line
-    /// break. Nothing else does: "O&amp;İ" is one part of two letters, so no charm.
+    /// Every character that is not a letter, a digit, a combining mark or an apostrophe parts the letters: a space of any
+    /// kind, punctuation, brackets, symbols and emoji. "M(8)Y", "O&amp;İ" and "S+H(KALPLİ" hold their letters.
     /// </summary>
     [Theory]
     [InlineData("a b", "ab")]
@@ -57,11 +65,61 @@ public class PieceLettersTests
     [InlineData("a-b", "ab")]
     [InlineData("a/b", "ab")]
     [InlineData("M.E.M.Ç", "cemm")]
-    [InlineData("a\tb\nc d", "abcd")]
+    [InlineData("a\tb\nc\u00A0d", "abcd")]
     [InlineData("  , a ,, + b  ", "ab")]
-    [InlineData("O&İ", "")]
+    [InlineData("O&İ", "io")]
+    [InlineData("M(8)Y+28/09/2026", "my")]
+    [InlineData("S+H(KALPLİ", "hs")]
+    [InlineData("G+Ö(KALPLİ)", "go")]
+    [InlineData("A❤B", "ab")]
+    [InlineData("A_B;C:D", "abcd")]
     [InlineData("ab", "")]
-    public void TheSeparators_PartTheLetters(string written, string key) =>
+    public void EveryOtherCharacter_PartsTheLetters(string written, string key) =>
+        Assert.Equal(key, OrderSearchText.LetterKeyOf(written));
+
+    /// <summary>
+    /// An apostrophe, straight or curly, joins a Turkish suffix to the letter it names, so it parts nothing: "B'Sİ" and
+    /// "E'nin" are words, not charms. Around a lone letter it folds away, so 'S' is still one. The opening quote is not
+    /// an apostrophe, and parts the letters.
+    /// </summary>
+    [Theory]
+    [InlineData("BNİDA (B'Sİ TAŞLI SADECE)", "")]
+    [InlineData("HGAMZE (H\u2019Sİ TAŞLI SADECE)", "")]
+    [InlineData("taç E'nin üzerinde", "")]
+    [InlineData("'S'", "s")]
+    [InlineData("\u2019E\u2019 ve 'K'", "ek")]
+    [InlineData("Ö \u2018E", "eo")]
+    public void AnApostrophe_JoinsASuffix_AndPartsNothing(string written, string key) =>
+        Assert.Equal(key, OrderSearchText.LetterKeyOf(written));
+
+    /// <summary>
+    /// Writing that arrives decomposed (a letter, then its marks, as macOS, a PDF or some keyboards send it) reads as the
+    /// same writing composed: a mark parts nothing, so a word never falls apart into one-letter charms, and a decomposed
+    /// Turkish letter is a charm of its own.
+    /// </summary>
+    [Theory]
+    [InlineData("Y büyük E S küçük", "esy")]
+    [InlineData("küçük", "")]
+    [InlineData("İREM", "")]
+    [InlineData("Ş", "s")]
+    [InlineData("Ş+İ+Ö", "ios")]
+    public void DecomposedWriting_ReadsAsComposed(string written, string key)
+    {
+        var decomposed = written.Normalize(System.Text.NormalizationForm.FormD);
+        Assert.NotEqual(written, decomposed);
+
+        Assert.Equal(key, OrderSearchText.LetterKeyOf(decomposed));
+        Assert.Equal(key, OrderSearchText.LetterKeyOf(written));
+    }
+
+    /// <summary>
+    /// A mark no letter composes with stays a mark, and still parts nothing: "ax" with a circumflex over the x, then "b",
+    /// is one word, and the same x apart is a charm of its own.
+    /// </summary>
+    [Theory]
+    [InlineData("ax\u0302b", "")]
+    [InlineData("B x\u0302 C", "bcx")]
+    public void AMarkThatComposesWithNothing_PartsNothing(string written, string key) =>
         Assert.Equal(key, OrderSearchText.LetterKeyOf(written));
 
     /// <summary>
@@ -74,21 +132,26 @@ public class PieceLettersTests
     [InlineData("Ö ‘E", "eo")]
     [InlineData("Diyar D)", "d")]
     [InlineData("A🧿 B", "ab")]
+    [InlineData("A🧿B", "ab")]
     [InlineData("🧿 💕", "")]
     public void ALetterAmongMarks_IsStillALetter(string written, string key) =>
         Assert.Equal(key, OrderSearchText.LetterKeyOf(written));
 
     /// <summary>
-    /// Nothing beyond the Basic Multilingual Plane is a letter: a compatibility ideograph there folds into one of the plane's,
-    /// and SQL Server reads it as two halves, so the backfill could not read it as the app does.
+    /// Nothing beyond the Basic Multilingual Plane is a letter, and it parts the letters around it: a compatibility
+    /// ideograph there folds into one of the plane's, and SQL Server reads it as two halves, so the backfill could not read
+    /// it as the app does. A compatibility ideograph of the plane whose composed form lies beyond it parts them too.
     /// </summary>
     [Fact]
     public void ALetterBeyondThePlane_IsNoCharm()
     {
-        Assert.Equal("丽", OrderSearchText.Compact("\U0002F800"));
+        var beyond = char.ConvertFromUtf32(0x2F800);
+        Assert.Equal("丽", OrderSearchText.Compact(beyond));
 
-        Assert.Equal("", OrderSearchText.LetterKeyOf("\U0002F800"));
-        Assert.Equal("a", OrderSearchText.LetterKeyOf("A \U0002F800"));
+        Assert.Equal("", OrderSearchText.LetterKeyOf(beyond));
+        Assert.Equal("a", OrderSearchText.LetterKeyOf("A " + beyond));
+        Assert.Equal("ab", OrderSearchText.LetterKeyOf("A" + beyond + "B"));
+        Assert.Equal("ab", OrderSearchText.LetterKeyOf("A\uFA6CB"));
     }
 
     [Theory]
@@ -115,6 +178,7 @@ public class PieceLettersTests
     [InlineData("RİME", "eimr")]
     [InlineData("ŞAh", "ahs")]
     [InlineData("a1b2", "ab")]
+    [InlineData("%_[a]^b", "ab")]
     [InlineData("baa", "aab")]
     [InlineData(" 12 ", "")]
     [InlineData(null, "")]

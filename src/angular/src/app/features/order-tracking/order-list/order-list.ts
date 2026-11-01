@@ -210,6 +210,9 @@ interface Search {
 /** No search: the whole list, as an empty box asks it. */
 const NO_SEARCH: Search = { term: undefined, scope: undefined };
 
+/** The filters as the table asks them: the search as asked, its term and where it looks one value. */
+type Asked = Omit<Filters, 'search'> & { search: Search | null };
+
 /** Past this many days in the tenant's hands an order is late — the sheet's "sevk gecikme" turned red. */
 const LATE_AFTER_DAYS = 3;
 
@@ -495,21 +498,33 @@ export class OrderList {
   private readonly draft = signal<Filters>(this.fromAddress().filters);
 
   /**
-   * Where the box looks — part of the search, not a filter of its own: kept out of the criteria, so it
-   * is neither counted on the badge nor cleared, and asked at once.
+   * Where the box looks — part of the search, not a filter of its own: it rides with the term in the one search value
+   * the table asks ({@link criteria}), so it is never counted on the badge apart from it nor cleared, and a pick is
+   * asked at once.
    */
   protected readonly searchIn = signal<OrderSearchScope>(this.fromAddress().searchIn);
 
   /**
    * The search the list asks. By letters, a term of fewer than {@link MIN_LETTERS} is not asked — the server refuses
-   * it: the list keeps the search before it, as a box too short keeps it on every other list, and the line under the
-   * box says what is missing ({@link lettersMissing}). An address that opens on one letter opens on the whole list.
+   * it: the search before it is held, as a box too short holds it on every other list, and the line under the box says
+   * what is missing ({@link lettersMissing}). An address that opens on one letter opens on the whole list.
    */
   private readonly askedSearch = linkedSignal<Search, Search>({
-    source: () => this.searchOf((this.orders.appliedCriteria() as Criteria<Filters>).search),
+    source: () => this.searchOf(this.draft().search),
     computation: (search, previous) =>
       this.tooFewLetters(search) ? (previous?.value ?? NO_SEARCH) : search,
     equal: (a, b) => a.term === b.term && a.scope === b.scope,
+  });
+
+  /**
+   * What the table asks: the filters as set, and the search as asked — its term and where it looks one value, so the
+   * two are debounced together, counted as one filter and held together. Held here, before the table's criteria, a
+   * letter taken away by letters changes nothing downstream: the rows, the pieces ticked and the address all stay on
+   * what was asked.
+   */
+  private readonly criteria = computed<Asked>(() => {
+    const asked = this.askedSearch();
+    return { ...this.draft(), search: asked.term?.trim() ? asked : null };
   });
 
   protected readonly minLetters = MIN_LETTERS;
@@ -587,14 +602,11 @@ export class OrderList {
       .withInfiniteScroll(() => this.nav.isMobile())
       .withPageSize(25)
       .connectSource({
-        criteria: this.draft,
+        criteria: this.criteria,
         clear: () => this.draft.set(OrderList.noFilters()),
         // The newest number, the latest day and the biggest sum first — the name and the state keep A to Z.
         descendingFirst: ['number', 'orderedAt', 'created', 'lastActivityAt', 'total'],
-        params: (f, page): GetTrackedOrdersParams => ({
-          ...page,
-          ...this.question(f, this.askedSearch()),
-        }),
+        params: (f, page): GetTrackedOrdersParams => ({ ...page, ...this.question(f) }),
         // Suppressed: the list draws its own failure, with a retry.
         fetch: (params) => this.api.getTrackedOrders(params, suppressErrors()),
       });
@@ -602,7 +614,7 @@ export class OrderList {
     // The address follows the question, so a second tab — or a link sent to a colleague — opens the same.
     effect(() => {
       const queryParams = {
-        ...this.toAddress(this.orders.appliedCriteria() as Criteria<Filters>),
+        ...this.toAddress(this.orders.appliedCriteria() as Criteria<Asked>),
         order: this.linkedOrder(),
       };
       void this.router.navigate([], { queryParams, replaceUrl: true });
@@ -770,19 +782,16 @@ export class OrderList {
   }
 
   /**
-   * What the list asks the server, without the page: the filters and the search — their own box's unless another is
-   * named (the one the list holds, by letters) — the list and its Excel alike.
+   * What the list asks the server, without the page: the filters, and the search as asked — the list and its Excel
+   * alike.
    */
-  private question(
-    f: Partial<Filters>,
-    search: Search = this.searchOf(f.search),
-  ): Omit<ExportTrackedOrdersParams, 'Format'> {
+  private question(f: Partial<Asked>): Omit<ExportTrackedOrdersParams, 'Format'> {
     return {
       Statuses: f.status ? [f.status] : undefined,
       ...presetWindow(f.period ?? 'all', f.from, f.to),
       DateOf: f.period ? (f.dateOf ?? undefined) : undefined,
-      SearchTerm: search.term,
-      SearchIn: search.scope,
+      SearchTerm: f.search?.term,
+      SearchIn: f.search?.scope,
       Channel: f.channel ?? undefined,
       Kind: f.orderKind ?? undefined,
       ProductKindId: f.productKindId ?? undefined,
@@ -875,7 +884,7 @@ export class OrderList {
   /** The same list, with everything chosen, in a tab of its own — and this one back to the whole list. */
   protected openInNewTab(): void {
     const tree = this.router.createUrlTree(['/order-tracking'], {
-      queryParams: this.toAddress(this.draft()),
+      queryParams: this.toAddress(this.criteria()),
     });
     window.open(this.router.serializeUrl(tree), '_blank', 'noopener');
     this.draft.update((draft) => ({ ...draft, search: '' }));
@@ -892,12 +901,7 @@ export class OrderList {
    * the list still shows.
    */
   protected readonly exportFn = () => {
-    const typed = this.searchOf(this.draft().search);
-    const search = this.tooFewLetters(typed) ? this.askedSearch() : typed;
-    return this.api.exportTrackedOrders({
-      ...this.question(this.draft(), search),
-      Format: 'Excel',
-    });
+    return this.api.exportTrackedOrders({ ...this.question(this.criteria()), Format: 'Excel' });
   };
 
   protected readonly exportFileName = () => `siparisler-${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
@@ -1079,9 +1083,9 @@ export class OrderList {
     };
   }
 
-  private toAddress(f: Partial<Filters>): Record<string, string | number | null> {
+  private toAddress(f: Partial<Asked>): Record<string, string | number | null> {
     return {
-      q: f.search?.trim() || null,
+      q: f.search?.term?.trim() || null,
       status: f.status ?? null,
       period: f.period ?? null,
       from: f.period === 'custom' ? (formatDay(f.from) ?? null) : null,
@@ -1109,7 +1113,7 @@ export class OrderList {
       why: f.cancelReason ?? null,
       city: f.city ?? null,
       district: f.district ?? null,
-      in: f.search?.trim() ? (this.searchedIn(f.search) ?? null) : null,
+      in: f.search?.scope ?? null,
     };
   }
 }

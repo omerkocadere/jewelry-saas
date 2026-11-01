@@ -48,14 +48,16 @@ public static class OrderSearchText
     /// "Y büyük E S küçük" → "esy". Empty when it holds none.
     /// </summary>
     /// <remarks>
-    /// <para>What is written is cut at every <see cref="SeparatesLetters">separator</see>, and each part whose fold
-    /// (<see cref="Compact"/>) is exactly one letter is a charm. So a word (SONSUZ, büyük, ve), a number and a letter
-    /// glued to a digit ("M3") are none, while a letter in quotes or brackets ("S", (H)) or beside an emoji is one: the
-    /// fold drops what is not a letter or a digit. A letter written twice is two charms.</para>
-    /// <para>Nothing beyond the Basic Multilingual Plane counts, as letter or as anything else: a compatibility
-    /// ideograph there folds into one of the plane's, and SQL Server reads such a character as two halves, so the
-    /// migration that wrote the keys of the pieces already taken (<c>PieceLetterKeys</c>) could not read it as this
-    /// does. An emoji folds away either way.</para>
+    /// <para>What is written is composed (NFC) and cut at every <see cref="SeparatesLetters">separator</see>: every
+    /// character but a letter, a digit, a combining mark and an apostrophe. Each part whose fold (<see cref="Compact"/>)
+    /// is exactly one letter is a charm. So a word (SONSUZ, büyük, ve, B'Sİ), a number and a letter glued to a digit ("M3")
+    /// are none, while a letter in quotes or brackets ("S", (H), 'S') is one, the fold dropping the marks around it, and
+    /// "M(8)Y" or "O&amp;İ" hold two. A letter written twice is two charms. Writing that arrives decomposed reads as
+    /// composed: a mark parts nothing.</para>
+    /// <para>Nothing beyond the Basic Multilingual Plane counts, as letter or as anything else: it parts the letters
+    /// around it, read before the composition, which would make a compatibility ideograph one of the plane's. SQL Server
+    /// reads such a character as two halves, so the migration that wrote the keys of the pieces already taken
+    /// (<c>PieceLetterKeys</c>) reads it the same way.</para>
     /// <para>Sorted ordinally, one character at a time, so the key's column compares it exactly
     /// (<c>Latin1_General_100_BIN2</c>) and a term's letters in order are a pattern of it (<see cref="LettersOf"/>).</para>
     /// </remarks>
@@ -64,13 +66,14 @@ public static class OrderSearchText
         if (string.IsNullOrWhiteSpace(written))
             return string.Empty;
 
+        var text = string.Concat(written.Select(c => char.IsSurrogate(c) ? ' ' : c)).Normalize(NormalizationForm.FormC);
         var letters = new List<char>();
         var start = 0;
-        for (var end = 0; end <= written.Length; end++)
+        for (var end = 0; end <= text.Length; end++)
         {
-            if (end < written.Length && !SeparatesLetters(written[end]))
+            if (end < text.Length && !SeparatesLetters(text[end]))
                 continue;
-            var folded = Compact(WithinThePlane(written[start..end]));
+            var folded = Compact(text[start..end]);
             if (folded.Length == 1 && char.IsLetter(folded[0]))
                 letters.Add(folded[0]);
             start = end + 1;
@@ -97,12 +100,26 @@ public static class OrderSearchText
     }
 
     /// <summary>
-    /// What parts the letters written on a piece: any space, tab or line break, and the commas, plus and minus signs,
-    /// slashes and full stops customers put between them ("M.E.M.Ç", "B-A"). Nothing else: "O&amp;İ" is one part.
+    /// What parts the letters written on a piece: every character but a letter, a digit, a combining mark and an
+    /// apostrophe — a space of any kind, punctuation, brackets, symbols, emoji and the halves of anything beyond the Basic
+    /// Multilingual Plane.
     /// </summary>
-    public static bool SeparatesLetters(char c) => char.IsWhiteSpace(c) || c is ',' or '+' or '-' or '/' or '.';
+    /// <remarks>
+    /// A mark parts nothing, or a decomposed word ("küçük" written k, u, ¨, c, ¸ …) would fall apart into one-letter
+    /// charms. An apostrophe, straight (') or curly (’), joins a Turkish suffix to the letter it names ("B'Sİ", "E'nin"):
+    /// parting there would make the letter a charm.
+    /// </remarks>
+    public static bool SeparatesLetters(char c) =>
+        !char.IsLetterOrDigit(c)
+        && CharUnicodeInfo.GetUnicodeCategory(c)
+            is not (
+                UnicodeCategory.NonSpacingMark
+                or UnicodeCategory.SpacingCombiningMark
+                or UnicodeCategory.EnclosingMark
+            )
+        && c is not ('\'' or '\u2019');
 
-    /// <summary>The text without the halves of anything beyond the Basic Multilingual Plane (<see cref="LetterKeyOf"/>).</summary>
+    /// <summary>A term without the halves of anything beyond the Basic Multilingual Plane, where a key holds no letter.</summary>
     private static string WithinThePlane(string? value) =>
         value?.Any(char.IsSurrogate) == true
             ? string.Concat(value.Where(c => !char.IsSurrogate(c)))

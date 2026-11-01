@@ -141,6 +141,8 @@ public class LetterSearchTests(SqlServerFixture fixture)
     [InlineData("aaa", "")]
     [InlineData("rr", "8")]
     [InlineData("mirer", "8")]
+    [InlineData("e_m%", "1,2,6,8")]
+    [InlineData("[a]_b^", "5,4")]
     public async Task APiece_HoldingTheLettersAsOften_IsFound(string term, string numbers)
     {
         var tenant = await TenantAsync();
@@ -196,6 +198,38 @@ public class LetterSearchTests(SqlServerFixture fixture)
         Assert.Equal("", await NumbersAsync(tenant, Letters("mire") with { ProductKindId = tenant.Bileklik }));
         Assert.Equal("6", await NumbersAsync(tenant, Letters("kl") with { ProductKindId = tenant.Bileklik }));
         Assert.Equal("1,6,2,8", await NumbersAsync(tenant, Letters("mire") with { ProductKindId = tenant.Kolye }));
+    }
+
+    /// <summary>
+    /// The exact set is looked for on the piece the filters chose, as the letters are. #1's bracelet reads exactly "E M"
+    /// and its necklace "E M A" only holds the letters; #2's necklace reads exactly "M E". With "Kolye" picked #2's
+    /// necklace is the exact set and comes first, though #1 is newer; with "Bileklik" picked #1's bracelet is.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheExactSet_IsLookedForOnThePieceTheFiltersChose()
+    {
+        var user = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(user))
+        {
+            var kolye = OrderProductKind.Create("Kolye", 1);
+            var bileklik = OrderProductKind.Create("Bileklik", 2);
+            db.OrderProductKinds.AddRange(kolye, bileklik);
+            await db.SaveChangesAsync();
+            var necklace = Product("Aile Kolyesi", kolye.Id);
+            var bracelet = Product("Harfli Bileklik", bileklik.Id);
+            db.OrderCatalogProducts.AddRange(necklace, bracelet);
+            await db.SaveChangesAsync();
+            db.TrackedOrders.AddRange(
+                Order(1, Piece(necklace, "E M A"), Piece(bracelet, "E M")),
+                Order(2, Piece(necklace, "M E"))
+            );
+            await db.SaveChangesAsync();
+
+            var tenant = new Seeded(user, kolye.Id, bileklik.Id);
+            Assert.Equal("1,2", await NumbersAsync(tenant, Letters("em")));
+            Assert.Equal("2,1", await NumbersAsync(tenant, Letters("em") with { ProductKindId = kolye.Id }));
+            Assert.Equal("1", await NumbersAsync(tenant, Letters("em") with { ProductKindId = bileklik.Id }));
+        }
     }
 
     /// <summary>The row leads with the piece the letters found, marked; the order's other pieces follow.</summary>

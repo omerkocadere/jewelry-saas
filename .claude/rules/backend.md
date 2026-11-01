@@ -103,9 +103,11 @@ without its marks finds the same row: the row keeps the name folded in a key of 
 separators: `TextFolding.FoldDiacritics` drops case and marks; order tracking's `OrderSearchText.Compact`
 drops them and every space and punctuation mark too, so "N, K, C" is "nkc". Six lists are exempt: the
 ikas list, since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking
-list, a substring match on pre-folded columns of one tenant's orders; the order-tracking catalogue, one
-tenant's web-shop products, tens to a few hundred; the WhatsApp customers, one tenant's customer records,
-searched the order list's way (all three in `docs/order-tracking/ORDER-TRACKING.md`); the customer cards
+list, a substring match on pre-folded columns of one tenant's orders, and its "Harflerle", a subsequence
+`LIKE '%e%i%m%r%'` over each piece's sorted `LetterKey`, read from the tenant's range of its narrow
+`(TenantId, LetterKey)` index; the order-tracking catalogue, one tenant's web-shop products, tens to a few
+hundred; the WhatsApp customers, one tenant's customer records, searched the order list's way (all three in
+`docs/order-tracking/ORDER-TRACKING.md`); the customer cards
 (list, picker and balances: `WhereMatchesSearch`), searched the same way over one tenant's cards by the
 pre-folded, binary-collated `Counterparty.NameSearchKey` the name index carries, where a term that
 matches nothing reads 259–380 pages at 20,000 cards; and the sale search (`SaleFilters`), one tenant's

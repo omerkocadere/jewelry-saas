@@ -1,6 +1,12 @@
 import { signal, type Signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, type Params } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  type Params,
+} from '@angular/router';
 import type {
   OrderLineChoicesDto,
   OrdersChanged,
@@ -652,6 +658,7 @@ describe('OrderList — by letters ("Harflerle")', () => {
     scopeOptions: Signal<{ label: string; value: string }[]>;
     lettersMissing: Signal<boolean>;
     exportFn: () => Observable<Blob>;
+    selected: WritableSignal<unknown[]>;
   }
 
   /** What the list last asked for its search: the term and where it looks. */
@@ -666,6 +673,32 @@ describe('OrderList — by letters ("Harflerle")', () => {
     await vi.advanceTimersByTimeAsync(500);
     TestBed.tick();
   };
+
+  // Taking a letter away by letters asks nothing, and changes nothing the list shows: the pieces ticked on a phone stay
+  // ticked, and the address stays on the letters asked, so a second tab opens on the same rows.
+  it('keeps the ticks and the address on the letters asked while a second is missing', async () => {
+    vi.useFakeTimers();
+    try {
+      const getTrackedOrders = vi.fn(() => NEVER);
+      const list = render({ api: { getTrackedOrders } }) as unknown as Letters;
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      TestBed.tick();
+      list.searchIn.set('Letters');
+      await type(list, 'em');
+      const ticked = [{ order: { id: 1 }, line: { id: 7 } }];
+      list.selected.set(ticked);
+      const asked = getTrackedOrders.mock.calls.length;
+
+      await type(list, 'e');
+
+      expect(getTrackedOrders).toHaveBeenCalledTimes(asked);
+      expect(list.selected()).toEqual(ticked);
+      const address = navigate.mock.calls.at(-1)![1]!.queryParams;
+      expect(address).toMatchObject({ q: 'em', in: 'Letters' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   // The way to find a letter necklace sits beside what is written, the way it reads it.
   it('is offered beside "Yazı"', () => {

@@ -231,10 +231,14 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **"Harflerle" finds a letter necklace by its letters in any order** (`OrderSearchScope.Letters`): staff remember
   the letters, not the order they were typed in, so "mire" finds `İ+R+E+M+SONSUZ+BOŞ KALP`.
   - Each piece keeps its letter charms, folded and sorted, in `TrackedOrderLine.LetterKey`
-    (`OrderSearchText.LetterKeyOf`), written with the writing; "" when it holds none. The writing is cut at any space,
-    comma, `+`, `-`, `/` and `.`; a part whose fold is exactly one letter is a charm, `"S"` and `(H)` included, and
-    words, numbers and `M3` are not. A letter written twice is kept twice. Nothing beyond the Basic Multilingual Plane
-    counts. `&` parts nothing ("O&İ").
+    (`OrderSearchText.LetterKeyOf`), written with the writing; "" when it holds none. The writing is composed (NFC)
+    and cut at every character but a letter, a digit, a combining mark and an apostrophe; a part whose fold is
+    exactly one letter is a charm. So `"S"`, `(H)` and `'S'` are charms and `M(8)Y` and `O&İ` hold two, while words,
+    numbers, `M3` and a letter with a Turkish suffix (`B'Sİ`, `E'nin`) are none. A mark parts nothing, so decomposed
+    writing reads as composed. A letter written twice is kept twice. Nothing beyond the Basic Multilingual Plane
+    counts; it parts the letters around it.
+  - **The rule reads letters, not intent.** A lone letter in a note counts too: `Z Z (HER İKİSİDE Z HARFİ)` is `zzz`,
+    found by "zz" but not as its exact set.
   - The term's letters are folded and sorted the same way (`OrderSearchText.LettersOf`), digits and the rest left
     out. Two at least: the validators refuse fewer, and the list sends nothing until the second is typed and keeps
     the rows it had.

@@ -15,6 +15,9 @@ namespace KuyumSmart.Tests.OrderTracking;
 [Collection(SqlServerCollection.Name)]
 public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
 {
+    /// <summary>The one character the fold refuses: no piece holding it is ever saved.</summary>
+    private const char Refused = (char)0xFFFE;
+
     /// <summary>The pieces as the migration finds them: the writing under PROD's collation, the key just added.</summary>
     private async Task<SqlConnection> OldShapeAsync()
     {
@@ -34,8 +37,10 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// Every character of the Basic Multilingual Plane, on a piece of its own three ways — alone, glued to a letter, and
-    /// twice beside another letter: the key the migration writes is the app's, every time.
+    /// Every character of the Basic Multilingual Plane, on a piece of its own several ways: alone, glued to a letter,
+    /// between two letters and twice beside another letter. And every one that decomposes, decomposed, the same ways and
+    /// between apostrophes. The key the migration writes is the app's every time, though the app composes the writing
+    /// first and the SQL reads it as it is.
     /// </summary>
     [RequiresDockerFact]
     public async Task Every_character_is_read_as_the_app_reads_it()
@@ -44,35 +49,48 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
         for (var code = 0; code <= char.MaxValue; code++)
         {
             var c = (char)code;
-            if (char.IsSurrogate(c) || c == '￾')
+            if (char.IsSurrogate(c) || c == Refused)
                 continue;
-            written.Add(c.ToString());
-            written.Add("A" + c);
-            written.Add($"{c} z,{c}");
+            var one = c.ToString();
+            written.AddRange([one, "A" + one, "x" + one + "y", $"{one} z,{one}"]);
+
+            var decomposed = one.Normalize(NormalizationForm.FormD);
+            if (decomposed != one)
+                written.AddRange([decomposed, "A" + decomposed + "B", " " + decomposed + " ", "'" + decomposed + "'"]);
         }
 
         var wrong = await WrongKeysAsync(written);
 
         Assert.Empty(wrong);
-        Assert.Equal((char.MaxValue + 1 - 2048 - 1) * 3, written.Count);
+        Assert.True(written.Count > 4 * (char.MaxValue + 1 - 2048 - 1), $"{written.Count} pieces");
     }
 
     /// <summary>
-    /// Pieces written every way, drawn at random: letters of the whole plane among words, numbers, marks, quotes,
-    /// emoji and characters beyond the plane, between every separator and none — sorted and counted as the app does.
+    /// Pieces written every way, drawn at random: letters of the whole plane, composed and decomposed, among words,
+    /// numbers, marks no letter composes with, apostrophes, quotes, emoji and characters beyond the plane, between every
+    /// kind of separator and none: sorted and counted as the app does.
     /// </summary>
     [RequiresDockerFact]
     public async Task Pieces_written_every_way_are_read_as_the_app_reads_them()
     {
-        var random = new Random(18);
-        var letters = Enumerable
+        var random = new Random(71);
+        var plane = Enumerable
             .Range(0, char.MaxValue + 1)
             .Select(code => (char)code)
-            .Where(c => !char.IsSurrogate(c) && c != '￾' && OrderSearchText.LetterKeyOf(c.ToString()).Length == 1)
+            .Where(c => !char.IsSurrogate(c) && c != Refused)
             .ToArray();
-        string[] around = ["\"", "(", ")", "‘", "'", "🧿", "̇", "́", "❤️", "!"];
-        string[] beyond = ["🧿", "💕", "\U0002F800", "\U0001D400", "\U0001D15E"];
-        var separators = PieceLetterKeys.Map.Separators + "&&__";
+        var letters = plane.Where(c => OrderSearchText.LetterKeyOf(c.ToString()).Length == 1).ToArray();
+        var separators = plane.Where(OrderSearchText.SeparatesLetters).ToArray();
+        var marks = plane
+            .Where(c =>
+                System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c)
+                    is System.Globalization.UnicodeCategory.NonSpacingMark
+                        or System.Globalization.UnicodeCategory.SpacingCombiningMark
+                        or System.Globalization.UnicodeCategory.EnclosingMark
+            )
+            .ToArray();
+        string[] around = ["\"", "(", ")", "'", "\u2019", "\u2018", "🧿", "!", "&", "_"];
+        string[] beyond = ["🧿", "💕", char.ConvertFromUtf32(0x2F800), char.ConvertFromUtf32(0x1D400), "\uFA6C"];
 
         var written = new List<string>();
         for (var piece = 0; piece < 20_000; piece++)
@@ -80,20 +98,22 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
             var text = new StringBuilder();
             for (var part = random.Next(1, 13); part > 0; part--)
             {
-                var next = random.Next(10) switch
+                var next = random.Next(12) switch
                 {
                     < 4 => Wrapped(letters[random.Next(letters.Length)].ToString()),
-                    < 6 => new string([
+                    4 => letters[random.Next(letters.Length)].ToString().Normalize(NormalizationForm.FormD),
+                    < 7 => new string([
                         .. Enumerable.Range(0, random.Next(2, 7)).Select(_ => letters[random.Next(letters.Length)]),
                     ]),
-                    6 => random.Next(0, 100).ToString(),
-                    7 => ((char)random.Next(0, 0xD800)).ToString(),
-                    8 => beyond[random.Next(beyond.Length)],
+                    7 => random.Next(0, 100).ToString(),
+                    8 => plane[random.Next(plane.Length)].ToString(),
+                    9 => beyond[random.Next(beyond.Length)],
+                    10 => letters[random.Next(letters.Length)] + marks[random.Next(marks.Length)].ToString(),
                     _ => "",
                 };
-                var separator = string.Concat(
-                    Enumerable.Range(0, random.Next(0, 3)).Select(_ => separators[random.Next(separators.Length)])
-                );
+                var separator = new string([
+                    .. Enumerable.Range(0, random.Next(0, 3)).Select(_ => separators[random.Next(separators.Length)]),
+                ]);
                 if (text.Length + next.Length + separator.Length > TrackedOrderLine.PersonalizationMaxLength)
                     break;
                 text.Append(next).Append(separator);
@@ -114,7 +134,7 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
             };
     }
 
-    /// <summary>The ways customers wrote their letters, Turkish letters and the plane's edge among them.</summary>
+    /// <summary>The ways customers wrote their letters, Turkish letters, apostrophes and the plane's edge among them.</summary>
     [RequiresDockerTheory]
     [InlineData("İ+R+E+M+SONSUZ+BOŞ KALP")]
     [InlineData("Y büyük E S küçük")]
@@ -123,21 +143,36 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
     [InlineData("T ve K harfi 9 nazar boncuğu 10 küçük kalp")]
     [InlineData("A+A+B")]
     [InlineData("İ I ı i Ş Ç Ğ Ü Ö")]
-    [InlineData("İ Ş")]
+    [InlineData("I\u0307 S\u0327")]
     [InlineData("M.E.M.Ç")]
-    [InlineData("\"S\" (H) ‘E D)")]
-    [InlineData("A🧿 💕 \U0002F800 B")]
-    [InlineData("O&İ")]
-    [InlineData("a\tb\nc d　e")]
+    [InlineData("\"S\" (H) \u2018E D)")]
+    [InlineData("A🧿B 💕 \uFA6C C")]
+    [InlineData("O&İ M(8)Y+28/09/2026 S+H(KALPLİ")]
+    [InlineData("BNİDA (B'Sİ TAŞLI SADECE) taç E\u2019nin 'S'")]
+    [InlineData("ax\u0302b x\u0302")]
+    [InlineData("a\u0009b\u000Ac\u00A0d\u3000e")]
     [InlineData("")]
     public async Task A_piece_is_read_as_the_app_reads_it(string written)
     {
         Assert.Empty(await WrongKeysAsync([written]));
     }
 
+    /// <summary>Writing that arrives decomposed reads as composed, on both sides.</summary>
+    [RequiresDockerTheory]
+    [InlineData("Y büyük E S küçük", "esy")]
+    [InlineData("küçük İREM", "")]
+    [InlineData("Ş+İ+Ö", "ios")]
+    public async Task Decomposed_writing_is_read_as_the_app_reads_it(string written, string key)
+    {
+        var decomposed = written.Normalize(NormalizationForm.FormD);
+
+        Assert.Equal(key, OrderSearchText.LetterKeyOf(decomposed));
+        Assert.Empty(await WrongKeysAsync([decomposed]));
+    }
+
     /// <summary>
     /// The pieces of a tenant entered through the app: the key the migration writes for each is the one the app wrote,
-    /// Turkish letters included, and a piece with nothing written keeps "".
+    /// Turkish letters, decomposed writing and apostrophes included, and a piece with nothing written keeps "".
     /// </summary>
     [RequiresDockerFact]
     public async Task The_pieces_of_a_seeded_tenant_get_the_keys_the_app_wrote()
@@ -147,12 +182,16 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
         [
             "İ+R+E+M+SONSUZ+BOŞ KALP",
             "Y büyük E S küçük",
+            "Y büyük E S küçük".Normalize(NormalizationForm.FormD),
             "M büyük B-A küçük",
             "E büyük,h m kucuk",
             "T ve K harfi 9 nazar boncuğu 10 küçük kalp",
             "Z Z (HER İKİSİDE Z HARFİ)",
             "Ş+Ç+Ğ+Ü+Ö+İ+I+ı",
             "Büyük harf: D , küçük harf: s",
+            "BNİDA (B'Sİ TAŞLI SADECE)",
+            "M(8)Y+28/09/2026",
+            "O&İ",
             "ŞEYMA",
             null,
         ];
@@ -183,27 +222,32 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
         Assert.Equal(written.Length, keys.Count);
         Assert.All(keys, k => Assert.Equal(k.App, k.Migration));
         Assert.Contains(("eimr", "eimr"), keys);
+        Assert.Equal(2, keys.Count(k => k.App == "esy"));
         Assert.Contains(("cgiiiosu", "cgiiiosu"), keys);
+        Assert.Contains(("my", "my"), keys);
+        Assert.Contains(("io", "io"), keys);
         Assert.Contains(("", ""), keys);
     }
 
     /// <summary>
     /// The map fits the SQL it is written into: no character of a class is one LIKE reads as its own, the lists fit their
-    /// variables, and the script is ASCII, so no editor or encoding can change what it holds.
+    /// variables, and the script is ASCII, so no editor or encoding can change what it holds. It holds no list of
+    /// separators: a part is what the classes name.
     /// </summary>
     [Fact]
     public void The_map_fits_its_SQL()
     {
         var map = PieceLetterKeys.Map;
 
-        Assert.All("[]^%_-", c => Assert.Equal("", OrderSearchText.Compact(c.ToString())));
+        Assert.All("[]^%_-", c => Assert.True(OrderSearchText.SeparatesLetters(c), $"'{c}' parts the letters"));
         Assert.Equal(map.From.Length, map.To.Length);
         Assert.All(
-            new[] { map.Separators, map.Kept, map.NotALetter, map.From },
+            new[] { map.Part, map.Kept, map.NotALetter, map.From },
             list => Assert.InRange(list.Length, 1, 3_990)
         );
-        Assert.All(PieceLetterKeys.FillKeysSql("[TrackedOrderLines]"), c => Assert.InRange(c, '\0', '\x7F'));
+        Assert.All(PieceLetterKeys.FillKeysSql("[TrackedOrderLines]"), c => Assert.InRange(c, '\u0000', '\u007F'));
         Assert.Contains("İ", map.From);
+        Assert.Contains("'", map.Part);
     }
 
     /// <summary>The pieces whose key the migration writes otherwise than the app: what was written, and both keys.</summary>
@@ -274,7 +318,7 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
 
     private static async Task Run(SqlConnection connection, string sql)
     {
-        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 300 };
+        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 600 };
         await command.ExecuteNonQueryAsync();
     }
 }
