@@ -787,6 +787,25 @@ describe('OrderList — by letters ("Harflerle")', () => {
     }
   });
 
+  // The term goes out without the spaces around it, in every place the box looks.
+  it('sends the term without the spaces around it', async () => {
+    vi.useFakeTimers();
+    try {
+      const getTrackedOrders = vi.fn(() => NEVER);
+      const list = render({ api: { getTrackedOrders } }) as unknown as Letters;
+      TestBed.tick();
+
+      await type(list, '  nkc  ');
+      expect(lastSearch(getTrackedOrders)).toEqual({ term: 'nkc', scope: undefined });
+
+      list.searchIn.set('Letters');
+      await type(list, '  ab  ');
+      expect(lastSearch(getTrackedOrders)).toEqual({ term: 'ab', scope: 'Letters' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // The way to find a letter necklace sits beside what is written, the way it reads it.
   it('is offered beside "Yazı"', () => {
     const list = render() as unknown as Letters;

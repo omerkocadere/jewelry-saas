@@ -171,6 +171,21 @@ public class PieceLetterKeysMigrationTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// The walk reaches the column's end: a charm at the last place the longest writing holds is read, as the app reads
+    /// it. A walk cut short of the column would leave it out.
+    /// </summary>
+    [RequiresDockerTheory]
+    [InlineData(499)]
+    [InlineData(TrackedOrderLine.PersonalizationMaxLength)]
+    public async Task A_charm_at_the_end_of_the_longest_writing_is_read(int length)
+    {
+        var written = new string('k', length - 2) + " Z";
+
+        Assert.Equal("z", OrderSearchText.LetterKeyOf(written));
+        Assert.Empty(await WrongKeysAsync([written]));
+    }
+
+    /// <summary>
     /// The pieces of a tenant entered through the app: the key the migration writes for each is the one the app wrote,
     /// Turkish letters, decomposed writing and apostrophes included, and a piece with nothing written keeps "".
     /// </summary>

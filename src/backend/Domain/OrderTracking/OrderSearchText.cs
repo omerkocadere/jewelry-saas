@@ -51,9 +51,9 @@ public static class OrderSearchText
     /// <para>What is written is composed (NFC) and cut at every <see cref="SeparatesLetters">separator</see>: every
     /// character but a letter, a digit, a combining mark and an apostrophe. Each part whose fold (<see cref="Compact"/>)
     /// is exactly one letter is a charm. So a word (SONSUZ, büyük, ve, B'Sİ), a number and a letter glued to a digit ("M3")
-    /// are none, while a letter in quotes or brackets ("S", (H), 'S') is one, the fold dropping the marks around it, and
-    /// "M(8)Y" or "O&amp;İ" hold two. A letter written twice is two charms. Writing that arrives decomposed reads as
-    /// composed: a mark parts nothing.</para>
+    /// are none. Quotes and brackets are separators, so the letter in "S" or (H) is a part of its own, and "M(8)Y" or
+    /// "O&amp;İ" hold two; an apostrophe stays in the part, so 'S' is one only because the fold drops it. A letter written
+    /// twice is two charms. Writing that arrives decomposed reads as composed: a mark parts nothing.</para>
     /// <para>Nothing beyond the Basic Multilingual Plane counts, as letter or as anything else: it parts the letters
     /// around it, read before the composition, which would make a compatibility ideograph one of the plane's. SQL Server
     /// reads such a character as two halves, so the migration that wrote the keys of the pieces already taken

@@ -824,9 +824,10 @@ export class OrderList {
     return search?.trim() && scope !== 'Everywhere' ? scope : undefined;
   }
 
-  /** The search a term in the box asks, where the choice under it says to look. */
+  /** The search a term in the box asks, where the choice under it says to look — without the spaces around it. */
   private searchOf(term: string | undefined): Search {
-    return { term, scope: this.searchedIn(term) };
+    const trimmed = term?.trim();
+    return { term: trimmed, scope: this.searchedIn(trimmed) };
   }
 
   /** A search by letters with fewer than the server takes. */
