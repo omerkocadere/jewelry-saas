@@ -79,6 +79,24 @@ export const statusSeverity = (status: TrackedOrderStatus): TagSeverity =>
   )[status];
 
 /**
+ * The tag colours of the two marks on an order that are not the parcel's state: "Güncellendi" (the order changed after
+ * it was taken) and "2. sipariş" (the customer has ordered before).
+ *
+ * <p>PrimeNG's six severities are all spoken for here — grey still here, blue on its way, green delivered, red
+ * cancelled, orange returned or waiting on something — so a mark given one reads as a state it is not: both sat in
+ * `info`, the blue of "Kargoda", and a row said three different things in one colour. These two are labels, not states,
+ * which is what the design system's `category` hues are for. Teal and fuchsia keep clear of the blue, green, red and
+ * orange the states wear.</p>
+ *
+ * <p>One table, so "Güncellendi" is the same colour in the list and in the order's drawer. Whole class names: a
+ * fragment assembled at the call site never reaches the production stylesheet.</p>
+ */
+export const ORDER_MARK_PT = {
+  updated: { root: { class: 'bg-category-fuchsia-surface text-category-fuchsia' } },
+  repeatCustomer: { root: { class: 'bg-category-teal-surface text-category-teal' } },
+} as const;
+
+/**
  * Whether ikas's parcel has left — Kargolandı or Teslim edildi: what makes a conflict urgent. A cancelled order whose
  * parcel has left has a parcel to stop (red); one ikas still has open only has its cancel there left to make (amber).
  */

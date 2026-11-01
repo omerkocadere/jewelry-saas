@@ -677,7 +677,7 @@
       @if (order.customerOrderCount > 1) {
         <p-tag
           [value]="t('orderTracking.list.orderCount', { count: order.customerOrderCount })"
-          severity="info"
+          [pt]="markPt.repeatCustomer"
         />
       }
       <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: order }" />
@@ -774,7 +774,7 @@
         [value]="
           t('orderTracking.detail.markedOn', { date: (order.markedUpdatedAt | date: 'dd.MM') })
         "
-        severity="info"
+        [pt]="markPt.updated"
         icon="pi pi-pencil"
       />
     }
@@ -1022,7 +1022,7 @@
                         [value]="
                           t('orderTracking.list.orderCount', { count: order.customerOrderCount })
                         "
-                        severity="info"
+                        [pt]="markPt.repeatCustomer"
                       />
                     }
                   </div>

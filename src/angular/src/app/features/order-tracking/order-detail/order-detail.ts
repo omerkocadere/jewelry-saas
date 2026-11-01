@@ -35,7 +35,7 @@ import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
-import { lineAttributes, parcelHasLeft, statusSeverity } from '../order-labels';
+import { lineAttributes, ORDER_MARK_PT, parcelHasLeft, statusSeverity } from '../order-labels';
 import { CallBackDay } from '../call-back-day';
 import { OrderCancelDialog } from './order-cancel-dialog';
 import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
@@ -117,6 +117,7 @@ export class OrderDetail {
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
+  protected readonly markPt = ORDER_MARK_PT;
   protected readonly parcelHasLeft = parcelHasLeft;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
 

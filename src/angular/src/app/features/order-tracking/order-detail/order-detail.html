@@ -150,7 +150,7 @@
                 [value]="
                   t('orderTracking.detail.markedOn', { date: (o.markedUpdatedAt | date: 'dd.MM') })
                 "
-                severity="info"
+                [pt]="markPt.updated"
                 icon="pi pi-pencil"
               />
             }
