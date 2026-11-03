@@ -950,5 +950,18 @@
   "Export.OrderTracking.Payment.CardOnDelivery": "Nachnahme Karte",
   "Export.OrderTracking.Payment.CreditCard": "Kreditkarte",
   "Export.OrderTracking.Payment.BankTransfer": "Überweisung",
-  "Export.OrderTracking.Payment.Other": "Andere"
+  "Export.OrderTracking.Payment.Other": "Andere",
+  "Export.Dhl.ShippedOn": "Versanddatum",
+  "Export.Dhl.TrackingNumber": "Sendungsnr.",
+  "Export.Dhl.Recipient": "Empfänger",
+  "Export.Dhl.City": "Provinz",
+  "Export.Dhl.DoorAmount": "Nachnahme",
+  "Export.Dhl.DhlStatus": "DHL-Status",
+  "Export.Dhl.WaitReason": "Warum wartet es",
+  "Export.Dhl.WaitOrder": "Betroffener Auftrag",
+  "Export.Dhl.Orders": "Aufträge",
+  "Export.Dhl.WaitReason.NoOrder": "Kein Auftrag gefunden",
+  "Export.Dhl.WaitReason.OrderHasOtherNumber": "Der Auftrag hat eine andere Sendungsnummer",
+  "Export.Dhl.WaitReason.OrderHasParcel": "Der Auftrag hat schon eine Sendung",
+  "Export.Dhl.WaitReason.UntiedByHand": "Zuordnung von Hand aufgehoben"
 }

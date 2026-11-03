@@ -210,4 +210,30 @@ public class DhlParcelTests
             (parcel.TrackingNumber, parcel.Step, parcel.SeenAt)
         );
     }
+
+    /// <summary>
+    /// The Kargolar page's search box finds a parcel by its recipient and its province typed with or without their marks:
+    /// both are kept folded, apart, beside the parcel — and kept as a later row changes them.
+    /// </summary>
+    [Fact]
+    public void TheSearchKey_IsTheRecipientAndProvince_Folded()
+    {
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+        Assert.Equal("ayse yilmaz|afyon", parcel.SearchKey);
+
+        Assert.True(
+            parcel
+                .Update(
+                    Row("Teslim Edildi", "Teslim", deliveredOn: Shipped.AddDays(2)) with
+                    {
+                        RecipientName = "IŞIK ÇAĞLAR",
+                        City = "İZMİR",
+                    },
+                    Seen.AddHours(1)
+                )
+                .Value
+        );
+        Assert.Equal("isik caglar|izmir", parcel.SearchKey);
+        Assert.Equal("isik caglar|izmir", DhlParcel.SearchKeyOf("IŞIK ÇAĞLAR", "İZMİR"));
+    }
 }

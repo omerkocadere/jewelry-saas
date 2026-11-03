@@ -15,6 +15,12 @@ public sealed class DhlParcelConfiguration : IEntityTypeConfiguration<DhlParcel>
         builder.Property(p => p.ShortStatus).HasMaxLength(DhlParcel.ShortStatusMaxLength);
         builder.Property(p => p.Source).HasMaxLength(DhlParcel.SourceMaxLength);
         builder.Property(p => p.DoorAmount).HasPrecision(18, 2);
+        // Folded before it is stored, and the term the same way before it is sent (DhlParcel.SearchKeyOf), so the
+        // database compares them exactly, as the order list's keys.
+        builder
+            .Property(p => p.SearchKey)
+            .HasMaxLength(DhlParcel.SearchKeyMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
 
         // A parcel per tracking number in a tenant: two uploads of overlapping exports at once, the second row is
         // refused here and its upload reads the parcel again.

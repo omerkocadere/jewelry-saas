@@ -418,6 +418,23 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         Assert.Null((await OrderAsync(tenant, order)).DhlParcelId);
     }
 
+    /// <summary>The journal keeps the days the report's title names, its rows before the cutoff included.</summary>
+    [RequiresDockerFact]
+    public async Task AnUpload_KeepsTheDaysItsReportCovers()
+    {
+        var tenant = await ATenantWithDhlAsync();
+
+        var upload = await ImportedAsync(tenant, new Row("100000000009", Cutoff, "RF1", "KİMSE YOK", "VAN", 700m));
+
+        Assert.Equal(
+            ((DateOnly?)new DateOnly(2026, 10, 1), (DateOnly?)new DateOnly(2026, 11, 2)),
+            (upload.RangeFrom, upload.RangeTo)
+        );
+        await using var db = fixture.CreateContext(tenant);
+        var kept = await db.DhlUploads.AsNoTracking().SingleAsync();
+        Assert.Equal((upload.RangeFrom, upload.RangeTo), (kept.RangeFrom, kept.RangeTo));
+    }
+
     [RequiresDockerFact]
     public async Task TheSameFileTwice_TiesNothingTwice_AndCountsUpdated()
     {

@@ -27,11 +27,6 @@ internal sealed class GetLastDhlUploadQueryHandler(IApplicationDbContext context
         if (upload is null)
             return Result.Success<DhlUploadDto?>(null);
 
-        return await DhlUploadDtos.ToDtoAsync(
-            context,
-            upload,
-            [.. upload.UnreadTrackingNumbers.Select(number => new DhlUnreadRowDto(null, number, null))],
-            cancellationToken
-        );
+        return await DhlUploadDtos.ToDtoAsync(context, upload, DhlUploadDtos.ReadAgain(upload), cancellationToken);
     }
 }

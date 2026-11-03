@@ -299,10 +299,10 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
         SET @order = SCOPE_IDENTITY();
         INSERT INTO TrackedOrderEvents (TenantId, TrackedOrderId, Kind, At, Created) VALUES (@t, @order, 1, @now, @now);
         INSERT INTO TrackedOrderCalls (TenantId, TrackedOrderId, CalledAt, Created) VALUES (@t, @order, @now, @now);
-        INSERT INTO DhlParcels (TenantId, TrackingNumber, ShippedOn, RecipientName, City, DoorAmount, StatusText,
-                                ShortStatus, Step, SeenAt, Created)
-        VALUES (@t, LEFT(@key, 20), '2026-11-02', N'AYŞE YILMAZ', N'İSTANBUL', 0, N'Transfer Aşamasında', N'Yolda', 1,
-                @now, @now);
+        INSERT INTO DhlParcels (TenantId, TrackingNumber, ShippedOn, RecipientName, City, SearchKey, DoorAmount,
+                                StatusText, ShortStatus, Step, SeenAt, Created)
+        VALUES (@t, LEFT(@key, 20), '2026-11-02', N'AYŞE YILMAZ', N'İSTANBUL', N'ayse yilmaz|istanbul', 0,
+                N'Transfer Aşamasında', N'Yolda', 1, @now, @now);
         INSERT INTO DhlUploads (TenantId, FileName, Rows, Tied, Updated, Waiting, Skipped, Unreadable, LastRefusedShipDay, Created)
         VALUES (@t, N'dhl.xls', 1, 0, 0, 1, 0, 0, '2026-10-15', @now);
 

@@ -121,21 +121,28 @@ public class DhlExportFileTests
 
     private static Dictionary<string, object?> Blank() => [];
 
+    /// <summary>DHL's own title, as its report's first row says it.</summary>
+    private const string Title = "1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu";
+
     /// <summary>
-    /// Builds DHL's layout: a title in row 1, the header row (row 2 unless <paramref name="headerRow"/> says otherwise),
-    /// then the data rows. A string is a text cell, a <see cref="DateTime"/> a date cell, a double a number cell,
-    /// <c>null</c> an empty cell.
+    /// Builds DHL's layout: a title in row 1 (none when <paramref name="title"/> is null), the header row (row 2 unless
+    /// <paramref name="headerRow"/> says otherwise), then the data rows. A string is a text cell, a
+    /// <see cref="DateTime"/> a date cell, a double a number cell, <c>null</c> an empty cell.
     /// </summary>
     private static MemoryStream Workbook(
         IReadOnlyList<string> headers,
         IEnumerable<Dictionary<string, object?>> rows,
         int headerRow = 2,
-        Action<XLWorkbook>? more = null
+        Action<XLWorkbook>? more = null,
+        string? title = Title
     )
     {
         using var book = new XLWorkbook();
         var sheet = book.AddWorksheet("Sheet1");
-        sheet.Cell(1, 1).Value = "1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu";
+        if (title is not null)
+        {
+            sheet.Cell(1, 1).Value = title;
+        }
         for (var c = 0; c < headers.Count; c++)
         {
             sheet.Cell(headerRow, c + 1).Value = headers[c];
@@ -656,6 +663,73 @@ public class DhlExportFileTests
         using var file = new MemoryStream();
 
         Assert.Equal(OrderTrackingErrors.DhlUnreadable, DhlExportFile.Read(file).Error);
+    }
+
+    // ─── The days the report covers ──────────────────────────────────────────────
+
+    [Fact]
+    public void TheTitle_NamesTheDaysTheReportCovers()
+    {
+        using var file = Workbook(Headers, RowOf());
+
+        Assert.Equal(DhlReportRange.Between(new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 2)), Sheet(file).Range);
+    }
+
+    [Theory]
+    [InlineData("05.09.2026 ile 15.10.2026 Arası Gönderi Takip Raporu", 9, 5, 10, 15)]
+    [InlineData("  26.10.2026 İLE 2.11.2026 arası gönderi takip raporu ", 10, 26, 11, 2)]
+    public void TheTitle_IsReadInAnyCaseAndPadding(string title, int fromMonth, int fromDay, int toMonth, int toDay)
+    {
+        using var file = Workbook(Headers, [RowOf()], title: title);
+
+        Assert.Equal(
+            DhlReportRange.Between(new DateOnly(2026, fromMonth, fromDay), new DateOnly(2026, toMonth, toDay)),
+            Sheet(file).Range
+        );
+    }
+
+    /// <summary>
+    /// Without DHL's title the file's own ship days stand in — every row's that says when it left, an unread one
+    /// included: what the file covers is not what of it could be read.
+    /// </summary>
+    [Fact]
+    public void WithoutATitle_TheRangeIsTheFilesShipDays()
+    {
+        using var file = Workbook(
+            Headers,
+            [
+                RowOf(),
+                OnItsWay("100000000002", "FATMA ÇELİK"),
+                RowOf(trackingNumber: "100000000003", shippedOn: "20.10.2026", name: ""),
+            ],
+            title: null
+        );
+
+        Assert.Equal(DhlReportRange.Between(new DateOnly(2026, 10, 20), new DateOnly(2026, 11, 1)), Sheet(file).Range);
+    }
+
+    [Fact]
+    public void ATitleThatNamesNoDays_IsPassedOver_ForTheShipDays()
+    {
+        using var file = Workbook(Headers, [RowOf()], title: "Gönderi Takip Raporu");
+
+        Assert.Equal(DhlReportRange.Between(October31, October31), Sheet(file).Range);
+    }
+
+    [Fact]
+    public void AReportWithoutATitleOrARow_CoversNoDays()
+    {
+        using var file = Workbook(Headers, [], title: null);
+
+        Assert.Null(Sheet(file).Range);
+    }
+
+    [Fact]
+    public void ARange_RunsFromTheEarlierDay_WhicheverWayItIsGiven()
+    {
+        var range = DhlReportRange.Between(new DateOnly(2026, 11, 2), new DateOnly(2026, 10, 1));
+
+        Assert.Equal((new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 2)), (range.From, range.To));
     }
 
     // ─── The old BIFF .xls, as DHL hands it over ────────────────────────────────

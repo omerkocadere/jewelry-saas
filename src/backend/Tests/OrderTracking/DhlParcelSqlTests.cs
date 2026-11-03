@@ -219,6 +219,64 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
             Assert.Null(await RefusedAsync(tenant, $"UPDATE DhlParcels SET {right} WHERE Id = {parcel}"));
     }
 
+    /// <summary>
+    /// An upload's journal line covers both ends of its report's days, the first on or before the last — or neither, for
+    /// a file that named none: the table holds what <see cref="DhlReportRange"/> does.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheUploadsTable_RefusesHalfARange_AndABackwardOne()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        int id;
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            var upload = DhlUpload.Record(
+                "GonderiTakip.xls",
+                1,
+                0,
+                0,
+                0,
+                [],
+                new DateOnly(2026, 10, 15),
+                DhlReportRange.Between(new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 2))
+            );
+            db.DhlUploads.Add(upload);
+            await db.SaveChangesAsync();
+            id = upload.Id;
+        }
+
+        foreach (
+            var wrong in new[]
+            {
+                "RangeFrom = NULL",
+                "RangeTo = NULL",
+                "RangeFrom = '2026-11-03', RangeTo = '2026-11-02'",
+            }
+        )
+            Assert.Contains(
+                "CK_DhlUploads_Range",
+                (await RefusedAsync(tenant, $"UPDATE DhlUploads SET {wrong} WHERE Id = {Id(id)}"))?.Message
+            );
+        foreach (
+            var right in new[]
+            {
+                "RangeFrom = '2026-11-02', RangeTo = '2026-11-02'",
+                "RangeFrom = NULL, RangeTo = NULL",
+            }
+        )
+            Assert.Null(await RefusedAsync(tenant, $"UPDATE DhlUploads SET {right} WHERE Id = {Id(id)}"));
+    }
+
+    /// <summary>A parcel's search key is the table's to hold too: never left out.</summary>
+    [RequiresDockerFact]
+    public async Task TheParcelsTable_RefusesAParcelWithoutItsSearchKey()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var parcel = Id(await SaveParcelAsync(tenant, Guid.NewGuid().ToString("N")[..12]));
+
+        Assert.NotNull(await RefusedAsync(tenant, $"UPDATE DhlParcels SET SearchKey = NULL WHERE Id = {parcel}"));
+    }
+
     /// <summary>One parcel per tracking number in a tenant; another tenant's parcel of the same number is its own.</summary>
     [RequiresDockerFact]
     public async Task ATrackingNumber_IsOneParcelPerTenant()

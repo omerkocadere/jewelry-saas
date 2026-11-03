@@ -950,5 +950,18 @@
   "Export.OrderTracking.Payment.CardOnDelivery": "Card on delivery",
   "Export.OrderTracking.Payment.CreditCard": "Credit card",
   "Export.OrderTracking.Payment.BankTransfer": "Bank transfer",
-  "Export.OrderTracking.Payment.Other": "Other"
+  "Export.OrderTracking.Payment.Other": "Other",
+  "Export.Dhl.ShippedOn": "Ship date",
+  "Export.Dhl.TrackingNumber": "Tracking no.",
+  "Export.Dhl.Recipient": "Recipient",
+  "Export.Dhl.City": "Province",
+  "Export.Dhl.DoorAmount": "Collect on delivery",
+  "Export.Dhl.DhlStatus": "DHL status",
+  "Export.Dhl.WaitReason": "Why it waits",
+  "Export.Dhl.WaitOrder": "Order it waits beside",
+  "Export.Dhl.Orders": "Orders",
+  "Export.Dhl.WaitReason.NoOrder": "No order found",
+  "Export.Dhl.WaitReason.OrderHasOtherNumber": "The order has another tracking number",
+  "Export.Dhl.WaitReason.OrderHasParcel": "The order already has a parcel",
+  "Export.Dhl.WaitReason.UntiedByHand": "Match removed by hand"
 }

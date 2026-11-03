@@ -1,7 +1,13 @@
+using ClosedXML.Excel;
+using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.OrderTracking.Dhl;
+using KuyumSmart.Application.OrderTracking.Dhl.ExportDhlParcels;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlCounts;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlUploads;
 using KuyumSmart.Application.OrderTracking.Dhl.GetLastDhlUpload;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
@@ -13,9 +19,10 @@ using static KuyumSmart.Tests.OrderTracking.DhlParcelTestData;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// The Kargolar page's reads against a real database: the waiting parcels newest first with their best suggestion, a
-/// parcel's ranked suggestions, the last upload's summary — all refused while the switch is off, and never reaching
-/// another tenant's parcels. Every name, number and city here is invented.
+/// The Kargolar page's reads against a real database: the waiting parcels newest first with their best suggestion, its
+/// filters, sorts and Excel, a parcel's ranked suggestions, the last upload's summary, the upload journal and the counts
+/// over the list — all refused while the switch is off, and never reaching another tenant's parcels. Every name, number
+/// and city here is invented.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class DhlParcelListTests(SqlServerFixture fixture)
@@ -61,7 +68,7 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var waiting = await ListedAsync(tenant);
 
         Assert.Equal([ids[1], ids[0]], waiting.Select(p => p.Id));
-        Assert.All(waiting, p => Assert.Empty(p.OrderIds));
+        Assert.All(waiting, p => Assert.Empty(p.Orders));
         Assert.All(waiting, p => Assert.Equal((DhlWaitReason?)DhlWaitReason.NoOrder, p.WaitReason));
         var first = waiting[0];
         Assert.Equal(
@@ -97,6 +104,7 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         Assert.Equal([ids[1]], tied.Select(p => p.Id));
     }
 
+    /// <summary>A tied parcel's orders by id and number, lowest number first: "#41 · #42", each opening its order.</summary>
     [RequiresDockerFact]
     public async Task TheTiedList_CarriesEachParcelsOrders()
     {
@@ -104,8 +112,8 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var orders = await SeedOrdersAsync(
             fixture,
             tenant,
-            WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)),
-            WhatsApp(2, "Elif Doğan", "Bursa", 600m, ShipDay.AddDays(-3))
+            WhatsApp(42, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)),
+            WhatsApp(41, "Elif Doğan", "Bursa", 600m, ShipDay.AddDays(-3))
         );
         var ids = await SeedParcelsAsync(
             fixture,
@@ -117,7 +125,7 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var tied = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false });
 
         var parcel = Assert.Single(tied);
-        Assert.Equal(orders.Order(), parcel.OrderIds.Order());
+        Assert.Equal([new DhlTiedOrderDto(orders[1], 41), new DhlTiedOrderDto(orders[0], 42)], parcel.Orders);
         Assert.Null(parcel.WaitReason);
         Assert.Null(parcel.Best);
         Assert.Empty(await ListedAsync(tenant));
@@ -166,6 +174,158 @@ public class DhlParcelListTests(SqlServerFixture fixture)
 
         Assert.Equal([ids[0], ids[1]], oldestFirst.Select(p => p.Id));
         Assert.Contains(GetDhlParcelsQuery.Sorts.All, c => c.Name == "shippedOn");
+    }
+
+    [RequiresDockerFact]
+    public async Task TheList_SortsByRecipient_AndByDoorAmount()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000030", ShipDay, "ZERRİN ÖZ", "VAN", 10m),
+            Waiting("100000000031", ShipDay, "AYLA EK", "VAN", 3000m),
+            Waiting("100000000032", ShipDay, "MERAL SU", "VAN", 0m)
+        );
+
+        var byName = await ListedAsync(tenant, new GetDhlParcelsQuery { OrderBy = "recipientName" });
+        var byAmount = await ListedAsync(tenant, new GetDhlParcelsQuery { OrderBy = "doorAmount desc" });
+
+        Assert.Equal([ids[1], ids[2], ids[0]], byName.Select(p => p.Id));
+        Assert.Equal([ids[1], ids[0], ids[2]], byAmount.Select(p => p.Id));
+    }
+
+    /// <summary>
+    /// One box for the recipient, the tracking number's end and the province — a name typed with or without its marks,
+    /// in any case — and never a match across the name's end and the province's start.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSearch_FindsTheRecipient_TheNumbersEnd_AndTheProvince()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000007044", ShipDay, "HANDE KARACA", "GAZİANTEP", 2000m),
+            Waiting("100000004780", ShipDay, "NİHAN MERT", "MUĞLA", 1500m),
+            Waiting("100000006485", ShipDay, "SEDA IŞIKÇI", "KONYA", 0m)
+        );
+
+        async Task<int[]> FoundAsync(string term) =>
+            [.. (await ListedAsync(tenant, new GetDhlParcelsQuery { SearchTerm = term })).Select(p => p.Id).Order()];
+
+        Assert.Equal([ids[0]], await FoundAsync("hande kar"));
+        Assert.Equal([ids[0]], await FoundAsync("Hande Karaca"));
+        Assert.Equal([ids[2]], await FoundAsync("ışıkçı"));
+        Assert.Equal([ids[2]], await FoundAsync("isikci"));
+        Assert.Equal([ids[1]], await FoundAsync("mugla"));
+        Assert.Equal([ids[1]], await FoundAsync("4780"));
+        Assert.Equal([ids[1]], await FoundAsync(" …4780 "));
+        // The number's end, not its middle: "0000" sits inside every one of them.
+        Assert.Empty(await FoundAsync("0000"));
+        // "mert" ends the name and "mugla" starts the province: "mertmugla" is neither.
+        Assert.Empty(await FoundAsync("mert|mugla"));
+        Assert.Equal(ids.Order(), await FoundAsync("  "));
+    }
+
+    [RequiresDockerFact]
+    public async Task TheList_FiltersByWhyAParcelWaits()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var order = (
+            await SeedOrdersAsync(fixture, tenant, WhatsApp(7, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)))
+        )[0];
+        var hasParcel = Waiting("100000000040", ShipDay);
+        hasParcel.Wait(DhlWaitReason.OrderHasParcel, order);
+        var untied = Waiting("100000000041", ShipDay);
+        untied.Untied();
+        var ids = await SeedParcelsAsync(fixture, tenant, Waiting("100000000042", ShipDay), hasParcel, untied);
+
+        var byHand = await ListedAsync(tenant, new GetDhlParcelsQuery { WaitReasons = [DhlWaitReason.UntiedByHand] });
+        var either = await ListedAsync(
+            tenant,
+            new GetDhlParcelsQuery { WaitReasons = [DhlWaitReason.NoOrder, DhlWaitReason.OrderHasParcel] }
+        );
+
+        Assert.Equal([ids[2]], byHand.Select(p => p.Id));
+        Assert.Equal([ids[0], ids[1]], either.Select(p => p.Id).Order());
+    }
+
+    /// <summary>The province as the panel names it finds DHL's own spelling of it: "Afyonkarahisar" is DHL's "AFYON".</summary>
+    [RequiresDockerFact]
+    public async Task TheList_FiltersByProvince_InDhlsSpellingOfIt()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000050", ShipDay, city: "AFYON"),
+            Waiting("100000000051", ShipDay, city: "AFYONKARAHİSAR"),
+            Waiting("100000000052", ShipDay, city: "VAN")
+        );
+
+        var afyon = await ListedAsync(tenant, new GetDhlParcelsQuery { City = "Afyonkarahisar" });
+        var nowhere = await ListedAsync(tenant, new GetDhlParcelsQuery { City = "Rize" });
+
+        Assert.Equal([ids[0], ids[1]], afyon.Select(p => p.Id).Order());
+        Assert.Empty(nowhere);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheList_FiltersByWhetherDhlCollectsAtTheDoor()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000060", ShipDay, amount: 1500m),
+            Waiting("100000000061", ShipDay, amount: 0m)
+        );
+
+        var collects = await ListedAsync(tenant, new GetDhlParcelsQuery { HasDoorAmount = true });
+        var nothing = await ListedAsync(tenant, new GetDhlParcelsQuery { HasDoorAmount = false });
+
+        Assert.Equal([ids[0]], collects.Select(p => p.Id));
+        Assert.Equal([ids[1]], nothing.Select(p => p.Id));
+    }
+
+    /// <summary>
+    /// An offer whose order a person marked shipped by hand says so — "elle Kargoda": the person tying it knows DHL's
+    /// parcel will take the place of what was typed.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ABestSuggestion_SaysWhetherItsOrderWasShippedByHand()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var byHand = WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3));
+        Assert.True(
+            byHand
+                .RecordShipment(
+                    new OrderShipment("DHL eCommerce", null, null, ShipDay.AddDays(-1).AtTenantMidnight(), null),
+                    Now
+                )
+                .IsSuccess
+        );
+        var orders = await SeedOrdersAsync(
+            fixture,
+            tenant,
+            byHand,
+            WhatsApp(2, "Elif Doğan", "Bursa", 700m, ShipDay.AddDays(-3))
+        );
+        await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000070", ShipDay, "ZEYNEP ARSLAN", "AFYON", 1500m),
+            Waiting("100000000071", ShipDay, "ELİF DOĞAN", "BURSA", 700m)
+        );
+
+        var offered = (await ListedAsync(tenant)).ToDictionary(
+            p => p.TrackingNumber,
+            p => Assert.Single(p.Best!.Orders)
+        );
+
+        Assert.Equal((orders[0], true), (offered["100000000070"].Id, offered["100000000070"].ShippedByHand));
+        Assert.Equal((orders[1], false), (offered["100000000071"].Id, offered["100000000071"].ShippedByHand));
     }
 
     [RequiresDockerFact]
@@ -416,9 +576,20 @@ public class DhlParcelListTests(SqlServerFixture fixture)
 
         await using (var db = fixture.CreateContext(tenant))
         {
-            db.DhlUploads.Add(DhlUpload.Record("eski.xls", 1, 0, 0, 0, [], new DateOnly(2026, 10, 15)));
+            db.DhlUploads.Add(Upload("eski.xls"));
             await db.SaveChangesAsync();
-            db.DhlUploads.Add(DhlUpload.Record("yeni.xls", 2, 3, 4, 5, ["100000000020"], new DateOnly(2026, 10, 15)));
+            db.DhlUploads.Add(
+                DhlUpload.Record(
+                    "yeni.xls",
+                    2,
+                    3,
+                    4,
+                    5,
+                    ["100000000020"],
+                    Cutoff,
+                    DhlReportRange.Between(new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 2))
+                )
+            );
             await db.SaveChangesAsync();
         }
 
@@ -428,10 +599,20 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             (15, 2, 3, 4, 5, 1),
             (last.Rows, last.Tied, last.Updated, last.Waiting, last.Skipped, last.Unreadable)
         );
-        Assert.Equal(new DateOnly(2026, 10, 15), last.LastRefusedShipDay);
+        Assert.Equal(Cutoff, last.LastRefusedShipDay);
+        Assert.Equal(
+            ((DateOnly?)new DateOnly(2026, 10, 1), (DateOnly?)new DateOnly(2026, 11, 2)),
+            (last.RangeFrom, last.RangeTo)
+        );
         var unread = Assert.Single(last.UnreadRows);
         Assert.Equal(("100000000020", null, null), (unread.TrackingNumber, unread.RowNumber, unread.Reason));
     }
+
+    private static readonly DateOnly Cutoff = new(2026, 10, 15);
+
+    /// <summary>An upload of one tied row, the report's days given or not.</summary>
+    private static DhlUpload Upload(string fileName, DhlReportRange? range = null) =>
+        DhlUpload.Record(fileName, 1, 0, 0, 0, [], Cutoff, range);
 
     [RequiresDockerFact]
     public async Task AnotherTenantsUpload_IsNotMine()
@@ -440,7 +621,7 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var theirs = await ATenantAsync(fixture);
         await using (var db = fixture.CreateContext(theirs))
         {
-            db.DhlUploads.Add(DhlUpload.Record("theirs.xls", 1, 0, 0, 0, [], new DateOnly(2026, 10, 15)));
+            db.DhlUploads.Add(Upload("theirs.xls"));
             await db.SaveChangesAsync();
         }
 
@@ -452,6 +633,160 @@ public class DhlParcelListTests(SqlServerFixture fixture)
 
         Assert.Null(result.Value);
     }
+
+    // ─── The journal ───────────────────────────────────────────────────────
+
+    private async Task<PaginatedList<DhlUploadDto>> JournalAsync(FakeCurrentUser tenant, GetDhlUploadsQuery query)
+    {
+        await using var db = fixture.CreateContext(tenant);
+        var result = await new GetDhlUploadsQueryHandler(db).Handle(query, CancellationToken.None);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        return result.Value;
+    }
+
+    /// <summary>Every upload, newest first, a page at a time — each with the days its report covered and who sent it.</summary>
+    [RequiresDockerFact]
+    public async Task TheJournal_IsEveryUpload_NewestFirst_APageAtATime()
+    {
+        var tenant = await ATenantAsync(fixture);
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            foreach (var day in (int[])[1, 2, 3])
+            {
+                db.DhlUploads.Add(
+                    Upload(
+                        $"rapor-{day}.xls",
+                        DhlReportRange.Between(new DateOnly(2026, 10, day), new DateOnly(2026, 11, day))
+                    )
+                );
+                await db.SaveChangesAsync();
+            }
+            db.DhlUploads.Add(Upload("baslıksız.xls"));
+            await db.SaveChangesAsync();
+        }
+
+        var first = await JournalAsync(tenant, new GetDhlUploadsQuery { PageNumber = 1, PageSize = 3 });
+        var second = await JournalAsync(tenant, new GetDhlUploadsQuery { PageNumber = 2, PageSize = 3 });
+
+        Assert.Equal(4, first.TotalCount);
+        Assert.Equal(["baslıksız.xls", "rapor-3.xls", "rapor-2.xls"], first.Items.Select(u => u.FileName));
+        Assert.Equal(["rapor-1.xls"], second.Items.Select(u => u.FileName));
+        var newest = first.Items.ToList();
+        Assert.Equal((null, null), (newest[0].RangeFrom, newest[0].RangeTo));
+        Assert.Equal(
+            ((DateOnly?)new DateOnly(2026, 10, 3), (DateOnly?)new DateOnly(2026, 11, 3)),
+            (newest[1].RangeFrom, newest[1].RangeTo)
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task AnotherTenantsUploads_AreNotInTheJournal()
+    {
+        var mine = await ATenantAsync(fixture);
+        var theirs = await ATenantAsync(fixture);
+        await using (var db = fixture.CreateContext(theirs))
+        {
+            db.DhlUploads.Add(Upload("theirs.xls"));
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Empty((await JournalAsync(mine, new GetDhlUploadsQuery())).Items);
+        Assert.Single((await JournalAsync(theirs, new GetDhlUploadsQuery())).Items);
+    }
+
+    // ─── The counts over the list ──────────────────────────────────────────
+
+    private async Task<DhlCountsDto> CountsAsync(FakeCurrentUser tenant)
+    {
+        await using var db = fixture.CreateContext(tenant);
+        var result = await new GetDhlCountsQueryHandler(db).Handle(new GetDhlCountsQuery(), CancellationToken.None);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        return result.Value;
+    }
+
+    /// <summary>
+    /// How many of the tenant's parcels wait and how many are tied — every upload's, not the last file's — and how many
+    /// uploads the journal holds; another tenant's never counted.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheCounts_AreTheTenantsWaitingAndTiedParcels_AndItsUploads()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var other = await ATenantAsync(fixture);
+        var order = (
+            await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)))
+        )[0];
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000080", ShipDay),
+            Waiting("100000000081", ShipDay),
+            Waiting("100000000082", ShipDay)
+        );
+        await SeedTieAsync(fixture, tenant, ids[2], order);
+        await SeedParcelsAsync(fixture, other, Waiting("100000000083", ShipDay));
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            db.DhlUploads.AddRange(Upload("a.xls"), Upload("b.xls"));
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(new DhlCountsDto(2, 1, 2), await CountsAsync(tenant));
+        Assert.Equal(new DhlCountsDto(1, 0, 0), await CountsAsync(other));
+    }
+
+    // ─── The Excel ─────────────────────────────────────────────────────────
+
+    private async Task<IXLWorksheet> ExportedAsync(FakeCurrentUser tenant, ExportDhlParcelsQuery query)
+    {
+        await using var db = fixture.CreateContext(tenant);
+        var result = await new ExportDhlParcelsQueryHandler(
+            db,
+            new FakeLocalizer(),
+            new ExcelBuilder(),
+            new ExcelBuilder()
+        ).Handle(query, CancellationToken.None);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        var book = new XLWorkbook(new MemoryStream(result.Value));
+        return book.Worksheet(1);
+    }
+
+    /// <summary>The rows of the tab and filter shown, in the list's order — the waiting parcels' with why each waits.</summary>
+    [RequiresDockerFact]
+    public async Task TheExcel_HoldsTheTabsFilteredRows_InTheListsOrder()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var order = (
+            await SeedOrdersAsync(fixture, tenant, WhatsApp(9, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)))
+        )[0];
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000090", ShipDay.AddDays(-1), "AYLA EK", "VAN", 10m),
+            Waiting("100000000091", ShipDay, "MERAL SU", "VAN", 20m),
+            Waiting("100000000092", ShipDay, "ZERRİN ÖZ", "BURSA", 900m),
+            Waiting("100000000093", ShipDay, "ELİF DOĞAN", "BURSA", 900m)
+        );
+        await SeedTieAsync(fixture, tenant, ids[3], order);
+
+        var waitingInVan = await ExportedAsync(tenant, new ExportDhlParcelsQuery { City = "Van" });
+        var tied = await ExportedAsync(tenant, new ExportDhlParcelsQuery { Waiting = false });
+
+        Assert.Equal(3, waitingInVan.LastRowUsed().RowNumber());
+        Assert.Equal(
+            ["100000000091", "100000000090"],
+            waitingInVan.Rows(2, 3).Select(r => r.Cell(Column(waitingInVan, "Export.Dhl.TrackingNumber")).GetString())
+        );
+        Assert.Equal(
+            "Export.Dhl.WaitReason.NoOrder",
+            waitingInVan.Cell(2, Column(waitingInVan, "Export.Dhl.WaitReason")).GetString()
+        );
+        Assert.Equal(2, tied.LastRowUsed().RowNumber());
+        Assert.Equal("#9", tied.Cell(2, Column(tied, "Export.Dhl.Orders")).GetString());
+    }
+
+    private static int Column(IXLWorksheet sheet, string header) =>
+        sheet.Row(1).CellsUsed().Single(c => c.GetString() == header).Address.ColumnNumber;
 
     // ─── The switch ────────────────────────────────────────────────────────
 
@@ -471,9 +806,20 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             new GetLastDhlUploadQuery(),
             CancellationToken.None
         );
+        var journal = await new GetDhlUploadsQueryHandler(db).Handle(new GetDhlUploadsQuery(), CancellationToken.None);
+        var counts = await new GetDhlCountsQueryHandler(db).Handle(new GetDhlCountsQuery(), CancellationToken.None);
+        var excel = await new ExportDhlParcelsQueryHandler(
+            db,
+            new FakeLocalizer(),
+            new ExcelBuilder(),
+            new ExcelBuilder()
+        ).Handle(new ExportDhlParcelsQuery(), CancellationToken.None);
 
         Assert.Equal(OrderTrackingErrors.DhlOff, list.Error);
         Assert.Equal(OrderTrackingErrors.DhlOff, suggestions.Error);
         Assert.Equal(OrderTrackingErrors.DhlOff, last.Error);
+        Assert.Equal(OrderTrackingErrors.DhlOff, journal.Error);
+        Assert.Equal(OrderTrackingErrors.DhlOff, counts.Error);
+        Assert.Equal(OrderTrackingErrors.DhlOff, excel.Error);
     }
 }

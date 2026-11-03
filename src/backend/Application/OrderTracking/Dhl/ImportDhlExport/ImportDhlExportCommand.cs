@@ -53,7 +53,8 @@ internal sealed class ImportDhlExportCommandHandler(
             [.. read.Value.Parcels.Where(p => p.ShippedOn > cutoff)],
             [.. read.Value.Unread.Where(u => !(u.ShippedOn <= cutoff))],
             read.Value.Parcels.Count(p => p.ShippedOn <= cutoff) + read.Value.Unread.Count(u => u.ShippedOn <= cutoff),
-            cutoff
+            cutoff,
+            read.Value.Range
         );
         var now = timeProvider.GetUtcNow();
 
@@ -114,12 +115,14 @@ internal sealed class ImportDhlExportCommandHandler(
     /// <param name="Rows">The parcels' rows shipped after the cutoff, in the sheet's order.</param>
     /// <param name="Unread">The rows that could not be read and were not shipped on or before the cutoff.</param>
     /// <param name="Skipped">The rows shipped on or before the cutoff, read or not.</param>
+    /// <param name="Range">The days the whole file covers, its rows before the cutoff included — the journal's.</param>
     private sealed record Sheet(
         string FileName,
         IReadOnlyList<DhlParcelData> Rows,
         IReadOnlyList<DhlUnreadRow> Unread,
         int Skipped,
-        DateOnly Cutoff
+        DateOnly Cutoff,
+        DhlReportRange? Range
     );
 
     /// <summary>One run of the import inside its transaction: what it loaded, and what it has counted so far.</summary>
@@ -189,7 +192,8 @@ internal sealed class ImportDhlExportCommandHandler(
                 _waiting,
                 sheet.Skipped,
                 [.. sheet.Unread.Select(u => u.TrackingNumber)],
-                sheet.Cutoff
+                sheet.Cutoff,
+                sheet.Range
             );
             context.DhlUploads.Add(upload);
             await context.SaveChangesAsync(ct);

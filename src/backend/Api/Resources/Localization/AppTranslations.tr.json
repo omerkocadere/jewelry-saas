@@ -950,5 +950,18 @@
   "Export.OrderTracking.Payment.CardOnDelivery": "Kapıda kart",
   "Export.OrderTracking.Payment.CreditCard": "Kredi kartı",
   "Export.OrderTracking.Payment.BankTransfer": "Havale / EFT",
-  "Export.OrderTracking.Payment.Other": "Diğer"
+  "Export.OrderTracking.Payment.Other": "Diğer",
+  "Export.Dhl.ShippedOn": "Gönderi tarihi",
+  "Export.Dhl.TrackingNumber": "Kargo no",
+  "Export.Dhl.Recipient": "Alıcı",
+  "Export.Dhl.City": "İl",
+  "Export.Dhl.DoorAmount": "Kapıda tahsilat",
+  "Export.Dhl.DhlStatus": "DHL durumu",
+  "Export.Dhl.WaitReason": "Neden bekliyor",
+  "Export.Dhl.WaitOrder": "Beklediği sipariş",
+  "Export.Dhl.Orders": "Siparişler",
+  "Export.Dhl.WaitReason.NoOrder": "Sipariş bulunamadı",
+  "Export.Dhl.WaitReason.OrderHasOtherNumber": "Siparişin başka kargo numarası var",
+  "Export.Dhl.WaitReason.OrderHasParcel": "Siparişin zaten kargosu var",
+  "Export.Dhl.WaitReason.UntiedByHand": "Eşleşmesi elle kaldırıldı"
 }

@@ -611,7 +611,26 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   bank-transfer orders with 0. The box shows only while the switch is on, and never in the list.
 - **The Kargolar page** (`/order-tracking/parcels`, `dhlOnGuard`; reached from the order list's header and the side
   menu's "Kargolar" row). The upload (`POST /dhl/uploads`) and the hand tie are `AnyTenantRolePolicy`, like recording a
-  shipment; the switch is the owner's.
+  shipment; the switch is the owner's. A table like Siparişler (owner, 2026-11-03), the order list's phone rows at 375 px:
+  - **Over the table, one row of chips**: the parcels waiting and the parcels tied, from every upload
+    (`GET /dhl/counts`, its own read because a tie or an untie moves them without an upload); the last upload — its day,
+    who sent it and the days its report covered; and, amber, the last upload's rows on or before the cutoff. A waiting or
+    tied chip opens its tab. "DHL Excel yükle" is the header's button; rows the file could not read open in a dialog.
+  - **Three tabs** in the address (`?tab=tied`, `?tab=uploads`): Bekleyen, Bağlı, Yüklemeler, each with its count.
+  - **Filters** (`DhlParcelFilter`, the list's and its Excel's, `GET /dhl/parcels/export`): one search box — the
+    recipient or province with or without marks (`DhlParcel.SearchKey`, both folded by `TextFolding.FoldDiacritics`,
+    apart by `|`), or digits alone as a tracking number's end ("…4780"); DHL's step; why it waits (waiting tab); the
+    ship day (the order list's periods); the province as the panel names it, matched against DHL's spellings of it
+    (`AFYON` for Afyonkarahisar); whether DHL collects at the door. Sorted by ship day (default, newest first),
+    recipient or door amount.
+  - **Eşleştir** (one tap) only when the best offer's name agrees (`Same` or `Partial`); "Başka sipariş" always. An offer
+    whose WhatsApp order a person marked shipped by hand says "elle kargolandı" (`DhlSuggestedOrderDto.ShippedByHand`).
+    The Bağlı tab lists each parcel's orders (`DhlTiedOrderDto`), each opening the order drawer over the page, and
+    **Eşleşmeyi kaldır**.
+  - **The upload journal** (`GET /dhl/uploads`, newest first): when, who, the file, its counts, and the days the report
+    covered (`DhlUpload.RangeFrom` / `RangeTo`) — its title's ("1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu"),
+    else the first and last ship day of its rows, those before the cutoff included. Both or neither
+    (`CK_DhlUploads_Range`); an upload made before the journal names none.
   - **Suggestions** (`DhlMatching.Suggest`, ten at most) are a person's to confirm, never automatic: orders with no DHL
     parcel, not cancelled, ordered on or before the ship day (no window, any channel, any status). Kept when the name
     agrees at all, or the province and amount both do; a pair of one customer's orders whose amounts add up to DHL's is

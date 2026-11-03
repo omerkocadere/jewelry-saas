@@ -1,3 +1,4 @@
+using System.Globalization;
 using KuyumSmart.Application.OrderTracking.Catalog.ClassifyCatalogProducts;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderLineChoices;
@@ -10,8 +11,11 @@ using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
 using KuyumSmart.Application.OrderTracking.Dhl;
+using KuyumSmart.Application.OrderTracking.Dhl.ExportDhlParcels;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlCounts;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlUploads;
 using KuyumSmart.Application.OrderTracking.Dhl.GetLastDhlUpload;
 using KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 using KuyumSmart.Application.OrderTracking.Dhl.TieDhlParcel;
@@ -259,6 +263,22 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         staff
+            .MapGet(ExportDhlParcels, "dhl/parcels/export")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.OctetStream)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetDhlCounts, "dhl/counts")
+            .Produces<DhlCountsDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetDhlUploads, "dhl/uploads")
+            .Produces<PaginatedList<DhlUploadDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
             .MapGet(GetDhlParcelSuggestions, "dhl/parcels/{id:int}/suggestions")
             .Produces<IReadOnlyList<DhlSuggestionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -377,7 +397,7 @@ public class OrderTracking : IEndpointGroup
     )
     {
         var result = await sender.Send(query);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return result.Match(
             bytes => ExportContentTypes.File(bytes, query.Format, $"siparisler-{today}"),
             CustomResults.Problem
@@ -793,6 +813,51 @@ public class OrderTracking : IEndpointGroup
     internal static async Task<IResult> GetDhlParcels(
         ISender sender,
         [AsParameters] GetDhlParcelsQuery query,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(query, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Export the tenant's DHL parcels</summary>
+    /// <remarks>
+    /// The parcels the Kargolar list's tab and filter show, newest ship day first, as Excel or CSV. Refused while the
+    /// owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> ExportDhlParcels(
+        ISender sender,
+        [AsParameters] ExportDhlParcelsQuery query,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(query, ct);
+        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return result.Match(
+            bytes => ExportContentTypes.File(bytes, query.Format, $"kargolar-{today}"),
+            CustomResults.Problem
+        );
+    }
+
+    /// <summary>Count the tenant's DHL parcels and uploads</summary>
+    /// <remarks>
+    /// How many parcels wait for a person and how many are tied, from every upload, and how many uploads were made —
+    /// whatever the list's filter. Refused while the owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlCounts(ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetDhlCountsQuery(), ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>List the tenant's DHL uploads</summary>
+    /// <remarks>
+    /// The upload journal, newest first: when and by whom each report was uploaded, the days it covered and what became
+    /// of its rows. Refused while the owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlUploads(
+        ISender sender,
+        [AsParameters] GetDhlUploadsQuery query,
         CancellationToken ct
     )
     {

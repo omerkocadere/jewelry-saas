@@ -38,8 +38,16 @@ public enum DhlUnreadReason
 /// </param>
 public sealed record DhlUnreadRow(int RowNumber, string TrackingNumber, DhlUnreadReason Reason, DateOnly? ShippedOn);
 
-/// <summary>What a DHL report held: the parcels it read, and the rows with a tracking number it could not.</summary>
-public sealed record DhlExportSheet(IReadOnlyList<DhlParcelData> Parcels, IReadOnlyList<DhlUnreadRow> Unread);
+/// <summary>What a DHL report held: the parcels it read, the rows with a tracking number it could not, and the days it covers.</summary>
+/// <param name="Range">
+/// The days its title names ("1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu"); without such a title, its first and last
+/// ship day — of every row that says when it left, unread ones included; null for a file that says neither.
+/// </param>
+public sealed record DhlExportSheet(
+    IReadOnlyList<DhlParcelData> Parcels,
+    IReadOnlyList<DhlUnreadRow> Unread,
+    DhlReportRange? Range
+);
 
 /// <summary>
 /// DHL's "Gönderi Takip Raporu" — the shipment export a person downloads from DHL's portal, <c>.xls</c> or <c>.xlsx</c> —
@@ -118,7 +126,8 @@ public static partial class DhlExportFile
             using var reader = ExcelReaderFactory.CreateReader(content);
 
             var row = 0;
-            var columns = FindHeaderRow(reader, ref row);
+            DhlReportRange? titled = null;
+            var columns = FindHeaderRow(reader, ref row, ref titled);
             if (columns is null)
             {
                 return Result.Failure<DhlExportSheet>(OrderTrackingErrors.DhlUnreadable);
@@ -140,7 +149,7 @@ public static partial class DhlExportFile
                 }
             }
 
-            return Result.Success(new DhlExportSheet(parcels, unread));
+            return Result.Success(new DhlExportSheet(parcels, unread, titled ?? ShipDaysOf(parcels, unread)));
         }
         catch (Exception e)
             when (e
@@ -160,9 +169,14 @@ public static partial class DhlExportFile
     /// <summary>
     /// Moves the reader to DHL's header row — within the first rows, the one holding the ship-day and tracking-number
     /// headers — and returns its column of each header; <paramref name="row"/> ends as that row, 1-based. Null when there
-    /// is none, or a column the panel needs is missing.
+    /// is none, or a column the panel needs is missing. A row above it that names the report's days (<see cref="TitleRangeOf"/>)
+    /// is <paramref name="titled"/>: the first such.
     /// </summary>
-    private static Dictionary<string, int>? FindHeaderRow(IExcelDataReader reader, ref int row)
+    private static Dictionary<string, int>? FindHeaderRow(
+        IExcelDataReader reader,
+        ref int row,
+        ref DhlReportRange? titled
+    )
     {
         while (row < HeaderSearchRows && reader.Read())
         {
@@ -180,9 +194,39 @@ public static partial class DhlExportFile
             {
                 return RequiredHeaders.All(columns.ContainsKey) ? columns : null;
             }
+
+            titled ??= columns.Keys.Select(TitleRangeOf).FirstOrDefault(range => range is not null);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The days DHL's title names — "1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu" is 1 October to 2 November —
+    /// in any case or padding; null for any other text.
+    /// </summary>
+    private static DhlReportRange? TitleRangeOf(string text)
+    {
+        var match = TitleDays().Match(text.FoldDiacritics());
+        return
+            match.Success
+            && TryTitleDay(match.Groups["from"].Value, out var from)
+            && TryTitleDay(match.Groups["to"].Value, out var to)
+            ? DhlReportRange.Between(from, to)
+            : null;
+    }
+
+    private static bool TryTitleDay(string text, out DateOnly day) =>
+        DateOnly.TryParseExact(text, "d.M.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+
+    /// <summary>
+    /// The first and last ship day of the file's rows — the parcels' and the unread rows' that say when they left — for a
+    /// report without DHL's title; null when no row says.
+    /// </summary>
+    private static DhlReportRange? ShipDaysOf(List<DhlParcelData> parcels, List<DhlUnreadRow> unread)
+    {
+        var days = parcels.Select(p => p.ShippedOn).Concat(unread.Select(u => u.ShippedOn).OfType<DateOnly>()).ToList();
+        return days.Count == 0 ? null : DhlReportRange.Between(days.Min(), days.Max());
     }
 
     /// <summary>The row as a <see cref="DhlParcelData"/>, as a <see cref="DhlUnreadRow"/>, or null when it is no data row.</summary>
@@ -355,4 +399,8 @@ public static partial class DhlExportFile
     /// <summary>Digits grouped by dots in threes or not at all, a comma before the decimals: <c>1.500</c>, <c>19,75</c>.</summary>
     [GeneratedRegex(@"^-?([0-9]{1,3}(\.[0-9]{3})+|[0-9]+)(,[0-9]+)?$")]
     private static partial Regex TurkishAmount();
+
+    /// <summary>Two days joined by "ile", in a title already folded (<c>İLE</c> is <c>ile</c>): "1.10.2026 ile 2.11.2026".</summary>
+    [GeneratedRegex(@"(?<from>[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4})\s+ile\s+(?<to>[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4})")]
+    private static partial Regex TitleDays();
 }

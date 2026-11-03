@@ -2579,6 +2579,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateOnly?>("ReturnedOn")
                         .HasColumnType("date");
 
+                    b.Property<string>("SearchKey")
+                        .IsRequired()
+                        .HasMaxLength(301)
+                        .HasColumnType("nvarchar(301)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<DateTimeOffset>("SeenAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2659,6 +2665,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateOnly>("LastRefusedShipDay")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("RangeFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("RangeTo")
+                        .HasColumnType("date");
+
                     b.Property<int>("Rows")
                         .HasColumnType("int");
 
@@ -2690,7 +2702,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("DhlUploads");
+                    b.ToTable("DhlUploads", t =>
+                        {
+                            t.HasCheckConstraint("CK_DhlUploads_Range", "([RangeFrom] IS NULL AND [RangeTo] IS NULL) OR ([RangeFrom] IS NOT NULL AND [RangeTo] IS NOT NULL AND [RangeFrom] <= [RangeTo])");
+                        });
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.OrderCatalogProduct", b =>

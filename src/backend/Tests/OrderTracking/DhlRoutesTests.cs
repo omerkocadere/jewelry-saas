@@ -84,7 +84,10 @@ public class DhlRoutesTests
     /// <summary>The Kargolar page's reads and ties are the counter's: whoever uploads the report ties what it left over.</summary>
     [Theory]
     [InlineData("GET", "/api/order-tracking/dhl/parcels")]
+    [InlineData("GET", "/api/order-tracking/dhl/parcels/export")]
     [InlineData("GET", "/api/order-tracking/dhl/parcels/{id:int}/suggestions")]
+    [InlineData("GET", "/api/order-tracking/dhl/counts")]
+    [InlineData("GET", "/api/order-tracking/dhl/uploads")]
     [InlineData("GET", "/api/order-tracking/dhl/uploads/last")]
     [InlineData("PUT", "/api/order-tracking/dhl/parcels/{id:int}/orders")]
     [InlineData("DELETE", "/api/order-tracking/dhl/parcels/{id:int}/orders")]

@@ -101,7 +101,7 @@ indexed beside `TenantId`), or a full-text index, and read the query plan. A Tur
 without its marks finds the same row: the row keeps the name folded in a key of its own, collated
 `Latin1_General_100_BIN2`, and the term goes through the same fold. Two folds exist, and they differ on
 separators: `TextFolding.FoldDiacritics` drops case and marks; order tracking's `OrderSearchText.Compact`
-drops them and every space and punctuation mark too, so "N, K, C" is "nkc". Six lists are exempt: the
+drops them and every space and punctuation mark too, so "N, K, C" is "nkc". Seven lists are exempt: the
 ikas list, since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking
 list, a substring match on pre-folded columns of one tenant's orders, and its "Harflerle", a subsequence
 `LIKE '%e%i%m%r%'` over each piece's sorted `LetterKey`, read from the tenant's range of its narrow
@@ -110,8 +110,10 @@ hundred; the WhatsApp customers, one tenant's customer records, searched the ord
 `docs/order-tracking/ORDER-TRACKING.md`); the customer cards
 (list, picker and balances: `WhereMatchesSearch`), searched the same way over one tenant's cards by the
 pre-folded, binary-collated `Counterparty.NameSearchKey` the name index carries, where a term that
-matches nothing reads 259–380 pages at 20,000 cards; and the sale search (`SaleFilters`), one tenant's
-fişler matched by their number as typed and by their customer's key.
+matches nothing reads 259–380 pages at 20,000 cards; the sale search (`SaleFilters`), one tenant's
+fişler matched by their number as typed and by their customer's key; and the Kargolar list
+(`DhlParcelFilter`), one tenant's DHL parcels (~1,800 a month at the busiest), a substring of the
+pre-folded `DhlParcel.SearchKey` (recipient and province) or a tracking number's end.
 
 ---
 

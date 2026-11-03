@@ -19,6 +19,8 @@ public sealed record DhlUnreadRowDto(int? RowNumber, string TrackingNumber, DhlU
 /// <param name="Skipped">Rows shipped on or before <paramref name="LastRefusedShipDay"/>, not processed.</param>
 /// <param name="Unreadable">Rows with a tracking number that could not be read as a parcel, each in <paramref name="UnreadRows"/>.</param>
 /// <param name="LastRefusedShipDay">The cutoff as it stood for this upload.</param>
+/// <param name="RangeFrom">The first day the report covered — its title's, else its earliest ship day; null with <paramref name="RangeTo"/> when it named none.</param>
+/// <param name="RangeTo">The last day the report covered.</param>
 public sealed record DhlUploadDto(
     int Id,
     DateTimeOffset UploadedAt,
@@ -31,7 +33,9 @@ public sealed record DhlUploadDto(
     int Skipped,
     int Unreadable,
     IReadOnlyList<DhlUnreadRowDto> UnreadRows,
-    DateOnly LastRefusedShipDay
+    DateOnly LastRefusedShipDay,
+    DateOnly? RangeFrom,
+    DateOnly? RangeTo
 );
 
 /// <summary>An order offered for a parcel, as the Kargolar page shows it beside DHL's figures.</summary>
@@ -39,6 +43,10 @@ public sealed record DhlUploadDto(
 /// <param name="OrderedOn">The tenant's calendar day it was placed.</param>
 /// <param name="ExpectedDoorAmount">What DHL is to collect at the door for this order; null when the order does not say how it is paid.</param>
 /// <param name="Total">Lines plus shipping fee.</param>
+/// <param name="ShippedByHand">
+/// A WhatsApp order a person marked shipped (or further) by hand — "elle Kargoda": tied, DHL's parcel takes the place of
+/// what was typed.
+/// </param>
 public sealed record DhlSuggestedOrderDto(
     int Id,
     int Number,
@@ -48,7 +56,8 @@ public sealed record DhlSuggestedOrderDto(
     OrderChannel Channel,
     OrderPaymentMethod? PaymentMethod,
     decimal? ExpectedDoorAmount,
-    decimal Total
+    decimal Total,
+    bool ShippedByHand
 );
 
 /// <summary>
@@ -63,8 +72,11 @@ public sealed record DhlSuggestionDto(
     decimal OrdersAmount
 );
 
+/// <summary>An order holding a DHL parcel, as the Kargolar list names it: "#2822", opening the order.</summary>
+public sealed record DhlTiedOrderDto(int Id, int Number);
+
 /// <summary>A parcel of DHL's export in the Kargolar list: as DHL last said it, and where it stands with the orders.</summary>
-/// <param name="OrderIds">The orders holding the parcel; none while it waits.</param>
+/// <param name="Orders">The orders holding the parcel, lowest number first; none while it waits.</param>
 /// <param name="WaitReason">Why it waits for a person; null once it is tied.</param>
 /// <param name="WaitOrderNumber">The number of the order a wait is beside (<see cref="DhlParcel.WaitOrderId"/>) — null for a wait that names none, and for an order that is gone.</param>
 /// <param name="Best">The best order(s) to offer a waiting parcel; null when none is worth offering, and for a parcel that is tied.</param>
@@ -77,8 +89,14 @@ public sealed record DhlParcelListItemDto(
     decimal DoorAmount,
     CarrierStep Step,
     string StatusText,
-    IReadOnlyList<int> OrderIds,
+    IReadOnlyList<DhlTiedOrderDto> Orders,
     DhlWaitReason? WaitReason,
     int? WaitOrderNumber,
     DhlSuggestionDto? Best
 );
+
+/// <summary>Where the tenant's parcels stand, whatever a filter shows — the counts over the Kargolar list and on its tabs.</summary>
+/// <param name="Waiting">Parcels waiting for a person, from every upload.</param>
+/// <param name="Tied">Parcels tied to their orders.</param>
+/// <param name="Uploads">Uploads the journal holds.</param>
+public sealed record DhlCountsDto(int Waiting, int Tied, int Uploads);

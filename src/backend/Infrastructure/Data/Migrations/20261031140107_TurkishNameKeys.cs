@@ -104,7 +104,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             $"{column} COLLATE Latin1_General_100_BIN2 LIKE N'%[' + {Hex(Map.Unfoldable)} + N']%'";
 
         /// <summary><paramref name="column"/> through <see cref="Map"/>, compared character by character.</summary>
-        private static string Folded(string column) =>
+        internal static string Folded(string column) =>
             $"REPLACE(TRANSLATE({column} COLLATE Latin1_General_100_BIN2, @from, @to), NCHAR({(int)Dropped}), N'')";
 
         /// <summary>
@@ -115,7 +115,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         /// Written unit by unit, not by an encoder: <c>Encoding.Unicode</c> writes a lone half of a letter beyond the plane
         /// as U+FFFD, and the guard's class is made of such halves.
         /// </remarks>
-        private static string Hex(string text) =>
+        internal static string Hex(string text) =>
             $"CONVERT(nvarchar(4000), 0x{string.Concat(text.Select(c => $"{c & 0xFF:X2}{c >> 8:X2}"))})";
 
         /// <summary>

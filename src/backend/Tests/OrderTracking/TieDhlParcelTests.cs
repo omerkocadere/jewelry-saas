@@ -472,7 +472,7 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
         var waiting = Assert.Single(listed.Value.Items);
         Assert.Equal(
             (parcel, (DhlWaitReason?)DhlWaitReason.UntiedByHand, 0),
-            (waiting.Id, waiting.WaitReason, waiting.OrderIds.Count)
+            (waiting.Id, waiting.WaitReason, waiting.Orders.Count)
         );
     }
 

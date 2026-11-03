@@ -94,7 +94,10 @@ internal static class DhlSuggestions
                     c.Channel,
                     c.PaymentMethod,
                     c.ExpectedDoorAmount,
-                    c.Total
+                    c.Total,
+                    // A WhatsApp order moves past Open only by a person's hand — no order offered holds DHL's parcel.
+                    c.Channel == OrderChannel.WhatsApp
+                        && c.Status is not (TrackedOrderStatus.Open or TrackedOrderStatus.Cancelled)
                 )),
             ],
             suggestion.Name,

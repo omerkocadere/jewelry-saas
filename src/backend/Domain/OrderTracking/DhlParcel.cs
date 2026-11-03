@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Common;
+
 namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>One row of DHL's shipment export, as read — the columns the panel uses, before it is kept as a parcel.</summary>
@@ -51,6 +53,12 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     public const int ShortStatusMaxLength = 50;
     public const int SourceMaxLength = 50;
 
+    /// <summary>The recipient and the province folded, and the separator between them (<see cref="SearchKeyOf"/>).</summary>
+    public const int SearchKeyMaxLength = RecipientNameMaxLength + 1 + CityMaxLength;
+
+    /// <summary>What parts the recipient from the province in <see cref="SearchKey"/>: no folded term holds it.</summary>
+    public const char SearchKeySeparator = '|';
+
     public int TenantId { get; set; }
 
     /// <summary><c>GONDERI NO</c> — one parcel per number in a tenant.</summary>
@@ -67,6 +75,12 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary><c>VARIS IL</c>: the province, in DHL's spelling (<c>AFYON</c>).</summary>
     public string City { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The recipient and the province as the Kargolar page's search box reads them (<see cref="SearchKeyOf"/>): kept with
+    /// every row that changes them.
+    /// </summary>
+    public string SearchKey { get; private set; } = string.Empty;
 
     /// <summary><c>KAPIDA TAHSILAT BEDELI</c>: what DHL collects at the door, 0 when nothing.</summary>
     public decimal DoorAmount { get; private set; }
@@ -139,6 +153,18 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
 
     private static bool HasNumber(DhlParcelData data) =>
         OrderText.Clean(data.TrackingNumber, TrackingNumberMaxLength) is not null;
+
+    /// <summary>
+    /// A recipient and a province as <see cref="SearchKey"/> holds them: each folded (<see cref="TextFolding.FoldDiacritics"/>
+    /// — "IŞIK ÇAĞLAR" is "isik caglar"), apart by <see cref="SearchKeySeparator"/>, so a term never runs from the name's
+    /// end into the province. The migration that wrote the keys of the parcels already kept (<c>DhlUploadRanges</c>) folds
+    /// them the same way, letter by letter.
+    /// </summary>
+    public static string SearchKeyOf(string recipientName, string city)
+    {
+        var key = $"{recipientName.FoldDiacritics()}{SearchKeySeparator}{city.FoldDiacritics()}";
+        return key.Length > SearchKeyMaxLength ? key[..SearchKeyMaxLength] : key;
+    }
 
     /// <summary>
     /// The parcel waits for a person, for <paramref name="reason"/>: beside the order it would have tied to when the
@@ -258,6 +284,7 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
         Reference = OrderText.Clean(data.Reference, ReferenceMaxLength);
         RecipientName = OrderText.Clean(data.RecipientName, RecipientNameMaxLength) ?? string.Empty;
         City = OrderText.Clean(data.City, CityMaxLength) ?? string.Empty;
+        SearchKey = SearchKeyOf(RecipientName, City);
         DoorAmount = decimal.Round(data.DoorAmount, 2, MidpointRounding.AwayFromZero);
         StatusText = OrderText.Clean(data.StatusText, StatusTextMaxLength) ?? string.Empty;
         ShortStatus = OrderText.Clean(data.ShortStatus, ShortStatusMaxLength) ?? string.Empty;

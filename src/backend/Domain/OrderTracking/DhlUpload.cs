@@ -42,11 +42,22 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The cutoff as it stood for this upload: a row shipped on this day or before is skipped.</summary>
     public DateOnly LastRefusedShipDay { get; private set; }
 
+    /// <summary>
+    /// The first day the report covered (<see cref="DhlReportRange"/>) — null with <see cref="RangeTo"/> for a file that
+    /// named none, and for an upload older than the journal. The table holds both or neither, the first not after the last
+    /// (<c>CK_DhlUploads_Range</c>).
+    /// </summary>
+    public DateOnly? RangeFrom { get; private set; }
+
+    /// <summary>The last day the report covered; see <see cref="RangeFrom"/>.</summary>
+    public DateOnly? RangeTo { get; private set; }
+
     private DhlUpload() { }
 
     /// <summary>
     /// The upload's summary. <see cref="Rows"/> is summed from its parts — tied, updated, waiting, skipped and unreadable —
-    /// so no row is left out of the count.
+    /// so no row is left out of the count. <paramref name="range"/> is the days the report covered, or null when it named
+    /// none.
     /// </summary>
     public static DhlUpload Record(
         string fileName,
@@ -55,7 +66,8 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
         int waiting,
         int skipped,
         IReadOnlyList<string> unreadTrackingNumbers,
-        DateOnly lastRefusedShipDay
+        DateOnly lastRefusedShipDay,
+        DhlReportRange? range
     ) =>
         new()
         {
@@ -68,5 +80,7 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
             Unreadable = unreadTrackingNumbers.Count,
             UnreadTrackingNumbers = [.. unreadTrackingNumbers],
             LastRefusedShipDay = lastRefusedShipDay,
+            RangeFrom = range?.From,
+            RangeTo = range?.To,
         };
 }
