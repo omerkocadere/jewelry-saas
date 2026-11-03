@@ -48,6 +48,12 @@ export class OrderTrackingLookups {
   /** The tenant's setup; null while it is on its way or failed. */
   readonly setup = valueOr(this.setupResource, null);
 
+  /**
+   * The setup has its answer — read, failed, or not to be asked for this user — so a null {@link setup} is no longer
+   * "on its way". What a route waits on before it decides by the setup (`dhlOnGuard`).
+   */
+  readonly setupSettled = computed(() => !this.setupResource.isLoading());
+
   /** Turkey's provinces with their districts; empty while they are on their way. */
   readonly places = valueOr(this.placesResource, [] as TurkeyCity[]);
 

@@ -465,6 +465,8 @@ export class OrderList {
    * "Kargoda" DHL's steps; off, the five states are a plain list (the template reads {@link statusGrouped}).
    */
   protected readonly statusGrouped = computed(() => !!this.setup()?.dhl.on);
+  /** The tenant reads DHL's export: the header leads to "Kargolar", where it is uploaded and its waiting parcels tied. */
+  protected readonly dhlOn = this.statusGrouped;
   /** The tenant's DHL switch is known to be off — a setup not read yet is not "off", so a link keeps what it says. */
   private readonly dhlOff = computed(() => this.setup()?.dhl.on === false);
 

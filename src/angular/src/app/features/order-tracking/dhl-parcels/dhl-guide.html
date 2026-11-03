@@ -1,0 +1,9 @@
+<!-- A labelled trigger: the rules are advice nobody goes looking for until a parcel waits and they wonder why. -->
+<app-guide-drawer key="orderTracking.dhl.guide" [label]="t('orderTracking.dhl.guide.label')">
+  @for (entry of sections(); track entry.section) {
+    <section>
+      <h3 class="text-color mb-1 font-semibold">{{ entry.title }}</h3>
+      <p class="text-muted-color">{{ entry.body }}</p>
+    </section>
+  }
+</app-guide-drawer>

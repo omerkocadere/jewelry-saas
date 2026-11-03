@@ -29,6 +29,22 @@
           <span>{{ t('orderTracking.list.sound') }}</span>
         }
       </button>
+      <!-- Kargolar: DHL's report in, the parcels it could not tie tied by hand — only while the owner reads DHL's export. -->
+      @if (dhlOn()) {
+        <a
+          pButton
+          severity="secondary"
+          [text]="true"
+          [iconOnly]="mobile"
+          routerLink="/order-tracking/parcels"
+          [attr.aria-label]="t('orderTracking.dhl.parcels.title')"
+        >
+          <i class="pi pi-truck" aria-hidden="true"></i>
+          @if (!mobile) {
+            <span>{{ t('orderTracking.dhl.parcels.title') }}</span>
+          }
+        </a>
+      }
       @if (isOwner()) {
         <a
           pButton
