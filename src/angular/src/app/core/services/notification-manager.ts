@@ -37,11 +37,15 @@ export class NotificationManager {
   readonly orderChanges$ = this.#orderChanges.asObservable();
 
   readonly #streamResynced = new Subject<void>();
-  /** Fires when the SSE stream seeds its server snapshot after connect/reconnect.
-   *  Consumers with server-derived state can revalidate after missed sleep/offline events. */
+  /** Fires when the SSE stream seeds its server snapshot after a *re*connect.
+   *  Consumers with server-derived state can revalidate after missed sleep/offline events.
+   *  Not for the tab's first stream: it opens beside the page's own first reads, so there is nothing they missed. */
   readonly streamResynced$ = this.#streamResynced.asObservable();
 
   private eventSource: EventSource | null = null;
+  /** Whether this tab has tried a stream before. The first one's snapshot is what the page just read; every later one —
+   *  after a drop, a sleep, the server letting the tab go, or for another user — has a gap behind it. */
+  private hasConnected = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly backoff = sseBackoff();
 
@@ -79,6 +83,8 @@ export class NotificationManager {
   private connect(): void {
     if (this.eventSource) return;
 
+    const returning = this.hasConnected;
+    this.hasConnected = true;
     this.eventSource = openSseStream('/api/Notifications/stream');
 
     // 'open' fires exactly once per successful (re)connect — the real signal that the backoff
@@ -90,7 +96,9 @@ export class NotificationManager {
       if (!items) return;
 
       this.#notifications.set(items);
-      this.#streamResynced.next();
+      // The page's first reads and the first stream start together: asking again a second later, as every order page and
+      // badge does on this signal, repeats what was just read (four order-list requests became eight on every load).
+      if (returning) this.#streamResynced.next();
     });
 
     this.eventSource.addEventListener('notification', (event) => {

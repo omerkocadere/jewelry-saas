@@ -73,6 +73,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   request, not two. The `OrderArrivals` service (`core/services`) listens to `NotificationManager.orderArrivals$`, so
   it opens, closes and reconnects with the bell. An order announced while a tab's stream was down (a locked phone,
   a dropped network) reached nobody, so the list asks again when the stream comes back (`OrderArrivals.resynced$`).
+  Only a *re*connect says it: the tab's first stream opens beside the page's own first reads, and its snapshot signal
+  used to have the list and its three counters ask a second time a second after every load (4 requests became 8).
   A resend announces itself like a typed order. No notification row is written — a few hundred orders a week would
   drown the bell. See [SSE-SCALING.md](../platform/SSE-SCALING.md).
 - **A changed order refreshes the open lists, with no ring**: `IOrderChangeBus`, the arrival bus's twin, rides the same

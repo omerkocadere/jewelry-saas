@@ -71,8 +71,38 @@ describe('NotificationManager', () => {
     expect(FakeEventSource.opened[1].closed).toBe(false);
   });
 
+  // The stream opens beside the page's own first reads: what it seeds is what they just asked, and every order page and
+  // badge asking again a second later doubled the load's requests.
+  it('does not say it resynced on the tab\'s first stream', () => {
+    const resynced = vi.fn();
+    TestBed.inject(NotificationManager).streamResynced$.subscribe(resynced);
+    session.setUser(user(7));
+    TestBed.tick();
+
+    FakeEventSource.opened[0].send('initial-state', []);
+
+    expect(resynced).not.toHaveBeenCalled();
+  });
+
+  // Whoever the stream was opened for before, the new user's pages have seen nothing of it: impersonation swaps the
+  // profile under pages whose own inputs did not change.
+  it('says it resynced when the stream is opened again for another user', () => {
+    const resynced = vi.fn();
+    TestBed.inject(NotificationManager).streamResynced$.subscribe(resynced);
+    session.setUser(user(1));
+    TestBed.tick();
+    FakeEventSource.opened[0].send('initial-state', []);
+
+    session.setUser(user(42));
+    TestBed.tick();
+    FakeEventSource.opened[1].send('initial-state', []);
+
+    expect(resynced).toHaveBeenCalledTimes(1);
+  });
+
   // The server ends a tab's stream when the tab fell too far behind to trust what it was sent (the change bus let it
-  // go): the tab opens the stream again, and the new stream's first event has every page read anew.
+  // go): the tab opens the stream again, and the new stream's first event has every page read anew. A first stream that
+  // failed before it seeded anything counts too — the pages read, and nothing reached them since.
   it('opens a stream the server ended again, and says it resynced on its first event', async () => {
     vi.useFakeTimers();
     try {
