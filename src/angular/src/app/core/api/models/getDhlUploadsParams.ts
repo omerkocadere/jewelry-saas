@@ -9,6 +9,4 @@
 export type GetDhlUploadsParams = {
   PageNumber?: number;
   PageSize?: number;
-  OrderBy?: string;
-  SearchTerm?: string;
 };
