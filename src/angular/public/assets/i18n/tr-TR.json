@@ -3928,6 +3928,7 @@
   "orderTracking.field.shippingFee": "Kargo ücreti",
   "orderTracking.field.remainingCollection": "Kalan tahsilat",
   "orderTracking.field.remainingCollectionHint": "Kapıda tahsil edilecek tutar — DHL'in Excel'iyle eşleşmesi için",
+  "orderTracking.error.remainingAboveTotal": "Kalan tahsilat sipariş tutarını geçemez.",
   "orderTracking.field.giftNote": "Hediye notu",
   "orderTracking.field.note": "Sipariş notu",
   "orderTracking.field.customerNote": "Müşterinin notu",

@@ -6,7 +6,7 @@ import type {
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
-import { ConfirmDialogHelper } from '@core/ui';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { of, throwError, type Observable } from 'rxjs';
@@ -51,6 +51,7 @@ async function render(
     dhlOn = false,
     held = order(),
     remaining = 0 as number | null,
+    toast = { error: vi.fn() },
   } = {},
 ) {
   await TestBed.configureTestingModule({
@@ -60,6 +61,7 @@ async function render(
       provideTranslocoTesting(),
       { provide: OrderTrackingService, useValue: { updateTrackedOrderPayment: update } },
       { provide: ConfirmDialogHelper, useValue: { confirmAction: confirm } },
+      { provide: ToastHelper, useValue: toast },
       { provide: OrderTrackingLookups, useValue: { setup: () => ({ dhl: { on: dhlOn } }) } },
     ],
   }).compileComponents();
@@ -71,7 +73,13 @@ async function render(
   fixture.componentInstance.saved.subscribe(saved);
   fixture.detectChanges();
   await fixture.whenStable();
-  return { panel: fixture.componentInstance as unknown as Internals, update, saved, confirm };
+  return {
+    panel: fixture.componentInstance as unknown as Internals,
+    update,
+    saved,
+    confirm,
+    toast,
+  };
 }
 
 describe('OrderPaymentPanel', () => {
@@ -200,6 +208,23 @@ describe('OrderPaymentPanel', () => {
 
     expect(update).not.toHaveBeenCalled();
     expect(panel.shown().remaining).toBe(250);
+  });
+
+  // The order's total is known here: a figure above it is told so and put back without asking the server.
+  it('refuses a figure above the order’s total before asking the server', async () => {
+    const { panel, update, toast } = await render(undefined, { dhlOn: true, remaining: 250 });
+
+    panel.setRemaining(1000.01);
+    panel.commitRemaining();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('orderTracking.error.remainingAboveTotal');
+    expect(panel.shown().remaining).toBe(250);
+
+    // The total itself is the most it can be.
+    panel.setRemaining(1000);
+    panel.commitRemaining();
+    expect(update).toHaveBeenCalledTimes(1);
   });
 
   it('puts the old figure back when the server refuses', async () => {

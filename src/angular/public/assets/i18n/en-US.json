@@ -3928,6 +3928,7 @@
   "orderTracking.field.shippingFee": "Shipping fee",
   "orderTracking.field.remainingCollection": "Amount left to collect",
   "orderTracking.field.remainingCollectionHint": "The amount collected at the door — so DHL's Excel can be matched",
+  "orderTracking.error.remainingAboveTotal": "What is left to collect cannot exceed the order's total.",
   "orderTracking.field.giftNote": "Gift note",
   "orderTracking.field.note": "Order note",
   "orderTracking.field.customerNote": "Customer's note",

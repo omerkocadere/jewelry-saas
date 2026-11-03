@@ -16,7 +16,7 @@ import type {
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, runBusy } from '@core/ui';
+import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -111,6 +111,7 @@ interface Shown {
 export class OrderPaymentPanel {
   private readonly api = inject(OrderTrackingService);
   private readonly confirm = inject(ConfirmDialogHelper);
+  private readonly toast = inject(ToastHelper);
   private readonly lookups = inject(OrderTrackingLookups);
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
@@ -178,13 +179,22 @@ export class OrderPaymentPanel {
     this.shown.update((shown) => ({ ...shown, remaining: amount }));
   }
 
-  /** The box was left: a new figure is sent; a cleared or unchanged one goes back to what the order holds. */
+  /**
+   * The box was left: a new figure is sent; a cleared or unchanged one goes back to what the order holds. One above the
+   * order's total is told so and put back without asking — the server would refuse it as well (and stays the authority),
+   * and a `[max]` on the box would clamp the figure to the total instead of saying anything.
+   */
   protected commitRemaining(): void {
     // Enter and then the blur it causes: the first is on its way.
     if (this.saving()) return;
     const held = this.remainingCollection();
     const typed = this.shown().remaining;
     if (typed === null || typed === held) {
+      this.setRemaining(held);
+      return;
+    }
+    if (typed > this.order().total) {
+      this.toast.error(this.t('orderTracking.error.remainingAboveTotal'));
       this.setRemaining(held);
       return;
     }

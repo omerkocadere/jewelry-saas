@@ -3928,6 +3928,7 @@
   "orderTracking.field.shippingFee": "Versandkosten",
   "orderTracking.field.remainingCollection": "Restbetrag bei Zustellung",
   "orderTracking.field.remainingCollectionHint": "Der an der Tür zu kassierende Betrag – damit DHLs Excel zugeordnet werden kann",
+  "orderTracking.error.remainingAboveTotal": "Der Restbetrag zum Kassieren darf den Auftragsbetrag nicht übersteigen.",
   "orderTracking.field.giftNote": "Geschenknotiz",
   "orderTracking.field.note": "Auftragsnotiz",
   "orderTracking.field.customerNote": "Notiz des Kunden",
