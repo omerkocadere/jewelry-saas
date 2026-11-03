@@ -222,7 +222,7 @@ Locks: `RecordShipment` returns `DhlParcelLocked` while `HoldsDhlParcel`. In `Ta
 Reading: `ExcelReaderFactory.CreateReader(stream)` (detects `.xls`/`.xlsx`; register `CodePagesEncodingProvider.Instance` once in a static constructor — BIFF needs code page 1254). Find the header row in the first 10 rows by the cells `GONDERI TARIHI` and `GONDERI NO`; map columns **by header name** (the 13 of the spec's table), never by letter. Data rows: those whose `GONDERI NO` is all digits. Days: a `DateTime` cell or `dd.MM.yyyy` text; `-` and empty → null. Amounts: a number cell or Turkish text (`1.500`, `19,75`); empty → 0. Trim every text; a row without a ship day or name is skipped (counted by the caller as rows read − parcels). Any exception from the reader → `DhlUnreadable`.
 
 - [ ] **Step 1: Write failing tests** (build `.xlsx` in memory with ClosedXML: title row "1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu", header row, data rows with made-up names):
-  - `ARealShapedReport_ReadsEveryParcel` → 3 rows; the first equals `new DhlParcelData("425054325212", new(2026,10,31), "RF100725938", "MEDİNE AYDINOĞLU", "BURSA", 0m, "Teslim Edildi", "Teslim", new(2026,11,2), null, null, "SUBE.NET")`.
+  - `ARealShapedReport_ReadsEveryParcel` → 3 rows; the first equals `new DhlParcelData("100000000001", new(2026,10,31), "RF100000001", "AYŞE KARACA", "BURSA", 0m, "Teslim Edildi", "Teslim", new(2026,11,2), null, null, "SUBE.NET")`.
   - `ColumnsAreFoundByName_NotByPlace` → headers shuffled, same result.
   - `DashesAndBlanks_AreNoDay_AndNoAmount` → `-` days null, empty amount `0m`.
   - `TurkishAmountText_IsReadAsMoney` (theory `"1.500"`→1500m, `"19,75"`→19.75m, number cell 3000 → 3000m).
@@ -256,7 +256,7 @@ Rules: `NameKey` = `FoldDiacritics`, split on anything not a letter, drop emptie
 
 - [ ] **Step 1: Write failing tests:**
   - `NameKey_FoldsTurkishLetters_AndWordOrder` → `NameKey("İLKNUR ŞAHİN") == NameKey("şahin ilknur")`; `NameKey("IŞIK")== NameKey("Isik")`.
-  - `IkasOrderNumberOf_ReadsTheMiddleNumber` → `"IK-680901-2822-1"` → 2822; `"RF100725938"`, `"72…"`, null → null.
+  - `IkasOrderNumberOf_ReadsTheMiddleNumber` → `"IK-680901-2822-1"` → 2822; `"RF100000001"`, `"72…"`, null → null.
   - `ProvinceOf_KnowsDhlsShortNames` → `"AFYON"` → `"Afyonkarahisar"`; `"K.MARAŞ"` → `"Kahramanmaraş"`; `"DHL"` → null.
   - `ExactlyOneFit_TiesAutomatically`; `TwoFits_TieNothing`; `AnOrderOlderThanTheWindow_IsNotTied` (61 days); `AnOrderAfterTheShipDay_IsNotTied`; `ACancelledOrShippedOrder_IsNotTied`; `ABankTransferRemainder_IsTheAmountCompared` (1.500 total, remainder 750, DHL 750 → tied; DHL 1.500 → not); `NoPaymentMethod_NeverTiesAutomatically`.
   - `Suggest_PutsTheCustomersTwoOrdersFirst_WhenTheirSumFits` (1.500 + 1.500 vs 3.000).
