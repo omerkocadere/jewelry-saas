@@ -47,7 +47,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     private async Task<KuyumSmart.Domain.Common.Result> DeleteAsync(FakeCurrentUser tenant, int id)
     {
         await using var write = fixture.CreateContext(tenant);
-        return await new DeleteTrackedOrderCommandHandler(write).Handle(
+        return await new DeleteTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
             new DeleteTrackedOrderCommand(id),
             CancellationToken.None
         );
@@ -64,6 +64,47 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
         Assert.False(await read.TrackedOrders.AnyAsync(o => o.Id == id));
         Assert.Equal(0, await read.Set<TrackedOrderLine>().CountAsync(l => l.TrackedOrderId == id));
         Assert.True(await read.WhatsAppCustomers.AnyAsync(c => c.Id == customerId));
+    }
+
+    /// <summary>
+    /// A cancelled order may hold a DHL parcel. Deleted with it, the parcel would stay marked tied with no order holding it
+    /// and never reach the waiting list: it goes back to waiting for a person.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task DeletingAnOrderThatHoldsADhlParcel_PutsTheParcelBackToWaiting()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var order = DhlParcelTestData.WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, DhlParcelTestData.ShipDay.AddDays(-3));
+        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        var orderId = (await DhlParcelTestData.SeedOrdersAsync(fixture, tenant, order))[0];
+        var parcelId = (await DhlParcelTestData.SeedParcelsAsync(fixture, tenant, DhlParcelTestData.Waiting("100000000201", DhlParcelTestData.ShipDay)))[0];
+        await DhlParcelTestData.SeedTieAsync(fixture, tenant, parcelId, orderId);
+
+        var deleted = await DeleteAsync(tenant, orderId);
+
+        Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Code : null);
+        await using var read = fixture.CreateContext(tenant);
+        Assert.False(await read.TrackedOrders.AnyAsync(o => o.Id == orderId));
+        var parcel = await read.DhlParcels.SingleAsync(p => p.Id == parcelId);
+        Assert.Equal((DhlWaitReason?)DhlWaitReason.UntiedByHand, parcel.WaitReason);
+    }
+
+    /// <summary>A parcel that another order of its box still holds stays tied when one of them goes.</summary>
+    [RequiresDockerFact]
+    public async Task DeletingOneOfTwoOrdersOfAParcel_LeavesTheParcelTiedToTheOther()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var first = DhlParcelTestData.WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1000m, DhlParcelTestData.ShipDay.AddDays(-3));
+        Assert.True(first.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        var second = DhlParcelTestData.WhatsApp(2, "Zeynep Arslan", "Afyonkarahisar", 500m, DhlParcelTestData.ShipDay.AddDays(-3));
+        var orders = await DhlParcelTestData.SeedOrdersAsync(fixture, tenant, first, second);
+        var parcelId = (await DhlParcelTestData.SeedParcelsAsync(fixture, tenant, DhlParcelTestData.Waiting("100000000202", DhlParcelTestData.ShipDay)))[0];
+        await DhlParcelTestData.SeedTieAsync(fixture, tenant, parcelId, orders);
+
+        Assert.True((await DeleteAsync(tenant, orders[0])).IsSuccess);
+
+        Assert.Null((await DhlParcelTestData.ParcelAsync(fixture, tenant, parcelId)).WaitReason);
+        Assert.Equal((int?)parcelId, (await DhlParcelTestData.OrderAsync(fixture, tenant, orders[1])).DhlParcelId);
     }
 
     [RequiresDockerFact]

@@ -2,12 +2,14 @@ using System.Globalization;
 using ClosedXML.Excel;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Infrastructure.Services.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -146,40 +148,7 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
 
     /// <summary>What ikas says of a web order: the tracking number it wrote on it, or none.</summary>
     private static ChannelOrder WebSource(string ikasNumber, string? trackingNumber) =>
-        new(
-            "ikas-" + ikasNumber,
-            ikasNumber,
-            Now.AddDays(-10),
-            new OrderCustomer("Selin Kaya", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
-            [
-                new OrderLineDraft(
-                    null,
-                    "p-1",
-                    "Harf Kolye",
-                    null,
-                    1,
-                    1000m,
-                    new LineAttributes("A"),
-                    ExternalLineId: "l-" + ikasNumber
-                ),
-            ],
-            0m,
-            1000m,
-            OrderPaymentMethod.CreditCard,
-            null,
-            null,
-            1,
-            trackingNumber is null ? TrackedOrderStatus.Open : TrackedOrderStatus.Shipped,
-            new OrderShipment(
-                trackingNumber is null ? null : "DHL",
-                trackingNumber,
-                null,
-                trackingNumber is null ? null : Now.AddDays(-6),
-                null
-            ),
-            null,
-            Now.AddDays(-10)
-        );
+        DhlParcelTestData.WebSource(ikasNumber, trackingNumber);
 
     private async Task<int[]> SeedAsync(FakeCurrentUser tenant, params TrackedOrder[] orders)
     {
@@ -209,14 +178,16 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         FakeCurrentUser tenant,
         Stream file,
         string fileName = "GonderiTakip.xls",
-        IInterceptor? interceptor = null
+        IInterceptor? interceptor = null,
+        IDhlWriteLock? writeLock = null
     )
     {
         await using var db = interceptor is null ? fixture.CreateContext(tenant) : fixture.CreateContext(tenant, interceptor);
         return await new ImportDhlExportCommandHandler(
             db,
             new FixedTimeProvider(Now),
-            Options.Create(new DhlExportOptions { LastRefusedShipDay = Cutoff })
+            Options.Create(new DhlExportOptions { LastRefusedShipDay = Cutoff }),
+            writeLock ?? new SqlDhlWriteLock(db)
         ).Handle(new ImportDhlExportCommand(file, fileName), CancellationToken.None);
     }
 
@@ -654,7 +625,9 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         var second = await ImportAsync(
             tenant,
             file,
-            interceptor: new BeforeTheFirstParcelIsSaved(async () => first = await ImportedAsync(tenant, rows))
+            interceptor: new BeforeTheFirstParcelIsSaved(async () => first = await ImportedAsync(tenant, rows)),
+            // The lock keeps two uploads of a tenant apart, so this one stands in for the write that got past it.
+            writeLock: new NoDhlWriteLock()
         );
 
         Assert.True(second.IsSuccess, second.IsFailure ? second.Error.Code : null);

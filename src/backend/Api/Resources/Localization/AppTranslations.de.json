@@ -804,6 +804,7 @@
   "OrderTracking.Dhl.Off": "Die DHL-Excel-Datei ist für diesen Betrieb deaktiviert.",
   "OrderTracking.Dhl.ParcelNotFound": "Das DHL-Paket wurde nicht gefunden.",
   "OrderTracking.Dhl.TakeAmountNeedsOneTransfer": "Der DHL-Betrag kann nur bei genau einem per Überweisung bezahlten Auftrag als noch einzuziehender Betrag übernommen werden.",
+  "OrderTracking.Dhl.Busy": "Für diesen Betrieb läuft noch ein anderer DHL-Upload oder eine andere Zuordnung. Versuchen Sie es gleich noch einmal.",
   "OrderTracking.Call.Empty": "Ein Anruf, der den Rückruf unverändert lässt, braucht eine Notiz.",
   "OrderTracking.Call.DayMissing": "Ein Rückruf braucht einen Tag.",
   "OrderTracking.Call.NotFound": "Der Anruf wurde nicht gefunden.",

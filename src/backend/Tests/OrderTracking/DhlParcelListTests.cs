@@ -60,6 +60,30 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         Assert.Equal((CarrierStep.OutForDelivery, "Alıcı Adresine Yönlendirildi"), (first.Step, first.StatusText));
     }
 
+    /// <summary>
+    /// A request that does not say <c>Waiting</c> reaches the handler with it null — binding assigns null to a parameter the
+    /// client left out, whatever default the property carries — and gets the waiting list.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ARequestThatDoesNotSayWaiting_GetsTheWaitingList()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3))))[0];
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000022", ShipDay, "KİMSE YOK", "VAN", 20m),
+            Waiting("100000000023", ShipDay, "ELİF DOĞAN", "BURSA", 900m)
+        );
+        await SeedTieAsync(fixture, tenant, ids[1], order);
+
+        var unsaid = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = null });
+        var tied = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false });
+
+        Assert.Equal([ids[0]], unsaid.Select(p => p.Id));
+        Assert.Equal([ids[1]], tied.Select(p => p.Id));
+    }
+
     [RequiresDockerFact]
     public async Task TheTiedList_CarriesEachParcelsOrders()
     {

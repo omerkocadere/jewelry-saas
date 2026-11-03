@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Dhl.TieDhlParcel;
@@ -16,14 +17,27 @@ public sealed record TieDhlParcelCommand(int ParcelId, IReadOnlyList<int> OrderI
     : ICommand,
         ITenantScoped;
 
-internal sealed class TieDhlParcelCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<TieDhlParcelCommand>
+internal sealed class TieDhlParcelCommandHandler(
+    IApplicationDbContext context,
+    TimeProvider timeProvider,
+    IDhlWriteLock writeLock
+) : ICommandHandler<TieDhlParcelCommand>
 {
     public async Task<Result> Handle(TieDhlParcelCommand request, CancellationToken cancellationToken)
     {
         if (!await DhlSwitch.IsOnAsync(context, cancellationToken))
             return Result.Failure(OrderTrackingErrors.DhlOff);
 
+        // One DHL write of the tenant at a time, the lock before anything is read: two ties to one free order, a tie and an
+        // upload, a tie and an untie would each read the other's old state and could leave a parcel tied with no order.
+        return await context.ExecuteInTransactionAsync(
+            async ct => await writeLock.TryTakeAsync(ct) ? await TieAsync(request, ct) : Result.Failure(OrderTrackingErrors.DhlBusy),
+            cancellationToken
+        );
+    }
+
+    private async Task<Result> TieAsync(TieDhlParcelCommand request, CancellationToken cancellationToken)
+    {
         var parcel = await context.DhlParcels.FirstOrDefaultAsync(p => p.Id == request.ParcelId, cancellationToken);
         if (parcel is null)
             return Result.Failure(OrderTrackingErrors.DhlParcelNotFound);

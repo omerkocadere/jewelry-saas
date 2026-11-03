@@ -109,6 +109,12 @@ public static class OrderTrackingErrors
         "DHL's amount can be taken as the amount left to collect only for exactly one order paid by bank transfer."
     );
 
+    /// <summary>Another upload, tie or untie of the tenant's DHL parcels still runs after a short wait: ask again.</summary>
+    public static readonly Error DhlBusy = Error.Conflict(
+        "OrderTracking.Dhl.Busy",
+        "Another DHL upload or match is still running for this business. Try again in a moment."
+    );
+
     // ─── Calls ────────────────────────────────────────────────────────────────
     /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
     public static readonly Error CallEmpty = Error.Validation(

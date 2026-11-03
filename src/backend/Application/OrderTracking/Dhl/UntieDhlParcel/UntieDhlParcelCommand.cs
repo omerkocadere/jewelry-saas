@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Dhl.UntieDhlParcel;
@@ -8,25 +9,36 @@ namespace KuyumSmart.Application.OrderTracking.Dhl.UntieDhlParcel;
 /// where no rule of the import ties it again: only a person.
 /// </summary>
 /// <remarks>
-/// A parcel that holds no order is waiting already: nothing is undone, and it stays as it was — the next upload may
-/// still tie it by itself.
+/// A parcel that is waiting already, holding no order, is left as it was — the next upload may still tie it by itself. One
+/// marked tied but holding none (its order was deleted) is untied all the same: it waits for a person.
 /// </remarks>
 public sealed record UntieDhlParcelCommand(int ParcelId) : ICommand, ITenantScoped;
 
-internal sealed class UntieDhlParcelCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<UntieDhlParcelCommand>
+internal sealed class UntieDhlParcelCommandHandler(
+    IApplicationDbContext context,
+    TimeProvider timeProvider,
+    IDhlWriteLock writeLock
+) : ICommandHandler<UntieDhlParcelCommand>
 {
     public async Task<Result> Handle(UntieDhlParcelCommand request, CancellationToken cancellationToken)
     {
         if (!await DhlSwitch.IsOnAsync(context, cancellationToken))
             return Result.Failure(OrderTrackingErrors.DhlOff);
 
+        return await context.ExecuteInTransactionAsync(
+            async ct => await writeLock.TryTakeAsync(ct) ? await UntieAsync(request, ct) : Result.Failure(OrderTrackingErrors.DhlBusy),
+            cancellationToken
+        );
+    }
+
+    private async Task<Result> UntieAsync(UntieDhlParcelCommand request, CancellationToken cancellationToken)
+    {
         var parcel = await context.DhlParcels.FirstOrDefaultAsync(p => p.Id == request.ParcelId, cancellationToken);
         if (parcel is null)
             return Result.Failure(OrderTrackingErrors.DhlParcelNotFound);
 
         var holders = await context.TrackedOrders.Where(o => o.DhlParcelId == parcel.Id).ToListAsync(cancellationToken);
-        if (holders.Count == 0)
+        if (holders.Count == 0 && parcel.WaitReason is not null)
             return Result.Success();
 
         var now = timeProvider.GetUtcNow();

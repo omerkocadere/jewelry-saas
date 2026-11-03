@@ -16,8 +16,11 @@ public sealed record GetDhlParcelsQuery : QueryParamsBase, IQuery<PaginatedList<
 
     public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
 
-    /// <summary>True (the default): the parcels waiting for a person; false: those tied to their orders; null: both.</summary>
-    public bool? Waiting { get; init; } = true;
+    /// <summary>
+    /// False: the parcels tied to their orders. True, or not given: those waiting for a person. The handler reads it as
+    /// <c>Waiting ?? true</c>: binding leaves a parameter the client did not send null, whatever default the property carries.
+    /// </summary>
+    public bool? Waiting { get; init; }
 
     /// <summary>Only parcels at one of these steps of DHL's road.</summary>
     public CarrierStep[]? Steps { get; init; }
@@ -41,7 +44,8 @@ internal sealed class GetDhlParcelsQueryHandler(IApplicationDbContext context)
             return Result.Failure<PaginatedList<DhlParcelListItemDto>>(OrderTrackingErrors.DhlOff);
 
         var page = await context
-            .DhlParcels.WhereIf(request.Waiting is true, p => p.WaitReason != null)
+            .DhlParcels.AsNoTracking()
+            .WhereIf(request.Waiting ?? true, p => p.WaitReason != null)
             .WhereIf(request.Waiting is false, p => p.WaitReason == null)
             .WhereIf(request.Steps, p => request.Steps!.Contains(p.Step))
             .WhereIf(request.From, p => p.ShippedOn >= request.From!.Value)

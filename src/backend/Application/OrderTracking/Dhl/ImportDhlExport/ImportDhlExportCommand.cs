@@ -1,4 +1,5 @@
 using System.Globalization;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Domain.OrderTracking;
 
@@ -19,15 +20,18 @@ namespace KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 /// <para>A row shipped on or before the cutoff (<see cref="DhlExportOptions.LastRefusedShipDay"/>) touches nothing, not
 /// even its parcel; it is only counted — an unreadable row too, when its ship day could be read. Rows are read in the
 /// sheet's order, so a number the file carries twice is one parcel, the later row updating it.</para>
-/// <para>Two uploads of the same report at the same moment: the second's new parcels meet the first's at the unique
-/// tracking number, and it runs once more, reading them as known.</para>
+/// <para>One DHL write of the tenant at a time (<see cref="IDhlWriteLock"/>): an upload waits for a tie, an untie or
+/// another upload to commit before it reads anything. Should two still meet — the lock is a courtesy of this code, not of
+/// the table — the second's new parcels meet the first's at the unique tracking number, and it runs once more, reading
+/// them as known.</para>
 /// </remarks>
 public sealed record ImportDhlExportCommand(Stream Content, string FileName) : ICommand<DhlUploadDto>, ITenantScoped;
 
 internal sealed class ImportDhlExportCommandHandler(
     IApplicationDbContext context,
     TimeProvider timeProvider,
-    IOptions<DhlExportOptions> options
+    IOptions<DhlExportOptions> options,
+    IDhlWriteLock writeLock
 ) : ICommandHandler<ImportDhlExportCommand, DhlUploadDto>
 {
     public async Task<Result<DhlUploadDto>> Handle(ImportDhlExportCommand request, CancellationToken cancellationToken)
@@ -91,10 +95,15 @@ internal sealed class ImportDhlExportCommandHandler(
         // transient fault.
         Task<Result<DhlUpload>> ImportOnceAsync() =>
             context.ExecuteInTransactionAsync(
-                ct =>
+                async ct =>
                 {
+                    // One DHL write of the tenant at a time, and the lock first: what the rules read below is then what
+                    // the write before this one committed.
+                    if (!await writeLock.TryTakeAsync(ct))
+                        return Result.Failure<DhlUpload>(OrderTrackingErrors.DhlBusy);
+
                     attempt = new Import(context, options.Value.MatchWindowDays, now);
-                    return attempt.RunAsync(file, ct);
+                    return await attempt.RunAsync(file, ct);
                 },
                 cancellationToken
             );

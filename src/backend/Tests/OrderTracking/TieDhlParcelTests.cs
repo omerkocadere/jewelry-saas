@@ -5,6 +5,8 @@ using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.TieDhlParcel;
 using KuyumSmart.Application.OrderTracking.Dhl.UntieDhlParcel;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Infrastructure.Services.OrderTracking;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using KuyumSmart.Tests.TestSupport;
 using static KuyumSmart.Tests.OrderTracking.DhlParcelTestData;
 
@@ -18,10 +20,16 @@ namespace KuyumSmart.Tests.OrderTracking;
 [Collection(SqlServerCollection.Name)]
 public class TieDhlParcelTests(SqlServerFixture fixture)
 {
-    private async Task<Result> TieAsync(FakeCurrentUser tenant, int parcelId, int[] orderIds, bool takeAmount = false)
+    private async Task<Result> TieAsync(
+        FakeCurrentUser tenant,
+        int parcelId,
+        int[] orderIds,
+        bool takeAmount = false,
+        IInterceptor? interceptor = null
+    )
     {
-        await using var db = fixture.CreateContext(tenant);
-        return await new TieDhlParcelCommandHandler(db, new FixedTimeProvider(Now)).Handle(
+        await using var db = interceptor is null ? fixture.CreateContext(tenant) : fixture.CreateContext(tenant, interceptor);
+        return await new TieDhlParcelCommandHandler(db, new FixedTimeProvider(Now), new SqlDhlWriteLock(db)).Handle(
             new TieDhlParcelCommand(parcelId, orderIds, takeAmount),
             CancellationToken.None
         );
@@ -30,10 +38,30 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
     private async Task<Result> UntieAsync(FakeCurrentUser tenant, int parcelId)
     {
         await using var db = fixture.CreateContext(tenant);
-        return await new UntieDhlParcelCommandHandler(db, new FixedTimeProvider(Now)).Handle(
+        return await new UntieDhlParcelCommandHandler(db, new FixedTimeProvider(Now), new SqlDhlWriteLock(db)).Handle(
             new UntieDhlParcelCommand(parcelId),
             CancellationToken.None
         );
+    }
+
+    /// <summary>Runs <paramref name="first"/> once, just before the first save — while the command holds its transaction.</summary>
+    private sealed class BeforeTheFirstSave(Func<Task> first) : SaveChangesInterceptor
+    {
+        private bool _ran;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!_ran)
+            {
+                _ran = true;
+                await first();
+            }
+            return result;
+        }
     }
 
     [RequiresDockerFact]
@@ -180,6 +208,92 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
         Assert.Equal((int?)parcels[0], (await OrderAsync(fixture, tenant, orders[0])).DhlParcelId);
         Assert.Null((await OrderAsync(fixture, tenant, orders[1])).DhlParcelId);
         Assert.Equal((DhlWaitReason?)DhlWaitReason.NoOrder, (await ParcelAsync(fixture, tenant, parcels[1])).WaitReason);
+    }
+
+    /// <summary>
+    /// Two people tie two parcels to one free order at the same moment. The second starts while the first holds its
+    /// transaction, having read nothing yet that the first will write: without the tenant's DHL lock it reads the order
+    /// free and ties it too, and one parcel ends marked tied with no order holding it. With it, the second waits for the
+    /// first to commit and finds the order taken.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TwoTiesToOneFreeOrder_OnlyOneWins_AndNoParcelIsTiedWithoutAnOrder()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var parcels = await SeedParcelsAsync(fixture, tenant, Waiting("100000000115", ShipDay), Waiting("100000000116", ShipDay));
+        Task<Result>? other = null;
+
+        var first = await TieAsync(
+            tenant,
+            parcels[0],
+            [order],
+            interceptor: new BeforeTheFirstSave(async () =>
+            {
+                other = TieAsync(tenant, parcels[1], [order]);
+                // Long enough for the other to have read the order, were nothing to hold it back.
+                await Task.Delay(TimeSpan.FromSeconds(2));
+            })
+        );
+        var second = await other!;
+
+        Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Code : null);
+        Assert.Equal(OrderTrackingErrors.DhlOrderHasParcel, second.Error);
+        Assert.Equal((int?)parcels[0], (await OrderAsync(fixture, tenant, order)).DhlParcelId);
+        Assert.Null((await ParcelAsync(fixture, tenant, parcels[0])).WaitReason);
+        Assert.Equal((DhlWaitReason?)DhlWaitReason.NoOrder, (await ParcelAsync(fixture, tenant, parcels[1])).WaitReason);
+    }
+
+    /// <summary>One tenant's tie never waits for another tenant's: the lock is the tenant's.</summary>
+    [RequiresDockerFact]
+    public async Task ATiesLock_IsTheTenants_NotThePlatforms()
+    {
+        var mine = await ATenantAsync(fixture);
+        var theirs = await ATenantAsync(fixture);
+        var theirOrder = (await SeedOrdersAsync(fixture, theirs, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3))))[0];
+        var theirParcel = (await SeedParcelsAsync(fixture, theirs, Waiting("100000000117", ShipDay)))[0];
+        var myOrder = (await SeedOrdersAsync(fixture, mine, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var myParcel = (await SeedParcelsAsync(fixture, mine, Waiting("100000000118", ShipDay)))[0];
+        Result? their = null;
+
+        // Theirs runs to its end while mine holds its transaction: were the lock shared, it would wait out its timeout.
+        var result = await TieAsync(
+            mine,
+            myParcel,
+            [myOrder],
+            interceptor: new BeforeTheFirstSave(async () => their = await TieAsync(theirs, theirParcel, [theirOrder]))
+        );
+
+        Assert.True(result.IsSuccess);
+        Assert.True(their!.IsSuccess);
+    }
+
+    /// <summary>"Takes DHL's amount" is for the bank-transfer WhatsApp order, whose remainder it sets; a web order's money is ikas's.</summary>
+    [RequiresDockerFact]
+    public async Task TakingTheAmount_IsRefused_ForAWebBankTransferOrder()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var order = (await SeedOrdersAsync(fixture, tenant, Web(1, "2822", OrderPaymentMethod.BankTransfer)))[0];
+        var parcel = (await SeedParcelsAsync(fixture, tenant, Waiting("100000000119", ShipDay, amount: 750m)))[0];
+
+        var tied = await TieAsync(tenant, parcel, [order], takeAmount: true);
+
+        Assert.Equal(OrderTrackingErrors.DhlTakeAmountNeedsOneTransfer, tied.Error);
+        Assert.Null((await OrderAsync(fixture, tenant, order)).DhlParcelId);
+    }
+
+    /// <summary>A parcel marked tied that no order holds (its order was deleted before orders handed their parcel back) is untied for real.</summary>
+    [RequiresDockerFact]
+    public async Task UntyingAParcelMarkedTiedWithNoOrder_LeavesItWaitingForAPerson()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var marked = Waiting("100000000120", ShipDay);
+        marked.Tied();
+        var parcel = (await SeedParcelsAsync(fixture, tenant, marked))[0];
+
+        Assert.True((await UntieAsync(tenant, parcel)).IsSuccess);
+
+        Assert.Equal((DhlWaitReason?)DhlWaitReason.UntiedByHand, (await ParcelAsync(fixture, tenant, parcel)).WaitReason);
     }
 
     [RequiresDockerFact]

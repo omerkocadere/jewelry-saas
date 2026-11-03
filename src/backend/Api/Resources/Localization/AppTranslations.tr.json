@@ -804,6 +804,7 @@
   "OrderTracking.Dhl.Off": "DHL Excel'i bu işletmede kapalı.",
   "OrderTracking.Dhl.ParcelNotFound": "DHL kargosu bulunamadı.",
   "OrderTracking.Dhl.TakeAmountNeedsOneTransfer": "DHL'in tutarı, yalnızca havale ile ödenmiş tek bir siparişte kalan tahsilat olarak alınabilir.",
+  "OrderTracking.Dhl.Busy": "Bu işletmede başka bir DHL yüklemesi ya da eşleştirmesi hâlâ sürüyor. Birazdan tekrar deneyin.",
   "OrderTracking.Call.Empty": "Tekrar arama aynı kalacaksa bir not yazılmalı.",
   "OrderTracking.Call.DayMissing": "Tekrar arama için bir gün seçilmeli.",
   "OrderTracking.Call.NotFound": "Arama kaydı bulunamadı.",

@@ -32,7 +32,9 @@ internal static class DhlSuggestions
 
         var from = parcels.Min(p => p.ShippedOn).AddDays(-WindowDays).AtTenantMidnight();
         var until = parcels.Max(p => p.ShippedOn).AddDays(1).AtTenantMidnight();
-        var orders = await context
+        // Only the columns a candidate is compared by: a window of a tenant's orders is thousands of rows, and whole ones
+        // carry their address, notes and search keys.
+        var rows = await context
             .TrackedOrders.AsNoTracking()
             .Where(o =>
                 o.DhlParcelId == null
@@ -40,8 +42,36 @@ internal static class DhlSuggestions
                 && o.OrderedAt >= from
                 && o.OrderedAt < until
             )
+            .Select(o => new
+            {
+                o.Id,
+                o.Number,
+                o.Channel,
+                o.Status,
+                o.OrderedAt,
+                o.CustomerName,
+                o.City,
+                o.PaymentMethod,
+                o.RemainingCollection,
+                o.Total,
+                o.TrackingNumber,
+            })
             .ToListAsync(cancellationToken);
-        var candidates = orders.Select(o => MatchCandidate.Of(o, o.OrderedAt.TenantDay())).ToList();
+        var candidates = rows.Select(o => new MatchCandidate(
+                o.Id,
+                o.Number,
+                o.Channel,
+                o.Status,
+                o.OrderedAt.TenantDay(),
+                o.CustomerName,
+                o.City,
+                o.PaymentMethod,
+                TrackedOrder.ExpectedDoorAmountOf(o.PaymentMethod, o.Total, o.RemainingCollection),
+                o.Total,
+                o.TrackingNumber,
+                HoldsParcel: false
+            ))
+            .ToList();
 
         foreach (var parcel in parcels)
         {

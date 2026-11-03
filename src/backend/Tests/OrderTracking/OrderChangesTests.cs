@@ -220,7 +220,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
             Assert.True(
                 (
-                    await new DeleteTrackedOrderCommandHandler(db).Handle(
+                    await new DeleteTrackedOrderCommandHandler(db, new FixedTimeProvider(Now)).Handle(
                         new DeleteTrackedOrderCommand(id),
                         CancellationToken.None
                     )

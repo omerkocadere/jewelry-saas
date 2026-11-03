@@ -859,11 +859,18 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// bank-transfer order (<see cref="RemainingCollection"/>), nothing of one paid by card ahead. Null when the order
     /// does not say how it is paid — or says "other" — and so nothing is known of its door.
     /// </summary>
-    public decimal? ExpectedDoorAmount() =>
-        PaymentMethod switch
+    public decimal? ExpectedDoorAmount() => ExpectedDoorAmountOf(PaymentMethod, Total, RemainingCollection);
+
+    /// <summary><see cref="ExpectedDoorAmount"/> from the three columns it reads, for a read that has not loaded the order.</summary>
+    public static decimal? ExpectedDoorAmountOf(
+        OrderPaymentMethod? paymentMethod,
+        decimal total,
+        decimal? remainingCollection
+    ) =>
+        paymentMethod switch
         {
-            OrderPaymentMethod.CashOnDelivery or OrderPaymentMethod.CardOnDelivery => Total,
-            OrderPaymentMethod.BankTransfer => RemainingCollection,
+            OrderPaymentMethod.CashOnDelivery or OrderPaymentMethod.CardOnDelivery => total,
+            OrderPaymentMethod.BankTransfer => remainingCollection,
             OrderPaymentMethod.CreditCard => 0m,
             _ => null,
         };

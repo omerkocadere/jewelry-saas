@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Dhl;
@@ -70,6 +71,54 @@ internal static class DhlParcelTestData
             )
             .Value;
 
+    /// <summary>What ikas says of a web order: the tracking number it wrote on it, or none.</summary>
+    public static ChannelOrder WebSource(
+        string ikasNumber,
+        string? trackingNumber = null,
+        OrderPaymentMethod method = OrderPaymentMethod.CreditCard
+    ) =>
+        new(
+            "ikas-" + ikasNumber,
+            ikasNumber,
+            Now.AddDays(-10),
+            new OrderCustomer("Selin Kaya", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
+            [
+                new OrderLineDraft(
+                    null,
+                    "p-1",
+                    "Harf Kolye",
+                    null,
+                    1,
+                    1000m,
+                    new LineAttributes("A"),
+                    ExternalLineId: "l-" + ikasNumber
+                ),
+            ],
+            0m,
+            1000m,
+            method,
+            null,
+            null,
+            1,
+            trackingNumber is null ? TrackedOrderStatus.Open : TrackedOrderStatus.Shipped,
+            new OrderShipment(
+                trackingNumber is null ? null : "DHL",
+                trackingNumber,
+                null,
+                trackingNumber is null ? null : Now.AddDays(-6),
+                null
+            ),
+            null,
+            Now.AddDays(-10)
+        );
+
+    /// <summary>A web order read from ikas.</summary>
+    public static TrackedOrder Web(
+        int number,
+        string ikasNumber,
+        OrderPaymentMethod method = OrderPaymentMethod.CreditCard
+    ) => TrackedOrder.Import(number, WebSource(ikasNumber, null, method), Now);
+
     /// <summary>A tenant of its own with DHL's export turned on, or off.</summary>
     public static async Task<FakeCurrentUser> ATenantAsync(SqlServerFixture fixture, bool dhlOn = true)
     {
@@ -119,4 +168,10 @@ internal static class DhlParcelTestData
         await using var db = fixture.CreateContext(tenant);
         return await db.DhlParcels.AsNoTracking().SingleAsync(p => p.Id == id);
     }
+}
+
+/// <summary>A lock that never waits: for the test that stands in for a write the lock would have kept out.</summary>
+internal sealed class NoDhlWriteLock : IDhlWriteLock
+{
+    public Task<bool> TryTakeAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 }

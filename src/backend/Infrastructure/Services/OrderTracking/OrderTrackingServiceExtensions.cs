@@ -15,6 +15,9 @@ internal static class OrderTrackingServiceExtensions
         // And one for changes to the orders already there, which the save itself publishes (OrderChangeInterceptor).
         services.AddSingleton<IOrderChangeBus, OrderChangeBus>();
 
+        // One DHL write per tenant at a time (an upload, a tie, an untie).
+        services.AddScoped<IDhlWriteLock, SqlDhlWriteLock>();
+
         services.AddScoped<OrderTrackingSyncJob>();
         services.AddScoped<IOrderTrackingSyncScheduler>(provider =>
             provider.GetRequiredService<OrderTrackingSyncJob>()

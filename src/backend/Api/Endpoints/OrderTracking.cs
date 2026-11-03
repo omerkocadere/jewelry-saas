@@ -790,9 +790,13 @@ public class OrderTracking : IEndpointGroup
     /// The Kargolar page's list: the parcels waiting for a person unless asked otherwise, newest ship day first, each with
     /// the order that suits it best. Refused while the owner has the export off.
     /// </remarks>
-    internal static async Task<IResult> GetDhlParcels(ISender sender, [AsParameters] GetDhlParcelsQuery query)
+    internal static async Task<IResult> GetDhlParcels(
+        ISender sender,
+        [AsParameters] GetDhlParcelsQuery query,
+        CancellationToken ct
+    )
     {
-        var result = await sender.Send(query);
+        var result = await sender.Send(query, ct);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
@@ -801,18 +805,18 @@ public class OrderTracking : IEndpointGroup
     /// The ten best: an order, or two of one customer's whose amounts add up to DHL's, with what agrees. Only orders
     /// without a parcel, not cancelled, placed on or before the ship day and within 120 days of it.
     /// </remarks>
-    internal static async Task<IResult> GetDhlParcelSuggestions(ISender sender, int id)
+    internal static async Task<IResult> GetDhlParcelSuggestions(ISender sender, int id, CancellationToken ct)
     {
-        var result = await sender.Send(new GetDhlParcelSuggestionsQuery(id));
+        var result = await sender.Send(new GetDhlParcelSuggestionsQuery(id), ct);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     /// <summary>Read the last DHL upload's summary</summary>
     /// <remarks>What the latest upload held and what became of its rows; empty before the first upload.</remarks>
     /// <returns>The summary, or no content before the first upload.</returns>
-    internal static async Task<IResult> GetLastDhlUpload(ISender sender)
+    internal static async Task<IResult> GetLastDhlUpload(ISender sender, CancellationToken ct)
     {
-        var result = await sender.Send(new GetLastDhlUploadQuery());
+        var result = await sender.Send(new GetLastDhlUploadQuery(), ct);
         return result.Match(upload => upload is null ? Results.NoContent() : Results.Ok(upload), CustomResults.Problem);
     }
 
@@ -821,9 +825,17 @@ public class OrderTracking : IEndpointGroup
     /// One to ten orders of the tenant's, none holding another parcel. A parcel already tied leaves its old orders first.
     /// With TakeDhlAmount, the one bank-transfer WhatsApp order takes DHL's door amount as its amount left to collect.
     /// </remarks>
-    internal static async Task<IResult> TieDhlParcel(ISender sender, int id, TieDhlParcelRequest request)
+    internal static async Task<IResult> TieDhlParcel(
+        ISender sender,
+        int id,
+        TieDhlParcelRequest request,
+        CancellationToken ct
+    )
     {
-        var result = await sender.Send(new TieDhlParcelCommand(id, request.OrderIds, request.TakeDhlAmount));
+        var result = await sender.Send(
+            new TieDhlParcelCommand(id, request.OrderIds, request.TakeDhlAmount),
+            ct
+        );
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
@@ -832,9 +844,9 @@ public class OrderTracking : IEndpointGroup
     /// The parcel leaves every order holding it, each going back to where it stood before, and returns to the waiting
     /// list, where only a person ties it again.
     /// </remarks>
-    internal static async Task<IResult> UntieDhlParcel(ISender sender, int id)
+    internal static async Task<IResult> UntieDhlParcel(ISender sender, int id, CancellationToken ct)
     {
-        var result = await sender.Send(new UntieDhlParcelCommand(id));
+        var result = await sender.Send(new UntieDhlParcelCommand(id), ct);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
