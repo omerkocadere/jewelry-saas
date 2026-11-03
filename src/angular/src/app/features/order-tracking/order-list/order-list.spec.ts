@@ -35,6 +35,9 @@ interface Internals {
   toggleDuplicates(): void;
   toggleConflicts(): void;
   draft: WritableSignal<Record<string, unknown>>;
+  orders: { sortField: Signal<string | undefined>; sortOrder: Signal<number> };
+  phoneSort: Signal<string | undefined>;
+  setPhoneSort(key: string): void;
   callOptions: Signal<{ label: string; value: string }[]>;
   chainTypeOptions: Signal<{ label: string; value: string }[]>;
   sizeOptions: Signal<{ label: string; value: string }[]>;
@@ -720,6 +723,36 @@ describe('OrderList — a phone row', () => {
     expect(pieceOnPhone('Kolye 3').classList).toContain('border-primary');
     expect(pieceOnPhone('Kolye 1').classList).not.toContain('border-s-4');
     expect(document.querySelector('.border-accent-info')).toBeNull();
+  });
+
+  // A phone has no column heads to click, so it sorts by a choice of its own; the desk keeps its heads.
+  const sortChoice = () => document.querySelector('[aria-label="orderTracking.list.sort.label"]');
+
+  it('draws a choice of sort', async () => {
+    await renderOnPhone();
+    expect(sortChoice()).not.toBeNull();
+  });
+
+  it('draws no choice of sort on a desk, whose column heads sort', async () => {
+    await renderOnPhone(undefined, undefined, [withPieces()], undefined, false);
+    expect(sortChoice()).toBeNull();
+  });
+
+  // The list's own order is newest first; a pick is written to the table as it stands, so "Eski siparişler önce" asks
+  // for the oldest and is not turned round to the newest, as a first click on the desk's date head is.
+  it('starts on the newest orders, and asks for the order picked as it is', async () => {
+    const { list } = await renderOnPhone();
+    expect(list.phoneSort()).toBe('orderedAtDesc');
+
+    list.setPhoneSort('orderedAtAsc');
+    expect(list.orders.sortField()).toBe('orderedAt');
+    expect(list.orders.sortOrder()).toBe(1);
+    expect(list.phoneSort()).toBe('orderedAtAsc');
+
+    list.setPhoneSort('customerNameDesc');
+    expect(list.orders.sortField()).toBe('customerName');
+    expect(list.orders.sortOrder()).toBe(-1);
+    expect(list.phoneSort()).toBe('customerNameDesc');
   });
 });
 

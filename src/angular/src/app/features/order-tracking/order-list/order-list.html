@@ -494,8 +494,19 @@
         </button>
       }
       @if (!listFailure()) {
-        <div class="ms-auto">
+        <div class="ms-auto flex items-center gap-2">
           @if (nav.isMobile()) {
+            <!-- "Sırala": what the desk's column heads do, as one choice — the order's day, the customer's name, the latest step. -->
+            <p-select
+              [ngModel]="phoneSort()"
+              (ngModelChange)="setPhoneSort($event)"
+              [options]="phoneSortOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [placeholder]="t('orderTracking.list.sort.label')"
+              [ariaLabel]="t('orderTracking.list.sort.label')"
+              size="small"
+            />
             <!-- "Seç": the pieces become checkboxes, a tap ticks one, and the bar under the list moves them all. -->
             <button
               pButton
@@ -916,8 +927,8 @@
             }
             <!-- `w-px`: the column is as wide as the box inside it, and what a wide screen has over goes to the others.
                  Never narrower than its heading on one line: an empty list has no box to hold it open. -->
-            <th scope="col" class="w-px whitespace-nowrap">
-              {{ t('orderTracking.field.customer') }}
+            <th scope="col" class="w-px whitespace-nowrap" pSortableColumn="customerName">
+              {{ t('orderTracking.field.customer') }} <p-sorticon field="customerName" />
             </th>
             <th scope="col" class="whitespace-nowrap" pSortableColumn="status">
               {{ t('orderTracking.field.status') }} <p-sorticon field="status" />

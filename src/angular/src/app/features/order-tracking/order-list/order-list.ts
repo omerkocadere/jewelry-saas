@@ -67,6 +67,7 @@ import { formatDay, parseDay } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { format } from 'date-fns';
 import { auditTime, lastValueFrom, merge } from 'rxjs';
+import type { SortMeta } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -134,6 +135,20 @@ const DEFAULT_COLUMNS: readonly OptionalColumn[] = ['orderedAt', 'stage', 'lastA
 
 /** The desk table's columns that always show: the tick, the number, the customer, the parcel and the piece. */
 const FIXED_COLUMN_COUNT = 5;
+
+/**
+ * What a phone sorts by, in the order its choice lists them. The desk sorts by clicking a column's head; a phone has no
+ * heads, so it picks one of these — the columns its rows show, each way round. The first is the list's own order.
+ */
+const PHONE_SORTS = {
+  orderedAtDesc: { field: 'orderedAt', order: -1 },
+  orderedAtAsc: { field: 'orderedAt', order: 1 },
+  customerNameAsc: { field: 'customerName', order: 1 },
+  customerNameDesc: { field: 'customerName', order: -1 },
+  lastActivityAtDesc: { field: 'lastActivityAt', order: -1 },
+} as const satisfies Record<string, SortMeta>;
+type PhoneSort = keyof typeof PHONE_SORTS;
+const PHONE_SORT_KEYS = Object.keys(PHONE_SORTS) as PhoneSort[];
 
 /** What the filter panel holds — every one of it in the address, so a search opens in a second tab as it is. */
 interface Filters {
@@ -932,6 +947,32 @@ export class OrderList {
   protected sortOrders(event: Parameters<typeof sortOfOrders>[0]): void {
     const sort = sortOfOrders(event);
     if (sort) this.orders.onSort(sort);
+  }
+
+  protected readonly phoneSortOptions = computed(() =>
+    labelledOptions(this.t, PHONE_SORT_KEYS, 'orderTracking.list.sort'),
+  );
+
+  /**
+   * The phone's choice as the table holds it: no sort is the list's own, newest order first. A sort the desk's heads set
+   * that the phone does not offer ("Tutar") matches none, and the choice shows its title.
+   */
+  protected readonly phoneSort = computed(() => {
+    const field = this.orders.sortField() ?? 'orderedAt';
+    const order = this.orders.sortField() ? this.orders.sortOrder() : -1;
+    return PHONE_SORT_KEYS.find(
+      (key) => PHONE_SORTS[key].field === field && PHONE_SORTS[key].order === order,
+    );
+  });
+
+  /**
+   * Written to the table's sort as it stands, not through `onSort`: that turns a first click on a date round to newest
+   * first, and "Eski siparişler önce" would come back as its opposite.
+   */
+  protected setPhoneSort(key: PhoneSort): void {
+    const { field, order } = PHONE_SORTS[key];
+    this.orders.sortField.set(field);
+    this.orders.sortOrder.set(order);
   }
 
   // ── tick pieces, set one stage ───────────────────────────────────────────

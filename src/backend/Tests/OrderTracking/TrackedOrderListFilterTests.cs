@@ -259,6 +259,36 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// The customer's name is a column the list sorts by, in the Turkish alphabet the database runs under: "Cemre" before
+    /// "Çağla" and "Irmak" before "İlker", which a Latin collation reads the other way round.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheCustomerName_SortsInTheTurkishAlphabet()
+    {
+        var tenant = await TenantAsync();
+        await using (var db = fixture.CreateContext(tenant.User))
+        {
+            OrderLineDraft piece = new(tenant.Bracelet, null, "Harfli Bileklik", null, 1, 1000m, new LineAttributes());
+            db.TrackedOrders.AddRange(
+                Order(3, "Çağla Er", piece),
+                Order(4, "Cemre Bal", piece),
+                Order(5, "İlker Can", piece),
+                Order(6, "Irmak Su", piece)
+            );
+            await db.SaveChangesAsync();
+        }
+
+        var ascending = await ListAsync(tenant, new GetTrackedOrdersQuery { OrderBy = "customerName asc" });
+        Assert.Equal(
+            ["Berfin Ay", "Cemre Bal", "Çağla Er", "Emel Acemi", "Irmak Su", "İlker Can"],
+            ascending.Select(o => o.CustomerName)
+        );
+
+        var descending = await ListAsync(tenant, new GetTrackedOrdersQuery { OrderBy = "customerName desc" });
+        Assert.Equal(ascending.Select(o => o.CustomerName).Reverse(), descending.Select(o => o.CustomerName));
+    }
+
+    /// <summary>
     /// "Kargo tarihine göre" is a day the period can read — "3 gün önce kargoya verdiklerim": either end may be left open,
     /// an order with no shipping day is in no period, and the order day is no longer what it reads. The row carries the
     /// day itself.
