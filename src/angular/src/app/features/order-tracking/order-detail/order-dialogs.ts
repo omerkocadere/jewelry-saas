@@ -1,9 +1,10 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import {
   Component,
   computed,
   inject,
   input,
+  LOCALE_ID,
   linkedSignal,
   model,
   output,
@@ -27,6 +28,7 @@ import { RadioButton } from 'primeng/radiobutton';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { DatePresets } from '../date-presets';
+import { carrierDay } from '../dhl-labels';
 import { CARRIERS, DEFAULT_CARRIER, parcelHasLeft } from '../order-labels';
 
 const text = (value: string | null): string | null => value?.trim() || null;
@@ -394,10 +396,20 @@ export class OrderCallBackDialog {
       icon="pi-truck"
       [busy]="shipmentForm().submitting()"
       width="max-w-md"
-      submitFor="orderShipmentForm"
-      [submitLabel]="t('common.save')"
+      [submitFor]="locked() ? undefined : 'orderShipmentForm'"
+      [submitLabel]="locked() ? undefined : t('common.save')"
     >
       <form id="orderShipmentForm" [formRoot]="shipmentForm" class="mt-2 flex flex-col gap-4">
+        @if (locked()) {
+          <!-- The export wrote this parcel: the boxes below are what DHL said, read-only. The one action is the match's
+               removal, which sets the order back to where it stood before the parcel. -->
+          <p-message severity="info" size="small" data-testid="dhl-locked">
+            <span class="flex flex-col gap-1">
+              <b>{{ lockedNote() }}</b>
+              <span>{{ t('orderTracking.dhl.lockedHint') }}</span>
+            </span>
+          </p-message>
+        }
         @if (suggests()) {
           <p-message severity="info" size="small">{{ t('orderTracking.shipment.suggested') }}</p-message>
         }
@@ -513,7 +525,20 @@ export class OrderCallBackDialog {
         }
         <!-- A parcel typed by mistake is taken out whole — every field, and the "Kargoda" it set — in one tap, not field
              by field. -->
-        @if (canRemove()) {
+        @if (locked()) {
+          <button
+            pButton
+            type="button"
+            severity="danger"
+            [outlined]="true"
+            class="self-start"
+            [disabled]="shipmentForm().submitting()"
+            (click)="untieParcel()"
+          >
+            <i class="pi pi-link" aria-hidden="true"></i>
+            {{ t('orderTracking.dhl.untie') }}
+          </button>
+        } @else if (canRemove()) {
           <button
             pButton
             type="button"
@@ -535,6 +560,7 @@ export class OrderShipmentDialog {
   private readonly api = inject(OrderTrackingService);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
+  private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
   protected readonly today = startOfToday();
   /** A copy: the select's `options` is a mutable array, and the list itself is a constant. */
@@ -543,6 +569,22 @@ export class OrderShipmentDialog {
   readonly visible = model.required<boolean>();
   readonly order = input.required<TrackedOrderDetailDto>();
   readonly saved = output<void>();
+
+  /**
+   * The export wrote this order's parcel: DHL owns it, so no box takes a hand's edit, and the way out is the match's
+   * removal ({@link untieParcel}). The server refuses the edit as well.
+   */
+  protected readonly locked = computed(() => this.order().order.dhlParcelId != null);
+
+  /** "DHL'den geldi · 2 Kas yüklemesi": the tenant's day the export's state was read. */
+  protected readonly lockedNote = computed(() => {
+    const at = this.order().order.carrierStatusAt;
+    return at
+      ? this.t('orderTracking.dhl.lockedNote', {
+          day: formatDate(carrierDay(at), 'd MMM', this.locale),
+        })
+      : this.t('orderTracking.dhl.fromDhl');
+  });
 
   /** The tenant's day the order was placed: with no shipped day written, nothing arrives or comes back before it. */
   protected readonly orderDay = computed(() => parseDay(tenantDayOf(this.order().order.orderedAt)));
@@ -645,6 +687,25 @@ export class OrderShipmentDialog {
    * "Kargo bilgisini kaldır": the parcel saved with nothing in it, which the server reads as the order never shipped — it
    * goes back to "Hazırlanıyor" with its parcel gone. Asked first: it takes every field, not one.
    */
+  /**
+   * "Eşleşmeyi kaldır": the parcel leaves the order (each tied order goes back to where it stood before it) and returns
+   * to the waiting list. Asked first, as the removal of any parcel is.
+   */
+  protected untieParcel(): void {
+    const parcelId = this.order().order.dhlParcelId;
+    if (parcelId == null) return;
+    this.confirm.confirmRemove(() => this.api.untieDhlParcel(parcelId), {
+      header: this.t('orderTracking.dhl.untie'),
+      message: this.t('orderTracking.dhl.untieMessage'),
+      acceptLabel: this.t('orderTracking.dhl.untie'),
+      successMessage: this.t('orderTracking.dhl.untied'),
+      onSuccess: () => {
+        this.visible.set(false);
+        this.saved.emit();
+      },
+    });
+  }
+
   protected removeParcel(): void {
     const id = this.order().order.id;
     this.confirm.confirmRemove(
@@ -676,8 +737,16 @@ export class OrderShipmentDialog {
       maxLength(path.carrier, 100);
       maxLength(path.trackingNumber, 100);
       requiredWhen(path.shippedOn, () => this.needsShipDay(), 'shipDayRequired');
-      disabled(path.deliveredOn, { when: ({ valueOf }) => valueOf(path.returnedOn) !== null });
-      disabled(path.returnedOn, { when: ({ valueOf }) => valueOf(path.deliveredOn) !== null });
+      // DHL's parcel is read-only whole: nothing the tenant types lands on it.
+      disabled(path.carrier, { when: () => this.locked() });
+      disabled(path.trackingNumber, { when: () => this.locked() });
+      disabled(path.shippedOn, { when: () => this.locked() });
+      disabled(path.deliveredOn, {
+        when: ({ valueOf }) => this.locked() || valueOf(path.returnedOn) !== null,
+      });
+      disabled(path.returnedOn, {
+        when: ({ valueOf }) => this.locked() || valueOf(path.deliveredOn) !== null,
+      });
     },
     {
       submission: {

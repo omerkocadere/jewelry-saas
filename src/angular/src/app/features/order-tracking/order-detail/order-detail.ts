@@ -35,6 +35,7 @@ import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
+import { carrierDay, carrierStepSeverity, CARRIER_STEPS } from '../dhl-labels';
 import { conflictIsUrgent, lineAttributes, ORDER_MARK_PT, statusSeverity } from '../order-labels';
 import { CallBackDay } from '../call-back-day';
 import { OrderCancelDialog } from './order-cancel-dialog';
@@ -118,6 +119,8 @@ export class OrderDetail {
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
+  protected readonly carrierStepSeverity = carrierStepSeverity;
+  protected readonly carrierDay = carrierDay;
   protected readonly markPt = ORDER_MARK_PT;
   protected readonly conflictIsUrgent = conflictIsUrgent;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
@@ -181,6 +184,13 @@ export class OrderDetail {
    */
   protected readonly conflictMessage = computed(() => {
     const order = this.detail()?.order;
+    // A cancelled order holding a DHL parcel is a conflict by the parcel, whichever channel it came by — and a typed
+    // order has no ikas status to name.
+    if (order?.status === 'Cancelled' && order.carrierStep) {
+      return this.t('orderTracking.conflict.messageDhl', {
+        step: this.t(`orderTracking.carrierStep.${order.carrierStep}`),
+      });
+    }
     const returned = order?.status === 'Returned';
     const status = order?.channelStatus;
     if (!status)
@@ -363,10 +373,16 @@ export class OrderDetail {
     }
     // A parcel's step carries the status it moved to, a web-shop step or an edit what it was about — names the server
     // writes, worded here.
-    // DHL's step travels as `{step}|{DHL's own sentence}`: the sentence is what DHL said, and is shown as it came.
+    // DHL's step travels as `{step}|{DHL's own sentence}`: the step is worded first — it is always there — and the
+    // sentence is what DHL said, shown as it came after it.
     if (event.kind === 'DhlParcelTaken') {
-      const sentence = event.detail.split('|').slice(1).join('|');
-      return sentence ? `${what}: ${sentence}` : what;
+      const [step, ...rest] = event.detail.split('|');
+      const sentence = rest.join('|');
+      const named = (CARRIER_STEPS as readonly string[]).includes(step)
+        ? this.t(`orderTracking.carrierStep.${step}`)
+        : '';
+      const said = [named, sentence].filter(Boolean).join(' · ');
+      return said ? `${what}: ${said}` : what;
     }
     if (event.kind === 'ShipmentUpdated')
       return `${what}: ${this.t(`orderTracking.status.${event.detail}`)}`;

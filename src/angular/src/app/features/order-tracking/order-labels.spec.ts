@@ -30,6 +30,15 @@ describe('conflictIsUrgent', () => {
     for (const ikas of ['Open', 'Shipped', 'Delivered', null] as const)
       expect(conflictIsUrgent('Returned', ikas), `Returned / ${ikas}`).toBe(false);
   });
+
+  // A DHL parcel is on the road whatever ikas says: cancelled, its parcel is still to stop.
+  it('a cancelled order with a DHL step is urgent', () => {
+    expect(conflictIsUrgent('Cancelled', null, 'InTransit')).toBe(true);
+    expect(conflictIsUrgent('Cancelled', 'Open', 'Undelivered')).toBe(true);
+    expect(conflictIsUrgent('Cancelled', 'Open', null)).toBe(false);
+    expect(conflictIsUrgent('Returned', null, 'ComingBack')).toBe(false);
+    expect(conflictIsUrgent('Shipped', 'Shipped', 'InTransit')).toBe(false);
+  });
 });
 
 const piece = (choices: TrackedOrderLineDto['choices']): TrackedOrderLineDto =>

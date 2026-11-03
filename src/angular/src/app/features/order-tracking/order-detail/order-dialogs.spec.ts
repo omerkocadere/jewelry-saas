@@ -364,4 +364,67 @@ describe('OrderShipmentDialog', () => {
     expect(saved).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.visible()).toBe(false);
   });
+
+  // The export wrote this parcel: what DHL says is not typed over, and the one way out is "Eşleşmeyi kaldır".
+  describe('a DHL parcel', () => {
+    const tied = (): TrackedOrderDetailDto =>
+      ({
+        ...detail(),
+        isManual: false,
+        carrier: 'DHL eCommerce',
+        order: {
+          ...detail().order,
+          status: 'Shipped',
+          trackingNumber: '8159620746',
+          shippedAt: '2026-10-28T21:00:00Z',
+          dhlParcelId: 9,
+          carrierStatusAt: '2026-11-02T14:28:00Z',
+        },
+      }) as unknown as TrackedOrderDetailDto;
+
+    it('opens with every field read-only, and a parcel not from DHL with none', () => {
+      const { form } = open(tied());
+      for (const field of [
+        form.carrier,
+        form.trackingNumber,
+        form.shippedOn,
+        form.deliveredOn,
+        form.returnedOn,
+      ])
+        expect(field().disabled()).toBe(true);
+
+      TestBed.resetTestingModule();
+      const typed = open({ ...detail(), isManual: true } as unknown as TrackedOrderDetailDto).form;
+      expect(typed.carrier().disabled()).toBe(false);
+      expect(typed.trackingNumber().disabled()).toBe(false);
+      expect(typed.shippedOn().disabled()).toBe(false);
+    });
+
+    it('takes the match off after the tenant says yes, by the parcel’s id and not the order’s', () => {
+      const untie = vi.fn(() => of(undefined));
+      const confirmRemove = vi.fn();
+      const { fixture } = open(tied(), {
+        api: { untieDhlParcel: untie },
+        confirm: { confirmRemove },
+      });
+      const seams = fixture.componentInstance as unknown as { untieParcel(): void };
+      const saved = vi.fn();
+      fixture.componentInstance.saved.subscribe(saved);
+
+      seams.untieParcel();
+      expect(untie).not.toHaveBeenCalled();
+      expect(confirmRemove).toHaveBeenCalledTimes(1);
+
+      const [operation, options] = confirmRemove.mock.calls[0] as [
+        () => { subscribe(): void },
+        { onSuccess(): void },
+      ];
+      operation().subscribe();
+      expect(untie).toHaveBeenCalledWith(9);
+
+      options.onSuccess();
+      expect(saved).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.visible()).toBe(false);
+    });
+  });
 });

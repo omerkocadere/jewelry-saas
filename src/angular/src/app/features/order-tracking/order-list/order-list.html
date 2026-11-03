@@ -186,10 +186,14 @@
           </p-datepicker>
         }
       </div>
-      <!-- Where the parcel is, one state at a time — delivered, returned and cancelled each on its own. -->
+      <!-- Where the parcel is, one state at a time — delivered, returned and cancelled each on its own. With the DHL
+           switch on, DHL's steps are a second group beside the states, so "who do I call today" is this same box. -->
       <p-select
         [formField]="filterForm.status"
         [options]="statusOptions()"
+        [group]="statusGrouped()"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
         optionLabel="label"
         optionValue="value"
         [placeholder]="t('orderTracking.field.status')"
@@ -642,6 +646,21 @@
     }
   </ng-template>
 
+  <!-- DHL's own sentence beside the order's status, and the tenant's day it was read: what DHL said, never typed. -->
+  <ng-template #carrierLine let-order>
+    @if (order.carrierStatusText; as text) {
+      <p-tag
+        [value]="
+          t('orderTracking.dhl.line', {
+            text,
+            day: order.carrierStatusAt ? (carrierDay(order.carrierStatusAt) | date: 'd MMM') : '',
+          })
+        "
+        [severity]="order.carrierStep ? carrierStepSeverity(order.carrierStep) : 'secondary'"
+      />
+    }
+  </ng-template>
+
   <!-- The phone's order head: who, how long it has waited, and where its parcel is — always shown. -->
   <ng-template #orderHead let-order>
     <span class="flex min-w-0 items-baseline gap-2">
@@ -670,11 +689,19 @@
         [value]="t('orderTracking.status.' + order.status)"
         [severity]="statusSeverity(order.status)"
       />
+      <ng-container
+        [ngTemplateOutlet]="carrierLine"
+        [ngTemplateOutletContext]="{ $implicit: order }"
+      />
       @if (order.hasChannelConflict) {
-        <!-- Red when a cancel's parcel has left in ikas, amber while it is only the cancel or the return in ikas still to be made. -->
+        <!-- Red when a cancel's parcel has left in ikas or DHL holds it, amber while it is only the cancel or the return in ikas still to be made. -->
         <p-tag
           [value]="t('orderTracking.conflict.chip')"
-          [severity]="conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'"
+          [severity]="
+            conflictIsUrgent(order.status, order.channelStatus, order.carrierStep)
+              ? 'danger'
+              : 'warn'
+          "
           icon="pi pi-exclamation-triangle"
         />
       }
@@ -1079,11 +1106,17 @@
                     [value]="t('orderTracking.status.' + order.status)"
                     [severity]="statusSeverity(order.status)"
                   />
+                  <ng-container
+                    [ngTemplateOutlet]="carrierLine"
+                    [ngTemplateOutletContext]="{ $implicit: order }"
+                  />
                   @if (order.hasChannelConflict) {
                     <p-tag
                       [value]="t('orderTracking.conflict.chip')"
                       [severity]="
-                        conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'
+                        conflictIsUrgent(order.status, order.channelStatus, order.carrierStep)
+                          ? 'danger'
+                          : 'warn'
                       "
                       icon="pi pi-exclamation-triangle"
                     />

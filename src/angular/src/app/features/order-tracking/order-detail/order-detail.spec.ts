@@ -378,6 +378,29 @@ describe('OrderDetail', () => {
       expect(root.querySelector('app-explain[key="orderTracking.help.noDelete"]')).toBeNull();
     });
 
+    // A DHL parcel is the conflict, whichever channel the order came by: red, and worded by the parcel — not by an ikas status a
+    // typed order has none of.
+    it('says a cancelled order holding a DHL parcel is red, and names the parcel', async () => {
+      const held = cancelledOrder(
+        {},
+        {
+          channel: 'WhatsApp',
+          channelStatus: null,
+          hasChannelConflict: true,
+          carrierStep: 'Undelivered',
+          dhlParcelId: 3,
+        },
+      );
+      const { fixture } = await render(held, true);
+      const conflict = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="channel-conflict"]',
+      );
+
+      expect(conflict?.textContent).toContain('orderTracking.conflict.messageDhl');
+      // The message is a stand-in element here, so its severity is the property the template bound.
+      expect((conflict?.querySelector('p-message') as unknown as { severity: string }).severity).toBe('error');
+    });
+
     // ikas cancelled it too: reopened here, the sync would cancel it again — so the drawer does not offer it.
     it('offers no reopen of an order ikas cancelled too', async () => {
       const held = cancelledOrder({ canReopen: false }, { channelStatus: 'Cancelled' });
@@ -498,15 +521,18 @@ describe('OrderDetail', () => {
       ).toBe('orderTracking.event.CallBackSet: Pazartesi 10-12 arası arayın');
     });
 
-    // DHL's step travels as `{step}|{sentence}`: the sentence DHL wrote is shown, the step's name is not printed raw.
-    it('words a DHL parcel step with the sentence DHL wrote', async () => {
+    // DHL's step travels as `{step}|{sentence}`: the step is worded first, DHL's own sentence follows as what it said, and a
+    // step with no sentence is still said.
+    it('words a DHL parcel step by its name, with the sentence DHL wrote after it', async () => {
       const { drawer } = await render();
 
       expect(
-        drawer.eventLabel({ kind: 'DhlParcelTaken', detail: 'Undelivered|Teslim Edilemedi' }),
-      ).toBe('orderTracking.event.DhlParcelTaken: Teslim Edilemedi');
+        drawer.eventLabel({ kind: 'DhlParcelTaken', detail: 'Undelivered|Alıcı adreste yoktu' }),
+      ).toBe(
+        'orderTracking.event.DhlParcelTaken: orderTracking.carrierStep.Undelivered · Alıcı adreste yoktu',
+      );
       expect(drawer.eventLabel({ kind: 'DhlParcelTaken', detail: 'InTransit|' })).toBe(
-        'orderTracking.event.DhlParcelTaken',
+        'orderTracking.event.DhlParcelTaken: orderTracking.carrierStep.InTransit',
       );
       expect(drawer.eventLabel({ kind: 'DhlParcelDropped', detail: null })).toBe(
         'orderTracking.event.DhlParcelDropped',

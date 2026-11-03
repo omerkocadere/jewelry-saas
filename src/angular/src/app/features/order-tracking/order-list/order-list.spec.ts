@@ -191,6 +191,37 @@ describe('OrderList — the stream', () => {
   });
 });
 
+describe('OrderList — the status filter', () => {
+  const asked = (query: Params) => {
+    const getTrackedOrders = vi.fn(() => NEVER);
+    render({ api: { getTrackedOrders }, query });
+    TestBed.tick();
+    return (getTrackedOrders.mock.calls as unknown as [Record<string, unknown>][])[0][0];
+  };
+
+  // DHL's steps are a finer cut of "Kargoda", asked of the server as steps, never as a status it has no such value for.
+  it('a dhl: status sends CarrierSteps, not Statuses', () => {
+    const params = asked({ status: 'dhl:InTransit,AtBranch' });
+
+    expect(params['CarrierSteps']).toEqual(['InTransit', 'AtBranch']);
+    expect(params['Statuses']).toBeUndefined();
+  });
+
+  it('sends an order status as Statuses, with no steps', () => {
+    const params = asked({ status: 'Shipped' });
+
+    expect(params['Statuses']).toEqual(['Shipped']);
+    expect(params['CarrierSteps']).toBeUndefined();
+  });
+
+  it('asks for neither on an address holding a step DHL does not have', () => {
+    const params = asked({ status: 'dhl:Lost' });
+
+    expect(params['Statuses']).toBeUndefined();
+    expect(params['CarrierSteps']).toBeUndefined();
+  });
+});
+
 describe('OrderList — "Bu müşterinin siparişleri"', () => {
   // Come from the customers page with "Mükerrerler" on, the chip's ✕ shows every order again — not every duplicate.
   it('lets go of the customer and every other filter with it', () => {

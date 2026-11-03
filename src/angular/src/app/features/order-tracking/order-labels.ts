@@ -1,5 +1,6 @@
 import type {
   CallFilter,
+  CarrierStep,
   CatalogFulfilment,
   CatalogVariant,
   LineField,
@@ -140,14 +141,16 @@ export const parcelHasLeft = (channelStatus: TrackedOrderStatus | null | undefin
   channelStatus === 'Shipped' || channelStatus === 'Delivered';
 
 /**
- * Whether a conflict is red: only a cancelled order whose parcel has left in ikas, for it has a parcel to stop. A
- * returned order's parcel is already back, so whatever ikas shows, what is left is only the return to be made there
- * (amber) — the server's rule is `TrackedOrder.InChannelConflict`; this only colours it.
+ * Whether a conflict is red: only a cancelled order whose parcel has left in ikas, or that holds a DHL parcel
+ * (`carrierStep`: DHL read it, so it is on the road whatever ikas says), for it has a parcel to stop. A returned order's
+ * parcel is already back, so whatever ikas shows, what is left is only the return to be made there (amber) — the
+ * server's rule is `TrackedOrder.InChannelConflict`; this only colours it.
  */
 export const conflictIsUrgent = (
   status: TrackedOrderStatus,
   channelStatus: TrackedOrderStatus | null | undefined,
-): boolean => status === 'Cancelled' && parcelHasLeft(channelStatus);
+  carrierStep?: CarrierStep | null,
+): boolean => status === 'Cancelled' && (parcelHasLeft(channelStatus) || carrierStep != null);
 
 /**
  * The carriers the tenant ships with, offered in "Kargo bilgisi" — brand names, the same in every language. The box

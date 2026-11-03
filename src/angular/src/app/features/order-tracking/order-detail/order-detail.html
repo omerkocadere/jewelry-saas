@@ -227,7 +227,7 @@
                cancel in ikas still to be made; a return is amber, its parcel is back. The panel never writes there. The
                button (a cancel's only; the server says whether) sits here, not at the foot of a long drawer. -->
           @if (o.hasChannelConflict) {
-            @let left = conflictIsUrgent(o.status, o.channelStatus);
+            @let left = conflictIsUrgent(o.status, o.channelStatus, o.carrierStep);
             <div class="flex flex-wrap items-start gap-2" data-testid="channel-conflict">
               <p-message [severity]="left ? 'error' : 'warn'" class="min-w-0 flex-1">
                 <span>{{ conflictMessage() }}</span>
@@ -373,6 +373,22 @@
                   }
                 } @else {
                   <span class="text-muted-color">—</span>
+                }
+                <!-- DHL's own sentence and the tenant's day it was read — what DHL said, never typed. -->
+                @if (o.carrierStatusText; as text) {
+                  <span class="mt-1 block">
+                    <p-tag
+                      [value]="
+                        t('orderTracking.dhl.line', {
+                          text,
+                          day: o.carrierStatusAt
+                            ? (carrierDay(o.carrierStatusAt) | date: 'd MMM')
+                            : '',
+                        })
+                      "
+                      [severity]="o.carrierStep ? carrierStepSeverity(o.carrierStep) : 'secondary'"
+                    />
+                  </span>
                 }
                 <!-- The day the parcel went to the carrier, with the tracking number it belongs to. -->
                 @if (o.shippedAt) {

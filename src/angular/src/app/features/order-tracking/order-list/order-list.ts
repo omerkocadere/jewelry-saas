@@ -103,6 +103,13 @@ import {
   stageTag,
   statusSeverity,
 } from '../order-labels';
+import {
+  carrierDay,
+  carrierStepSeverity,
+  carrierStepsOf,
+  dhlStatusOptions,
+  type DhlStatusValue,
+} from '../dhl-labels';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
 import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
@@ -153,8 +160,11 @@ const PHONE_SORT_KEYS = Object.keys(PHONE_SORTS) as PhoneSort[];
 /** What the filter panel holds — every one of it in the address, so a search opens in a second tab as it is. */
 interface Filters {
   search: string;
-  /** Where the parcel is. None by default: the list opens on every order, so a name typed is always found. */
-  status: TrackedOrderStatus | null;
+  /**
+   * Where the parcel is — an order status, or (the tenant's DHL switch on) one of DHL's steps under "Kargoda". None by
+   * default: the list opens on every order, so a name typed is always found.
+   */
+  status: TrackedOrderStatus | DhlStatusValue | null;
   /**
    * The order day: today, this week, this month or a range of days — a filter like the others (the list has no
    * tabs any more). Null is "Tümü", so the badge counts only a period actually chosen.
@@ -346,6 +356,8 @@ export class OrderList {
 
   protected readonly lateAfterDays = LATE_AFTER_DAYS;
   protected readonly statusSeverity = statusSeverity;
+  protected readonly carrierStepSeverity = carrierStepSeverity;
+  protected readonly carrierDay = carrierDay;
   protected readonly markPt = ORDER_MARK_PT;
   protected readonly stageTag = stageTag;
   protected readonly conflictIsUrgent = conflictIsUrgent;
@@ -445,9 +457,24 @@ export class OrderList {
   protected readonly cityOptions = this.places.cities;
   protected readonly districtOptions = this.places.districts;
 
-  protected readonly statusOptions = computed(() =>
-    labelledOptions(this.t, ORDER_STATUSES, 'orderTracking.status'),
-  );
+  /**
+   * The status filter's choices. With the DHL switch on they sit in two groups, the order's own states and under
+   * "Kargoda" DHL's steps; off, the five states are a plain list (the template reads {@link statusGrouped}).
+   */
+  protected readonly statusGrouped = computed(() => !!this.setup()?.dhl.on);
+  protected readonly statusOptions = computed(() => {
+    const statuses = labelledOptions<TrackedOrderStatus | DhlStatusValue>(
+      this.t,
+      ORDER_STATUSES,
+      'orderTracking.status',
+    );
+    return this.statusGrouped()
+      ? [
+          { label: this.t('orderTracking.field.status'), items: statuses },
+          { label: this.t('orderTracking.dhl.filterGroup'), items: dhlStatusOptions(this.t) },
+        ]
+      : statuses;
+  });
   protected readonly callOptions = computed(() =>
     labelledOptions(this.t, CALL_FILTERS, 'orderTracking.callFilter'),
   );
@@ -818,8 +845,11 @@ export class OrderList {
    * alike.
    */
   private question(f: Partial<Asked>): Omit<ExportTrackedOrdersParams, 'Format'> {
+    // One box holds both: DHL's steps are a finer cut of "Kargoda", asked as steps — never as a status.
+    const steps = f.status ? carrierStepsOf(f.status) : null;
     return {
-      Statuses: f.status ? [f.status] : undefined,
+      Statuses: f.status && !steps ? [f.status as TrackedOrderStatus] : undefined,
+      CarrierSteps: steps ?? undefined,
       ...presetWindow(f.period ?? 'all', f.from, f.to),
       DateOf: f.period ? (f.dateOf ?? undefined) : undefined,
       SearchTerm: f.search?.term,
@@ -1092,7 +1122,7 @@ export class OrderList {
   } {
     const query = this.route.snapshot.queryParamMap;
     const id = (key: string) => (isRecordId(query.get(key)) ? Number(query.get(key)) : null);
-    const status = query.get('status') as TrackedOrderStatus | null;
+    const status = query.get('status') as Filters['status'];
     const period = query.get('period') as Period | null;
     const dateOf = query.get('dateOf') as OrderDate | null;
     // A day in the address, as `formatDay` writes it; anything else is no day.
@@ -1103,7 +1133,11 @@ export class OrderList {
     return {
       filters: {
         search: query.get('q') ?? '',
-        status: status && ORDER_STATUSES.includes(status) ? status : null,
+        status:
+          status &&
+          (ORDER_STATUSES.includes(status as TrackedOrderStatus) || carrierStepsOf(status))
+            ? status
+            : null,
         period: period && PERIODS.includes(period) ? period : null,
         from: period === 'custom' ? day('from') : null,
         to: period === 'custom' ? day('to') : null,
