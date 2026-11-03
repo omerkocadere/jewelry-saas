@@ -137,6 +137,88 @@ public class RemainingCollectionTests
     }
 
     [Fact]
+    public void ANegativeRemainder_IsRefused_EverywhereItIsSet()
+    {
+        var order = Typed(OrderPaymentMethod.BankTransfer, 400m);
+
+        Assert.Equal(OrderTrackingErrors.RemainingBelowZero, order.SetRemainingCollection(-1m, Now).Error);
+        Assert.Equal(
+            OrderTrackingErrors.RemainingBelowZero,
+            order.ChangePayment(OrderPaymentMethod.BankTransfer, null, Now, -0.01m).Error
+        );
+
+        var entered = TrackedOrder.Enter(
+            3,
+            Now,
+            new OrderCustomer("omer", "+905321234567", "Adana", "Aladağ", "Merkez mah."),
+            new OrderTerms(null, false, null, null),
+            OrderPaymentMethod.BankTransfer,
+            0m,
+            null,
+            [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1500m, new LineAttributes("O"))],
+            0,
+            Now,
+            remainingCollection: -5m
+        );
+        Assert.Equal(OrderTrackingErrors.RemainingBelowZero, entered.Error);
+    }
+
+    [Fact]
+    public void ARemainderEqualToTheTotal_IsKept()
+    {
+        var order = Typed(OrderPaymentMethod.BankTransfer);
+
+        Assert.True(order.SetRemainingCollection(order.Total, Now).IsSuccess);
+        Assert.Equal(order.Total, order.RemainingCollection);
+    }
+
+    /// <summary>The step names the remainder when it changes — to a part, and back to nothing — and not when it does not.</summary>
+    [Fact]
+    public void TheRemainingPart_IsNamedWhenItChanges_From750To0_AndNotWhenItDoesNot()
+    {
+        var order = Typed(OrderPaymentMethod.BankTransfer);
+        order.SetRemainingCollection(750m, Now);
+        Assert.Equal("Remaining", order.Events.Last().Detail);
+        var steps = order.Events.Count;
+
+        order.SetRemainingCollection(0m, Now);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.Edited, order.Events.Last().Kind);
+        Assert.Equal("Remaining", order.Events.Last().Detail);
+        Assert.Equal(0m, order.RemainingCollection);
+
+        order.SetRemainingCollection(0m, Now);
+        Assert.Equal(steps + 1, order.Events.Count);
+    }
+
+    /// <summary>
+    /// A price cut that leaves the kept remainder above the new total is refused by the order itself: the edit form's
+    /// save, and any other caller of <see cref="TrackedOrder.Edit"/>.
+    /// </summary>
+    [Fact]
+    public void AnEditLoweringTheTotalBelowTheRemainder_IsRefused()
+    {
+        var order = Typed(OrderPaymentMethod.BankTransfer, 750m);
+
+        var edited = order.Edit(
+            order.Recipient(),
+            new OrderTerms(null, false, null, null),
+            OrderPaymentMethod.BankTransfer,
+            0m,
+            null,
+            [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 500m, new LineAttributes("O"))],
+            [null],
+            Now,
+            null,
+            null,
+            null,
+            markUpdated: false
+        );
+
+        Assert.Equal(OrderTrackingErrors.RemainingAboveTotal, edited.Error);
+    }
+
+    [Fact]
     public void AWebOrder_NeverHoldsARemainder()
     {
         var order = Web(OrderPaymentMethod.BankTransfer);

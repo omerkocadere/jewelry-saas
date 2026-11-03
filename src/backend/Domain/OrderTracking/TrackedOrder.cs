@@ -316,10 +316,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         order.SetTerms(terms);
         order.SetPayment(paymentMethod, shippingFee, giftNote);
         order.PaymentStatus = paymentStatus;
-        order.WithLines(lines, now);
-        return order.SettleRemainingCollection(remainingCollection) is { IsFailure: true } refusedRemainder
+        var entered = order.WithLines(lines, now);
+        return entered.SettleRemainingCollection(remainingCollection) is { IsFailure: true } refusedRemainder
             ? Result.Failure<TrackedOrder>(refusedRemainder.Error)
-            : order;
+            : entered;
     }
 
     /// <summary>
@@ -795,7 +795,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// What is left to collect at the door of a bank-transfer order set — "750 TL havale etti, kalanı kapıda" — as one
     /// step when it differs. Only a WhatsApp order paid by bank transfer has one, and it is no more than the order's
-    /// total.
+    /// total (0 up to it).
     /// </summary>
     public Result SetRemainingCollection(decimal amount, DateTimeOffset now)
     {
@@ -826,7 +826,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Brings <see cref="RemainingCollection"/> to what the order's payment says: held exactly by a WhatsApp order paid by
     /// bank transfer — the amount asked, else the one it already holds, else 0 — and by no other, which clears it. An
-    /// amount asked of an order that cannot hold one, or above the total, is refused; the caller discards the order then.
+    /// amount asked of an order that cannot hold one, below zero or above the total, is refused; the caller discards the order then.
     /// </summary>
     private Result SettleRemainingCollection(decimal? asked)
     {
@@ -837,6 +837,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         }
 
         var amount = asked ?? RemainingCollection ?? 0m;
+        if (amount < 0)
+            return Result.Failure(OrderTrackingErrors.RemainingBelowZero);
         if (amount > Total)
             return Result.Failure(OrderTrackingErrors.RemainingAboveTotal);
 

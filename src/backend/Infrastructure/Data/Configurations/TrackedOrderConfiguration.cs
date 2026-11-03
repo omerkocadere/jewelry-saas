@@ -157,7 +157,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             // its method. A null method is no transfer: ISNULL keeps both branches from reading UNKNOWN, which a CHECK lets pass.
             table.HasCheckConstraint(
                 "CK_TrackedOrders_RemainingCollection",
-                $"([{nameof(TrackedOrder.Channel)}] = {(int)OrderChannel.WhatsApp} AND ISNULL([{nameof(TrackedOrder.PaymentMethod)}], 0) = {(int)OrderPaymentMethod.BankTransfer} AND [{nameof(TrackedOrder.RemainingCollection)}] IS NOT NULL AND [{nameof(TrackedOrder.RemainingCollection)}] >= 0) "
+                $"([{nameof(TrackedOrder.Channel)}] = {(int)OrderChannel.WhatsApp} AND ISNULL([{nameof(TrackedOrder.PaymentMethod)}], 0) = {(int)OrderPaymentMethod.BankTransfer} AND [{nameof(TrackedOrder.RemainingCollection)}] IS NOT NULL AND [{nameof(TrackedOrder.RemainingCollection)}] >= 0 AND [{nameof(TrackedOrder.RemainingCollection)}] <= [{nameof(TrackedOrder.Total)}]) "
                     + $"OR ((ISNULL([{nameof(TrackedOrder.PaymentMethod)}], 0) <> {(int)OrderPaymentMethod.BankTransfer} OR [{nameof(TrackedOrder.Channel)}] <> {(int)OrderChannel.WhatsApp}) AND [{nameof(TrackedOrder.RemainingCollection)}] IS NULL)"
             );
             // A call-back's note goes with its day: none without one, and never an empty one (the domain nulls a blank).

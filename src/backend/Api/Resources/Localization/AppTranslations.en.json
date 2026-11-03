@@ -794,6 +794,7 @@
   "OrderTracking.Order.Cancelled": "The order is cancelled.",
   "OrderTracking.Order.CancelReasonRequired": "A cancelled order needs a reason.",
   "OrderTracking.Order.RemainingAboveTotal": "What is left to collect cannot exceed the order's total.",
+  "OrderTracking.Order.RemainingBelowZero": "What is left to collect cannot be negative.",
   "OrderTracking.Order.RemainingOnlyForTransfer": "Only a WhatsApp order paid by bank transfer has an amount left to collect.",
   "OrderTracking.Call.Empty": "A call that leaves the call-back as it is needs a note.",
   "OrderTracking.Call.DayMissing": "A call-back needs a day.",

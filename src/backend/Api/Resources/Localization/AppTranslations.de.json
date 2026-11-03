@@ -794,6 +794,7 @@
   "OrderTracking.Order.Cancelled": "Der Auftrag ist storniert.",
   "OrderTracking.Order.CancelReasonRequired": "Ein stornierter Auftrag braucht einen Grund.",
   "OrderTracking.Order.RemainingAboveTotal": "Der Restbetrag zum Kassieren darf den Auftragsbetrag nicht übersteigen.",
+  "OrderTracking.Order.RemainingBelowZero": "Der Restbetrag zum Kassieren darf nicht negativ sein.",
   "OrderTracking.Order.RemainingOnlyForTransfer": "Nur ein per Überweisung bezahlter WhatsApp-Auftrag hat einen Restbetrag zum Kassieren.",
   "OrderTracking.Call.Empty": "Ein Anruf, der den Rückruf unverändert lässt, braucht eine Notiz.",
   "OrderTracking.Call.DayMissing": "Ein Rückruf braucht einen Tag.",

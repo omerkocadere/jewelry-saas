@@ -26,7 +26,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             migrationBuilder.AddCheckConstraint(
                 name: "CK_TrackedOrders_RemainingCollection",
                 table: "TrackedOrders",
-                sql: "([Channel] = 1 AND ISNULL([PaymentMethod], 0) = 4 AND [RemainingCollection] IS NOT NULL AND [RemainingCollection] >= 0) OR ((ISNULL([PaymentMethod], 0) <> 4 OR [Channel] <> 1) AND [RemainingCollection] IS NULL)");
+                sql: "([Channel] = 1 AND ISNULL([PaymentMethod], 0) = 4 AND [RemainingCollection] IS NOT NULL AND [RemainingCollection] >= 0 AND [RemainingCollection] <= [Total]) OR ((ISNULL([PaymentMethod], 0) <> 4 OR [Channel] <> 1) AND [RemainingCollection] IS NULL)");
         }
 
         /// <inheritdoc />

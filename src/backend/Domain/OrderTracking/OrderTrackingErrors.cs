@@ -48,6 +48,12 @@ public static class OrderTrackingErrors
         "What is left to collect cannot exceed the order's total."
     );
 
+    /// <summary>Nothing left to collect is 0; a negative amount is owed to nobody.</summary>
+    public static readonly Error RemainingBelowZero = Error.Validation(
+        "OrderTracking.Order.RemainingBelowZero",
+        "What is left to collect cannot be negative."
+    );
+
     /// <summary>The amount left to collect is a bank-transfer WhatsApp order's: a web order never holds one, nor does an order paid any other way.</summary>
     public static readonly Error RemainingOnlyForTransfer = Error.Conflict(
         "OrderTracking.Order.RemainingOnlyForTransfer",

@@ -1,7 +1,12 @@
 using System.Globalization;
+using System.Threading.Channels;
 using FluentValidation.TestHelper;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
+using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.UpdatePayment;
+using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -69,6 +74,108 @@ public class RemainingCollectionSqlTests(SqlServerFixture fixture)
             ),
             Now
         );
+
+    private sealed class Bus : IOrderArrivalBus
+    {
+        public ChannelReader<OrderArrival> Subscribe(int tenantId) => throw new NotSupportedException();
+
+        public void Unsubscribe(int tenantId, ChannelReader<OrderArrival> reader) => throw new NotSupportedException();
+
+        public void Publish(int tenantId, OrderArrival arrival) { }
+    }
+
+    /// <summary>A tenant with one catalogue product, for the create and edit forms' pieces.</summary>
+    private async Task<FakeCurrentUser> TenantWithProductAsync()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
+        var product = OrderCatalogProduct.FromChannel("p-1");
+        product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
+        db.OrderCatalogProducts.Add(product);
+        await db.SaveChangesAsync();
+        return tenant;
+    }
+
+    /// <summary>A bank-transfer order of one piece at <paramref name="price"/>, through the create form's handler.</summary>
+    private async Task<Result<int>> CreateAsync(FakeCurrentUser tenant, decimal price, decimal? remaining)
+    {
+        await using var write = fixture.CreateContext(tenant);
+        var product = await write.OrderCatalogProducts.FirstAsync();
+        return await new CreateTrackedOrderCommandHandler(
+            write,
+            tenant,
+            new Bus(),
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now)
+        ).Handle(
+            new CreateTrackedOrderCommand
+            {
+                CustomerName = "omer",
+                Phone = "+905321234567",
+                City = "Kocaeli",
+                District = "Derince",
+                AddressLine = "Merkez mah.",
+                PaymentMethod = OrderPaymentMethod.BankTransfer,
+                RemainingCollection = remaining,
+                Lines = [new TrackedOrderLineRequest(null, product.Id, 1, price, null, null, false)],
+            },
+            CancellationToken.None
+        );
+    }
+
+    /// <summary>The order as it is, its piece at <paramref name="price"/>, saved through the edit form's handler.</summary>
+    private async Task<Result> EditAsync(
+        FakeCurrentUser tenant,
+        int id,
+        decimal price,
+        OrderPaymentMethod? method,
+        decimal? remaining
+    )
+    {
+        await using var write = fixture.CreateContext(tenant);
+        var order = await write.TrackedOrders.AsNoTracking().Include(o => o.Lines).SingleAsync(o => o.Id == id);
+        return await new UpdateTrackedOrderCommandHandler(
+            write,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now.AddHours(1))
+        ).Handle(
+            new UpdateTrackedOrderCommand
+            {
+                Id = id,
+                CustomerName = order.CustomerName,
+                Phone = order.Phone,
+                City = order.City,
+                District = order.District,
+                AddressLine = order.AddressLine,
+                PaymentMethod = method,
+                PaymentStatus = order.PaymentStatus,
+                RemainingCollection = remaining,
+                Lines =
+                [
+                    .. order.Lines.Select(l => new TrackedOrderLineRequest(
+                        l.Id,
+                        l.CatalogProductId!.Value,
+                        l.Quantity,
+                        price,
+                        null,
+                        null,
+                        false
+                    )),
+                ],
+            },
+            CancellationToken.None
+        );
+    }
+
+    private async Task<(decimal Total, decimal? Remaining, OrderPaymentMethod? Method)> HeldAsync(
+        FakeCurrentUser tenant,
+        int id
+    )
+    {
+        await using var read = fixture.CreateContext(tenant);
+        var order = await read.TrackedOrders.AsNoTracking().SingleAsync(o => o.Id == id);
+        return (order.Total, order.RemainingCollection, order.PaymentMethod);
+    }
 
     private async Task<int> SaveAsync(FakeCurrentUser tenant, TrackedOrder order)
     {
@@ -157,6 +264,80 @@ public class RemainingCollectionSqlTests(SqlServerFixture fixture)
             (await RefusedAsync(tenant, id, "RemainingCollection = -1"))?.Message
         );
         Assert.Null(await RefusedAsync(tenant, id, "RemainingCollection = 750"));
+    }
+
+    /// <summary>The table holds the upper bound too: a remainder above the order total is refused, the total itself is not.</summary>
+    [RequiresDockerFact]
+    public async Task TheTable_RefusesARemainderAboveTheTotal_ButTakesTheTotalItself()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SaveAsync(tenant, Typed(OrderPaymentMethod.BankTransfer));
+
+        Assert.Contains(
+            "CK_TrackedOrders_RemainingCollection",
+            (await RefusedAsync(tenant, id, "RemainingCollection = 1500.01"))?.Message
+        );
+        Assert.Null(await RefusedAsync(tenant, id, "RemainingCollection = 1500"));
+    }
+
+    /// <summary>The create form: a bank-transfer order with its part left for the door, stored as typed.</summary>
+    [RequiresDockerFact]
+    public async Task CreatingABankTransferOrder_StoresTheRemainderTyped_AndZeroWhenNoneIsTyped()
+    {
+        var tenant = await TenantWithProductAsync();
+
+        var part = await CreateAsync(tenant, 1500m, 750m);
+        var whole = await CreateAsync(tenant, 1500m, null);
+
+        Assert.True(part.IsSuccess);
+        Assert.Equal(750m, await RemainingOfAsync(tenant, part.Value));
+        Assert.True(whole.IsSuccess);
+        Assert.Equal(0m, await RemainingOfAsync(tenant, whole.Value));
+    }
+
+    [RequiresDockerFact]
+    public async Task CreatingAnOrder_RefusesARemainderAboveItsTotal_AndSavesNothing()
+    {
+        var tenant = await TenantWithProductAsync();
+
+        var refused = await CreateAsync(tenant, 1500m, 1500.01m);
+
+        Assert.Equal(OrderTrackingErrors.RemainingAboveTotal, refused.Error);
+        await using var read = fixture.CreateContext(tenant);
+        Assert.False(await read.TrackedOrders.AnyAsync());
+    }
+
+    /// <summary>The edit form: the remainder changes with the order payment, and leaving transfer clears it.</summary>
+    [RequiresDockerFact]
+    public async Task EditingAnOrder_ChangesItsRemainder_AndClearsItOnLeavingTransfer()
+    {
+        var tenant = await TenantWithProductAsync();
+        var id = (await CreateAsync(tenant, 1500m, 750m)).Value;
+
+        Assert.True((await EditAsync(tenant, id, 1500m, OrderPaymentMethod.BankTransfer, 400m)).IsSuccess);
+        Assert.Equal(400m, await RemainingOfAsync(tenant, id));
+
+        Assert.True((await EditAsync(tenant, id, 1500m, OrderPaymentMethod.CashOnDelivery, null)).IsSuccess);
+        Assert.Null(await RemainingOfAsync(tenant, id));
+    }
+
+    /// <summary>
+    /// A price cut that leaves the kept remainder above the new total is refused whole: the remainder, the total and the
+    /// pieces stay as they were.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEditThatLowersTheTotalBelowTheRemainder_IsRefused_AndTheRowIsUntouched()
+    {
+        var tenant = await TenantWithProductAsync();
+        var id = (await CreateAsync(tenant, 1500m, 750m)).Value;
+
+        var refused = await EditAsync(tenant, id, 500m, OrderPaymentMethod.BankTransfer, null);
+
+        Assert.Equal(OrderTrackingErrors.RemainingAboveTotal, refused.Error);
+        Assert.Equal((1500m, 750m, OrderPaymentMethod.BankTransfer), await HeldAsync(tenant, id));
+        await using var read = fixture.CreateContext(tenant);
+        var piece = await read.TrackedOrders.Where(o => o.Id == id).SelectMany(o => o.Lines).SingleAsync();
+        Assert.Equal(1500m, piece.UnitPrice);
     }
 
     [RequiresDockerFact]
