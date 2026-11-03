@@ -42,6 +42,18 @@ public static class OrderTrackingErrors
         "A cancelled order needs a reason."
     );
 
+    /// <summary>What is left to collect at the door is part of the order's total: more than the total is more than was ever owed.</summary>
+    public static readonly Error RemainingAboveTotal = Error.Validation(
+        "OrderTracking.Order.RemainingAboveTotal",
+        "What is left to collect cannot exceed the order's total."
+    );
+
+    /// <summary>The amount left to collect is a bank-transfer WhatsApp order's: a web order never holds one, nor does an order paid any other way.</summary>
+    public static readonly Error RemainingOnlyForTransfer = Error.Conflict(
+        "OrderTracking.Order.RemainingOnlyForTransfer",
+        "Only a WhatsApp order paid by bank transfer has an amount left to collect."
+    );
+
     // ─── Calls ────────────────────────────────────────────────────────────────
     /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
     public static readonly Error CallEmpty = Error.Validation(

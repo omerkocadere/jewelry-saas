@@ -173,6 +173,15 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     public decimal Total { get; private set; }
 
+    /// <summary>
+    /// What DHL collects at the door of a WhatsApp order paid by bank transfer — "kalan tahsilat": nothing when the whole
+    /// amount came by transfer, the rest when a part did. Held by such an order and by no other, never by a web order
+    /// whatever its method (ikas's <c>MONEY_ORDER</c> too), and between 0 and <see cref="Total"/>; the table refuses
+    /// anything else (<c>CK_TrackedOrders_RemainingCollection</c>). What any order expects at the door is
+    /// <see cref="ExpectedDoorAmount"/>.
+    /// </summary>
+    public decimal? RemainingCollection { get; private set; }
+
     public string? GiftNote { get; private set; }
 
     /// <summary>The customer's own note on a web order.</summary>
@@ -278,6 +287,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// An order taken from a chat, typed in the panel — always a WhatsApp order: a web order comes only by the sync. A new
     /// sale, or — "Tamir / bakım gönder" — a repair of a delivered order, linked to it.
     /// </summary>
+    /// <param name="remainingCollection">
+    /// What is left to collect at the door of an order paid by bank transfer (<see cref="RemainingCollection"/>); none
+    /// stores 0. Refused for an order paid any other way.
+    /// </param>
     public static Result<TrackedOrder> Enter(
         int number,
         DateTimeOffset orderedAt,
@@ -290,7 +303,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         int customerOrderCount,
         DateTimeOffset now,
         OrderPaymentStatus? paymentStatus = null,
-        TrackedOrder? repairOf = null
+        TrackedOrder? repairOf = null,
+        decimal? remainingCollection = null
     )
     {
         if (repairOf?.CanRepair() is { IsFailure: true } refused)
@@ -302,7 +316,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         order.SetTerms(terms);
         order.SetPayment(paymentMethod, shippingFee, giftNote);
         order.PaymentStatus = paymentStatus;
-        return order.WithLines(lines, now);
+        order.WithLines(lines, now);
+        return order.SettleRemainingCollection(remainingCollection) is { IsFailure: true } refusedRemainder
+            ? Result.Failure<TrackedOrder>(refusedRemainder.Error)
+            : order;
     }
 
     /// <summary>
@@ -481,6 +498,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         order.SetCustomer(source.Recipient());
         order.SetPayment(OrderPaymentMethod.BankTransfer, source.ShippingFee, source.GiftNote);
         order.PaymentStatus = OrderPaymentStatus.Awaiting;
+        // Paid by transfer: the whole amount is awaited, so nothing is left for the door.
+        order.RemainingCollection = 0m;
         return order.WithLines([.. source.Lines.OrderBy(l => l.Id).Select(TrackedOrderLine.DraftOf)], now);
     }
 
@@ -593,6 +612,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// (the terms alone, or nothing) reads the switch, and so can hand a web order back to ikas. The form opens on the
     /// order's own mark, so a switch left alone keeps it.
     /// </param>
+    /// <param name="remainingCollection">
+    /// What is left to collect at the door of a WhatsApp order paid by bank transfer (<see cref="RemainingCollection"/>);
+    /// none keeps what the order holds — 0 on an order that has just become a transfer. Refused for any other order.
+    /// </param>
     public Result Edit(
         OrderCustomer customer,
         OrderTerms terms,
@@ -605,7 +628,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         OrderPaymentStatus? paymentStatus,
         DateTimeOffset? orderedAt,
         decimal? total,
-        bool markUpdated
+        bool markUpdated,
+        decimal? remainingCollection = null
     )
     {
         if (Status == TrackedOrderStatus.Cancelled)
@@ -641,6 +665,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         SetPayment(paymentMethod, shippingFee, giftNote);
         PaymentStatus = paymentStatus;
         Total = IsManual ? Lines.Sum(l => l.LineTotal) + ShippingFee : total ?? Total;
+        if (SettleRemainingCollection(remainingCollection) is { IsFailure: true } refused)
+            return refused;
         RecordEdit(before, now);
         RefreshSearchKey();
         // Only what the web shop owns marks a web order: the terms — urgency, the ship-after day, the tenant's notes — and
@@ -741,7 +767,16 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// web order whose method so changes is marked (<see cref="MarkByHand"/>): the method is the web shop's, which the
     /// next sync would otherwise write back. Whether the money came is the tenant's own record, and marks nothing.
     /// </summary>
-    public Result ChangePayment(OrderPaymentMethod? method, OrderPaymentStatus? status, DateTimeOffset now)
+    /// <param name="remainingCollection">
+    /// What is left to collect at the door of a WhatsApp order paid by bank transfer (<see cref="RemainingCollection"/>);
+    /// none keeps what the order holds — 0 on an order that has just become a transfer. Refused for any other order.
+    /// </param>
+    public Result ChangePayment(
+        OrderPaymentMethod? method,
+        OrderPaymentStatus? status,
+        DateTimeOffset now,
+        decimal? remainingCollection = null
+    )
     {
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
@@ -750,8 +785,62 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         var channelBefore = ChannelParts();
         PaymentMethod = method;
         PaymentStatus = status;
+        if (SettleRemainingCollection(remainingCollection) is { IsFailure: true } refused)
+            return refused;
         if (RecordEdit(before, now) && !ChannelParts().SequenceEqual(channelBefore))
             MarkByHand(now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// What is left to collect at the door of a bank-transfer order set — "750 TL havale etti, kalanı kapıda" — as one
+    /// step when it differs. Only a WhatsApp order paid by bank transfer has one, and it is no more than the order's
+    /// total.
+    /// </summary>
+    public Result SetRemainingCollection(decimal amount, DateTimeOffset now)
+    {
+        if (Status == TrackedOrderStatus.Cancelled)
+            return Result.Failure(OrderTrackingErrors.Cancelled);
+
+        var before = Parts();
+        if (SettleRemainingCollection(amount) is { IsFailure: true } refused)
+            return refused;
+        RecordEdit(before, now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// What the carrier is to collect at the door: the whole total of a cash or card-at-the-door order, what is left of a
+    /// bank-transfer order (<see cref="RemainingCollection"/>), nothing of one paid by card ahead. Null when the order
+    /// does not say how it is paid — or says "other" — and so nothing is known of its door.
+    /// </summary>
+    public decimal? ExpectedDoorAmount() =>
+        PaymentMethod switch
+        {
+            OrderPaymentMethod.CashOnDelivery or OrderPaymentMethod.CardOnDelivery => Total,
+            OrderPaymentMethod.BankTransfer => RemainingCollection,
+            OrderPaymentMethod.CreditCard => 0m,
+            _ => null,
+        };
+
+    /// <summary>
+    /// Brings <see cref="RemainingCollection"/> to what the order's payment says: held exactly by a WhatsApp order paid by
+    /// bank transfer — the amount asked, else the one it already holds, else 0 — and by no other, which clears it. An
+    /// amount asked of an order that cannot hold one, or above the total, is refused; the caller discards the order then.
+    /// </summary>
+    private Result SettleRemainingCollection(decimal? asked)
+    {
+        if (Channel != OrderChannel.WhatsApp || PaymentMethod != OrderPaymentMethod.BankTransfer)
+        {
+            RemainingCollection = null;
+            return asked is null ? Result.Success() : Result.Failure(OrderTrackingErrors.RemainingOnlyForTransfer);
+        }
+
+        var amount = asked ?? RemainingCollection ?? 0m;
+        if (amount > Total)
+            return Result.Failure(OrderTrackingErrors.RemainingAboveTotal);
+
+        RemainingCollection = amount;
         return Result.Success();
     }
 
@@ -1064,6 +1153,14 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             ("Urgent", IsUrgent ? "1" : "0"),
             ("Note", Note ?? string.Empty),
             ("PaymentNote", PaymentNote ?? string.Empty),
+            // Nothing left and none are the same here: an order made a transfer starts at 0, which is no step of its own —
+            // the method's change says it.
+            (
+                "Remaining",
+                RemainingCollection is > 0
+                    ? RemainingCollection.Value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
+                    : string.Empty
+            ),
         ];
 
     /// <summary>Everything the web shop owns, by what it is about — see <see cref="Parts"/>.</summary>

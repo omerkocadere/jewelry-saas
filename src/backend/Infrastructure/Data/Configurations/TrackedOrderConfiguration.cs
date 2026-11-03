@@ -42,6 +42,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             .UseCollation("Latin1_General_100_BIN2");
         builder.Property(o => o.ShippingFee).HasPrecision(18, 2);
         builder.Property(o => o.Total).HasPrecision(18, 2);
+        builder.Property(o => o.RemainingCollection).HasPrecision(18, 2);
         builder.Ignore(o => o.IsManual);
 
         // A WhatsApp order's customer: a record with orders is never deleted from under them.
@@ -151,6 +152,13 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
                 "CK_TrackedOrders_CancelReason",
                 $"([{nameof(TrackedOrder.Status)}] = {(int)TrackedOrderStatus.Cancelled} AND [{nameof(TrackedOrder.CancelReason)}] IS NOT NULL AND [{nameof(TrackedOrder.CancelReason)}] <> N'') "
                     + $"OR ([{nameof(TrackedOrder.Status)}] <> {(int)TrackedOrderStatus.Cancelled} AND [{nameof(TrackedOrder.CancelReason)}] IS NULL AND [{nameof(TrackedOrder.CancelNote)}] IS NULL)"
+            );
+            // "Kalan tahsilat" is held by a WhatsApp order paid by bank transfer, and by no other: a web order never, whatever
+            // its method. A null method is no transfer: ISNULL keeps both branches from reading UNKNOWN, which a CHECK lets pass.
+            table.HasCheckConstraint(
+                "CK_TrackedOrders_RemainingCollection",
+                $"([{nameof(TrackedOrder.Channel)}] = {(int)OrderChannel.WhatsApp} AND ISNULL([{nameof(TrackedOrder.PaymentMethod)}], 0) = {(int)OrderPaymentMethod.BankTransfer} AND [{nameof(TrackedOrder.RemainingCollection)}] IS NOT NULL AND [{nameof(TrackedOrder.RemainingCollection)}] >= 0) "
+                    + $"OR ((ISNULL([{nameof(TrackedOrder.PaymentMethod)}], 0) <> {(int)OrderPaymentMethod.BankTransfer} OR [{nameof(TrackedOrder.Channel)}] <> {(int)OrderChannel.WhatsApp}) AND [{nameof(TrackedOrder.RemainingCollection)}] IS NULL)"
             );
             // A call-back's note goes with its day: none without one, and never an empty one (the domain nulls a blank).
             table.HasCheckConstraint(

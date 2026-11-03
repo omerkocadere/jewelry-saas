@@ -3748,6 +3748,7 @@
   "orderTracking.event.part.Urgent": "Dringend",
   "orderTracking.event.part.Note": "Auftragsnotiz",
   "orderTracking.event.part.PaymentNote": "Zahlungsnotiz",
+  "orderTracking.event.part.Remaining": "Restbetrag zum Kassieren",
   "orderTracking.entry.warning.NameMissing": "Kein Name in der Nachricht gefunden; bitte eingeben.",
   "orderTracking.entry.warning.PhoneMissing": "Keine Mobilnummer in der Nachricht gefunden.",
   "orderTracking.entry.warning.CityMissing": "Keine Provinz gefunden; bitte aus der Liste wählen.",

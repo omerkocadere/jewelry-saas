@@ -25,6 +25,7 @@ public sealed record UpdateTrackedOrderCommand : ICommand, ITenantScoped, ITrack
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
     public string? PaymentNote { get; init; }
+    public decimal? RemainingCollection { get; init; }
     public decimal ShippingFee { get; init; }
     public string? GiftNote { get; init; }
     public string? Note { get; init; }
@@ -119,7 +120,8 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             request.PaymentStatus,
             request.OrderedAt,
             request.Total,
-            request.MarkUpdated
+            request.MarkUpdated,
+            request.RemainingCollection
         );
         if (edited.IsFailure)
             return edited;

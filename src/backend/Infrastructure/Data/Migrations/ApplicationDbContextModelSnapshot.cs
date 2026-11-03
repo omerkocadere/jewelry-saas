@@ -3006,6 +3006,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(61)")
                         .UseCollation("Latin1_General_100_BIN2");
 
+                    b.Property<decimal?>("RemainingCollection")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTimeOffset?>("ReturnedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -3073,6 +3077,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("CK_TrackedOrders_CallBackNote", "[CallBackNote] IS NULL OR ([CallBackOn] IS NOT NULL AND [CallBackNote] <> N'')");
 
                             t.HasCheckConstraint("CK_TrackedOrders_CancelReason", "([Status] = 4 AND [CancelReason] IS NOT NULL AND [CancelReason] <> N'') OR ([Status] <> 4 AND [CancelReason] IS NULL AND [CancelNote] IS NULL)");
+
+                            t.HasCheckConstraint("CK_TrackedOrders_RemainingCollection", "([Channel] = 1 AND ISNULL([PaymentMethod], 0) = 4 AND [RemainingCollection] IS NOT NULL AND [RemainingCollection] >= 0) OR ((ISNULL([PaymentMethod], 0) <> 4 OR [Channel] <> 1) AND [RemainingCollection] IS NULL)");
                         });
                 });
 

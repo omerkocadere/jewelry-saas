@@ -21,6 +21,7 @@ public sealed record CreateTrackedOrderCommand : ICommand<int>, ITenantScoped, I
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
     public string? PaymentNote { get; init; }
+    public decimal? RemainingCollection { get; init; }
     public decimal ShippingFee { get; init; }
     public string? GiftNote { get; init; }
     public string? Note { get; init; }
@@ -86,7 +87,8 @@ internal sealed class CreateTrackedOrderCommandHandler(
             customerOrderCount,
             now,
             request.PaymentStatus,
-            repairOf
+            repairOf,
+            request.RemainingCollection
         );
         if (order.IsFailure)
             return Result.Failure<int>(order.Error);

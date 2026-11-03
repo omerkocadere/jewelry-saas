@@ -121,6 +121,7 @@ public sealed record OrderLinkDto(int Id, int Number, OrderKind Kind, TrackedOrd
 public sealed record DuplicateOrderDto(int Id, int Number, TrackedOrderStatus Status, DateTimeOffset OrderedAt);
 
 /// <summary>An order in full: everything on the list, and its address, notes, parcel, calls and timeline.</summary>
+/// <param name="RemainingCollection">"Kalan tahsilat": what DHL collects at the door of a WhatsApp order paid by bank transfer — 0 when the whole amount came by transfer; null for every other order.</param>
 /// <param name="DuplicateDismissedAt">When the tenant said "Bu mükerrer değil" of the order; null while it has not — the drawer offers the dismissal, or taking it back.</param>
 /// <param name="CustomerTenantNote">The tenant's note on the customer's record ("havale ister") — not the web customer's own note on the order.</param>
 /// <param name="CustomerSales">The customer's purchases of either channel, this one included — as their drawer counts them — beside <paramref name="CustomerReturnCount"/> in the order drawer's return warning.</param>
@@ -135,6 +136,7 @@ public sealed record TrackedOrderDetailDto(
     string AddressLine,
     string? CustomerNote,
     decimal ShippingFee,
+    decimal? RemainingCollection,
     string? Carrier,
     DateTimeOffset? DeliveredAt,
     DateTimeOffset? ReturnedAt,

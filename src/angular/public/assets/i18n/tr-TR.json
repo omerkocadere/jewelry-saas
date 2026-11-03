@@ -3748,6 +3748,7 @@
   "orderTracking.event.part.Urgent": "Acil",
   "orderTracking.event.part.Note": "Sipariş notu",
   "orderTracking.event.part.PaymentNote": "Ödeme notu",
+  "orderTracking.event.part.Remaining": "Kalan tahsilat",
   "orderTracking.entry.warning.NameMissing": "Mesajda isim bulunamadı; adı yazın.",
   "orderTracking.entry.warning.PhoneMissing": "Mesajda cep telefonu bulunamadı.",
   "orderTracking.entry.warning.CityMissing": "İl bulunamadı; listeden seçin.",
