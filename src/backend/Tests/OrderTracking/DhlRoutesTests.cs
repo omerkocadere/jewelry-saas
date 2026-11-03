@@ -78,6 +78,18 @@ public class DhlRoutesTests
         Assert.Equal([SecurityExtensions.AnyTenantRolePolicy], await PoliciesOfAsync(HttpMethods.Post, Upload));
     }
 
+    /// <summary>The Kargolar page's reads and ties are the counter's: whoever uploads the report ties what it left over.</summary>
+    [Theory]
+    [InlineData("GET", "/api/order-tracking/dhl/parcels")]
+    [InlineData("GET", "/api/order-tracking/dhl/parcels/{id:int}/suggestions")]
+    [InlineData("GET", "/api/order-tracking/dhl/uploads/last")]
+    [InlineData("PUT", "/api/order-tracking/dhl/parcels/{id:int}/orders")]
+    [InlineData("DELETE", "/api/order-tracking/dhl/parcels/{id:int}/orders")]
+    public async Task TheKargolarPage_IsEveryTenantRoles(string method, string route)
+    {
+        Assert.Equal([SecurityExtensions.AnyTenantRolePolicy], await PoliciesOfAsync(method, route));
+    }
+
     /// <summary>The server's body limit as the request reaches it — what routing set it to for the matched endpoint.</summary>
     private sealed class BodyLimit : IHttpMaxRequestBodySizeFeature
     {

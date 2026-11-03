@@ -97,6 +97,18 @@ public static class OrderTrackingErrors
         "DHL's export is turned off for this business."
     );
 
+    /// <summary>The parcel is not one of the tenant's — an id that is another's, or that never was.</summary>
+    public static readonly Error DhlParcelNotFound = Error.NotFound(
+        "OrderTracking.Dhl.ParcelNotFound",
+        "The DHL parcel was not found."
+    );
+
+    /// <summary>Taking DHL's amount as the order's remainder is for one order, paid by bank transfer: only it has a remainder.</summary>
+    public static readonly Error DhlTakeAmountNeedsOneTransfer = Error.Validation(
+        "OrderTracking.Dhl.TakeAmountNeedsOneTransfer",
+        "DHL's amount can be taken as the amount left to collect only for exactly one order paid by bank transfer."
+    );
+
     // ─── Calls ────────────────────────────────────────────────────────────────
     /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
     public static readonly Error CallEmpty = Error.Validation(

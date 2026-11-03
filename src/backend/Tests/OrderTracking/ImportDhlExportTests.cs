@@ -142,43 +142,43 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
 
     /// <summary>A web order read from ikas, holding the tracking number ikas wrote on it, or none.</summary>
     private static TrackedOrder Web(int number, string ikasNumber, string? trackingNumber = null) =>
-        TrackedOrder.Import(
-            number,
-            new ChannelOrder(
-                "ikas-" + ikasNumber,
-                ikasNumber,
-                Now.AddDays(-10),
-                new OrderCustomer("Selin Kaya", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
-                [
-                    new OrderLineDraft(
-                        null,
-                        "p-1",
-                        "Harf Kolye",
-                        null,
-                        1,
-                        1000m,
-                        new LineAttributes("A"),
-                        ExternalLineId: "l-" + ikasNumber
-                    ),
-                ],
-                0m,
-                1000m,
-                OrderPaymentMethod.CreditCard,
-                null,
-                null,
-                1,
-                trackingNumber is null ? TrackedOrderStatus.Open : TrackedOrderStatus.Shipped,
-                new OrderShipment(
-                    trackingNumber is null ? null : "DHL",
-                    trackingNumber,
+        TrackedOrder.Import(number, WebSource(ikasNumber, trackingNumber), Now);
+
+    /// <summary>What ikas says of a web order: the tracking number it wrote on it, or none.</summary>
+    private static ChannelOrder WebSource(string ikasNumber, string? trackingNumber) =>
+        new(
+            "ikas-" + ikasNumber,
+            ikasNumber,
+            Now.AddDays(-10),
+            new OrderCustomer("Selin Kaya", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
+            [
+                new OrderLineDraft(
                     null,
-                    trackingNumber is null ? null : Now.AddDays(-6),
-                    null
+                    "p-1",
+                    "Harf Kolye",
+                    null,
+                    1,
+                    1000m,
+                    new LineAttributes("A"),
+                    ExternalLineId: "l-" + ikasNumber
                 ),
+            ],
+            0m,
+            1000m,
+            OrderPaymentMethod.CreditCard,
+            null,
+            null,
+            1,
+            trackingNumber is null ? TrackedOrderStatus.Open : TrackedOrderStatus.Shipped,
+            new OrderShipment(
+                trackingNumber is null ? null : "DHL",
+                trackingNumber,
                 null,
-                Now.AddDays(-10)
+                trackingNumber is null ? null : Now.AddDays(-6),
+                null
             ),
-            Now
+            null,
+            Now.AddDays(-10)
         );
 
     private async Task<int[]> SeedAsync(FakeCurrentUser tenant, params TrackedOrder[] orders)
@@ -578,6 +578,40 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
 
         Assert.Equal((2, 0, 1, 1, 0, 0), Counts(await ImportedAsync(tenant, rows)));
         Assert.Null((await ParcelsAsync(tenant)).Single(p => p.TrackingNumber == "100000000023").WaitReason);
+    }
+
+    /// <summary>
+    /// A web order that carries DHL's tracking number is tied to its parcel by that number. A person untying it takes the
+    /// number off the order, and ikas writes it back on its next read: the same number is on an order again, and the
+    /// import must not read that as the tie a person undid — only a person ties it back.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnIkasParcelAPersonUntied_IsNotTiedAgain_WhenIkasWritesItsNumberBack()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var web = (await SeedAsync(tenant, Web(1, "2822", trackingNumber: "100000000028")))[0];
+        Row row = new("100000000028", ShipDay, "IK-680901-2822-1", "SELİN KAYA", "İSTANBUL", 0m);
+        Assert.Equal((1, 1, 0, 0, 0, 0), Counts(await ImportedAsync(tenant, row)));
+
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            Assert.True((await db.TrackedOrders.SingleAsync(o => o.Id == web)).DropDhlParcel(Now).IsSuccess);
+            (await db.DhlParcels.SingleAsync()).Untied();
+            await db.SaveChangesAsync();
+        }
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            var order = await db.TrackedOrders.SingleAsync(o => o.Id == web);
+            Assert.True(order.ApplyChannel(WebSource("2822", trackingNumber: "100000000028"), Now.AddHours(1)));
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal("100000000028", (await OrderAsync(tenant, web)).TrackingNumber);
+
+        var again = await ImportedAsync(tenant, row);
+
+        Assert.Equal((1, 0, 0, 1, 0, 0), Counts(again));
+        Assert.Equal((DhlWaitReason?)DhlWaitReason.UntiedByHand, Assert.Single(await ParcelsAsync(tenant)).WaitReason);
+        Assert.Null((await OrderAsync(tenant, web)).DhlParcelId);
     }
 
     /// <summary>Runs <paramref name="first"/> once, just before the first save that adds a parcel — losing the race to it.</summary>

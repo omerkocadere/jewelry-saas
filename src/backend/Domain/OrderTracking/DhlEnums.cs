@@ -41,8 +41,8 @@ public enum DhlWaitReason
     OrderHasParcel = 3,
 
     /// <summary>
-    /// A person took it off its order ("Eşleşmeyi kaldır", <see cref="DhlParcel.Untied"/>): no rule ties it again by the
-    /// ikas number or by name, city and amount — only a person, or a tracking number typed on an order.
+    /// A person took it off its order ("Eşleşmeyi kaldır", <see cref="DhlParcel.Untied"/>): no rule ties it again — not the
+    /// ikas number, not name, city and amount, not its tracking number on an order — only a person does.
     /// </summary>
     UntiedByHand = 4,
 }

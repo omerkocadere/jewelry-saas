@@ -10,7 +10,12 @@ using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
 using KuyumSmart.Application.OrderTracking.Dhl;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
+using KuyumSmart.Application.OrderTracking.Dhl.GetLastDhlUpload;
 using KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
+using KuyumSmart.Application.OrderTracking.Dhl.TieDhlParcel;
+using KuyumSmart.Application.OrderTracking.Dhl.UntieDhlParcel;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.CancelCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
@@ -246,6 +251,38 @@ public class OrderTracking : IEndpointGroup
             // IFormFile endpoints get antiforgery metadata by default; CSRF is SameSite=Lax + CORS here
             // (docs/auth/COOKIE-AUTH-MIGRATION.md).
             .DisableAntiforgery();
+
+        // The Kargolar page: the same roles that upload tie what the upload could not.
+        staff
+            .MapGet(GetDhlParcels, "dhl/parcels")
+            .Produces<PaginatedList<DhlParcelListItemDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetDhlParcelSuggestions, "dhl/parcels/{id:int}/suggestions")
+            .Produces<IReadOnlyList<DhlSuggestionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetLastDhlUpload, "dhl/uploads/last")
+            .Produces<DhlUploadDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(TieDhlParcel, "dhl/parcels/{id:int}/orders")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapDelete(UntieDhlParcel, "dhl/parcels/{id:int}/orders")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         // ===== The owner: how the panel is set up =====
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
@@ -748,6 +785,59 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    /// <summary>List the tenant's DHL parcels</summary>
+    /// <remarks>
+    /// The Kargolar page's list: the parcels waiting for a person unless asked otherwise, newest ship day first, each with
+    /// the order that suits it best. Refused while the owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlParcels(ISender sender, [AsParameters] GetDhlParcelsQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Rank the orders to offer for a DHL parcel</summary>
+    /// <remarks>
+    /// The ten best: an order, or two of one customer's whose amounts add up to DHL's, with what agrees. Only orders
+    /// without a parcel, not cancelled, placed on or before the ship day and within 120 days of it.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlParcelSuggestions(ISender sender, int id)
+    {
+        var result = await sender.Send(new GetDhlParcelSuggestionsQuery(id));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Read the last DHL upload's summary</summary>
+    /// <remarks>What the latest upload held and what became of its rows; empty before the first upload.</remarks>
+    /// <returns>The summary, or no content before the first upload.</returns>
+    internal static async Task<IResult> GetLastDhlUpload(ISender sender)
+    {
+        var result = await sender.Send(new GetLastDhlUploadQuery());
+        return result.Match(upload => upload is null ? Results.NoContent() : Results.Ok(upload), CustomResults.Problem);
+    }
+
+    /// <summary>Tie a DHL parcel to orders by hand</summary>
+    /// <remarks>
+    /// One to ten orders of the tenant's, none holding another parcel. A parcel already tied leaves its old orders first.
+    /// With TakeDhlAmount, the one bank-transfer WhatsApp order takes DHL's door amount as its amount left to collect.
+    /// </remarks>
+    internal static async Task<IResult> TieDhlParcel(ISender sender, int id, TieDhlParcelRequest request)
+    {
+        var result = await sender.Send(new TieDhlParcelCommand(id, request.OrderIds, request.TakeDhlAmount));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Undo a DHL parcel's match</summary>
+    /// <remarks>
+    /// The parcel leaves every order holding it, each going back to where it stood before, and returns to the waiting
+    /// list, where only a person ties it again.
+    /// </remarks>
+    internal static async Task<IResult> UntieDhlParcel(ISender sender, int id)
+    {
+        var result = await sender.Send(new UntieDhlParcelCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
     /// <summary>Set the tenant's ready-made choices</summary>
     /// <remarks>The platings and the notes the order forms offer, each list whole. The forms still take any text.</remarks>
     internal static async Task<IResult> SetOrderChoices(ISender sender, SetOrderChoicesCommand command)
@@ -756,6 +846,9 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }
+
+/// <summary>The orders a DHL parcel is tied to, and whether the one bank-transfer order takes DHL's amount as what is left to collect.</summary>
+public sealed record TieDhlParcelRequest(IReadOnlyList<int> OrderIds, bool TakeDhlAmount);
 
 /// <summary>The stage to move a piece to; none clears it.</summary>
 public sealed record SetTrackedOrderLineStageRequest(int? StageId);

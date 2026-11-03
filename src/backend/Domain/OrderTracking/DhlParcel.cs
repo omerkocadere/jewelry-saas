@@ -160,8 +160,9 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// A person took the parcel off its order(s) — "Eşleşmeyi kaldır": it waits for a person, and the import's own
-    /// guesses (the ikas number, name, city and amount) pass it by from now on, so a wrong tie undone stays undone.
+    /// A person took the parcel off its order(s) — "Eşleşmeyi kaldır": it waits for a person, and every rule of the import
+    /// (its tracking number on an order, the ikas number, name, city and amount) passes it by from now on, so a wrong tie
+    /// undone stays undone.
     /// </summary>
     public void Untied()
     {

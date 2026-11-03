@@ -1,6 +1,5 @@
 using System.Globalization;
 using KuyumSmart.Application.Common.Options;
-using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
@@ -14,8 +13,9 @@ namespace KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 /// holding it; else the orders holding its tracking number take it; else an ikas parcel's web order, by the ikas order
 /// number in its reference — waiting beside that order when it holds another parcel or another number; else the one
 /// open WhatsApp order that fits by name, province and door amount (<see cref="DhlMatching.AutoMatch"/>); else it waits.</para>
-/// <para>A parcel a person untied (<see cref="DhlWaitReason.UntiedByHand"/>) is passed by the ikas number and the
-/// name, city and amount: a wrong tie undone stays undone until a person ties it, or its number is typed on an order.</para>
+/// <para>A parcel a person untied (<see cref="DhlWaitReason.UntiedByHand"/>) is passed by every rule that ties it by itself —
+/// its tracking number on an order too, which ikas writes back onto the web order it was untied from: a wrong tie undone
+/// stays undone until a person ties it.</para>
 /// <para>A row shipped on or before the cutoff (<see cref="DhlExportOptions.LastRefusedShipDay"/>) touches nothing, not
 /// even its parcel; it is only counted — an unreadable row too, when its ship day could be read. Rows are read in the
 /// sheet's order, so a number the file carries twice is one parcel, the later row updating it.</para>
@@ -32,8 +32,7 @@ internal sealed class ImportDhlExportCommandHandler(
 {
     public async Task<Result<DhlUploadDto>> Handle(ImportDhlExportCommand request, CancellationToken cancellationToken)
     {
-        var settings = await context.OrderTrackingSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-        if (settings is not { DhlExportOn: true })
+        if (!await DhlSwitch.IsOnAsync(context, cancellationToken))
             return Result.Failure<DhlUploadDto>(OrderTrackingErrors.DhlOff);
 
         // Read whole before anything is written: the stream is read once, and a replayed transaction reads the sheet.
@@ -81,21 +80,11 @@ internal sealed class ImportDhlExportCommandHandler(
         if (saved.IsFailure)
             return Result.Failure<DhlUploadDto>(saved.Error);
 
-        var upload = saved.Value;
-        var names = await context.Users.ResolveAsync([upload.CreatedBy], cancellationToken);
-        return new DhlUploadDto(
-            upload.Id,
-            upload.Created,
-            names.Find(upload.CreatedBy)?.DisplayName,
-            upload.FileName,
-            upload.Rows,
-            upload.Tied,
-            upload.Updated,
-            upload.Waiting,
-            upload.Skipped,
-            upload.Unreadable,
+        return await DhlUploadDtos.ToDtoAsync(
+            context,
+            saved.Value,
             [.. file.Unread.Select(u => new DhlUnreadRowDto(u.RowNumber, u.TrackingNumber, u.Reason))],
-            upload.LastRefusedShipDay
+            cancellationToken
         );
 
         // A fresh run for each attempt: the transaction helper clears the tracker before it, and replays it on a
@@ -274,19 +263,20 @@ internal sealed class ImportDhlExportCommandHandler(
                 return;
             }
 
+            // A person took it off its order: no rule of the import ties it again, the tracking number on an order
+            // included — ikas writes the number back onto the web order a person just untied it from. Only a person
+            // ties it back. It waits as it was left.
+            if (parcel.WaitReason == DhlWaitReason.UntiedByHand)
+            {
+                _waiting++;
+                return;
+            }
+
             // 2. The orders a person or ikas wrote its tracking number on.
             var numbered = _byTrackingNumber[parcel.TrackingNumber].Where(o => !o.HoldsDhlParcel).ToList();
             if (numbered.Count > 0)
             {
                 Tie(parcel, numbered);
-                return;
-            }
-
-            // A person took it off its order: no guess of the import's ties it again — only a person (or a number typed
-            // on an order, above). It waits as it was left.
-            if (parcel.WaitReason == DhlWaitReason.UntiedByHand)
-            {
-                _waiting++;
                 return;
             }
 
@@ -330,11 +320,7 @@ internal sealed class ImportDhlExportCommandHandler(
 
             if (holders.Count == 0)
             {
-                // A parcel untied by hand keeps saying so.
-                if (parcel.WaitReason == DhlWaitReason.UntiedByHand)
-                    _waiting++;
-                else
-                    Wait(parcel, DhlWaitReason.NoOrder, null);
+                Wait(parcel, DhlWaitReason.NoOrder, null);
                 return;
             }
 
