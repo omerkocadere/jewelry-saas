@@ -19,11 +19,20 @@ public class CarrierStepFilterTests(SqlServerFixture fixture)
 {
     private const string UndeliveredSentence = "Teslim Edilemedi";
 
-    private async Task<IReadOnlyList<TrackedOrderListItemDto>> ListAsync(FakeCurrentUser tenant, CarrierStep[]? steps)
+    private async Task<IReadOnlyList<TrackedOrderListItemDto>> ListAsync(
+        FakeCurrentUser tenant,
+        CarrierStep[]? steps,
+        OrderChannel? channel = null
+    )
     {
         await using var db = fixture.CreateContext(tenant);
         var page = await new GetTrackedOrdersQueryHandler(db, new FixedTimeProvider(Now)).Handle(
-            new GetTrackedOrdersQuery { CarrierSteps = steps, PageSize = 50 },
+            new GetTrackedOrdersQuery
+            {
+                CarrierSteps = steps,
+                Channel = channel,
+                PageSize = 50,
+            },
             CancellationToken.None
         );
         Assert.True(page.IsSuccess);
@@ -39,7 +48,19 @@ public class CarrierStepFilterTests(SqlServerFixture fixture)
         string shortWord
     )
     {
-        var orderIds = await SeedOrdersAsync(fixture, tenant, WhatsApp(number, "Ayşe Yılmaz", "Van", 1500m, ShipDay));
+        var order = WhatsApp(number, "Ayşe Yılmaz", "Van", 1500m, ShipDay);
+        return await TiedAsync(tenant, order, trackingNumber, sentence, shortWord);
+    }
+
+    private async Task<int> TiedAsync(
+        FakeCurrentUser tenant,
+        TrackedOrder order,
+        string trackingNumber,
+        string sentence,
+        string shortWord
+    )
+    {
+        var orderIds = await SeedOrdersAsync(fixture, tenant, order);
         var parcelIds = await SeedParcelsAsync(
             fixture,
             tenant,
@@ -66,6 +87,25 @@ public class CarrierStepFilterTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
+    public async Task TheStepFilter_ComposesWithTheOtherFilters()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var typed = await TiedAsync(tenant, 1, "100000000806", UndeliveredSentence, "Devir");
+        var web = await TiedAsync(tenant, Web(2, "2822"), "100000000807", UndeliveredSentence, "Devir");
+        var delivered = await TiedAsync(tenant, 3, "100000000808", "Teslim Edildi", "Teslim");
+
+        var undelivered = new[] { CarrierStep.Undelivered };
+
+        Assert.Equal([typed, web], Ids(await ListAsync(tenant, undelivered)));
+        Assert.Equal([typed], Ids(await ListAsync(tenant, undelivered, OrderChannel.WhatsApp)));
+        Assert.Equal([web], Ids(await ListAsync(tenant, undelivered, OrderChannel.Web)));
+        Assert.Equal([delivered], Ids(await ListAsync(tenant, [CarrierStep.Delivered], OrderChannel.WhatsApp)));
+        Assert.Empty(await ListAsync(tenant, [CarrierStep.Delivered], OrderChannel.Web));
+    }
+
+    private static int[] Ids(IReadOnlyList<TrackedOrderListItemDto> orders) => [.. orders.Select(o => o.Id).Order()];
+
+    [RequiresDockerFact]
     public async Task TheListItem_CarriesDhlsSentence()
     {
         var tenant = await ATenantAsync(fixture);
@@ -78,7 +118,8 @@ public class CarrierStepFilterTests(SqlServerFixture fixture)
 
         Assert.Equal(CarrierStep.Undelivered, row.CarrierStep);
         Assert.Equal(UndeliveredSentence, row.CarrierStatusText);
-        Assert.NotNull(row.CarrierStatusAt);
+        // The day the order took the parcel: SeedTieAsync takes it at the test data's fixed clock.
+        Assert.Equal(Now, row.CarrierStatusAt);
         Assert.NotNull(parcelId);
         Assert.Equal(parcelId, row.DhlParcelId);
 
