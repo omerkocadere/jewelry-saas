@@ -54,6 +54,7 @@ public sealed record GetTrackedOrdersQuery
     public bool? UrgentOnly { get; init; }
     public bool? DuplicatesOnly { get; init; }
     public bool? ConflictsOnly { get; init; }
+    public CarrierStep[]? CarrierSteps { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
 }

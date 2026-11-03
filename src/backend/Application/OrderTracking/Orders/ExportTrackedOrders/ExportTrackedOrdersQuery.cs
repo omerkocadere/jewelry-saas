@@ -38,6 +38,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public bool? UrgentOnly { get; init; }
     public bool? DuplicatesOnly { get; init; }
     public bool? ConflictsOnly { get; init; }
+    public CarrierStep[]? CarrierSteps { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
     public string? SearchTerm { get; init; }
@@ -139,6 +140,7 @@ internal sealed class ExportTrackedOrdersQueryHandler(
             (Label("CancelReason"), r => r.Order.CancelReason),
             (Label("CancelNote"), r => r.Order.CancelNote),
             (Label("TrackingNumber"), r => r.Order.TrackingNumber),
+            (Label("DhlStatus"), r => r.Order.CarrierStatusText),
             (
                 Label("ShippedAt"),
                 r => r.Order.ShippedAt?.TenantDay().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)

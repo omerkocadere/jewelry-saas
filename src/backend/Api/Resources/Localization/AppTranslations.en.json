@@ -929,6 +929,7 @@
   "Export.OrderTracking.CancelReason": "Cancellation reason",
   "Export.OrderTracking.CancelNote": "Cancellation note",
   "Export.OrderTracking.TrackingNumber": "Tracking no.",
+  "Export.OrderTracking.DhlStatus": "DHL status",
   "Export.OrderTracking.ShippedAt": "Shipping date",
   "Export.OrderTracking.UnitPrice": "Item price",
   "Export.OrderTracking.Total": "Total",

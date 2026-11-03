@@ -929,6 +929,7 @@
   "Export.OrderTracking.CancelReason": "İptal nedeni",
   "Export.OrderTracking.CancelNote": "İptal notu",
   "Export.OrderTracking.TrackingNumber": "Takip no",
+  "Export.OrderTracking.DhlStatus": "DHL durumu",
   "Export.OrderTracking.ShippedAt": "Kargo tarihi",
   "Export.OrderTracking.UnitPrice": "Ürün fiyatı",
   "Export.OrderTracking.Total": "Toplam tutar",

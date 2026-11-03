@@ -929,6 +929,7 @@
   "Export.OrderTracking.CancelReason": "Stornierungsgrund",
   "Export.OrderTracking.CancelNote": "Stornierungsnotiz",
   "Export.OrderTracking.TrackingNumber": "Sendungsnr.",
+  "Export.OrderTracking.DhlStatus": "DHL-Status",
   "Export.OrderTracking.ShippedAt": "Versanddatum",
   "Export.OrderTracking.UnitPrice": "Artikelpreis",
   "Export.OrderTracking.Total": "Gesamtbetrag",

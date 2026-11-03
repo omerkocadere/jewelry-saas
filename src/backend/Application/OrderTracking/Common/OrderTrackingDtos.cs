@@ -45,10 +45,14 @@ public sealed record TrackedOrderLineDto(
 /// <param name="Created">When the order came into the panel — typed, or brought in by the sync.</param>
 /// <param name="CreatedBy">Who typed it in; null for the sync's.</param>
 /// <param name="LastActivity">The latest step of its timeline — the list's "Son işlem".</param>
-/// <param name="HasChannelConflict">"Çakışma": cancelled or returned here, while ikas has closed the order neither way — still open there, or its parcel has left (<see cref="TrackedOrder.InChannelConflict"/>).</param>
+/// <param name="HasChannelConflict">"Çakışma": a web order cancelled or returned here while ikas has closed it neither way — still open there, or its parcel has left — or a cancelled order of either channel that holds a parcel of DHL's export (<see cref="TrackedOrder.InChannelConflict"/>).</param>
 /// <param name="ChannelStatus">The web shop's own status of a web order, as of the latest sync — whatever status the panel holds. The conflict's urgency reads off it: a cancel's parcel has left when it is Shipped or Delivered. Null for a typed order.</param>
 /// <param name="CancelReason">Why a cancelled order was cancelled — one of the tenant's list, or "ikas'ta iptal edildi"; null for an order that is not cancelled.</param>
 /// <param name="CancelNote">What the tenant wrote beside the reason; null when it wrote none.</param>
+/// <param name="CarrierStep">Where DHL says the order's parcel is — finer than <paramref name="Status"/>; null while the order holds no parcel of DHL's export.</param>
+/// <param name="CarrierStatusText">DHL's sentence as written ("Teslim Edilemedi"); null with <paramref name="CarrierStep"/>.</param>
+/// <param name="CarrierStatusAt">When DHL's step or sentence last changed — the day the row shows beside the sentence; null with <paramref name="CarrierStep"/>.</param>
+/// <param name="DhlParcelId">The parcel of DHL's export the order holds — the Kargolar page's; null while it holds none.</param>
 public sealed record TrackedOrderListItemDto(
     int Id,
     int Number,
@@ -88,7 +92,11 @@ public sealed record TrackedOrderListItemDto(
     bool HasChannelConflict,
     TrackedOrderStatus? ChannelStatus,
     string? CancelReason,
-    string? CancelNote
+    string? CancelNote,
+    CarrierStep? CarrierStep,
+    string? CarrierStatusText,
+    DateTimeOffset? CarrierStatusAt,
+    int? DhlParcelId
 );
 
 /// <summary>An order's latest step: what it was, when, and who took it — null <paramref name="By"/>: the web shop's sync.</summary>

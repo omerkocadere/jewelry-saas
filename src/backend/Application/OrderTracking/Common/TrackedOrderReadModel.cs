@@ -198,7 +198,11 @@ internal sealed class TrackedOrderReadModel
             order.HasChannelConflict,
             order.ChannelStatus,
             order.CancelReason,
-            order.CancelNote
+            order.CancelNote,
+            order.CarrierStep,
+            order.CarrierStatusText,
+            order.CarrierStatusAt,
+            order.DhlParcelId
         );
 
     /// <summary>

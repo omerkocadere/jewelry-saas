@@ -66,6 +66,12 @@ public interface ITrackedOrderFilter
     bool? ConflictsOnly { get; }
 
     /// <summary>
+    /// "DHL durumu": orders whose parcel of DHL's export is at one of these steps ("Teslim edilemedi": the customers to
+    /// call); none means every order. An order DHL holds no parcel of is at no step, so it is in none.
+    /// </summary>
+    CarrierStep[]? CarrierSteps { get; }
+
+    /// <summary>
     /// The parcel's province, as the place list names it (<c>turkey-places.json</c>) — both channels store it that way.
     /// </summary>
     string? City { get; }
@@ -170,6 +176,10 @@ internal static class TrackedOrderFilterExtensions
             // Not the collection overload: it reads an empty set as no filter, and a tenant with no duplicates shows none.
             .WhereIf(duplicateIds is not null, o => duplicateIds!.Contains(o.Id))
             .WhereIf(filter.ConflictsOnly == true, TrackedOrder.InChannelConflict)
+            .WhereIf(
+                filter.CarrierSteps,
+                o => o.CarrierStep != null && filter.CarrierSteps!.Contains(o.CarrierStep.Value)
+            )
             .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
             .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
