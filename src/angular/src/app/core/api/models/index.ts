@@ -515,6 +515,7 @@ export * from './shelfAssetsDto';
 export * from './soldItemDto';
 export * from './specialDateInput';
 export * from './specialDateKind';
+export * from './stageColor';
 export * from './staleProductDto';
 export * from './startQrScanCommand';
 export * from './startVaultCountCommand';

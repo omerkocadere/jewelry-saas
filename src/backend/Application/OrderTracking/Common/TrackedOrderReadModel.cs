@@ -237,7 +237,7 @@ internal sealed class TrackedOrderReadModel
             line.FontByImage,
             stage?.Id,
             stage?.Name,
-            stage?.IsReadyToShip ?? false,
+            stage?.Color,
             catalog.Fulfilment,
             catalog.KindName,
             line.StageSetAt,

@@ -7,6 +7,7 @@
  */
 import type { CatalogFulfilment } from './catalogFulfilment';
 import type { LineChoice } from './lineChoice';
+import type { StageColor } from './stageColor';
 
 export interface TrackedOrderLineDto {
   id: number;
@@ -27,7 +28,7 @@ export interface TrackedOrderLineDto {
   stageId: number | null;
   /** @nullable */
   stageName: string | null;
-  isReadyToShip: boolean;
+  stageColor: null | StageColor;
   fulfilment: null | CatalogFulfilment;
   /** @nullable */
   kindName: string | null;

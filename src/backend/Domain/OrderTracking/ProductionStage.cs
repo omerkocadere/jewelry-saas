@@ -14,27 +14,27 @@ public sealed class ProductionStage : BaseAuditableEntity<int>, ITenantEntity
 
     public int SortOrder { get; private set; }
 
-    /// <summary>The piece is finished and waits only for the carrier.</summary>
-    public bool IsReadyToShip { get; private set; }
+    /// <summary>The colour of the stage's tag in the order list — the tenant's to give, and only a colour: nothing reads it.</summary>
+    public StageColor Color { get; private set; } = StageColor.Orange;
 
     public bool IsActive { get; private set; } = true;
 
     private ProductionStage() { }
 
-    public static ProductionStage Create(string name, int sortOrder, bool isReadyToShip, bool isActive) =>
+    public static ProductionStage Create(string name, int sortOrder, StageColor color, bool isActive) =>
         new()
         {
             Name = name.Trim(),
             SortOrder = sortOrder,
-            IsReadyToShip = isReadyToShip,
+            Color = color,
             IsActive = isActive,
         };
 
-    public void Update(string name, int sortOrder, bool isReadyToShip, bool isActive)
+    public void Update(string name, int sortOrder, StageColor color, bool isActive)
     {
         Name = name.Trim();
         SortOrder = sortOrder;
-        IsReadyToShip = isReadyToShip;
+        Color = color;
         IsActive = isActive;
     }
 }

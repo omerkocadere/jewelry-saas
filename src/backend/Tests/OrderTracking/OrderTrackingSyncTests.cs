@@ -484,7 +484,7 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
             stageId;
         await using (var db = fixture.CreateContext(tenant))
         {
-            var stage = ProductionStage.Create("P18", 1, false, true);
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             await db.SaveChangesAsync();
             var order = await db.TrackedOrders.Include(o => o.Lines).SingleAsync();

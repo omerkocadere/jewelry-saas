@@ -132,6 +132,27 @@ public enum CatalogFulfilment
 }
 
 /// <summary>
+/// The colour a tenant gives a production stage's tag in the order list — one of the design system's hues, never a hex:
+/// a fixed tone is legible in one theme and lost in the other, a hue is resolved by the theme when it is painted.
+/// </summary>
+/// <remarks>Named for the hue the tenant sees; the screen maps each to its theme colour (<c>stage-tag</c>).</remarks>
+public enum StageColor
+{
+    /// <summary>What every stage wore before the colour could be chosen, and what a new one starts with.</summary>
+    Orange = 1,
+    Green = 2,
+    Blue = 3,
+    Red = 4,
+    Grey = 5,
+    Teal = 6,
+    Indigo = 7,
+    Pink = 8,
+    Fuchsia = 9,
+    Lime = 10,
+    Cyan = 11,
+}
+
+/// <summary>
 /// The column of an order line a web-shop variant type fills. One mapping per variant type name serves every product
 /// that carries it — "Zincir Uzunluğu" is the chain length on all of them.
 /// </summary>

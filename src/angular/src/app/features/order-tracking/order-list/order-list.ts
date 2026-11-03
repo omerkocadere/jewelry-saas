@@ -99,6 +99,7 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
   READ_ORDER,
+  stageTag,
   statusSeverity,
 } from '../order-labels';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
@@ -331,6 +332,7 @@ export class OrderList {
   protected readonly lateAfterDays = LATE_AFTER_DAYS;
   protected readonly statusSeverity = statusSeverity;
   protected readonly markPt = ORDER_MARK_PT;
+  protected readonly stageTag = stageTag;
   protected readonly conflictIsUrgent = conflictIsUrgent;
 
   // ── what the filters choose from ─────────────────────────────────────────

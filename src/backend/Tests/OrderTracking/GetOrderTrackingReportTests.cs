@@ -85,7 +85,7 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
         {
             var kolye = OrderProductKind.Create("Kolye", 1);
             db.OrderProductKinds.Add(kolye);
-            db.ProductionStages.Add(ProductionStage.Create("Cila", 1, false, true));
+            db.ProductionStages.Add(ProductionStage.Create("Cila", 1, StageColor.Orange, true));
             await db.SaveChangesAsync();
             var aile = OrderProductGroup.Create(kolye.Id, "Aile", 1);
             db.OrderProductGroups.Add(aile);

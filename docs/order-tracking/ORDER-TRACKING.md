@@ -489,6 +489,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   dialog's address is the newest. The address is never written onto orders: a shipped parcel went where it went.
 - **Production stages read in Turkish alphabetical order** everywhere (the setup query orders by name; the tenant has
   no order of its own to give them — `SortOrder` is only the order they were added in).
+- **A production stage's colour is only a colour** (`ProductionStage.Color`, one of a closed `StageColor` palette, the
+  owner's to pick): no rule reads it, so "ready to ship" is not a property of a stage — a rule that needs one gets a
+  field of its own, never a colour. A piece with no stage has a tag only on an open order ("Aşama verilmemiş"); a closed
+  order's shows nothing.
 - **Deleting a production stage**: only one no piece stands on (`DeleteProductionStageCommand`); otherwise refused with
   the count (`StageInUse`) — the owner turns "Kullanımda" off, and the pieces on it still read. The ready-made choices
   are not references: a piece's plating is stored as its own text, so an entry deleted from the list only stops being offered.

@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace KuyumSmart.Tests.TestSupport;
 
@@ -40,6 +41,13 @@ internal sealed class OwnDatabase : IAsyncDisposable
     /// <summary>A database migrated to the latest migration, as PROD's is.</summary>
     public static Task<OwnDatabase> MigratedAsync(SqlServerFixture fixture) =>
         CreateAsync(fixture, database => database.MigrateAsync());
+
+    /// <summary>
+    /// A database migrated as far as <paramref name="targetMigration"/> and no further: for a test that writes rows as
+    /// that migration left the schema, then runs the next one over them.
+    /// </summary>
+    public static Task<OwnDatabase> MigratedToAsync(SqlServerFixture fixture, string targetMigration) =>
+        CreateAsync(fixture, database => database.GetService<IMigrator>().MigrateAsync(targetMigration));
 
     private static async Task<OwnDatabase> CreateAsync(SqlServerFixture fixture, Func<DatabaseFacade, Task> create)
     {

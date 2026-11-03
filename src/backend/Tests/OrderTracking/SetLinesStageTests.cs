@@ -39,7 +39,7 @@ public class SetLinesStageTests(SqlServerFixture fixture)
         int cancelledLine;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("P18", 1, false, true);
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             var open = Order(1);
             var cancelled = Order(2);
@@ -78,7 +78,7 @@ public class SetLinesStageTests(SqlServerFixture fixture)
         int line;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("Eski", 1, false, false);
+            var stage = ProductionStage.Create("Eski", 1, StageColor.Orange, false);
             db.ProductionStages.Add(stage);
             var order = Order(1);
             db.TrackedOrders.Add(order);
@@ -108,7 +108,7 @@ public class SetLinesStageTests(SqlServerFixture fixture)
         int deliveredLine;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("P18", 1, false, true);
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             var open = Order(1);
             var delivered = Order(2);

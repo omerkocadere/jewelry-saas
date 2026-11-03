@@ -6,6 +6,7 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <summary>One piece of an order, with what the tenant decided about its product.</summary>
 /// <param name="ThumbnailUrl">The product's picture, small — null when the tenant's store is not known yet.</param>
 /// <param name="Fulfilment">From the catalogue: picked off the shelf or drawn for the order. Null when not decided.</param>
+/// <param name="StageColor">The colour the tenant gave the piece's stage; null with no stage.</param>
 /// <param name="StageSetAt">When the piece entered its stage — "P18 · 18.10".</param>
 /// <param name="IsMatch">The list's filters or its letters chose this piece — the row shows why the order came.</param>
 /// <param name="Choices">
@@ -25,7 +26,7 @@ public sealed record TrackedOrderLineDto(
     bool FontByImage,
     int? StageId,
     string? StageName,
-    bool IsReadyToShip,
+    StageColor? StageColor,
     CatalogFulfilment? Fulfilment,
     string? KindName,
     DateTimeOffset? StageSetAt,
@@ -175,7 +176,7 @@ public sealed record ProductGroupDto(int Id, int KindId, string Name, int SortOr
 
 public sealed record ProductKindDto(int Id, string Name, int SortOrder, IReadOnlyList<ProductGroupDto> Groups);
 
-public sealed record ProductionStageDto(int Id, string Name, int SortOrder, bool IsReadyToShip, bool IsActive);
+public sealed record ProductionStageDto(int Id, string Name, int SortOrder, StageColor Color, bool IsActive);
 
 /// <summary>Which line column a web-shop variant type fills, and how many catalogue products carry it.</summary>
 public sealed record VariantMappingDto(int Id, string VariantTypeName, LineField Field, int ProductCount);

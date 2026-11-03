@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form, maxLength, type FieldTree } from '@angular/forms/signals';
@@ -11,20 +12,23 @@ import { lastValueFrom } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
+import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { turkishOrder } from '../../note-choices';
+import { STAGE_COLORS, stageTag } from '../../order-labels';
 
 /** The longest name a stage takes — `ProductionStage.NameMaxLength`. */
 const NAME_MAX = 100;
 
 /**
  * The steps a piece goes through before it ships, named as the tenant names them — "Hazırlanıyor", the
- * workshop "P18", "Sevke hazır". One marked "ready to ship" tells the list the piece waits only for the
- * carrier. A stage added by mistake is deleted; one a piece stands on is retired instead — the server refuses its
- * delete and says so — so the pieces already on it still read.
+ * workshop "P18", "Sevke hazır". Each has the colour its tag wears in the order list, the owner's to pick — only a
+ * colour, nothing reads it. A stage added by mistake is deleted; one a piece stands on is retired instead — the server
+ * refuses its delete and says so — so the pieces already on it still read.
  *
- * <p><b>A switch saves as it is tapped; a name saves when the owner says so.</b> A switch is one decision. A name
+ * <p><b>A switch or a colour saves as it is tapped; a name saves when the owner says so.</b> Each is one decision. A name
  * is typed, and a half-typed or mistyped one must not be stored on its way past the box: it waits for "Kaydet"
  * (or Enter), and "İptal" (or Escape) gives the stored one back.</p>
  *
@@ -39,12 +43,15 @@ const NAME_MAX = 100;
     FormsModule,
     InputGroup,
     InputText,
+    NgTemplateOutlet,
+    Select,
     SIGNAL_FORM,
     TableModule,
+    Tag,
     ToggleSwitch,
   ],
   template: `
-    <!-- Narrow, as the variant tab's list is: a name and its two switches read as one line, each switch under the
+    <!-- Narrow, as the variant tab's list is: a name, its colour and its switch read as one line, each under the
          heading that names it instead of a label repeated on every row. -->
     <div class="@container flex max-w-3xl flex-col gap-3">
       <p class="text-muted-color text-sm">{{ t('orderTracking.stages.help') }}</p>
@@ -52,9 +59,9 @@ const NAME_MAX = 100;
         <ng-template #header>
           <tr>
             <th scope="col">{{ t('orderTracking.field.stage') }}</th>
-            <th scope="col" class="w-20 text-center sm:w-28">
-              {{ t('orderTracking.stages.readyToShip')
-              }}<app-explain key="orderTracking.stages.explain.readyToShip" />
+            <th scope="col" class="hidden w-40 @lg:table-cell">
+              {{ t('orderTracking.stages.color')
+              }}<app-explain key="orderTracking.stages.explain.color" />
             </th>
             <th scope="col" class="w-20 text-center sm:w-28">
               {{ t('orderTracking.stages.active')
@@ -105,14 +112,18 @@ const NAME_MAX = 100;
                     </button>
                   </div>
                 }
+                <div class="w-36 @lg:hidden">
+                  <ng-container
+                    [ngTemplateOutlet]="colorPicker"
+                    [ngTemplateOutletContext]="{ $implicit: stage, where: 'under' }"
+                  />
+                </div>
               </div>
             </td>
-            <td class="text-center">
-              <p-toggleswitch
-                [ngModel]="stage.isReadyToShip"
-                (ngModelChange)="save(stage, { isReadyToShip: $event })"
-                [inputId]="'ot-ready-' + stage.id"
-                [ariaLabel]="t('orderTracking.stages.readyToShip') + ': ' + stage.name"
+            <td class="hidden @lg:table-cell">
+              <ng-container
+                [ngTemplateOutlet]="colorPicker"
+                [ngTemplateOutletContext]="{ $implicit: stage, where: 'beside' }"
               />
             </td>
             <td class="text-center">
@@ -139,6 +150,40 @@ const NAME_MAX = 100;
           </tr>
         </ng-template>
       </p-table>
+      <!-- A stage's colour, drawn twice — under the name on a phone, in a column of its own where the row has the
+           room — and shown worn, as the order list will draw it, not named in plain text. -->
+      <ng-template #colorPicker let-stage let-where="where">
+        <p-select
+          [ngModel]="stage.color"
+          (ngModelChange)="save(stage, { color: $event })"
+          [options]="colors"
+          scrollHeight="24rem"
+          [inputId]="'ot-color-' + where + '-' + stage.id"
+          [ariaLabel]="t('orderTracking.stages.color') + ': ' + stage.name"
+          [fluid]="true"
+        >
+          <ng-template #selectedItem let-color>
+            <ng-container
+              [ngTemplateOutlet]="swatch"
+              [ngTemplateOutletContext]="{ $implicit: color }"
+            />
+          </ng-template>
+          <ng-template #item let-color>
+            <ng-container
+              [ngTemplateOutlet]="swatch"
+              [ngTemplateOutletContext]="{ $implicit: color }"
+            />
+          </ng-template>
+        </p-select>
+      </ng-template>
+      <ng-template #swatch let-color>
+        @let look = tag(color);
+        <p-tag
+          [value]="t('orderTracking.stages.colors.' + color)"
+          [severity]="look.severity"
+          [pt]="look.pt"
+        />
+      </ng-template>
       <form class="flex flex-col gap-1" [formRoot]="newStageForm">
         <p-inputgroup>
           <input
@@ -163,6 +208,9 @@ export class StagesTab {
   private readonly api = inject(OrderTrackingService);
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
+  /** `p-select` takes a mutable array. */
+  protected readonly colors = [...STAGE_COLORS];
+  protected readonly tag = stageTag;
 
   readonly stages = input.required<readonly ProductionStageDto[]>();
 
@@ -254,7 +302,12 @@ export class StagesTab {
   /** Enter or the button. A refusal leaves the name in the box and says why under it. */
   private async add(field: FieldTree<{ name: string }>) {
     const name = this.newStage().name.trim();
-    const stage = { name, sortOrder: this.rows().length, isReadyToShip: false, isActive: true };
+    const stage = {
+      name,
+      sortOrder: this.rows().length,
+      color: 'Orange' as const,
+      isActive: true,
+    };
     const sent = await submitForBody(field, (o) =>
       this.api.saveProductionStage({ id: null, ...stage }, o),
     );

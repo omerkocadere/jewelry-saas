@@ -740,7 +740,8 @@
     @if (line.stageName || order.status === 'Open') {
       <span class="inline-flex flex-wrap items-center gap-1.5 self-start">
         @if (line.stageName) {
-          <p-tag [value]="line.stageName" [severity]="line.isReadyToShip ? 'success' : 'warn'" />
+          @let look = stageTag(line.stageColor);
+          <p-tag [value]="line.stageName" [severity]="look.severity" [pt]="look.pt" />
           @if (line.stageSetAt) {
             <span class="text-muted-color text-sm tabular-nums">{{
               line.stageSetAt | date: 'dd.MM'

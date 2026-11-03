@@ -41,7 +41,7 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
             // them.
             .OrderBy(s => s.Name)
             .ThenBy(s => s.Id)
-            .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.IsReadyToShip, s.IsActive))
+            .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.Color, s.IsActive))
             .ToListAsync(cancellationToken);
 
         // How many products carry each variant type — read off the catalogue's variants, a few hundred rows at most.

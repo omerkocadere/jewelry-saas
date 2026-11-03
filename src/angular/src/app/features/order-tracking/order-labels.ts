@@ -7,6 +7,7 @@ import type {
   OrderKind,
   OrderPaymentMethod,
   OrderPaymentStatus,
+  StageColor,
   TrackedOrderLineDto,
   TrackedOrderStatus,
   VariantMappingDto,
@@ -95,6 +96,40 @@ export const ORDER_MARK_PT = {
   updated: { root: { class: 'bg-category-fuchsia-surface text-category-fuchsia' } },
   repeatCustomer: { root: { class: 'bg-category-teal-surface text-category-teal' } },
 } as const;
+
+/** How a tag is drawn: a PrimeNG severity, or — for a hue the severities do not have — the design system's category pair. */
+interface StageTagLook {
+  readonly severity?: TagSeverity;
+  readonly pt?: { readonly root: { readonly class: string } };
+}
+
+/**
+ * The colours a tenant may give a production stage's tag, in the order the picker offers them: the five severities,
+ * then the design system's category hues. A stage is a label the tenant names, not a state, so the hues are what it
+ * has to choose from; the severities stay because "Orange" and "Green" are what every stage wore before it could choose.
+ *
+ * <p>Whole class names, as {@link ORDER_MARK_PT}: a fragment assembled at the call site never reaches the production
+ * stylesheet. Never a hex: a fixed tone is legible in one theme and lost in the other.</p>
+ */
+const STAGE_TAG = {
+  Orange: { severity: 'warn' },
+  Green: { severity: 'success' },
+  Blue: { severity: 'info' },
+  Red: { severity: 'danger' },
+  Grey: { severity: 'secondary' },
+  Teal: { pt: { root: { class: 'bg-category-teal-surface text-category-teal' } } },
+  Indigo: { pt: { root: { class: 'bg-category-indigo-surface text-category-indigo' } } },
+  Pink: { pt: { root: { class: 'bg-category-pink-surface text-category-pink' } } },
+  Fuchsia: { pt: { root: { class: 'bg-category-fuchsia-surface text-category-fuchsia' } } },
+  Lime: { pt: { root: { class: 'bg-category-lime-surface text-category-lime' } } },
+  Cyan: { pt: { root: { class: 'bg-category-cyan-surface text-category-cyan' } } },
+} as const satisfies Record<StageColor, StageTagLook>;
+
+export const STAGE_COLORS = Object.keys(STAGE_TAG) as readonly StageColor[];
+
+/** The look of a stage's tag. A piece with no colour to give (no stage) reads as a new stage does. */
+export const stageTag = (color: StageColor | null | undefined): StageTagLook =>
+  STAGE_TAG[color ?? 'Orange'];
 
 /**
  * Whether ikas's parcel has left — Kargolandı or Teslim edildi: what makes a cancel's conflict urgent. A cancelled
