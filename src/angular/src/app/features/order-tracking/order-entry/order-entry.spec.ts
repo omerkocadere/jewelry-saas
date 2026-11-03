@@ -2,7 +2,12 @@ import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import type { CatalogProductDto, TrackedOrderDetailDto, UserProfileDto } from '@core/api/models';
+import type {
+  CatalogProductDto,
+  OrderPaymentMethod,
+  TrackedOrderDetailDto,
+  UserProfileDto,
+} from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -24,6 +29,8 @@ interface Internals {
     markUpdated: boolean;
     orderedAt: Date | null;
     total: number | null;
+    paymentMethod: OrderPaymentMethod | null;
+    remainingCollection: number | null;
     lines: { unitPrice: number | null }[];
   }>;
   onPicked(product: CatalogProductDto): void;
@@ -32,6 +39,8 @@ interface Internals {
   subheading(): string | undefined;
   amountKept(): boolean;
   piecesTotal(): number;
+  showsRemaining(): boolean;
+  onPaymentMethodChange(): void;
 }
 
 type Ask = (options: { header: string; message: string }) => Promise<boolean>;
@@ -266,6 +275,7 @@ const setupOf = (filed: Record<string, string> = {}) => ({
   choices: { platingChoices: ['22 K', 'GOLD'], orderNoteChoices: [], paymentNoteChoices: [] },
   kinds: [],
   stages: [],
+  dhl: { on: false, lastRefusedShipDay: '', matchWindowDays: 3 },
 });
 
 /** A web order of one piece holding `choices` — of `product`, or of one the catalogue never knew. */
@@ -706,3 +716,96 @@ async function renderDrawn(held: TrackedOrderDetailDto) {
   });
   return { fixture };
 }
+
+describe('OrderEntry — Kalan tahsilat', () => {
+  /** A bank-transfer order of one piece at 1.000 ₺ — a WhatsApp one unless `web` — with `remaining` left to collect. */
+  const transfer = (web = false, remaining: number | null = null): TrackedOrderDetailDto => {
+    const held = detail(null, !web);
+    held.order.paymentMethod = 'BankTransfer';
+    held.remainingCollection = remaining;
+    return held;
+  };
+  const dhl = (on: boolean) => ({
+    getOrderTrackingSetup: () =>
+      of({ ...setupOf(), dhl: { on, lastRefusedShipDay: '', matchWindowDays: 3 } }),
+  });
+  const sentRemaining = (update: ReturnType<typeof vi.fn>) =>
+    (update.mock.calls[0]?.[1] as { remainingCollection: number | null } | undefined)
+      ?.remainingCollection;
+
+  it('shows Kalan tahsilat only for a bank-transfer WhatsApp order while DHL is on', async () => {
+    const { component, form } = await render(detail(null, true), true, dhl(true));
+    expect(component.showsRemaining()).toBe(false);
+
+    form.paymentMethod().value.set('BankTransfer');
+    expect(component.showsRemaining()).toBe(true);
+
+    TestBed.resetTestingModule();
+    const web = await render(transfer(true), true, dhl(true));
+    expect(web.component.showsRemaining()).toBe(false);
+
+    TestBed.resetTestingModule();
+    const off = await render(transfer(), true, dhl(false));
+    expect(off.component.showsRemaining()).toBe(false);
+  });
+
+  it('sends remainingCollection 0 by default', async () => {
+    const { form, update } = await render(transfer(), true, dhl(true));
+
+    await submit(form);
+
+    expect(sentRemaining(update)).toBe(0);
+  });
+
+  it('sends what was typed, and keeps what the order holds', async () => {
+    const typed = await render(transfer(), true, dhl(true));
+    typed.form.remainingCollection().value.set(400);
+    await submit(typed.form);
+    expect(sentRemaining(typed.update)).toBe(400);
+
+    TestBed.resetTestingModule();
+    const held = await render(transfer(false, 250), true, dhl(true));
+    await submit(held.form);
+    expect(sentRemaining(held.update)).toBe(250);
+  });
+
+  it('sends none for an order that is not a WhatsApp bank transfer', async () => {
+    const cash = await render(detail(null, true), true, dhl(true));
+    cash.form.remainingCollection().value.set(400);
+    await submit(cash.form);
+    expect(sentRemaining(cash.update)).toBeNull();
+
+    TestBed.resetTestingModule();
+    const web = await render(transfer(true), true, dhl(true));
+    await submit(web.form);
+    expect(sentRemaining(web.update)).toBeNull();
+  });
+
+  it('starts over at 0 when the method is changed to bank transfer', async () => {
+    const { component, form } = await render(detail(null, true), true, dhl(true));
+    form.remainingCollection().value.set(400);
+
+    component.onPaymentMethodChange();
+
+    expect(form.remainingCollection().value()).toBe(0);
+  });
+
+  it('refuses a figure over the total, or under nothing, or none', async () => {
+    const { form, update } = await render(transfer(), true, dhl(true));
+
+    form.remainingCollection().value.set(1000.01);
+    await submit(form);
+    expect(form.remainingCollection().errors()).not.toHaveLength(0);
+    expect(update).not.toHaveBeenCalled();
+
+    form.remainingCollection().value.set(-1);
+    expect(form.remainingCollection().errors()).not.toHaveLength(0);
+
+    form.remainingCollection().value.set(1000);
+    expect(form.remainingCollection().errors()).toHaveLength(0);
+
+    form.remainingCollection().markAsTouched();
+    form.remainingCollection().value.set(null);
+    expect(form.remainingCollection().errors()).not.toHaveLength(0);
+  });
+});

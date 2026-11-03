@@ -497,6 +497,21 @@ describe('OrderDetail', () => {
         drawer.eventLabel({ kind: 'CallBackSet', detail: '2026-11-02 Pazartesi 10-12 arası arayın' }),
       ).toBe('orderTracking.event.CallBackSet: Pazartesi 10-12 arası arayın');
     });
+
+    // DHL's step travels as `{step}|{sentence}`: the sentence DHL wrote is shown, the step's name is not printed raw.
+    it('words a DHL parcel step with the sentence DHL wrote', async () => {
+      const { drawer } = await render();
+
+      expect(
+        drawer.eventLabel({ kind: 'DhlParcelTaken', detail: 'Undelivered|Teslim Edilemedi' }),
+      ).toBe('orderTracking.event.DhlParcelTaken: Teslim Edilemedi');
+      expect(drawer.eventLabel({ kind: 'DhlParcelTaken', detail: 'InTransit|' })).toBe(
+        'orderTracking.event.DhlParcelTaken',
+      );
+      expect(drawer.eventLabel({ kind: 'DhlParcelDropped', detail: null })).toBe(
+        'orderTracking.event.DhlParcelDropped',
+      );
+    });
   });
 
   it('dismisses the duplicate warning and brings it back, telling the list each time', async () => {

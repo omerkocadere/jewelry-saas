@@ -99,7 +99,7 @@ const landingTab = (setup: OrderTrackingSetupDto): Tab => {
               <app-choices-tab [choices]="setup.choices" (changed)="reload()" />
             </p-tabpanel>
             <p-tabpanel value="sync">
-              <app-sync-tab [status]="setup.status" (changed)="reload()" />
+              <app-sync-tab [status]="setup.status" [dhl]="setup.dhl" (changed)="reload()" />
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>

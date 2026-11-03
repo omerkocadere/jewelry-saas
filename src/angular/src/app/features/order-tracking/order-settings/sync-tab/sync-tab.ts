@@ -12,7 +12,7 @@ import {
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
-import type { OrderTrackingStatusDto } from '@core/api/models';
+import type { DhlExportSetupDto, OrderTrackingStatusDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { runBusy, ToastHelper } from '@core/ui';
@@ -24,11 +24,13 @@ import { lastValueFrom, timer } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { Message } from 'primeng/message';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../../date-presets';
 
 /**
  * The web shop the panel reads: the ikas store's connection (the same one the online orders use), when
- * products and orders were last read, a read on demand, and how far back web orders are taken in.
+ * products and orders were last read, a read on demand, and how far back web orders are taken in — and, beside
+ * them, whether DHL's shipment Excel is read into the panel.
  */
 @Component({
   selector: 'app-sync-tab',
@@ -40,6 +42,7 @@ import { DatePresets } from '../../date-presets';
     FormsModule,
     IkasConnectDialog,
     Message,
+    ToggleSwitch,
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -144,6 +147,23 @@ import { DatePresets } from '../../date-presets';
           </button>
         </div>
       </section>
+
+      <!-- DHL's Excel: off until the owner turns it on; the Kargolar page and the orders' bank-transfer figure follow it. -->
+      <section class="flex flex-col gap-2">
+        <h3 class="font-semibold">{{ t('orderTracking.settings.dhlExport') }}</h3>
+        <label class="flex items-start gap-3" for="ot-dhl-export">
+          <p-toggleswitch
+            class="shrink-0"
+            inputId="ot-dhl-export"
+            [ariaLabel]="t('orderTracking.settings.dhlExport')"
+            [ngModel]="dhlOn()"
+            (ngModelChange)="setDhl($event)"
+          />
+          <span class="text-muted-color text-sm">{{
+            t('orderTracking.settings.dhlExportHint')
+          }}</span>
+        </label>
+      </section>
     </div>
 
     <app-ikas-connect-dialog
@@ -161,6 +181,8 @@ export class SyncTab {
   protected readonly t = injectT();
 
   readonly status = input.required<OrderTrackingStatusDto>();
+  /** Whether DHL's Excel is on, as the setup holds it. */
+  readonly dhl = input.required<DhlExportSetupDto>();
   readonly changed = output<void>();
 
   private readonly connectionResource = rxResource({
@@ -190,6 +212,9 @@ export class SyncTab {
     return !!picked && picked !== this.status().importFrom;
   });
 
+  /** The switch as it shows: the stored answer, and starting over only when a new one is stored. */
+  protected readonly dhlOn = linkedSignal(() => this.dhl().on);
+
   protected readonly syncing = signal(false);
   protected readonly savingImportFrom = signal(false);
 
@@ -206,6 +231,18 @@ export class SyncTab {
           .subscribe(() => this.changed.emit());
       },
     );
+  }
+
+  /** Shows the switch at once and sends it; a refusal puts it back. */
+  protected async setDhl(on: boolean): Promise<void> {
+    this.dhlOn.set(on);
+    try {
+      await lastValueFrom(this.api.setDhlExport({ on }));
+      this.changed.emit();
+    } catch {
+      // The interceptor said why.
+      this.dhlOn.set(!on);
+    }
   }
 
   protected async saveImportFrom(): Promise<void> {

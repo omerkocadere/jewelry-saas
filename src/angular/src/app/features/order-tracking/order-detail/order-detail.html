@@ -346,6 +346,7 @@
               <dd>
                 <app-order-payment-panel
                   [order]="o"
+                  [remainingCollection]="d.remainingCollection"
                   [confirmFirst]="!d.isManual && !o.markedUpdatedAt"
                   [busy]="loading()"
                   (saved)="saved()"

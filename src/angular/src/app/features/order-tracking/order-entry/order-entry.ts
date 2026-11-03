@@ -25,6 +25,7 @@ import { ConfirmDialogHelper, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import {
   atLeast,
+  atMost,
   requiredWhen,
   requiredWhenTouched,
   SIGNAL_FORM,
@@ -131,6 +132,11 @@ interface Draft {
   paymentStatus: OrderPaymentStatus | null;
   /** One of the tenant's ready-made payment notes, picked — never typed. */
   paymentNote: string | null;
+  /**
+   * "Kalan tahsilat" of a WhatsApp order paid by bank transfer: what DHL collects at the door, 0 when the whole amount
+   * came by transfer. Held for any order, sent only by that one.
+   */
+  remainingCollection: number | null;
   shippingFee: number | null;
   giftNote: string;
   note: string;
@@ -157,6 +163,7 @@ const blank = (): Draft => ({
   paymentMethod: 'CashOnDelivery',
   paymentStatus: null,
   paymentNote: null,
+  remainingCollection: 0,
   shippingFee: 0,
   giftNote: '',
   note: '',
@@ -485,6 +492,14 @@ export class OrderEntry {
   /** A web order is being edited: its amount typed whole, its customer no record. */
   protected readonly isWeb = computed(() => this.edited()?.isManual === false);
 
+  /**
+   * "Kalan tahsilat" has its box: a WhatsApp order paid by bank transfer, while DHL's Excel is on — the figure the
+   * Excel's door amount is matched against. Web orders are never asked for it; the server refuses one.
+   */
+  protected readonly showsRemaining = computed(
+    () => !this.isWeb() && this.draft().paymentMethod === 'BankTransfer' && !!this.setup()?.dhl.on,
+  );
+
   /** What the customer wrote in the web shop — shown, never edited. */
   protected readonly customerNote = computed(() => this.edited()?.customerNote ?? null);
 
@@ -565,6 +580,10 @@ export class OrderEntry {
       maxLength(path.pasted, 2000);
       maxLength(path.addressLine, 1000);
       atLeast(path.shippingFee, 0);
+      // Kalan tahsilat: asked while its box shows — none is no figure, and it is never more than the order comes to.
+      requiredWhen(path.remainingCollection, () => this.showsRemaining(), 'required');
+      atLeast(path.remainingCollection, 0);
+      atMost(path.remainingCollection, () => this.total());
       // A web order's amount is typed: none is no amount. A WhatsApp order has no box for it.
       requiredWhen(path.total, () => this.isWeb(), 'required');
       atLeast(path.total, 0);
@@ -894,6 +913,14 @@ export class OrderEntry {
     });
   }
 
+  /**
+   * The payment method was changed by hand: Kalan tahsilat starts over at 0 — a transfer is taken to be the whole amount
+   * until the tenant says some is left. Not an effect: an order opened for an edit sets the method too, and keeps its figure.
+   */
+  protected onPaymentMethodChange(): void {
+    this.draft.update((draft) => ({ ...draft, remainingCollection: 0 }));
+  }
+
   protected removeLine(index: number): void {
     this.draft.update((d) => ({ ...d, lines: d.lines.filter((_, i) => i !== index) }));
   }
@@ -934,6 +961,9 @@ export class OrderEntry {
       paymentMethod: d.paymentMethod,
       paymentStatus: d.paymentStatus,
       paymentNote: text(d.paymentNote),
+      // Only a WhatsApp order paid by bank transfer holds one — 0 when none is typed; any other the server refuses.
+      remainingCollection:
+        !this.isWeb() && d.paymentMethod === 'BankTransfer' ? (d.remainingCollection ?? 0) : null,
       shippingFee: d.shippingFee ?? 0,
       giftNote: text(d.giftNote),
       note: text(d.note),
@@ -1022,6 +1052,7 @@ export class OrderEntry {
       paymentMethod: o.paymentMethod,
       paymentStatus: o.paymentStatus,
       paymentNote: o.paymentNote ?? null,
+      remainingCollection: detail.remainingCollection ?? 0,
       shippingFee: detail.shippingFee,
       giftNote: o.giftNote ?? '',
       note: o.note ?? '',

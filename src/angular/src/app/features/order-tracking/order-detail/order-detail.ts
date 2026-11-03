@@ -363,6 +363,11 @@ export class OrderDetail {
     }
     // A parcel's step carries the status it moved to, a web-shop step or an edit what it was about — names the server
     // writes, worded here.
+    // DHL's step travels as `{step}|{DHL's own sentence}`: the sentence is what DHL said, and is shown as it came.
+    if (event.kind === 'DhlParcelTaken') {
+      const sentence = event.detail.split('|').slice(1).join('|');
+      return sentence ? `${what}: ${sentence}` : what;
+    }
     if (event.kind === 'ShipmentUpdated')
       return `${what}: ${this.t(`orderTracking.status.${event.detail}`)}`;
     if (event.kind === 'ChannelUpdated' || event.kind === 'Edited') {
