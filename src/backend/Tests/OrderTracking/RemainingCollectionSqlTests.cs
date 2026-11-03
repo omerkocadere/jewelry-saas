@@ -322,16 +322,29 @@ public class RemainingCollectionSqlTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A price cut that leaves the kept remainder above the new total is refused whole: the remainder, the total and the
-    /// pieces stay as they were.
+    /// A price cut that leaves the kept remainder above the new total, no amount sent (the form hides the box with DHL's
+    /// export off), is saved with the remainder brought down to the new total.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AnEditThatLowersTheTotalBelowTheRemainder_IsRefused_AndTheRowIsUntouched()
+    public async Task AnEditThatLowersTheTotalBelowTheKeptRemainder_ClampsItToTheNewTotal()
     {
         var tenant = await TenantWithProductAsync();
         var id = (await CreateAsync(tenant, 1500m, 750m)).Value;
 
-        var refused = await EditAsync(tenant, id, 500m, OrderPaymentMethod.BankTransfer, null);
+        var edited = await EditAsync(tenant, id, 500m, OrderPaymentMethod.BankTransfer, null);
+
+        Assert.True(edited.IsSuccess, edited.IsFailure ? edited.Error.Code : null);
+        Assert.Equal((500m, 500m, OrderPaymentMethod.BankTransfer), await HeldAsync(tenant, id));
+    }
+
+    /// <summary>An amount sent above the new total is refused whole: the remainder, the total and the pieces stay.</summary>
+    [RequiresDockerFact]
+    public async Task AnEditNamingARemainderAboveTheNewTotal_IsRefused_AndTheRowIsUntouched()
+    {
+        var tenant = await TenantWithProductAsync();
+        var id = (await CreateAsync(tenant, 1500m, 750m)).Value;
+
+        var refused = await EditAsync(tenant, id, 500m, OrderPaymentMethod.BankTransfer, 750m);
 
         Assert.Equal(OrderTrackingErrors.RemainingAboveTotal, refused.Error);
         Assert.Equal((1500m, 750m, OrderPaymentMethod.BankTransfer), await HeldAsync(tenant, id));
@@ -381,7 +394,10 @@ public class RemainingCollectionSqlTests(SqlServerFixture fixture)
         Assert.Equal(OrderTrackingErrors.RemainingAboveTotal, refused.Error);
         Assert.Null(await RemainingOfAsync(tenant, id));
         await using var read = fixture.CreateContext(tenant);
-        Assert.Equal(OrderPaymentMethod.CashOnDelivery, (await read.TrackedOrders.SingleAsync(o => o.Id == id)).PaymentMethod);
+        Assert.Equal(
+            OrderPaymentMethod.CashOnDelivery,
+            (await read.TrackedOrders.SingleAsync(o => o.Id == id)).PaymentMethod
+        );
     }
 
     /// <summary>ikas's <c>MONEY_ORDER</c> is a bank transfer on a web order, which has nothing left for the door.</summary>
@@ -404,16 +420,30 @@ public class RemainingCollectionSqlTests(SqlServerFixture fixture)
     {
         var validator = new UpdateTrackedOrderPaymentCommandValidator(new FakeLocalizer());
 
-        (await validator.TestValidateAsync(new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.BankTransfer, null, 100m)))
-            .ShouldNotHaveValidationErrorFor(c => c.RemainingCollection);
-        (await validator.TestValidateAsync(new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.BankTransfer, null, -1m)))
-            .ShouldHaveValidationErrorFor(c => c.RemainingCollection);
-        (await validator.TestValidateAsync(new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.BankTransfer, null, 10_000_001m)))
-            .ShouldHaveValidationErrorFor(c => c.RemainingCollection);
-        (await validator.TestValidateAsync(new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.CashOnDelivery, null, 100m)))
+        (
+            await validator.TestValidateAsync(
+                new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.BankTransfer, null, 100m)
+            )
+        ).ShouldNotHaveValidationErrorFor(c => c.RemainingCollection);
+        (
+            await validator.TestValidateAsync(
+                new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.BankTransfer, null, -1m)
+            )
+        ).ShouldHaveValidationErrorFor(c => c.RemainingCollection);
+        (
+            await validator.TestValidateAsync(
+                new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.BankTransfer, null, 10_000_001m)
+            )
+        ).ShouldHaveValidationErrorFor(c => c.RemainingCollection);
+        (
+            await validator.TestValidateAsync(
+                new UpdateTrackedOrderPaymentCommand(1, OrderPaymentMethod.CashOnDelivery, null, 100m)
+            )
+        )
             .ShouldHaveValidationErrorFor(c => c.RemainingCollection)
             .WithErrorMessage("Validation.OrderTracking.RemainingCollection.OnlyForTransfer");
-        (await validator.TestValidateAsync(new UpdateTrackedOrderPaymentCommand(1, null, null, null)))
-            .ShouldNotHaveValidationErrorFor(c => c.RemainingCollection);
+        (
+            await validator.TestValidateAsync(new UpdateTrackedOrderPaymentCommand(1, null, null, null))
+        ).ShouldNotHaveValidationErrorFor(c => c.RemainingCollection);
     }
 }

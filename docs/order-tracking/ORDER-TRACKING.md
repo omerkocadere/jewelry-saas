@@ -576,9 +576,10 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
      equals `KAPIDA TAHSILAT BEDELI` (blank = 0). Two orders that fit → it waits.
   6. Otherwise it waits (`NoOrder`).
 - **One DHL parcel per order; a parcel may hold several orders** (one customer's two orders in one box, tied by hand).
-  A cancelled order is never tied by a rule; tied by hand, or cancelled by ikas after its tie, it stays İptal, takes
-  DHL's fields and raises **Çakışma** (`TrackedOrder.InChannelConflict` gained "cancelled and holds a DHL parcel", both
-  channels).
+  A cancelled or returned order is never tied by name, city and amount (rule 5) — but the same tracking number (rule 3)
+  and the ikas order number (rule 4) tie it too: the parcel did leave, and the red **Çakışma** tells the tenant to stop
+  it. Tied by hand, or cancelled by ikas after its tie, it likewise stays İptal, takes DHL's fields and raises
+  **Çakışma** (`TrackedOrder.InChannelConflict` gained "cancelled and holds a DHL parcel", both channels).
 - **What a tie writes on the order** (`TrackedOrder.TakeDhlParcel`): carrier "DHL eCommerce", the tracking number, the
   ship day; delivered → Teslim edildi with `TESLIM TARIHI`; returned → İade with `IADE TESLIM TARIHI`; every other step
   → Kargoda. DHL's sentence and when it changed (`CarrierStatusText`, `CarrierStatusAt`) and the step (`CarrierStep`)
@@ -593,14 +594,20 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   the server refuses a hand edit (`OrderTracking.Dhl.ParcelLocked`). Its one action is **Eşleşmeyi kaldır**
   (`DELETE /dhl/parcels/{id}/orders`, `UntieDhlParcelCommand`): the parcel leaves every order holding it, each goes back
   to where it stood before the parcel (`DropDhlParcel`: a WhatsApp order Hazırlanıyor, a web order ikas's own status —
-  ikas's cancel if it had cancelled — and ikas may write its parcel again; a cancelled order stays cancelled), and the
+  ikas's cancel if it had cancelled; its tracking number and link are cleared with the parcel, and ikas writes them
+  again only when ikas next changes that order — the sync reads only the orders ikas reports changed; a cancelled order
+  stays cancelled), and the
   parcel waits as `UntiedByHand` — no later upload ties it by itself. An order without a DHL parcel keeps today's
   manual Kargo bilgisi.
 - **The per-tenant DHL write lock** (`IDhlWriteLock`, `SqlDhlWriteLock`): `sp_getapplock` on `dhl-tenant:{tenantId}`,
   exclusive, owned by the transaction, released by its commit or rollback; a write waits up to 20 s, then answers
   `OrderTracking.Dhl.Busy` (409). **Every command that writes `DhlParcelId` or a parcel's wait must take it inside
-  `ExecuteInTransactionAsync`, before it reads anything it decides on** — today the upload, the tie, the untie and
-  deleting an order (`DeleteTrackedOrderCommand`, which puts a deleted order's parcel back to waiting). Two writers
+  `ExecuteInTransactionAsync`, before it reads anything it decides on** — today the upload, the tie, the untie,
+  deleting an order (`DeleteTrackedOrderCommand`, which puts a deleted order's parcel back to waiting) and the "Kargo
+  bilgisi" save (`RecordTrackedOrderShipmentCommand`: an upload tying the order at that moment is never written over,
+  and a "Kargo bilgisini kaldır" never meets `CK_TrackedOrders_DhlParcel`; it answers `DhlParcelLocked` once the tie
+  has committed). The ikas sync does not take the lock: in the millisecond window it can drift only the status and the
+  link of an order a tie is writing, and the next upload's rule 1 rewrites both. Two writers
   without it each read the other's old state and can leave a parcel marked tied that no order holds. Should two uploads
   still meet, the unique tracking number stops the second, which reads the parcels again and runs once more.
 - **Kalan tahsilat** (`TrackedOrder.RemainingCollection`) — what DHL is to collect at the door of a **WhatsApp order paid
@@ -633,7 +640,8 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
     else the first and last ship day of its rows, those before the cutoff included. Both or neither
     (`CK_DhlUploads_Range`); an upload made before the journal names none.
   - **Suggestions** (`DhlMatching.Suggest`, ten at most) are a person's to confirm, never automatic: orders with no DHL
-    parcel, not cancelled, ordered on or before the ship day (no window, any channel, any status). Kept when the name
+    parcel, not cancelled, ordered on or before the ship day and at most **120 days** before it
+    (`DhlSuggestions.WindowDays`; any channel, any status). Kept when the name
     agrees at all, or the province and amount both do; a pair of one customer's orders whose amounts add up to DHL's is
     offered together. The weights are the constants in `DhlMatching`.
   - **Başka sipariş** ties up to ten orders at once (`PUT /dhl/parcels/{id}/orders`). It offers to set Kalan tahsilat to

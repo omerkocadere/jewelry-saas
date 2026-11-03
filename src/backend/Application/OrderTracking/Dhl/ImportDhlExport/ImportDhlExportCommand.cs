@@ -20,7 +20,8 @@ namespace KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 /// stays undone until a person ties it.</para>
 /// <para>A row shipped on or before the cutoff (<see cref="DhlExportOptions.LastRefusedShipDay"/>) touches nothing, not
 /// even its parcel; it is only counted — an unreadable row too, when its ship day could be read. Rows are read in the
-/// sheet's order, so a number the file carries twice is one parcel, the later row updating it.</para>
+/// sheet's order, so a number the file carries twice is one parcel, the later row updating it — and the summary counts
+/// parcels: that one once, as tied when this upload tied it.</para>
 /// <para>One DHL write of the tenant at a time (<see cref="IDhlWriteLock"/>): an upload waits for a tie, an untie or
 /// another upload to commit before it reads anything. Should two still meet — the lock is a courtesy of this code, not of
 /// the table — the second's new parcels meet the first's at the unique tracking number, and it runs once more, reading
@@ -146,9 +147,15 @@ internal sealed class ImportDhlExportCommandHandler(
 
         private Dictionary<int, TrackedOrder> _candidateOrders = [];
 
-        private int _tied;
-        private int _updated;
-        private int _waiting;
+        /// <summary>What became of each parcel by its last placement in this file: a number the file carries twice is one.</summary>
+        private readonly Dictionary<int, Outcome> _outcomes = [];
+
+        private enum Outcome
+        {
+            Tied,
+            Updated,
+            Waiting,
+        }
 
         public async Task<Result<DhlUpload>> RunAsync(Sheet sheet, CancellationToken ct)
         {
@@ -187,9 +194,9 @@ internal sealed class ImportDhlExportCommandHandler(
 
             var upload = DhlUpload.Record(
                 sheet.FileName,
-                _tied,
-                _updated,
-                _waiting,
+                CountOf(Outcome.Tied),
+                CountOf(Outcome.Updated),
+                CountOf(Outcome.Waiting),
                 sheet.Skipped,
                 [.. sheet.Unread.Select(u => u.TrackingNumber)],
                 sheet.Cutoff,
@@ -281,7 +288,7 @@ internal sealed class ImportDhlExportCommandHandler(
                 foreach (var order in holders)
                     order.TakeDhlParcel(parcel.Id, state, now);
                 parcel.Tied();
-                _updated++;
+                Count(parcel, Outcome.Updated);
                 return;
             }
 
@@ -290,7 +297,7 @@ internal sealed class ImportDhlExportCommandHandler(
             // ties it back. It waits as it was left.
             if (parcel.WaitReason == DhlWaitReason.UntiedByHand)
             {
-                _waiting++;
+                Count(parcel, Outcome.Waiting);
                 return;
             }
 
@@ -347,14 +354,31 @@ internal sealed class ImportDhlExportCommandHandler(
             }
 
             parcel.Tied();
-            _tied++;
+            Count(parcel, Outcome.Tied);
         }
 
         private void Wait(DhlParcel parcel, DhlWaitReason reason, int? orderId)
         {
             parcel.Wait(reason, orderId);
-            _waiting++;
+            Count(parcel, Outcome.Waiting);
         }
+
+        /// <summary>
+        /// A parcel counts once, by its last placement — except that a parcel this upload tied stays tied when its later
+        /// row only updates it: the upload tied it, the second row is the same box again.
+        /// </summary>
+        private void Count(DhlParcel parcel, Outcome outcome)
+        {
+            if (
+                outcome == Outcome.Updated
+                && _outcomes.TryGetValue(parcel.Id, out var before)
+                && before == Outcome.Tied
+            )
+                return;
+            _outcomes[parcel.Id] = outcome;
+        }
+
+        private int CountOf(Outcome outcome) => _outcomes.Values.Count(o => o == outcome);
 
         private List<TrackedOrder> HoldersOf(int parcelId)
         {

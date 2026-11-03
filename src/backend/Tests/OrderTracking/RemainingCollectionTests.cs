@@ -38,7 +38,18 @@ public class RemainingCollectionTests
                 "4002",
                 Now.AddDays(-1),
                 new OrderCustomer("Ayşe Yılmaz", "+905320001122", "İstanbul", "Avcılar", "Merkez mah."),
-                [new OrderLineDraft(null, "p-1", "Harf Kolye", null, 1, 1000m, new LineAttributes("A"), ExternalLineId: "l-1")],
+                [
+                    new OrderLineDraft(
+                        null,
+                        "p-1",
+                        "Harf Kolye",
+                        null,
+                        1,
+                        1000m,
+                        new LineAttributes("A"),
+                        ExternalLineId: "l-1"
+                    ),
+                ],
                 0m,
                 1000m,
                 method,
@@ -191,29 +202,47 @@ public class RemainingCollectionTests
         Assert.Equal(steps + 1, order.Events.Count);
     }
 
-    /// <summary>
-    /// A price cut that leaves the kept remainder above the new total is refused by the order itself: the edit form's
-    /// save, and any other caller of <see cref="TrackedOrder.Edit"/>.
-    /// </summary>
-    [Fact]
-    public void AnEditLoweringTheTotalBelowTheRemainder_IsRefused()
-    {
-        var order = Typed(OrderPaymentMethod.BankTransfer, 750m);
-
-        var edited = order.Edit(
+    private static KuyumSmart.Domain.Common.Result EditTo(TrackedOrder order, decimal price, decimal? remaining) =>
+        order.Edit(
             order.Recipient(),
             new OrderTerms(null, false, null, null),
             OrderPaymentMethod.BankTransfer,
             0m,
             null,
-            [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 500m, new LineAttributes("O"))],
+            [new OrderLineDraft(null, null, "Harf Kolye", null, 1, price, new LineAttributes("O"))],
             [null],
             Now,
             null,
             null,
             null,
-            markUpdated: false
+            markUpdated: false,
+            remainingCollection: remaining
         );
+
+    /// <summary>
+    /// A price cut that leaves the kept remainder above the new total, with no amount sent (the form hides the box when
+    /// DHL's export is off), brings the remainder down to the total: the whole of it is left for the door.
+    /// </summary>
+    [Fact]
+    public void AnEditLoweringTheTotalBelowTheKeptRemainder_ClampsItToTheTotal()
+    {
+        var order = Typed(OrderPaymentMethod.BankTransfer, 750m);
+
+        var edited = EditTo(order, 500m, null);
+
+        Assert.True(edited.IsSuccess);
+        Assert.Equal(500m, order.Total);
+        Assert.Equal(500m, order.RemainingCollection);
+        Assert.Equal(500m, order.ExpectedDoorAmount());
+    }
+
+    /// <summary>An amount the request names above the new total is still refused: someone typed it.</summary>
+    [Fact]
+    public void AnEditNamingARemainderAboveTheTotal_IsStillRefused()
+    {
+        var order = Typed(OrderPaymentMethod.BankTransfer, 750m);
+
+        var edited = EditTo(order, 500m, 750m);
 
         Assert.Equal(OrderTrackingErrors.RemainingAboveTotal, edited.Error);
     }

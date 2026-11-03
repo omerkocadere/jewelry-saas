@@ -1,6 +1,8 @@
 using FluentValidation.TestHelper;
+using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Infrastructure.Services.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -79,7 +81,11 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(tenant))
         {
-            var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+            var recorded = await new RecordTrackedOrderShipmentCommandHandler(
+                write,
+                new FixedTimeProvider(Now),
+                new SqlDhlWriteLock(write)
+            ).Handle(
                 new RecordTrackedOrderShipmentCommand(id, "DHL", "815962074690", null, null),
                 CancellationToken.None
             );
@@ -102,10 +108,11 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(tenant))
         {
-            var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new RecordTrackedOrderShipmentCommand(id, "Aras", "123", null, null),
-                CancellationToken.None
-            );
+            var recorded = await new RecordTrackedOrderShipmentCommandHandler(
+                write,
+                new FixedTimeProvider(Now),
+                new SqlDhlWriteLock(write)
+            ).Handle(new RecordTrackedOrderShipmentCommand(id, "Aras", "123", null, null), CancellationToken.None);
             Assert.True(recorded.IsSuccess);
         }
 
@@ -131,7 +138,11 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(tenant))
         {
-            var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+            var recorded = await new RecordTrackedOrderShipmentCommandHandler(
+                write,
+                new FixedTimeProvider(Now),
+                new SqlDhlWriteLock(write)
+            ).Handle(
                 new RecordTrackedOrderShipmentCommand(
                     id,
                     "DHL",
@@ -163,7 +174,11 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
 
         await using (var write = fixture.CreateContext(tenant))
         {
-            var recorded = await new RecordTrackedOrderShipmentCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+            var recorded = await new RecordTrackedOrderShipmentCommandHandler(
+                write,
+                new FixedTimeProvider(Now),
+                new SqlDhlWriteLock(write)
+            ).Handle(
                 new RecordTrackedOrderShipmentCommand(id, "DHL eCommerce", "815962074690", null, null),
                 CancellationToken.None
             );
@@ -193,12 +208,112 @@ public class WebOrderShipmentTests(SqlServerFixture fixture)
         var (deliveredTenant, deliveredId) = await SavedAsync();
         var (returnedTenant, returnedId) = await SavedAsync(status: TrackedOrderStatus.Returned);
         var (openTenant, openId) = await SavedAsync(status: TrackedOrderStatus.Open);
-        var (datedTenant, datedId) = await SavedAsync(new DateTimeOffset(2026, 10, 20, 9, 12, 0, TimeSpan.FromHours(3)));
+        var (datedTenant, datedId) = await SavedAsync(
+            new DateTimeOffset(2026, 10, 20, 9, 12, 0, TimeSpan.FromHours(3))
+        );
 
-        foreach (var (tenant, id) in new[] { (leftTenant, leftId), (deliveredTenant, deliveredId), (returnedTenant, returnedId) })
+        foreach (
+            var (tenant, id) in new[]
+            {
+                (leftTenant, leftId),
+                (deliveredTenant, deliveredId),
+                (returnedTenant, returnedId),
+            }
+        )
             (await ValidatorFor(tenant).TestValidateAsync(CarrierOnly(id))).ShouldNotHaveAnyValidationErrors();
 
-        (await ValidatorFor(openTenant).TestValidateAsync(CarrierOnly(openId))).ShouldHaveValidationErrorFor(x => x.ShippedOn);
-        (await ValidatorFor(datedTenant).TestValidateAsync(CarrierOnly(datedId))).ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        (await ValidatorFor(openTenant).TestValidateAsync(CarrierOnly(openId))).ShouldHaveValidationErrorFor(x =>
+            x.ShippedOn
+        );
+        (await ValidatorFor(datedTenant).TestValidateAsync(CarrierOnly(datedId))).ShouldHaveValidationErrorFor(x =>
+            x.ShippedOn
+        );
+    }
+
+    private static async Task<KuyumSmart.Domain.Common.Result> SaveShipmentAsync(
+        SqlServerFixture fixture,
+        FakeCurrentUser tenant,
+        RecordTrackedOrderShipmentCommand command
+    )
+    {
+        await using var write = fixture.CreateContext(tenant);
+        return await new RecordTrackedOrderShipmentCommandHandler(
+            write,
+            new FixedTimeProvider(DhlParcelTestData.Now),
+            new SqlDhlWriteLock(write)
+        ).Handle(command, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// "Kargo bilgisi" takes its turn with the tenant's DHL writes, the lock before the order is read: while an upload holds
+    /// the lock and ties this order, the save waits, and once the tie commits it finds the parcel and is refused —
+    /// never written over it, never off it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AShipmentSave_WaitsForTheTenantsDhlLock_ThenIsRefusedOnTheParcelTheTieLeft()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var order = DhlParcelTestData.WhatsApp(
+            1,
+            "Zeynep Arslan",
+            "Afyonkarahisar",
+            1500m,
+            DhlParcelTestData.ShipDay.AddDays(-3)
+        );
+        var orderId = (await DhlParcelTestData.SeedOrdersAsync(fixture, tenant, order))[0];
+        var parcelId = (
+            await DhlParcelTestData.SeedParcelsAsync(
+                fixture,
+                tenant,
+                DhlParcelTestData.Waiting("100000000301", DhlParcelTestData.ShipDay)
+            )
+        )[0];
+
+        await using var holder = fixture.CreateContext(tenant);
+        await using var transaction = await holder.Database.BeginTransactionAsync();
+        Assert.True(await new SqlDhlWriteLock(holder).TryTakeAsync(CancellationToken.None));
+
+        var save = SaveShipmentAsync(
+            fixture,
+            tenant,
+            new RecordTrackedOrderShipmentCommand(orderId, "Aras", "123456", null, null)
+        );
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        Assert.False(save.IsCompleted);
+
+        // The holder ties the order and commits: the save, still waiting, now reads the order with DHL's parcel on it.
+        var tied = await holder.TrackedOrders.SingleAsync(o => o.Id == orderId);
+        var parcel = await holder.DhlParcels.SingleAsync(p => p.Id == parcelId);
+        Assert.True(tied.TakeDhlParcel(parcelId, DhlParcelStates.Of(parcel), DhlParcelTestData.Now).IsSuccess);
+        parcel.Tied();
+        await holder.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        Assert.Equal(OrderTrackingErrors.DhlParcelLocked, (await save).Error);
+        var after = await DhlParcelTestData.OrderAsync(fixture, tenant, orderId);
+        Assert.Equal((TrackedOrder.DhlCarrier, "100000000301"), (after.Carrier, after.TrackingNumber));
+        Assert.Equal((int?)parcelId, after.DhlParcelId);
+    }
+
+    /// <summary>A save that cannot take the lock in its time answers "DHL is busy", and writes nothing.</summary>
+    [RequiresDockerFact]
+    public async Task AShipmentSave_WhenTheLockIsNotGiven_AnswersDhlBusy()
+    {
+        var (tenant, id) = await SavedAsync();
+        await using var write = fixture.CreateContext(tenant);
+
+        var recorded = await new RecordTrackedOrderShipmentCommandHandler(
+            write,
+            new FixedTimeProvider(Now),
+            new RefusingDhlWriteLock()
+        ).Handle(new RecordTrackedOrderShipmentCommand(id, "Aras", "123", null, null), CancellationToken.None);
+
+        Assert.Equal(OrderTrackingErrors.DhlBusy, recorded.Error);
+        Assert.Equal("DHL", (await DhlParcelTestData.OrderAsync(fixture, tenant, id)).Carrier);
+    }
+
+    private sealed class RefusingDhlWriteLock : KuyumSmart.Application.Common.Interfaces.OrderTracking.IDhlWriteLock
+    {
+        public Task<bool> TryTakeAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     }
 }

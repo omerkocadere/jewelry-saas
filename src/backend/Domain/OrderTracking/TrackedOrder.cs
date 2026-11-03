@@ -878,7 +878,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Brings <see cref="RemainingCollection"/> to what the order's payment says: held exactly by a WhatsApp order paid by
     /// bank transfer — the amount asked, else the one it already holds, else 0 — and by no other, which clears it. An
-    /// amount asked of an order that cannot hold one, below zero or above the total, is refused; the caller discards the order then.
+    /// amount asked of an order that cannot hold one, below zero or above the total, is refused; the caller discards the
+    /// order then. A remainder the order already held, above a total that was lowered since, is not an amount anyone asked
+    /// for: it is brought down to the total (the whole of it left for the door), never refused about a box the form may
+    /// not even show.
     /// </summary>
     private Result SettleRemainingCollection(decimal? asked)
     {
@@ -888,7 +891,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             return asked is null ? Result.Success() : Result.Failure(OrderTrackingErrors.RemainingOnlyForTransfer);
         }
 
-        var amount = asked ?? RemainingCollection ?? 0m;
+        var amount = asked ?? Math.Min(RemainingCollection ?? 0m, Total);
         if (amount < 0)
             return Result.Failure(OrderTrackingErrors.RemainingBelowZero);
         if (amount > Total)
@@ -1081,8 +1084,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// "Eşleşmeyi kaldır": DHL's parcel leaves the order, with every parcel field, and the order goes back to where it
-    /// stood before it — a WhatsApp order open, a web order at the web shop's own status, whose sync may write its parcel
-    /// again. A cancelled order stays cancelled.
+    /// stood before it — a WhatsApp order open, a web order at the web shop's own status. A web order's number and link
+    /// go with the parcel; ikas writes them again only when it next changes that order. A cancelled order stays cancelled.
     /// </summary>
     public Result DropDhlParcel(DateTimeOffset now)
     {

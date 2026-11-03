@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
@@ -6,7 +7,9 @@ namespace KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
 /// "Kargo bilgisi": an order's parcel as the tenant handed it to the carrier — the carrier, the tracking number, the days it
 /// left and arrived, or came back. On a web order a change marks it "Güncellendi"; ikas then fills only the parcel fields
 /// left empty. The day it leaves is any day up to today, even one before the order was typed; a parcel saved with nothing
-/// in it is "Kargo bilgisini kaldır" — the order goes back to where it stood before its parcel.
+/// in it is "Kargo bilgisini kaldır" — the order goes back to where it stood before its parcel. Every save takes its turn
+/// with the tenant's DHL writes (<see cref="IDhlWriteLock"/>): an upload that ties the order at the same moment is
+/// never written over, and a save never meets the parcel the upload put there.
 /// </summary>
 public sealed record RecordTrackedOrderShipmentCommand(
     int OrderId,
@@ -17,10 +20,27 @@ public sealed record RecordTrackedOrderShipmentCommand(
     DateOnly? ReturnedOn = null
 ) : ICommand, ITenantScoped;
 
-internal sealed class RecordTrackedOrderShipmentCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<RecordTrackedOrderShipmentCommand>
+internal sealed class RecordTrackedOrderShipmentCommandHandler(
+    IApplicationDbContext context,
+    TimeProvider timeProvider,
+    IDhlWriteLock writeLock
+) : ICommandHandler<RecordTrackedOrderShipmentCommand>
 {
-    public async Task<Result> Handle(RecordTrackedOrderShipmentCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(RecordTrackedOrderShipmentCommand request, CancellationToken cancellationToken) =>
+        // The lock before the order is read, as a delete does: an order read first could miss the parcel a tie put on it
+        // in the meantime, and the save would write over it (or take it off, against CK_TrackedOrders_DhlParcel).
+        await context.ExecuteInTransactionAsync(
+            async ct =>
+                await writeLock.TryTakeAsync(ct)
+                    ? await RecordAsync(request, ct)
+                    : Result.Failure(OrderTrackingErrors.DhlBusy),
+            cancellationToken
+        );
+
+    private async Task<Result> RecordAsync(
+        RecordTrackedOrderShipmentCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var order = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken);
         if (order is null)

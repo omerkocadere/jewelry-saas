@@ -1,6 +1,6 @@
 # Order tracking: DHL's shipment export brings every parcel's state to its order
 
-**Status:** design, 2026-11-03 — awaiting the owner's approval; nothing built. **Panel:** Sipariş Takip
+**Status:** built on 2026-11-03 and verified end to end. **Panel:** Sipariş Takip
 (`docs/order-tracking/ORDER-TRACKING.md`; DHL facts in `docs/order-tracking/DHL-API.md`). First tenant: Eli Star (6).
 
 ## Intent
@@ -145,7 +145,8 @@ name ✓ / ~ / ✗, city ✓ / ✗, amount ✓ / ✗ (both figures) — and **E�
 suggestions, a search (number, name, phone) over all the tenant's orders, and multi-select: **one parcel may be tied to
 several orders** (the customer's two orders sent in one box); the sheet shows the selected orders' sum against DHL's.
 
-Suggestions rank orders without a DHL parcel, not cancelled, ordered on or before the ship day: name similarity (all
+Suggestions rank orders without a DHL parcel, not cancelled, ordered on or before the ship day and at most 120 days
+before it (`DhlSuggestions.WindowDays`, twice the automatic window): name similarity (all
 words, a subset of words, a near spelling), city, amount, and a same-customer set of orders whose sum equals the amount.
 A web order is suggested too (an ikas parcel whose order lacked a number, or a WhatsApp piece sent in a web order's box).
 
@@ -196,7 +197,9 @@ turns it on. Turning it off later hides the screens and keeps the data.
   narrower than "Güncellendi" (`MarkedUpdatedAt`), which hands the whole order over; tying a parcel must not set it.
 - **Against hand edits:** the "Kargo bilgisi" dialog shows a DHL parcel read-only ("DHL'den geldi · 2 Kas 17:28
   yüklemesi") with one action, **Eşleşmeyi kaldır**: the parcel leaves the order(s), each goes back to where it stood
-  before the parcel (today's "Kargo bilgisini kaldır" semantics), and the parcel returns to the waiting list.
+  before the parcel (today's "Kargo bilgisini kaldır" semantics), and the parcel returns to the waiting list. A web
+  order's tracking number and link are cleared with the parcel; ikas writes them again only when ikas next changes that
+  order.
 - **Ikas cancel** still cancels a web order that has a DHL parcel (cancellation is not parcel data).
 
 ### Kalan tahsilat
@@ -228,9 +231,10 @@ backfills existing bank-transfer orders with 0. A web order does not have it (ik
   edildi / İade for an earlier state).
 - Upload size limit and how long processing may take inline vs. as a job (a 1,800-row file is small).
 - The "Kargolar" route. (Settled while planning: a "Kargolar" button in the order list's header, shown while the
-  switch is on — the side menu cannot see order-tracking settings. The status filter stays a single select; DHL's
-  steps are options grouped under Kargoda. "Eşleşmeyi kaldır" leaves a WhatsApp order Open and a web order at ikas's
-  own status, and ikas may write its parcel again.)
+  switch is on. Built since: the side menu has a Kargolar row too (Task 11b). The status filter stays a single select;
+  DHL's steps are options grouped under Kargoda. "Eşleşmeyi kaldır" leaves a WhatsApp order Open and a web order at
+  ikas's own status; its tracking number and link are cleared, and ikas writes them again only when ikas next changes
+  that order.)
 
 ## Calls made in this document (not the owner's words)
 
@@ -247,7 +251,9 @@ backfills existing bank-transfer orders with 0. A web order does not have it (ik
 - Kredi kartı → expected door amount 0; no method / "Diğer" → never automatic.
 - `Geri Geliyor` without a return-received day keeps the order Kargoda.
 - One parcel may tie to several orders; an order holds at most one DHL parcel.
-- Cancelled orders are never matched automatically (they can be picked by hand).
+- A cancelled or returned order is never matched by name, city and amount (it can be picked by hand); the same tracking
+  number or the ikas order number ties it all the same, because the parcel did leave — a cancelled one then shows the
+  red Çakışma, which tells the tenant to stop it.
 - A file mixing rows before and after the cutoff: the later rows are processed, the earlier ones skipped and counted.
 - ikas's refund on a DHL-locked web order no longer changes its status (the parcel's status is DHL's); ikas's cancel
   still does.

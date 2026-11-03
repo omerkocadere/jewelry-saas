@@ -15,16 +15,16 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The file's name as the user picked it.</summary>
     public string FileName { get; private set; } = string.Empty;
 
-    /// <summary>The data rows the file held.</summary>
+    /// <summary>The data rows the file held, a tracking number it carries twice counted once — one parcel.</summary>
     public int Rows { get; private set; }
 
-    /// <summary>Rows whose parcel tied itself to an order this time.</summary>
+    /// <summary>Parcels that tied themselves to an order this time — one the upload tied and a later row updated included.</summary>
     public int Tied { get; private set; }
 
-    /// <summary>Rows whose parcel was tied already and was updated from the row.</summary>
+    /// <summary>Parcels that were tied already and were updated from their row.</summary>
     public int Updated { get; private set; }
 
-    /// <summary>Rows whose parcel waits for a person.</summary>
+    /// <summary>Parcels that wait for a person.</summary>
     public int Waiting { get; private set; }
 
     /// <summary>Rows shipped on or before the cutoff day, not processed.</summary>

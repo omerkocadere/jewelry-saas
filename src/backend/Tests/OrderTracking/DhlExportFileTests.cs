@@ -795,4 +795,28 @@ public class DhlExportFileTests
             result.Value.Parcels
         );
     }
+
+    /// <summary>
+    /// A BIFF .xls cut short — a download that stopped, a file half copied — is "DHL's file could not be read", never an
+    /// exception: whether the cut falls inside the header, the directory or the sheet's own stream.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(512)]
+    [InlineData(4096)]
+    [InlineData(14000)]
+    [InlineData(27000)]
+    public void ACutShortBiffXls_IsUnreadable_NeverAnException(int keep)
+    {
+        var whole = File.ReadAllBytes(
+            Path.Combine(AppContext.BaseDirectory, "OrderTracking", "Fixtures", "dhl-report-sample.xls")
+        );
+        using var cut = new MemoryStream(whole, 0, keep);
+
+        var result = DhlExportFile.Read(cut);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(OrderTrackingErrors.DhlUnreadable, result.Error);
+    }
 }

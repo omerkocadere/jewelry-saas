@@ -493,10 +493,27 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
             )
         );
 
-        Assert.Equal((2, 1, 1, 0, 0, 0), Counts(upload));
+        // One box, one parcel: tied by its first row and updated by its second is counted once, as tied.
+        Assert.Equal((1, 1, 0, 0, 0, 0), Counts(upload));
         var parcel = Assert.Single(await ParcelsAsync(tenant));
         Assert.Equal(CarrierStep.Delivered, parcel.Step);
         Assert.Equal(TrackedOrderStatus.Delivered, (await OrderAsync(tenant, order)).Status);
+    }
+
+    /// <summary>The upload counts parcels, each by its last placement: a number twice is one parcel, a repeated waiting one waits once.</summary>
+    [RequiresDockerFact]
+    public async Task ANumberTwiceInOneFile_IsCountedOnce_ByItsLastPlacement()
+    {
+        var tenant = await ATenantWithDhlAsync();
+
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000016", ShipDay, "RF1", "KİMSE YOK", "VAN", 700m),
+            new Row("100000000016", ShipDay, "RF1", "KİMSE YOK", "VAN", 700m),
+            new Row("100000000017", ShipDay, "RF2", "BAŞKA YOK", "VAN", 800m)
+        );
+
+        Assert.Equal((2, 0, 0, 2, 0, 0), Counts(upload));
     }
 
     [RequiresDockerFact]
