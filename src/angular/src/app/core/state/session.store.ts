@@ -94,6 +94,12 @@ export class SessionStore {
   readonly complianceEnabled = computed(() => this.#user()?.complianceEnabled ?? false);
 
   /**
+   * Whether the owner has DHL's export on for this tenant — what the side menu's "Kargolar" row waits for. Rides the
+   * profile, so the menu asks nothing of its own; {@link setDhlExportOn} moves it when the owner saves the switch.
+   */
+  readonly dhlExportOn = computed(() => this.#user()?.dhlExportOn ?? false);
+
+  /**
    * Where this session starts: the first screen its plan opens. The counter's home when there is one;
    * a web shop on the order panel starts on its orders; a tenant that bought only the online orders on
    * them; a session with none — no plan yet — on its profile, which every account reaches.
@@ -164,6 +170,14 @@ export class SessionStore {
   /** Sets the active session. Every derived signal above follows from this one write. */
   setUser(user: UserProfileDto): void {
     this.#user.set(user);
+  }
+
+  /**
+   * The DHL switch was saved on this tab: the profile says so from now on, without reading it again. Another user's
+   * menu follows at their next profile read, as a plan change does.
+   */
+  setDhlExportOn(on: boolean): void {
+    this.#user.update((user) => (user ? { ...user, dhlExportOn: on } : user));
   }
 
   /** Clears the session. Roles, modules and store assignment fall away with the profile. */

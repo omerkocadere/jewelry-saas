@@ -15,6 +15,7 @@ import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection
 import type { DhlExportSetupDto, OrderTrackingStatusDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
+import { SessionStore } from '@core/state';
 import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { IkasConnectDialog } from '@shared/ikas/ikas-connect-dialog/ikas-connect-dialog';
@@ -178,6 +179,7 @@ export class SyncTab {
   private readonly api = inject(OrderTrackingService);
   private readonly connectionApi = inject(IkasConnectionService);
   private readonly toast = inject(ToastHelper);
+  private readonly session = inject(SessionStore);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
@@ -241,8 +243,11 @@ export class SyncTab {
     this.dhlOn.set(on);
     // A refusal puts the switch back; the interceptor said why.
     const saved = await runBusy(this.saving, () => lastValueFrom(this.api.setDhlExport({ on })));
-    if (saved) this.changed.emit();
-    else this.dhlOn.set(!on);
+    if (saved) {
+      // The side menu's Kargolar row reads the session's flag, so it follows with no reload.
+      this.session.setDhlExportOn(on);
+      this.changed.emit();
+    } else this.dhlOn.set(!on);
   }
 
   protected async saveImportFrom(): Promise<void> {

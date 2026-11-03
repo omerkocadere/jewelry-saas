@@ -4,6 +4,7 @@ import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection
 import type { DhlExportSetupDto, OrderTrackingStatusDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -87,6 +88,31 @@ describe('SyncTab', () => {
   });
 
   // Two quick turns would race: the second would be sent while the first is still on its way, and either could land last.
+  // The side menu's Kargolar row follows the session's flag, so a saved switch moves it with no reload.
+  it('tells the session the switch was saved, so the menu follows', async () => {
+    const setDhlExport = vi.fn(() => of(undefined));
+    const { tab } = await render({ setDhlExport });
+    const session = TestBed.inject(SessionStore);
+    session.setUser({ id: 1, email: 'a@b.c', roles: [], dhlExportOn: false } as never);
+
+    await tab.setDhl(true);
+    expect(session.dhlExportOn()).toBe(true);
+
+    await tab.setDhl(false);
+    expect(session.dhlExportOn()).toBe(false);
+  });
+
+  it('leaves the session as it was when the server refuses', async () => {
+    const setDhlExport = vi.fn(() => throwError(() => new Error('refused')));
+    const { tab } = await render({ setDhlExport });
+    const session = TestBed.inject(SessionStore);
+    session.setUser({ id: 1, email: 'a@b.c', roles: [], dhlExportOn: false } as never);
+
+    await tab.setDhl(true);
+
+    expect(session.dhlExportOn()).toBe(false);
+  });
+
   it('holds the switch while its save is on its way', async () => {
     const reply = new Subject<undefined>();
     const setDhlExport = vi.fn(() => reply);

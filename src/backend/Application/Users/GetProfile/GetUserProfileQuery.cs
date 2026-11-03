@@ -1,3 +1,4 @@
+using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Users;
@@ -45,6 +46,8 @@ public sealed class GetUserProfileQueryHandler(
             impersonatorName = await directory.GetPlatformUserDisplayNameAsync(impersonatorId, cancellationToken);
         }
 
+        var enabledModules = await GetEnabledModulesAsync(user.TenantId, cancellationToken);
+
         return Result.Success(
             user with
             {
@@ -52,9 +55,13 @@ public sealed class GetUserProfileQueryHandler(
                 Roles = [.. roles],
                 IsImpersonating = currentUser.ImpersonatorId is not null,
                 ImpersonatorName = impersonatorName,
-                EnabledModules = await GetEnabledModulesAsync(user.TenantId, cancellationToken),
+                EnabledModules = enabledModules,
                 ComplianceEnabled =
                     user.TenantId is not null && await dbContext.IsComplianceEnabledAsync(cancellationToken),
+                // The switch is read only where the plan holds the order panel: the screens it opens are that module's.
+                DhlExportOn =
+                    enabledModules.Contains(TenantModules.OrderTracking)
+                    && await DhlSwitch.IsOnAsync(dbContext, cancellationToken),
             }
         );
     }

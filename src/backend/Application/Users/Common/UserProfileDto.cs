@@ -62,4 +62,10 @@ public sealed record UserProfileDto
     /// False for SuperAdmin, who has no tenant.
     /// </summary>
     public bool ComplianceEnabled { get; init; }
+
+    /// <summary>
+    /// Whether the owner has DHL's export on for the user's tenant, which the side menu's "Kargolar" row waits for. False
+    /// without the order panel in the plan, and for SuperAdmin, who has no tenant.
+    /// </summary>
+    public bool DhlExportOn { get; init; }
 }

@@ -18,7 +18,12 @@ describe('getMenuItems', () => {
     subscription.updateSubscriptionState('Active', 'Full', 30);
   });
 
-  const signIn = (role: string, modules: TenantModule[], complianceEnabled = true) =>
+  const signIn = (
+    role: string,
+    modules: TenantModule[],
+    complianceEnabled = true,
+    dhlExportOn = false,
+  ) =>
     session.setUser({
       id: 1,
       email: 'u@example.com',
@@ -27,6 +32,7 @@ describe('getMenuItems', () => {
       roles: [role],
       enabledModules: modules,
       complianceEnabled,
+      dhlExportOn,
     } as unknown as UserProfileDto);
 
   const rows = (): NavItem[] => [...flatten(getMenuItems(session, subscription, t).flat())];
@@ -101,6 +107,75 @@ describe('getMenuItems', () => {
     expect(row('marketplace-group')).toBeUndefined();
     expect(sectionOf('marketplace-ikas')).toEqual(['marketplace-ikas']);
     expect(row('marketplace-ikas')?.unavailable).toBeUndefined();
+  });
+
+  describe('Kargolar', () => {
+    const orderTrackingIds = () =>
+      row('order-tracking-group')?.children?.map((child) => child.id) ?? [];
+
+    it('is the second row of Sipariş Takip while the DHL switch is on, for every tenant role', () => {
+      for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer, AppRoles.StoreStaff]) {
+        signIn(role, ['Core', 'OrderTracking'], true, true);
+
+        expect(orderTrackingIds().slice(0, 2)).toEqual([
+          'order-tracking-orders',
+          'order-tracking-parcels',
+        ]);
+        expect(row('order-tracking-parcels')).toMatchObject({
+          label: 'nav.orderTrackingParcels',
+          description: 'nav.desc.orderTrackingParcels',
+          icon: 'pi pi-truck',
+          routerLink: '/order-tracking/parcels',
+        });
+        expect(row('order-tracking-parcels')?.unavailable).toBeUndefined();
+      }
+    });
+
+    it('is not drawn while the switch is off', () => {
+      signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking'], true, false);
+
+      expect(row('order-tracking-parcels')).toBeUndefined();
+      expect(orderTrackingIds()).toContain('order-tracking-orders');
+    });
+
+    it('follows the switch when the session says it changed', () => {
+      signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking'], true, false);
+      expect(row('order-tracking-parcels')).toBeUndefined();
+
+      session.setDhlExportOn(true);
+      expect(row('order-tracking-parcels')).toBeDefined();
+
+      session.setDhlExportOn(false);
+      expect(row('order-tracking-parcels')).toBeUndefined();
+    });
+
+    it('is not drawn on a plan without the order panel, whatever the profile says', () => {
+      signIn(AppRoles.TenantAdmin, ['Core'], true, true);
+
+      // The counter's plan sees the panel locked, one row with nothing under it.
+      expect(row('order-tracking-parcels')).toBeUndefined();
+      expect(row('order-tracking-group')?.unavailable).toBe('module');
+
+      signIn(AppRoles.TenantAdmin, ['Marketplace'], true, true);
+      expect(row('order-tracking-parcels')).toBeUndefined();
+    });
+
+    it('stands among the order panel’s rows when the plan is that module alone', () => {
+      signIn(AppRoles.StoreStaff, ['OrderTracking'], true, true);
+
+      expect(sectionOf('order-tracking-orders')).toEqual([
+        'order-tracking-orders',
+        'order-tracking-parcels',
+        'order-tracking-new',
+        'order-tracking-customers',
+      ]);
+    });
+
+    it('is not drawn for a SuperAdmin, who has no tenant', () => {
+      signIn(AppRoles.SuperAdmin, [], true, false);
+
+      expect(row('order-tracking-parcels')).toBeUndefined();
+    });
   });
 
   it('keeps each module’s heading on two modules without the counter: it tells them apart', () => {
