@@ -11,8 +11,6 @@ public class DhlMatchingTests
 {
     private static readonly DateOnly ShipDay = new(2026, 10, 30);
 
-    private static int _nextId;
-
     private static DhlParcelData Parcel(
         string name = "AYŞE DEMİR",
         string city = "AFYON",
@@ -34,31 +32,44 @@ public class DhlMatchingTests
             "SUBE.NET"
         );
 
-    private static MatchCandidate Order(
+    /// <summary>Each test class instance is one test, so ids and numbers start from 1 in every test.</summary>
+    private int _nextId;
+
+    /// <summary>
+    /// An order as <see cref="TrackedOrder.ExpectedDoorAmount"/> would read it: the total for cash or card at the door, the
+    /// <paramref name="remainder"/> for a transfer, nothing for a card paid ahead, no answer for no method or "other".
+    /// </summary>
+    private MatchCandidate Order(
         string name = "Ayşe Demir",
         string city = "Afyonkarahisar",
         decimal total = 1500m,
         OrderPaymentMethod? method = OrderPaymentMethod.CashOnDelivery,
-        decimal? expected = -1m,
+        decimal? remainder = null,
         OrderChannel channel = OrderChannel.WhatsApp,
         TrackedOrderStatus status = TrackedOrderStatus.Open,
         int daysBeforeShip = 3,
         string? tracking = null,
-        bool holdsParcel = false,
-        int? number = null
+        bool holdsParcel = false
     )
     {
         var id = ++_nextId;
+        decimal? expected = method switch
+        {
+            OrderPaymentMethod.CashOnDelivery or OrderPaymentMethod.CardOnDelivery => total,
+            OrderPaymentMethod.BankTransfer => remainder,
+            OrderPaymentMethod.CreditCard => 0m,
+            _ => null,
+        };
         return new MatchCandidate(
             id,
-            number ?? id,
+            id,
             channel,
             status,
             ShipDay.AddDays(-daysBeforeShip),
             name,
             city,
             method,
-            expected == -1m ? total : expected,
+            expected,
             total,
             tracking,
             holdsParcel
@@ -77,10 +88,24 @@ public class DhlMatchingTests
     public void IkasOrderNumberOf_ReadsTheMiddleNumber()
     {
         Assert.Equal(2822, DhlMatching.IkasOrderNumberOf("IK-680901-2822-1"));
+        Assert.Equal(2822, DhlMatching.IkasOrderNumberOf("  IK-680901-2822-1 "));
         Assert.Null(DhlMatching.IkasOrderNumberOf("RF100000001"));
         Assert.Null(DhlMatching.IkasOrderNumberOf("72100000001"));
         Assert.Null(DhlMatching.IkasOrderNumberOf(null));
     }
+
+    /// <remarks>DHL writes the prefix in capitals as ikas hands it over, so a lower-case one is somebody's typing, not ikas's.</remarks>
+    [Theory]
+    [InlineData("IK-1-2")]
+    [InlineData("IK-1-2-3-4")]
+    [InlineData("IK-a-2-1")]
+    [InlineData("IK-1-b-1")]
+    [InlineData("IK-1-2-c")]
+    [InlineData("ik-1-2-1")]
+    [InlineData("IK-1-99999999999-1")]
+    [InlineData("")]
+    public void IkasOrderNumberOf_RefusesAMalformedReference(string reference) =>
+        Assert.Null(DhlMatching.IkasOrderNumberOf(reference));
 
     [Fact]
     public void ProvinceOf_KnowsDhlsShortNames()
@@ -149,7 +174,7 @@ public class DhlMatchingTests
     [Fact]
     public void ABankTransferRemainder_IsTheAmountCompared()
     {
-        var order = Order(total: 1500m, method: OrderPaymentMethod.BankTransfer, expected: 750m);
+        var order = Order(total: 1500m, method: OrderPaymentMethod.BankTransfer, remainder: 750m);
 
         Assert.Equal(order.OrderId, DhlMatching.AutoMatch(Parcel(door: 750m), [order], 60));
         Assert.Null(DhlMatching.AutoMatch(Parcel(door: 1500m), [order], 60));
@@ -158,7 +183,7 @@ public class DhlMatchingTests
     [Fact]
     public void NoPaymentMethod_NeverTiesAutomatically()
     {
-        var order = Order(method: null, expected: null);
+        var order = Order(method: null);
 
         Assert.Null(DhlMatching.AutoMatch(Parcel(), [order], 60));
         Assert.Null(DhlMatching.AutoMatch(Parcel(door: 0m), [order], 60));
@@ -167,13 +192,13 @@ public class DhlMatchingTests
     [Fact]
     public void ACardPaidOrder_IsTiedToAParcelWithNothingToCollect()
     {
-        var order = Order(method: OrderPaymentMethod.CreditCard, expected: 0m);
+        var order = Order(method: OrderPaymentMethod.CreditCard);
 
         Assert.Equal(order.OrderId, DhlMatching.AutoMatch(Parcel(door: 0m), [order], 60));
     }
 
     [Fact]
-    public void Suggest_PutsTheCustomersTwoOrdersFirst_WhenTheirSumFits()
+    public void Suggest_OffersTheCustomersTwoOrdersAsOne_AndRanksThemAboveAnOrderInAnotherCity()
     {
         var first = Order(total: 1500m, daysBeforeShip: 5);
         var second = Order(total: 1500m, daysBeforeShip: 2);
@@ -181,6 +206,7 @@ public class DhlMatchingTests
 
         var suggestions = DhlMatching.Suggest(Parcel(door: 3000m), [first, second, elsewhere], 5);
 
+        Assert.Contains(suggestions, s => s.Orders.Count == 1 && s.Orders[0].OrderId == elsewhere.OrderId);
         var best = suggestions[0];
         Assert.Equal([first.OrderId, second.OrderId], best.Orders.Select(o => o.OrderId).Order());
         Assert.Equal(NameAgreement.Same, best.Name);
@@ -208,6 +234,64 @@ public class DhlMatchingTests
         var suggestion = Assert.Single(DhlMatching.Suggest(Parcel(name: "AYSE DEMIRR"), [Order()], 5));
 
         Assert.Equal(NameAgreement.Near, suggestion.Name);
+    }
+
+    [Fact]
+    public void ANameWithNoLetters_AgreesWithNothing_NotEvenAnotherSuchName()
+    {
+        var nameless = Order(name: "-");
+        var twin = Order(name: "---");
+
+        Assert.Null(DhlMatching.AutoMatch(Parcel(name: "..."), [nameless], 60));
+        Assert.Null(DhlMatching.AutoMatch(Parcel(name: "AYŞE DEMİR"), [nameless], 60));
+
+        var singles = DhlMatching.Suggest(Parcel(name: "...", door: 3000m), [nameless, twin], 5);
+        Assert.All(singles, s => Assert.Equal(NameAgreement.Different, s.Name));
+        Assert.All(singles, s => Assert.Single(s.Orders));
+        Assert.Empty(DhlMatching.Suggest(Parcel(name: "...", city: "İzmir", door: 3000m), [nameless, twin], 5));
+    }
+
+    [Fact]
+    public void AnOrderPaidInSomeOtherWay_MayNeverTieAutomatically()
+    {
+        var other = Order(method: OrderPaymentMethod.Other);
+        var unsaid = Order(method: null);
+
+        Assert.True(DhlMatching.MayTieAutomatically(Order(), ShipDay, 60));
+        Assert.False(DhlMatching.MayTieAutomatically(other, ShipDay, 60));
+        Assert.False(DhlMatching.MayTieAutomatically(unsaid, ShipDay, 60));
+
+        // Even were its door amount known and equal, the method alone refuses it.
+        Assert.Null(DhlMatching.AutoMatch(Parcel(), [other with { ExpectedDoorAmount = 1500m }], 60));
+    }
+
+    [Theory]
+    [InlineData("DEMİR AYŞE", NameAgreement.Same)]
+    [InlineData("Ayşe Demir Kaya", NameAgreement.Partial)]
+    [InlineData("Ayşe", NameAgreement.Different)]
+    [InlineData("Ayşe Kaya", NameAgreement.Different)]
+    [InlineData("Ayşe Demar", NameAgreement.Near)]
+    [InlineData("Ayşe Demirr", NameAgreement.Near)]
+    [InlineData("Ayşe Demi", NameAgreement.Near)]
+    [InlineData("Ayşe Dmeir", NameAgreement.Different)]
+    [InlineData("Ayşe Dumar", NameAgreement.Different)]
+    [InlineData("Ayşe Demirx Kaya", NameAgreement.Different)]
+    public void TheNameOnAnOrder_AgreesWithTheParcelsByTheSameWords_ASubset_OrAOneLetterSlip(
+        string orderName,
+        NameAgreement expected
+    )
+    {
+        var suggestion = Assert.Single(DhlMatching.Suggest(Parcel(name: "AYSE DEMIR"), [Order(name: orderName)], 5));
+
+        Assert.Equal(expected, suggestion.Name);
+    }
+
+    [Fact]
+    public void TheParcelNameMayBeTheLongerOne_AndStillBePartial()
+    {
+        var suggestion = Assert.Single(DhlMatching.Suggest(Parcel(name: "AYŞE DEMİR KAYA"), [Order()], 5));
+
+        Assert.Equal(NameAgreement.Partial, suggestion.Name);
     }
 
     [Fact]
@@ -259,8 +343,8 @@ public class DhlMatchingTests
     {
         var one = Order(name: "Ayşe Demir", total: 1500m);
         var two = Order(name: "Mehmet Kaya", total: 1500m);
-        var free = Order(method: OrderPaymentMethod.CreditCard, total: 700m, expected: 0m);
-        var free2 = Order(method: OrderPaymentMethod.CreditCard, total: 800m, expected: 0m);
+        var free = Order(method: OrderPaymentMethod.CreditCard, total: 700m);
+        var free2 = Order(method: OrderPaymentMethod.CreditCard, total: 800m);
 
         Assert.All(DhlMatching.Suggest(Parcel(door: 3000m), [one, two], 5), s => Assert.Single(s.Orders));
         Assert.All(DhlMatching.Suggest(Parcel(door: 0m), [free, free2], 5), s => Assert.Single(s.Orders));

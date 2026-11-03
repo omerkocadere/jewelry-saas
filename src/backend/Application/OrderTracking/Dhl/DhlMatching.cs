@@ -98,7 +98,8 @@ public static partial class DhlMatching
 
     /// <summary>
     /// Whether an order may be tied to a parcel shipped on the given day without a person: a WhatsApp order still open,
-    /// holding no parcel and no tracking number, placed on or before the ship day and at most <paramref name="windowDays"/> before it.
+    /// holding no parcel and no tracking number, that says how it is paid (not "other" — nothing is known of its door), placed
+    /// on or before the ship day and at most <paramref name="windowDays"/> before it.
     /// </summary>
     public static bool MayTieAutomatically(MatchCandidate c, DateOnly shippedOn, int windowDays) =>
         c is
@@ -107,27 +108,25 @@ public static partial class DhlMatching
             Status: TrackedOrderStatus.Open,
             HoldsParcel: false,
             TrackingNumber: null,
+            PaymentMethod: not null and not OrderPaymentMethod.Other,
         }
         && c.OrderedOn <= shippedOn
         && c.OrderedOn >= shippedOn.AddDays(-windowDays);
 
     /// <summary>
     /// The order's id when exactly one order may be tied and agrees on name (the same words), province and door amount;
-    /// null when none or several do. An order that expects no amount never equals DHL's.
+    /// null when none or several do. A name with no letters, an unknown province, or an order that expects no amount never agrees.
     /// </summary>
     public static int? AutoMatch(DhlParcelData parcel, IReadOnlyList<MatchCandidate> candidates, int windowDays)
     {
         var nameKey = NameKey(parcel.RecipientName);
         var province = ProvinceOf(parcel.City);
+        if (nameKey.Length == 0 || province is null)
+            return null;
 
         var fits = candidates
-            .Where(c =>
-                MayTieAutomatically(c, parcel.ShippedOn, windowDays)
-                && NameKey(c.CustomerName) == nameKey
-                && province is not null
-                && ProvinceOf(c.City) == province
-                && c.ExpectedDoorAmount == parcel.DoorAmount
-            )
+            .Where(c => MayTieAutomatically(c, parcel.ShippedOn, windowDays) && c.ExpectedDoorAmount == parcel.DoorAmount)
+            .Where(c => NameKey(c.CustomerName) == nameKey && ProvinceOf(c.City) == province)
             .Take(2)
             .ToList();
 
@@ -143,43 +142,51 @@ public static partial class DhlMatching
     {
         var parcelKey = NameKey(parcel.RecipientName);
         var province = ProvinceOf(parcel.City);
+
+        // Each candidate's name key and province are worked out once; the single and pair searches both read them.
         var offerable = candidates
             .Where(c => !c.HoldsParcel && c.Status != TrackedOrderStatus.Cancelled && c.OrderedOn <= parcel.ShippedOn)
+            .Select(c => new Read(
+                c,
+                NameKey(c.CustomerName),
+                province is not null && ProvinceOf(c.City) == province,
+                AmountOf(c)
+            ))
             .ToList();
 
         var offers = new List<(DhlSuggestion Suggestion, int Score)>();
 
-        foreach (var c in offerable)
+        foreach (var r in offerable)
         {
-            var name = AgreementOf(parcelKey, NameKey(c.CustomerName));
-            var city = CityAgrees(province, c);
-            var amount = AmountOf(c) == parcel.DoorAmount;
-            if (name == NameAgreement.Different && !(city && amount))
+            var name = AgreementOf(parcelKey, r.Key);
+            var amount = r.Amount == parcel.DoorAmount;
+            if (name == NameAgreement.Different && !(r.CityAgrees && amount))
                 continue;
 
-            offers.Add((new DhlSuggestion([c], name, city, amount, AmountOf(c)), Score(name, city, amount)));
+            offers.Add((new DhlSuggestion([r.Order], name, r.CityAgrees, amount, r.Amount), Score(name, r.CityAgrees, amount)));
         }
 
-        // Only pairs: a customer's two orders in one box is the case seen; larger sets multiply the guesses.
+        // Only pairs: a customer's two orders in one box is the case seen; larger sets multiply the guesses. A name with
+        // no letters is no customer, and a parcel with nothing to collect has no sum to fit.
         if (parcel.DoorAmount > 0)
         {
-            foreach (var customer in offerable.GroupBy(c => NameKey(c.CustomerName)))
+            foreach (var customer in offerable.Where(r => r.Key.Length > 0).GroupBy(r => r.Key))
             {
-                var orders = customer.OrderBy(c => c.OrderedOn).ThenBy(c => c.Number).ToList();
+                var orders = customer.OrderBy(r => r.Order.OrderedOn).ThenBy(r => r.Order.Number).ToList();
                 var name = AgreementOf(parcelKey, customer.Key);
                 for (var i = 0; i < orders.Count; i++)
                 for (var j = i + 1; j < orders.Count; j++)
                 {
-                    if (AmountOf(orders[i]) + AmountOf(orders[j]) != parcel.DoorAmount)
+                    if (orders[i].Amount + orders[j].Amount != parcel.DoorAmount)
                         continue;
 
-                    var city = CityAgrees(province, orders[i]) && CityAgrees(province, orders[j]);
+                    var city = orders[i].CityAgrees && orders[j].CityAgrees;
                     if (name == NameAgreement.Different && !city)
                         continue;
 
                     offers.Add(
                         (
-                            new DhlSuggestion([orders[i], orders[j]], name, city, true, parcel.DoorAmount),
+                            new DhlSuggestion([orders[i].Order, orders[j].Order], name, city, true, parcel.DoorAmount),
                             Score(name, city, true)
                         )
                     );
@@ -198,8 +205,8 @@ public static partial class DhlMatching
 
     private static decimal AmountOf(MatchCandidate c) => c.ExpectedDoorAmount ?? c.Total;
 
-    private static bool CityAgrees(string? parcelProvince, MatchCandidate c) =>
-        parcelProvince is not null && ProvinceOf(c.City) == parcelProvince;
+    /// <summary>A candidate with what Suggest compares it by, read once.</summary>
+    private sealed record Read(MatchCandidate Order, string Key, bool CityAgrees, decimal Amount);
 
     private static int Score(NameAgreement name, bool city, bool amount) =>
         (name switch
@@ -214,14 +221,15 @@ public static partial class DhlMatching
 
     private static NameAgreement AgreementOf(string parcelKey, string orderKey)
     {
+        // A name with no letters says nothing, so it agrees with nothing — not even another name with none.
+        if (parcelKey.Length == 0 || orderKey.Length == 0)
+            return NameAgreement.Different;
+
         if (parcelKey == orderKey)
             return NameAgreement.Same;
 
         var parcelWords = parcelKey.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var orderWords = orderKey.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parcelWords.Length == 0 || orderWords.Length == 0)
-            return NameAgreement.Different;
-
         var shared = parcelWords.Intersect(orderWords, StringComparer.Ordinal).Count();
         var (fewer, more) = parcelWords.Length <= orderWords.Length ? (parcelWords, orderWords) : (orderWords, parcelWords);
         if (shared >= 2 && shared == fewer.Length && fewer.Length < more.Length)
