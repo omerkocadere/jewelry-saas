@@ -1061,12 +1061,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         // delivered row DHL's export carried had TESLIM TARIHI (and every returned one IADE TESLIM TARIHI, which is what
         // makes it returned); should one come without, the day is the moment the panel learned it — kept from then on.
         var deliveredAt =
-            state.DeliveredAt
-            ?? (state.Step == Domain.OrderTracking.CarrierStep.Delivered ? DeliveredAt ?? now : null);
+            state.DeliveredAt ?? (state.Step == Domain.OrderTracking.CarrierStep.Delivered ? DeliveredAt ?? now : null);
         var returnedAt =
-            state.ReturnedAt
-            ?? (state.Step == Domain.OrderTracking.CarrierStep.Returned ? ReturnedAt ?? now : null);
-        SetShipment(new OrderShipment(DhlCarrier, state.TrackingNumber, null, state.ShippedAt, deliveredAt, returnedAt));
+            state.ReturnedAt ?? (state.Step == Domain.OrderTracking.CarrierStep.Returned ? ReturnedAt ?? now : null);
+        SetShipment(
+            new OrderShipment(DhlCarrier, state.TrackingNumber, null, state.ShippedAt, deliveredAt, returnedAt)
+        );
         CarrierStep = state.Step;
         CarrierStatusText = OrderText.Clean(state.StatusText, CarrierStatusTextMaxLength);
         if (CarrierStep != stepBefore || CarrierStatusText != sentenceBefore)

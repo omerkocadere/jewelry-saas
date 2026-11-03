@@ -48,7 +48,10 @@ public class DhlRoutesTests
         await using var app = App();
         app.MapEndpoints(typeof(KuyumSmart.Api.Endpoints.OrderTracking).Assembly);
 
-        return [.. ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()];
+        return
+        [
+            .. ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>(),
+        ];
     }
 
     private static async Task<string[]> PoliciesOfAsync(string method, string route)

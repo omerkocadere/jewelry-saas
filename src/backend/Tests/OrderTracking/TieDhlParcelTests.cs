@@ -1,13 +1,13 @@
-using KuyumSmart.Domain.Common;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.TieDhlParcel;
 using KuyumSmart.Application.OrderTracking.Dhl.UntieDhlParcel;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Infrastructure.Services.OrderTracking;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using static KuyumSmart.Tests.OrderTracking.DhlParcelTestData;
 
 namespace KuyumSmart.Tests.OrderTracking;
@@ -28,7 +28,9 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
         IInterceptor? interceptor = null
     )
     {
-        await using var db = interceptor is null ? fixture.CreateContext(tenant) : fixture.CreateContext(tenant, interceptor);
+        await using var db = interceptor is null
+            ? fixture.CreateContext(tenant)
+            : fixture.CreateContext(tenant, interceptor);
         return await new TieDhlParcelCommandHandler(db, new FixedTimeProvider(Now), new SqlDhlWriteLock(db)).Handle(
             new TieDhlParcelCommand(parcelId, orderIds, takeAmount),
             CancellationToken.None
@@ -96,7 +98,13 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
     public async Task TyingAParcelAPersonUntied_ClearsItsWait()
     {
         var tenant = await ATenantAsync(fixture);
-        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedOrdersAsync(
+                fixture,
+                tenant,
+                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+            )
+        )[0];
         var untied = Waiting("100000000102", ShipDay);
         untied.Untied();
         var parcel = (await SeedParcelsAsync(fixture, tenant, untied))[0];
@@ -115,7 +123,15 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
             await SeedOrdersAsync(
                 fixture,
                 tenant,
-                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3), OrderPaymentMethod.BankTransfer, remainingCollection: 500m)
+                WhatsApp(
+                    1,
+                    "Zeynep Arslan",
+                    "Afyonkarahisar",
+                    1500m,
+                    ShipDay.AddDays(-3),
+                    OrderPaymentMethod.BankTransfer,
+                    remainingCollection: 500m
+                )
             )
         )[0];
         var parcel = (await SeedParcelsAsync(fixture, tenant, Waiting("100000000103", ShipDay, amount: 750m)))[0];
@@ -135,7 +151,15 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
             await SeedOrdersAsync(
                 fixture,
                 tenant,
-                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3), OrderPaymentMethod.BankTransfer, remainingCollection: 500m)
+                WhatsApp(
+                    1,
+                    "Zeynep Arslan",
+                    "Afyonkarahisar",
+                    1500m,
+                    ShipDay.AddDays(-3),
+                    OrderPaymentMethod.BankTransfer,
+                    remainingCollection: 500m
+                )
             )
         )[0];
         var parcel = (await SeedParcelsAsync(fixture, tenant, Waiting("100000000104", ShipDay, amount: 750m)))[0];
@@ -153,8 +177,24 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
             fixture,
             tenant,
             WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)),
-            WhatsApp(2, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3), OrderPaymentMethod.BankTransfer, remainingCollection: 0m),
-            WhatsApp(3, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3), OrderPaymentMethod.BankTransfer, remainingCollection: 0m)
+            WhatsApp(
+                2,
+                "Zeynep Arslan",
+                "Afyonkarahisar",
+                1500m,
+                ShipDay.AddDays(-3),
+                OrderPaymentMethod.BankTransfer,
+                remainingCollection: 0m
+            ),
+            WhatsApp(
+                3,
+                "Zeynep Arslan",
+                "Afyonkarahisar",
+                1500m,
+                ShipDay.AddDays(-3),
+                OrderPaymentMethod.BankTransfer,
+                remainingCollection: 0m
+            )
         );
         var parcel = (await SeedParcelsAsync(fixture, tenant, Waiting("100000000105", ShipDay, amount: 750m)))[0];
 
@@ -177,7 +217,15 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
             await SeedOrdersAsync(
                 fixture,
                 tenant,
-                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1000m, ShipDay.AddDays(-3), OrderPaymentMethod.BankTransfer, remainingCollection: 0m)
+                WhatsApp(
+                    1,
+                    "Zeynep Arslan",
+                    "Afyonkarahisar",
+                    1000m,
+                    ShipDay.AddDays(-3),
+                    OrderPaymentMethod.BankTransfer,
+                    remainingCollection: 0m
+                )
             )
         )[0];
         var parcel = (await SeedParcelsAsync(fixture, tenant, Waiting("100000000106", ShipDay, amount: 1200m)))[0];
@@ -198,7 +246,12 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
             WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)),
             WhatsApp(2, "Zeynep Arslan", "Afyonkarahisar", 700m, ShipDay.AddDays(-3))
         );
-        var parcels = await SeedParcelsAsync(fixture, tenant, Waiting("100000000107", ShipDay), Waiting("100000000108", ShipDay));
+        var parcels = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000107", ShipDay),
+            Waiting("100000000108", ShipDay)
+        );
         await SeedTieAsync(fixture, tenant, parcels[0], orders[0]);
 
         // The free order alone would take it; with the held one beside it, neither does.
@@ -207,7 +260,10 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
         Assert.Equal(OrderTrackingErrors.DhlOrderHasParcel, tied.Error);
         Assert.Equal((int?)parcels[0], (await OrderAsync(fixture, tenant, orders[0])).DhlParcelId);
         Assert.Null((await OrderAsync(fixture, tenant, orders[1])).DhlParcelId);
-        Assert.Equal((DhlWaitReason?)DhlWaitReason.NoOrder, (await ParcelAsync(fixture, tenant, parcels[1])).WaitReason);
+        Assert.Equal(
+            (DhlWaitReason?)DhlWaitReason.NoOrder,
+            (await ParcelAsync(fixture, tenant, parcels[1])).WaitReason
+        );
     }
 
     /// <summary>
@@ -220,8 +276,19 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
     public async Task TwoTiesToOneFreeOrder_OnlyOneWins_AndNoParcelIsTiedWithoutAnOrder()
     {
         var tenant = await ATenantAsync(fixture);
-        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
-        var parcels = await SeedParcelsAsync(fixture, tenant, Waiting("100000000115", ShipDay), Waiting("100000000116", ShipDay));
+        var order = (
+            await SeedOrdersAsync(
+                fixture,
+                tenant,
+                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+            )
+        )[0];
+        var parcels = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000115", ShipDay),
+            Waiting("100000000116", ShipDay)
+        );
         Task<Result>? other = null;
 
         var first = await TieAsync(
@@ -241,7 +308,10 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
         Assert.Equal(OrderTrackingErrors.DhlOrderHasParcel, second.Error);
         Assert.Equal((int?)parcels[0], (await OrderAsync(fixture, tenant, order)).DhlParcelId);
         Assert.Null((await ParcelAsync(fixture, tenant, parcels[0])).WaitReason);
-        Assert.Equal((DhlWaitReason?)DhlWaitReason.NoOrder, (await ParcelAsync(fixture, tenant, parcels[1])).WaitReason);
+        Assert.Equal(
+            (DhlWaitReason?)DhlWaitReason.NoOrder,
+            (await ParcelAsync(fixture, tenant, parcels[1])).WaitReason
+        );
     }
 
     /// <summary>One tenant's tie never waits for another tenant's: the lock is the tenant's.</summary>
@@ -250,9 +320,17 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
     {
         var mine = await ATenantAsync(fixture);
         var theirs = await ATenantAsync(fixture);
-        var theirOrder = (await SeedOrdersAsync(fixture, theirs, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3))))[0];
+        var theirOrder = (
+            await SeedOrdersAsync(fixture, theirs, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)))
+        )[0];
         var theirParcel = (await SeedParcelsAsync(fixture, theirs, Waiting("100000000117", ShipDay)))[0];
-        var myOrder = (await SeedOrdersAsync(fixture, mine, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var myOrder = (
+            await SeedOrdersAsync(
+                fixture,
+                mine,
+                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+            )
+        )[0];
         var myParcel = (await SeedParcelsAsync(fixture, mine, Waiting("100000000118", ShipDay)))[0];
         Result? their = null;
 
@@ -293,7 +371,10 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
 
         Assert.True((await UntieAsync(tenant, parcel)).IsSuccess);
 
-        Assert.Equal((DhlWaitReason?)DhlWaitReason.UntiedByHand, (await ParcelAsync(fixture, tenant, parcel)).WaitReason);
+        Assert.Equal(
+            (DhlWaitReason?)DhlWaitReason.UntiedByHand,
+            (await ParcelAsync(fixture, tenant, parcel)).WaitReason
+        );
     }
 
     [RequiresDockerFact]
@@ -325,7 +406,13 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
     {
         var mine = await ATenantAsync(fixture);
         var theirs = await ATenantAsync(fixture);
-        var order = (await SeedOrdersAsync(fixture, mine, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedOrdersAsync(
+                fixture,
+                mine,
+                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+            )
+        )[0];
         var parcel = (await SeedParcelsAsync(fixture, theirs, Waiting("100000000110", ShipDay)))[0];
 
         var tied = await TieAsync(mine, parcel, [order]);
@@ -341,7 +428,13 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
     {
         var mine = await ATenantAsync(fixture);
         var theirs = await ATenantAsync(fixture);
-        var order = (await SeedOrdersAsync(fixture, theirs, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedOrdersAsync(
+                fixture,
+                theirs,
+                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+            )
+        )[0];
         var parcel = (await SeedParcelsAsync(fixture, mine, Waiting("100000000111", ShipDay)))[0];
 
         var tied = await TieAsync(mine, parcel, [order]);
@@ -369,12 +462,18 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
         foreach (var id in orders)
         {
             var order = await OrderAsync(fixture, tenant, id);
-            Assert.Equal((null, TrackedOrderStatus.Open, null, null), (order.DhlParcelId, order.Status, order.TrackingNumber, order.CarrierStep));
+            Assert.Equal(
+                (null, TrackedOrderStatus.Open, null, null),
+                (order.DhlParcelId, order.Status, order.TrackingNumber, order.CarrierStep)
+            );
         }
         await using var db = fixture.CreateContext(tenant);
         var listed = await new GetDhlParcelsQueryHandler(db).Handle(new GetDhlParcelsQuery(), CancellationToken.None);
         var waiting = Assert.Single(listed.Value.Items);
-        Assert.Equal((parcel, (DhlWaitReason?)DhlWaitReason.UntiedByHand, 0), (waiting.Id, waiting.WaitReason, waiting.OrderIds.Count));
+        Assert.Equal(
+            (parcel, (DhlWaitReason?)DhlWaitReason.UntiedByHand, 0),
+            (waiting.Id, waiting.WaitReason, waiting.OrderIds.Count)
+        );
     }
 
     [RequiresDockerFact]
@@ -392,7 +491,13 @@ public class TieDhlParcelTests(SqlServerFixture fixture)
     public async Task BothCommands_AreRefused_WhileTheSwitchIsOff()
     {
         var tenant = await ATenantAsync(fixture, dhlOn: false);
-        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedOrdersAsync(
+                fixture,
+                tenant,
+                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+            )
+        )[0];
         var parcel = (await SeedParcelsAsync(fixture, tenant, Waiting("100000000114", ShipDay)))[0];
 
         Assert.Equal(OrderTrackingErrors.DhlOff, (await TieAsync(tenant, parcel, [order])).Error);

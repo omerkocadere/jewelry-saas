@@ -1,9 +1,9 @@
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
 using KuyumSmart.Application.OrderTracking.Dhl.GetLastDhlUpload;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -26,10 +26,16 @@ public class DhlParcelListTests(SqlServerFixture fixture)
     )
     {
         await using var db = fixture.CreateContext(tenant);
-        return await new GetDhlParcelsQueryHandler(db).Handle(query ?? new GetDhlParcelsQuery(), CancellationToken.None);
+        return await new GetDhlParcelsQueryHandler(db).Handle(
+            query ?? new GetDhlParcelsQuery(),
+            CancellationToken.None
+        );
     }
 
-    private async Task<IReadOnlyList<DhlParcelListItemDto>> ListedAsync(FakeCurrentUser tenant, GetDhlParcelsQuery? query = null)
+    private async Task<IReadOnlyList<DhlParcelListItemDto>> ListedAsync(
+        FakeCurrentUser tenant,
+        GetDhlParcelsQuery? query = null
+    )
     {
         var result = await ListAsync(tenant, query);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
@@ -40,7 +46,9 @@ public class DhlParcelListTests(SqlServerFixture fixture)
     public async Task TheWaitingList_HoldsOnlyUntiedParcels_NewestFirst()
     {
         var tenant = await ATenantAsync(fixture);
-        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)))
+        )[0];
         var ids = await SeedParcelsAsync(
             fixture,
             tenant,
@@ -56,7 +64,10 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         Assert.All(waiting, p => Assert.Empty(p.OrderIds));
         Assert.All(waiting, p => Assert.Equal((DhlWaitReason?)DhlWaitReason.NoOrder, p.WaitReason));
         var first = waiting[0];
-        Assert.Equal(("100000000002", ShipDay, "KİMSE YOK", "VAN", 20m), (first.TrackingNumber, first.ShippedOn, first.RecipientName, first.City, first.DoorAmount));
+        Assert.Equal(
+            ("100000000002", ShipDay, "KİMSE YOK", "VAN", 20m),
+            (first.TrackingNumber, first.ShippedOn, first.RecipientName, first.City, first.DoorAmount)
+        );
         Assert.Equal((CarrierStep.OutForDelivery, "Alıcı Adresine Yönlendirildi"), (first.Step, first.StatusText));
     }
 
@@ -68,7 +79,9 @@ public class DhlParcelListTests(SqlServerFixture fixture)
     public async Task ARequestThatDoesNotSayWaiting_GetsTheWaitingList()
     {
         var tenant = await ATenantAsync(fixture);
-        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedOrdersAsync(fixture, tenant, WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)))
+        )[0];
         var ids = await SeedParcelsAsync(
             fixture,
             tenant,
@@ -94,7 +107,11 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             WhatsApp(1, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)),
             WhatsApp(2, "Elif Doğan", "Bursa", 600m, ShipDay.AddDays(-3))
         );
-        var ids = await SeedParcelsAsync(fixture, tenant, Waiting("100000000004", ShipDay, "ELİF DOĞAN", "BURSA", 1500m));
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000004", ShipDay, "ELİF DOĞAN", "BURSA", 1500m)
+        );
         await SeedTieAsync(fixture, tenant, ids[0], orders);
 
         var tied = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false });
@@ -121,10 +138,16 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var undelivered = await ListedAsync(tenant, new GetDhlParcelsQuery { Steps = [CarrierStep.Undelivered] });
         Assert.Equal([ids[2], ids[0]], undelivered.Select(p => p.Id));
 
-        var both = await ListedAsync(tenant, new GetDhlParcelsQuery { Steps = [CarrierStep.Undelivered, CarrierStep.ComingBack] });
+        var both = await ListedAsync(
+            tenant,
+            new GetDhlParcelsQuery { Steps = [CarrierStep.Undelivered, CarrierStep.ComingBack] }
+        );
         Assert.Equal(3, both.Count);
 
-        var window = await ListedAsync(tenant, new GetDhlParcelsQuery { From = ShipDay.AddDays(-4), To = ShipDay.AddDays(-1) });
+        var window = await ListedAsync(
+            tenant,
+            new GetDhlParcelsQuery { From = ShipDay.AddDays(-4), To = ShipDay.AddDays(-1) }
+        );
         Assert.Equal([ids[1]], window.Select(p => p.Id));
     }
 
@@ -163,9 +186,18 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var best = Assert.IsType<DhlSuggestionDto>(parcel.Best);
         var suggested = Assert.Single(best.Orders);
         Assert.Equal(orders[0], suggested.Id);
-        Assert.Equal((1, "Zeynep Arslan", "Afyonkarahisar", ShipDay.AddDays(-3)), (suggested.Number, suggested.CustomerName, suggested.City, suggested.OrderedOn));
-        Assert.Equal((OrderChannel.WhatsApp, (OrderPaymentMethod?)OrderPaymentMethod.CashOnDelivery, (decimal?)1500m, 1500m), (suggested.Channel, suggested.PaymentMethod, suggested.ExpectedDoorAmount, suggested.Total));
-        Assert.Equal((NameAgreement.Same, true, true, 1500m), (best.Name, best.CityAgrees, best.AmountAgrees, best.OrdersAmount));
+        Assert.Equal(
+            (1, "Zeynep Arslan", "Afyonkarahisar", ShipDay.AddDays(-3)),
+            (suggested.Number, suggested.CustomerName, suggested.City, suggested.OrderedOn)
+        );
+        Assert.Equal(
+            (OrderChannel.WhatsApp, (OrderPaymentMethod?)OrderPaymentMethod.CashOnDelivery, (decimal?)1500m, 1500m),
+            (suggested.Channel, suggested.PaymentMethod, suggested.ExpectedDoorAmount, suggested.Total)
+        );
+        Assert.Equal(
+            (NameAgreement.Same, true, true, 1500m),
+            (best.Name, best.CityAgrees, best.AmountAgrees, best.OrdersAmount)
+        );
     }
 
     [RequiresDockerFact]
@@ -215,15 +247,28 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         async Task<int> CommandsForAsync(int parcels)
         {
             var seedTenant = await ATenantAsync(fixture);
-            await SeedOrdersAsync(fixture, seedTenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)));
+            await SeedOrdersAsync(
+                fixture,
+                seedTenant,
+                WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+            );
             await SeedParcelsAsync(
                 fixture,
                 seedTenant,
-                [.. Enumerable.Range(0, parcels).Select(i => Waiting($"2000000000{i:00}", ShipDay.AddDays(-i), "ARSLAN ZEYNEP", "AFYON", 1500m))]
+                [
+                    .. Enumerable
+                        .Range(0, parcels)
+                        .Select(i =>
+                            Waiting($"2000000000{i:00}", ShipDay.AddDays(-i), "ARSLAN ZEYNEP", "AFYON", 1500m)
+                        ),
+                ]
             );
             var counter = new CommandCounter();
             await using var db = fixture.CreateContext(seedTenant, counter);
-            var result = await new GetDhlParcelsQueryHandler(db).Handle(new GetDhlParcelsQuery(), CancellationToken.None);
+            var result = await new GetDhlParcelsQueryHandler(db).Handle(
+                new GetDhlParcelsQuery(),
+                CancellationToken.None
+            );
             Assert.Equal(parcels, result.Value.Items.Count);
             return counter.Count;
         }
@@ -251,7 +296,9 @@ public class DhlParcelListTests(SqlServerFixture fixture)
     public async Task AWaitNote_NamesItsOrdersNumber_AndToleratesOneThatIsGone()
     {
         var tenant = await ATenantAsync(fixture);
-        var order = (await SeedOrdersAsync(fixture, tenant, WhatsApp(7, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedOrdersAsync(fixture, tenant, WhatsApp(7, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3)))
+        )[0];
         var held = Waiting("100000000014", ShipDay);
         held.Wait(DhlWaitReason.OrderHasParcel, order);
         var gone = Waiting("100000000015", ShipDay.AddDays(-1));
@@ -301,14 +348,19 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             // Only the name agrees.
             WhatsApp(3, "Zeynep Arslan", "Bursa", 200m, ShipDay.AddDays(-2))
         );
-        var parcel = (await SeedParcelsAsync(fixture, tenant, Waiting("100000000017", ShipDay, "ZEYNEP ARSLAN", "AFYON", 1500m)))[0];
+        var parcel = (
+            await SeedParcelsAsync(fixture, tenant, Waiting("100000000017", ShipDay, "ZEYNEP ARSLAN", "AFYON", 1500m))
+        )[0];
 
         var result = await SuggestionsAsync(tenant, parcel);
 
         Assert.True(result.IsSuccess);
         var first = result.Value[0];
         Assert.Equal([orders[0], orders[1]], first.Orders.Select(o => o.Id).Order());
-        Assert.Equal((NameAgreement.Same, true, true, 1500m), (first.Name, first.CityAgrees, first.AmountAgrees, first.OrdersAmount));
+        Assert.Equal(
+            (NameAgreement.Same, true, true, 1500m),
+            (first.Name, first.CityAgrees, first.AmountAgrees, first.OrdersAmount)
+        );
         Assert.True(result.Value.Count <= 10);
         Assert.Contains(result.Value, s => s.Orders is [{ } only] && only.Id == orders[2]);
     }
@@ -318,8 +370,14 @@ public class DhlParcelListTests(SqlServerFixture fixture)
     {
         var mine = await ATenantAsync(fixture);
         var theirs = await ATenantAsync(fixture);
-        await SeedOrdersAsync(fixture, theirs, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)));
-        var parcel = (await SeedParcelsAsync(fixture, mine, Waiting("100000000018", ShipDay, "ZEYNEP ARSLAN", "AFYON", 1500m)))[0];
+        await SeedOrdersAsync(
+            fixture,
+            theirs,
+            WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))
+        );
+        var parcel = (
+            await SeedParcelsAsync(fixture, mine, Waiting("100000000018", ShipDay, "ZEYNEP ARSLAN", "AFYON", 1500m))
+        )[0];
 
         Assert.Empty((await SuggestionsAsync(mine, parcel)).Value);
     }
@@ -346,7 +404,10 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         async Task<Result<DhlUploadDto?>> LastAsync()
         {
             await using var db = fixture.CreateContext(tenant);
-            return await new GetLastDhlUploadQueryHandler(db).Handle(new GetLastDhlUploadQuery(), CancellationToken.None);
+            return await new GetLastDhlUploadQueryHandler(db).Handle(
+                new GetLastDhlUploadQuery(),
+                CancellationToken.None
+            );
         }
 
         var before = await LastAsync();
@@ -363,7 +424,10 @@ public class DhlParcelListTests(SqlServerFixture fixture)
 
         var last = (await LastAsync()).Value!;
         Assert.Equal("yeni.xls", last.FileName);
-        Assert.Equal((15, 2, 3, 4, 5, 1), (last.Rows, last.Tied, last.Updated, last.Waiting, last.Skipped, last.Unreadable));
+        Assert.Equal(
+            (15, 2, 3, 4, 5, 1),
+            (last.Rows, last.Tied, last.Updated, last.Waiting, last.Skipped, last.Unreadable)
+        );
         Assert.Equal(new DateOnly(2026, 10, 15), last.LastRefusedShipDay);
         var unread = Assert.Single(last.UnreadRows);
         Assert.Equal(("100000000020", null, null), (unread.TrackingNumber, unread.RowNumber, unread.Reason));
@@ -381,7 +445,10 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         }
 
         await using var read = fixture.CreateContext(mine);
-        var result = await new GetLastDhlUploadQueryHandler(read).Handle(new GetLastDhlUploadQuery(), CancellationToken.None);
+        var result = await new GetLastDhlUploadQueryHandler(read).Handle(
+            new GetLastDhlUploadQuery(),
+            CancellationToken.None
+        );
 
         Assert.Null(result.Value);
     }
@@ -400,7 +467,10 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             new GetDhlParcelSuggestionsQuery(parcel),
             CancellationToken.None
         );
-        var last = await new GetLastDhlUploadQueryHandler(db).Handle(new GetLastDhlUploadQuery(), CancellationToken.None);
+        var last = await new GetLastDhlUploadQueryHandler(db).Handle(
+            new GetLastDhlUploadQuery(),
+            CancellationToken.None
+        );
 
         Assert.Equal(OrderTrackingErrors.DhlOff, list.Error);
         Assert.Equal(OrderTrackingErrors.DhlOff, suggestions.Error);

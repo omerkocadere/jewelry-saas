@@ -26,7 +26,10 @@ internal sealed class UntieDhlParcelCommandHandler(
             return Result.Failure(OrderTrackingErrors.DhlOff);
 
         return await context.ExecuteInTransactionAsync(
-            async ct => await writeLock.TryTakeAsync(ct) ? await UntieAsync(request, ct) : Result.Failure(OrderTrackingErrors.DhlBusy),
+            async ct =>
+                await writeLock.TryTakeAsync(ct)
+                    ? await UntieAsync(request, ct)
+                    : Result.Failure(OrderTrackingErrors.DhlBusy),
             cancellationToken
         );
     }

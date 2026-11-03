@@ -53,13 +53,7 @@ public class DhlMatchingTests
     )
     {
         var id = ++_nextId;
-        decimal? expected = method switch
-        {
-            OrderPaymentMethod.CashOnDelivery or OrderPaymentMethod.CardOnDelivery => total,
-            OrderPaymentMethod.BankTransfer => remainder,
-            OrderPaymentMethod.CreditCard => 0m,
-            _ => null,
-        };
+        var expected = TrackedOrder.ExpectedDoorAmountOf(method, total, remainder);
         return new MatchCandidate(
             id,
             id,
@@ -314,7 +308,10 @@ public class DhlMatchingTests
 
         var suggestions = DhlMatching.Suggest(Parcel(), [cityAndAmount, sameName], 5);
 
-        Assert.Equal(NameAgreement.Different, suggestions.Single(s => s.Orders[0].OrderId == cityAndAmount.OrderId).Name);
+        Assert.Equal(
+            NameAgreement.Different,
+            suggestions.Single(s => s.Orders[0].OrderId == cityAndAmount.OrderId).Name
+        );
         Assert.Equal(sameName.OrderId, suggestions[0].Orders[0].OrderId);
     }
 
@@ -362,7 +359,18 @@ public class DhlMatchingTests
                 OrderPaymentMethod.CashOnDelivery,
                 0m,
                 null,
-                [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1500m, new LineAttributes("O"), ExternalLineId: "l-1")],
+                [
+                    new OrderLineDraft(
+                        null,
+                        null,
+                        "Harf Kolye",
+                        null,
+                        1,
+                        1500m,
+                        new LineAttributes("O"),
+                        ExternalLineId: "l-1"
+                    ),
+                ],
                 1,
                 new DateTimeOffset(2026, 10, 27, 21, 30, 0, TimeSpan.Zero)
             )

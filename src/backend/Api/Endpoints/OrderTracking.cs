@@ -832,10 +832,7 @@ public class OrderTracking : IEndpointGroup
         CancellationToken ct
     )
     {
-        var result = await sender.Send(
-            new TieDhlParcelCommand(id, request.OrderIds, request.TakeDhlAmount),
-            ct
-        );
+        var result = await sender.Send(new TieDhlParcelCommand(id, request.OrderIds, request.TakeDhlAmount), ct);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

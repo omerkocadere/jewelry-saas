@@ -212,7 +212,9 @@ internal sealed class ImportDhlExportCommandHandler(
             if (parcelIds.Count > 0)
             {
                 var holding = await context
-                    .TrackedOrders.Where(o => o.DhlParcelId != null && EF.Parameter(parcelIds).Contains(o.DhlParcelId.Value))
+                    .TrackedOrders.Where(o =>
+                        o.DhlParcelId != null && EF.Parameter(parcelIds).Contains(o.DhlParcelId.Value)
+                    )
                     .ToListAsync(ct);
                 foreach (var order in holding)
                     HoldersOf(order.DhlParcelId!.Value).Add(order);

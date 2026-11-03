@@ -31,7 +31,10 @@ internal sealed class TieDhlParcelCommandHandler(
         // One DHL write of the tenant at a time, the lock before anything is read: two ties to one free order, a tie and an
         // upload, a tie and an untie would each read the other's old state and could leave a parcel tied with no order.
         return await context.ExecuteInTransactionAsync(
-            async ct => await writeLock.TryTakeAsync(ct) ? await TieAsync(request, ct) : Result.Failure(OrderTrackingErrors.DhlBusy),
+            async ct =>
+                await writeLock.TryTakeAsync(ct)
+                    ? await TieAsync(request, ct)
+                    : Result.Failure(OrderTrackingErrors.DhlBusy),
             cancellationToken
         );
     }
@@ -49,7 +52,10 @@ internal sealed class TieDhlParcelCommandHandler(
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
         if (orders.Any(o => o.DhlParcelId is { } held && held != parcel.Id))
             return Result.Failure(OrderTrackingErrors.DhlOrderHasParcel);
-        if (request.TakeDhlAmount && orders is not [{ Channel: OrderChannel.WhatsApp, PaymentMethod: OrderPaymentMethod.BankTransfer }])
+        if (
+            request.TakeDhlAmount
+            && orders is not [{ Channel: OrderChannel.WhatsApp, PaymentMethod: OrderPaymentMethod.BankTransfer }]
+        )
             return Result.Failure(OrderTrackingErrors.DhlTakeAmountNeedsOneTransfer);
 
         var now = timeProvider.GetUtcNow();
@@ -75,7 +81,10 @@ internal sealed class TieDhlParcelCommandHandler(
 
         // The remainder: what DHL collected at the door is what was left to collect. The order refuses a figure above
         // its total, and then nothing is saved.
-        if (request.TakeDhlAmount && orders[0].SetRemainingCollection(parcel.DoorAmount, now) is { IsFailure: true } refused)
+        if (
+            request.TakeDhlAmount
+            && orders[0].SetRemainingCollection(parcel.DoorAmount, now) is { IsFailure: true } refused
+        )
             return refused;
 
         parcel.Tied();

@@ -6,7 +6,9 @@ namespace KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
 /// The ranked orders to offer for one parcel ("Başka sipariş"): the ten best, an order or the pair of one customer's whose
 /// amounts add up to DHL's.
 /// </summary>
-public sealed record GetDhlParcelSuggestionsQuery(int ParcelId) : IQuery<IReadOnlyList<DhlSuggestionDto>>, ITenantScoped;
+public sealed record GetDhlParcelSuggestionsQuery(int ParcelId)
+    : IQuery<IReadOnlyList<DhlSuggestionDto>>,
+        ITenantScoped;
 
 internal sealed class GetDhlParcelSuggestionsQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetDhlParcelSuggestionsQuery, IReadOnlyList<DhlSuggestionDto>>

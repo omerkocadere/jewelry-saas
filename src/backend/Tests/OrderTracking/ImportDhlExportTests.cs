@@ -182,7 +182,9 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         IDhlWriteLock? writeLock = null
     )
     {
-        await using var db = interceptor is null ? fixture.CreateContext(tenant) : fixture.CreateContext(tenant, interceptor);
+        await using var db = interceptor is null
+            ? fixture.CreateContext(tenant)
+            : fixture.CreateContext(tenant, interceptor);
         return await new ImportDhlExportCommandHandler(
             db,
             new FixedTimeProvider(Now),
@@ -211,8 +213,9 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         return await db.DhlParcels.AsNoTracking().OrderBy(p => p.TrackingNumber).ToListAsync();
     }
 
-    private static (int Rows, int Tied, int Updated, int Waiting, int Skipped, int Unreadable) Counts(DhlUploadDto upload) =>
-        (upload.Rows, upload.Tied, upload.Updated, upload.Waiting, upload.Skipped, upload.Unreadable);
+    private static (int Rows, int Tied, int Updated, int Waiting, int Skipped, int Unreadable) Counts(
+        DhlUploadDto upload
+    ) => (upload.Rows, upload.Tied, upload.Updated, upload.Waiting, upload.Skipped, upload.Unreadable);
 
     // ─── Tying ─────────────────────────────────────────────────────────────
 
@@ -233,7 +236,10 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
             _ => throw new InvalidOperationException(),
         };
 
-        var upload = await ImportedAsync(tenant, new Row("100000000001", ShipDay, "RF1", "ARSLAN ZEYNEP", "AFYON", 1500m));
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000001", ShipDay, "RF1", "ARSLAN ZEYNEP", "AFYON", 1500m)
+        );
 
         Assert.Equal((1, 1, 0, 0, 0, 0), Counts(upload));
         Assert.Equal(Cutoff, upload.LastRefusedShipDay);
@@ -251,7 +257,15 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
                 (CarrierStep?)CarrierStep.OutForDelivery,
                 "Alıcı Adresine Yönlendirildi"
             ),
-            (tied.DhlParcelId, tied.Status, tied.Carrier, tied.TrackingNumber, tied.ShippedAt, tied.CarrierStep, tied.CarrierStatusText)
+            (
+                tied.DhlParcelId,
+                tied.Status,
+                tied.Carrier,
+                tied.TrackingNumber,
+                tied.ShippedAt,
+                tied.CarrierStep,
+                tied.CarrierStatusText
+            )
         );
     }
 
@@ -265,7 +279,10 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
             WhatsApp(2, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-1))
         );
 
-        var upload = await ImportedAsync(tenant, new Row("100000000001", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m));
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000001", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m)
+        );
 
         Assert.Equal((1, 0, 0, 1, 0, 0), Counts(upload));
         var parcel = Assert.Single(await ParcelsAsync(tenant));
@@ -303,7 +320,12 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         Assert.Equal((1, 1, 0, 0, 0, 0), Counts(upload));
         var tied = await OrderAsync(tenant, web);
         Assert.Equal(
-            (OrderChannel.Web, TrackedOrderStatus.Delivered, "100000000002", (DateTimeOffset?)ShipDay.AddDays(2).AtTenantMidnight()),
+            (
+                OrderChannel.Web,
+                TrackedOrderStatus.Delivered,
+                "100000000002",
+                (DateTimeOffset?)ShipDay.AddDays(2).AtTenantMidnight()
+            ),
             (tied.Channel, tied.Status, tied.TrackingNumber, tied.DeliveredAt)
         );
         Assert.NotNull(tied.DhlParcelId);
@@ -338,11 +360,17 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         var tenant = await ATenantWithDhlAsync();
         var web = (await SeedAsync(tenant, Web(1, "2822", trackingNumber: "555555555555")))[0];
 
-        var upload = await ImportedAsync(tenant, new Row("100000000004", ShipDay, "IK-680901-2822-1", "SELİN KAYA", "İSTANBUL", 0m));
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000004", ShipDay, "IK-680901-2822-1", "SELİN KAYA", "İSTANBUL", 0m)
+        );
 
         Assert.Equal((1, 0, 0, 1, 0, 0), Counts(upload));
         var parcel = Assert.Single(await ParcelsAsync(tenant));
-        Assert.Equal(((DhlWaitReason?)DhlWaitReason.OrderHasOtherNumber, (int?)web), (parcel.WaitReason, parcel.WaitOrderId));
+        Assert.Equal(
+            ((DhlWaitReason?)DhlWaitReason.OrderHasOtherNumber, (int?)web),
+            (parcel.WaitReason, parcel.WaitOrderId)
+        );
         var untouched = await OrderAsync(tenant, web);
         Assert.Equal(("555555555555", (int?)null), (untouched.TrackingNumber, untouched.DhlParcelId));
     }
@@ -361,7 +389,10 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
 
         Assert.Equal((1, 0, 0, 1, 0, 0), Counts(upload));
         var second = (await ParcelsAsync(tenant)).Single(p => p.TrackingNumber == "100000000006");
-        Assert.Equal(((DhlWaitReason?)DhlWaitReason.OrderHasParcel, (int?)web), (second.WaitReason, second.WaitOrderId));
+        Assert.Equal(
+            ((DhlWaitReason?)DhlWaitReason.OrderHasParcel, (int?)web),
+            (second.WaitReason, second.WaitOrderId)
+        );
         Assert.Equal("100000000005", (await OrderAsync(tenant, web)).TrackingNumber);
     }
 
@@ -371,7 +402,9 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
     public async Task RowsOnOrBeforeTheCutoff_TouchNothing_AndAreCounted()
     {
         var tenant = await ATenantWithDhlAsync();
-        var order = (await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, Cutoff.AddDays(-3))))[0];
+        var order = (
+            await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, Cutoff.AddDays(-3)))
+        )[0];
 
         var upload = await ImportedAsync(
             tenant,
@@ -409,21 +442,23 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
 
         Assert.Equal((3, 2, 0, 1, 0, 0), Counts(first));
         Assert.Equal((3, 0, 2, 1, 0, 0), Counts(second));
-        Assert.Equal(["100000000011", "100000000012", "100000000013"], (await ParcelsAsync(tenant)).Select(p => p.TrackingNumber));
+        Assert.Equal(
+            ["100000000011", "100000000012", "100000000013"],
+            (await ParcelsAsync(tenant)).Select(p => p.TrackingNumber)
+        );
         await using var db = fixture.CreateContext(tenant);
         Assert.Equal(2, await db.DhlUploads.CountAsync());
         // The same row again is no step of the order's history.
-        Assert.Equal(
-            events,
-            await db.TrackedOrders.Where(o => o.Id == ids[0]).SelectMany(o => o.Events).CountAsync()
-        );
+        Assert.Equal(events, await db.TrackedOrders.Where(o => o.Id == ids[0]).SelectMany(o => o.Events).CountAsync());
     }
 
     [RequiresDockerFact]
     public async Task TheSameNumberTwiceInOneFile_IsOneParcel_ReadInSheetOrder()
     {
         var tenant = await ATenantWithDhlAsync();
-        var order = (await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)))
+        )[0];
 
         var upload = await ImportedAsync(
             tenant,
@@ -533,7 +568,10 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         var again = await ImportedAsync(tenant, rows);
 
         Assert.Equal((2, 0, 0, 2, 0, 0), Counts(again));
-        Assert.All(await ParcelsAsync(tenant), p => Assert.Equal((DhlWaitReason?)DhlWaitReason.UntiedByHand, p.WaitReason));
+        Assert.All(
+            await ParcelsAsync(tenant),
+            p => Assert.Equal((DhlWaitReason?)DhlWaitReason.UntiedByHand, p.WaitReason)
+        );
         foreach (var id in ids)
             Assert.Null((await OrderAsync(tenant, id)).DhlParcelId);
 
@@ -613,7 +651,9 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
     public async Task TheSameReportUploadedTwiceAtOnce_BothSucceed_OneParcelPerNumber()
     {
         var tenant = await ATenantWithDhlAsync();
-        var order = (await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var order = (
+            await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)))
+        )[0];
         Row[] rows =
         [
             new("100000000025", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m),
@@ -659,18 +699,18 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
     public async Task TheReads_DoNotGrowWithTheRows()
     {
         static Row[] Rows(int count) =>
-        [
-            .. Enumerable
-                .Range(1, count)
-                .Select(i => new Row(
-                    (200000000000 + i).ToString(CultureInfo.InvariantCulture),
-                    ShipDay.AddDays(-(i % 5)),
-                    i % 2 == 0 ? $"IK-680901-{3000 + i}-1" : $"RF{i}",
-                    $"MÜŞTERİ {i}",
-                    "VAN",
-                    100m + i
-                )),
-        ];
+            [
+                .. Enumerable
+                    .Range(1, count)
+                    .Select(i => new Row(
+                        (200000000000 + i).ToString(CultureInfo.InvariantCulture),
+                        ShipDay.AddDays(-(i % 5)),
+                        i % 2 == 0 ? $"IK-680901-{3000 + i}-1" : $"RF{i}",
+                        $"MÜŞTERİ {i}",
+                        "VAN",
+                        100m + i
+                    )),
+            ];
 
         async Task<int> ReadsAsync(int count)
         {
@@ -729,9 +769,14 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
     {
         var tenant = await ATenantWithDhlAsync();
         var other = await ATenantWithDhlAsync();
-        var others = (await SeedAsync(other, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        var others = (
+            await SeedAsync(other, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)))
+        )[0];
 
-        var upload = await ImportedAsync(tenant, new Row("100000000018", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m));
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000018", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m)
+        );
 
         Assert.Equal((1, 0, 0, 1, 0, 0), Counts(upload));
         Assert.Equal((DhlWaitReason?)DhlWaitReason.NoOrder, Assert.Single(await ParcelsAsync(tenant)).WaitReason);
@@ -832,7 +877,8 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
             .AddJsonFile(Path.Combine(api, "appsettings.Production.json"), optional: false)
             .Build();
 
-        var options = configuration.GetSection(DhlExportOptions.SectionName).Get<DhlExportOptions>() ?? new DhlExportOptions();
+        var options =
+            configuration.GetSection(DhlExportOptions.SectionName).Get<DhlExportOptions>() ?? new DhlExportOptions();
 
         Assert.Equal(new DateOnly(2026, 11, 3), options.LastRefusedShipDay);
     }

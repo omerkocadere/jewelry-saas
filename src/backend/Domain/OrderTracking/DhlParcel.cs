@@ -151,9 +151,15 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     public void Wait(DhlWaitReason reason, int? orderId)
     {
         if (reason == DhlWaitReason.UntiedByHand)
-            throw new ArgumentException("A parcel is untied by hand through Untied(), never by a rule.", nameof(reason));
+            throw new ArgumentException(
+                "A parcel is untied by hand through Untied(), never by a rule.",
+                nameof(reason)
+            );
         if ((reason == DhlWaitReason.NoOrder) != (orderId is null))
-            throw new ArgumentException($"A parcel waiting for {reason} {(orderId is null ? "names an order" : "names none")}.", nameof(orderId));
+            throw new ArgumentException(
+                $"A parcel waiting for {reason} {(orderId is null ? "names an order" : "names none")}.",
+                nameof(orderId)
+            );
 
         WaitReason = reason;
         WaitOrderId = orderId;

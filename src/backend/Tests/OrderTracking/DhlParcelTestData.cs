@@ -1,5 +1,5 @@
-using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Domain.OrderTracking;
@@ -130,7 +130,11 @@ internal static class DhlParcelTestData
         return tenant;
     }
 
-    public static async Task<int[]> SeedOrdersAsync(SqlServerFixture fixture, FakeCurrentUser tenant, params TrackedOrder[] orders)
+    public static async Task<int[]> SeedOrdersAsync(
+        SqlServerFixture fixture,
+        FakeCurrentUser tenant,
+        params TrackedOrder[] orders
+    )
     {
         await using var db = fixture.CreateContext(tenant);
         db.TrackedOrders.AddRange(orders);
@@ -138,7 +142,11 @@ internal static class DhlParcelTestData
         return [.. orders.Select(o => o.Id)];
     }
 
-    public static async Task<int[]> SeedParcelsAsync(SqlServerFixture fixture, FakeCurrentUser tenant, params DhlParcel[] parcels)
+    public static async Task<int[]> SeedParcelsAsync(
+        SqlServerFixture fixture,
+        FakeCurrentUser tenant,
+        params DhlParcel[] parcels
+    )
     {
         await using var db = fixture.CreateContext(tenant);
         db.DhlParcels.AddRange(parcels);
@@ -147,7 +155,12 @@ internal static class DhlParcelTestData
     }
 
     /// <summary>Ties an already-saved parcel to already-saved orders, as an upload would have.</summary>
-    public static async Task SeedTieAsync(SqlServerFixture fixture, FakeCurrentUser tenant, int parcelId, params int[] orderIds)
+    public static async Task SeedTieAsync(
+        SqlServerFixture fixture,
+        FakeCurrentUser tenant,
+        int parcelId,
+        params int[] orderIds
+    )
     {
         await using var db = fixture.CreateContext(tenant);
         var parcel = await db.DhlParcels.FindAsync(parcelId);
