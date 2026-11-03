@@ -5,7 +5,7 @@ import type { DhlExportSetupDto, OrderTrackingStatusDto } from '@core/api/models
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ToastHelper } from '@core/ui';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { SyncTab } from './sync-tab';
 
@@ -23,6 +23,7 @@ const dhl: DhlExportSetupDto = { on: false, lastRefusedShipDay: '', matchWindowD
 interface SyncSeams {
   importFrom: WritableSignal<Date | null>;
   dhlOn: WritableSignal<boolean>;
+  saving(): boolean;
   setDhl(on: boolean): Promise<void>;
 }
 
@@ -82,6 +83,23 @@ describe('SyncTab', () => {
 
     expect(setDhlExport).toHaveBeenCalledWith({ on: true });
     expect(tab.dhlOn()).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  // Two quick turns would race: the second would be sent while the first is still on its way, and either could land last.
+  it('holds the switch while its save is on its way', async () => {
+    const reply = new Subject<undefined>();
+    const setDhlExport = vi.fn(() => reply);
+    const { tab, changed } = await render({ setDhlExport });
+
+    const sent = tab.setDhl(true);
+    expect(tab.saving()).toBe(true);
+
+    reply.next(undefined);
+    reply.complete();
+    await sent;
+
+    expect(tab.saving()).toBe(false);
     expect(changed).toHaveBeenCalledTimes(1);
   });
 

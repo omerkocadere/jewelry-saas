@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { applyEach, disabled, form, maxLength } from '@angular/forms/signals';
+import { applyEach, applyWhen, disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import type {
   AddressWarning,
@@ -580,10 +580,17 @@ export class OrderEntry {
       maxLength(path.pasted, 2000);
       maxLength(path.addressLine, 1000);
       atLeast(path.shippingFee, 0);
-      // Kalan tahsilat: asked while its box shows — none is no figure, and it is never more than the order comes to.
-      requiredWhen(path.remainingCollection, () => this.showsRemaining(), 'required');
-      atLeast(path.remainingCollection, 0);
-      atMost(path.remainingCollection, () => this.total());
+      // Kalan tahsilat: asked while its box shows — none is no figure, and it is never more than the order comes to. A
+      // box that is hidden holds no rule: what it still holds is not sent, and must not block the save.
+      applyWhen(
+        path.remainingCollection,
+        () => this.showsRemaining(),
+        (remaining) => {
+          requiredWhenTouched(remaining);
+          atLeast(remaining, 0);
+          atMost(remaining, () => this.total());
+        },
+      );
       // A web order's amount is typed: none is no amount. A WhatsApp order has no box for it.
       requiredWhen(path.total, () => this.isWeb(), 'required');
       atLeast(path.total, 0);

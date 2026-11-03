@@ -790,6 +790,24 @@ describe('OrderEntry — Kalan tahsilat', () => {
     expect(form.remainingCollection().value()).toBe(0);
   });
 
+  // A box that is not drawn can never block the save: a figure left in it, over the total, is no one's to correct.
+  it('is not held to its limits while its box is hidden', async () => {
+    const { form, update } = await render(detail(null, true), true, dhl(true));
+    form.remainingCollection().value.set(5000);
+    expect(form.remainingCollection().errors()).toHaveLength(0);
+
+    await submit(form);
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(sentRemaining(update)).toBeNull();
+
+    TestBed.resetTestingModule();
+    const off = await render(transfer(), true, dhl(false));
+    off.form.remainingCollection().value.set(-5);
+    await submit(off.form);
+    expect(off.update).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a figure over the total, or under nothing, or none', async () => {
     const { form, update } = await render(transfer(), true, dhl(true));
 

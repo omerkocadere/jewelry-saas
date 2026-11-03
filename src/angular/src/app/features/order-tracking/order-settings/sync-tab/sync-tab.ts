@@ -157,6 +157,7 @@ import { DatePresets } from '../../date-presets';
             inputId="ot-dhl-export"
             [ariaLabel]="t('orderTracking.settings.dhlExport')"
             [ngModel]="dhlOn()"
+            [disabled]="saving()"
             (ngModelChange)="setDhl($event)"
           />
           <span class="text-muted-color text-sm">{{
@@ -216,6 +217,8 @@ export class SyncTab {
   protected readonly dhlOn = linkedSignal(() => this.dhl().on);
 
   protected readonly syncing = signal(false);
+  /** The DHL switch's save is on its way: the switch is closed until it lands, so two turns cannot race. */
+  protected readonly saving = signal(false);
   protected readonly savingImportFrom = signal(false);
 
   // A refusal, in both: the interceptor said why.
@@ -236,13 +239,10 @@ export class SyncTab {
   /** Shows the switch at once and sends it; a refusal puts it back. */
   protected async setDhl(on: boolean): Promise<void> {
     this.dhlOn.set(on);
-    try {
-      await lastValueFrom(this.api.setDhlExport({ on }));
-      this.changed.emit();
-    } catch {
-      // The interceptor said why.
-      this.dhlOn.set(!on);
-    }
+    // A refusal puts the switch back; the interceptor said why.
+    const saved = await runBusy(this.saving, () => lastValueFrom(this.api.setDhlExport({ on })));
+    if (saved) this.changed.emit();
+    else this.dhlOn.set(!on);
   }
 
   protected async saveImportFrom(): Promise<void> {
