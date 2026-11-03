@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.OrderTracking;
@@ -10,8 +11,11 @@ namespace KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 /// </summary>
 public sealed record GetOrderTrackingSetupQuery : IQuery<OrderTrackingSetupDto>, ITenantScoped;
 
-internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetOrderTrackingSetupQuery, OrderTrackingSetupDto>
+internal sealed class GetOrderTrackingSetupQueryHandler(
+    IApplicationDbContext context,
+    TimeProvider timeProvider,
+    IOptions<DhlExportOptions> dhlOptions
+) : IQueryHandler<GetOrderTrackingSetupQuery, OrderTrackingSetupDto>
 {
     public async Task<Result<OrderTrackingSetupDto>> Handle(
         GetOrderTrackingSetupQuery request,
@@ -102,7 +106,12 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
                     ?? [.. OrderTrackingSettings.DefaultCancelReasons],
                 settings?.DuplicateWindowDays ?? OrderTrackingSettings.DefaultDuplicateWindowDays
             ),
-            TrackedOrder.SystemCancelReasons
+            TrackedOrder.SystemCancelReasons,
+            new DhlExportSetupDto(
+                settings?.DhlExportOn ?? false,
+                dhlOptions.Value.LastRefusedShipDay,
+                dhlOptions.Value.MatchWindowDays
+            )
         );
     }
 }

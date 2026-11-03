@@ -91,6 +91,12 @@ public static class OrderTrackingErrors
         "The file is not DHL's shipment report."
     );
 
+    /// <summary>An upload while the owner has DHL's export turned off.</summary>
+    public static readonly Error DhlOff = Error.Conflict(
+        "OrderTracking.Dhl.Off",
+        "DHL's export is turned off for this business."
+    );
+
     // ─── Calls ────────────────────────────────────────────────────────────────
     /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
     public static readonly Error CallEmpty = Error.Validation(

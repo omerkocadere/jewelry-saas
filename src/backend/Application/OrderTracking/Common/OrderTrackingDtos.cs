@@ -192,7 +192,14 @@ public sealed record OrderTrackingStatusDto(
     DateTimeOffset? ConnectionRefusedAt
 );
 
+/// <summary>Where DHL's shipment export stands for the tenant.</summary>
+/// <param name="On">The owner has turned reading DHL's export on.</param>
+/// <param name="LastRefusedShipDay">The last shipping day whose rows are refused — the server's cutoff.</param>
+/// <param name="MatchWindowDays">How many days apart a parcel and its order can be and still be tied.</param>
+public sealed record DhlExportSetupDto(bool On, DateOnly LastRefusedShipDay, int MatchWindowDays);
+
 /// <summary>Everything the panel's forms and its settings screen choose from, in one read.</summary>
+/// <param name="Dhl">Whether DHL's shipment export is on, and the cutoff the server holds.</param>
 /// <param name="SystemCancelReasons">The reasons a cancelled order may hold that are not on the tenant's list — the system's own ("ikas'ta iptal edildi"), nobody picks them; the order list's filter offers them beside the list.</param>
 public sealed record OrderTrackingSetupDto(
     IReadOnlyList<ProductKindDto> Kinds,
@@ -200,7 +207,8 @@ public sealed record OrderTrackingSetupDto(
     IReadOnlyList<VariantMappingDto> Mappings,
     OrderTrackingStatusDto Status,
     OrderChoicesDto Choices,
-    IReadOnlyList<string> SystemCancelReasons
+    IReadOnlyList<string> SystemCancelReasons,
+    DhlExportSetupDto Dhl
 );
 
 /// <summary>The tenant's ready-made choices the order forms offer — each one a shortcut, the boxes still take any text.</summary>

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation.TestHelper;
 using KuyumSmart.Api.Extensions;
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 using KuyumSmart.Domain.OrderTracking;
@@ -119,7 +120,11 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(tenant);
         var setup = (
-            await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            await new GetOrderTrackingSetupQueryHandler(
+                read,
+                new FixedTimeProvider(Now),
+                Options.Create(new DhlExportOptions())
+            ).Handle(
                 new GetOrderTrackingSetupQuery(),
                 CancellationToken.None
             )
@@ -144,7 +149,11 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(tenant);
         var setup = (
-            await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            await new GetOrderTrackingSetupQueryHandler(
+                read,
+                new FixedTimeProvider(Now),
+                Options.Create(new DhlExportOptions())
+            ).Handle(
                 new GetOrderTrackingSetupQuery(),
                 CancellationToken.None
             )

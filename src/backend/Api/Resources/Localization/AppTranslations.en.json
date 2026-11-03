@@ -801,6 +801,7 @@
   "OrderTracking.Dhl.NoParcel": "This order has no DHL parcel.",
   "OrderTracking.Dhl.ParcelIncomplete": "This DHL row has no tracking number.",
   "OrderTracking.Dhl.Unreadable": "This file is not DHL's shipment report.",
+  "OrderTracking.Dhl.Off": "DHL's Excel is turned off for this business.",
   "OrderTracking.Call.Empty": "A call that leaves the call-back as it is needs a note.",
   "OrderTracking.Call.DayMissing": "A call-back needs a day.",
   "OrderTracking.Call.NotFound": "The call was not found.",

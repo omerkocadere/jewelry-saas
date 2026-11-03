@@ -1,6 +1,7 @@
 using System.Globalization;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
@@ -14,6 +15,7 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
@@ -551,7 +553,11 @@ public class CancelReasonTests(SqlServerFixture fixture)
         var tenant = FakeCurrentUser.ATenant();
 
         await using var read = fixture.CreateContext(tenant);
-        var setup = await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+        var setup = await new GetOrderTrackingSetupQueryHandler(
+                read,
+                new FixedTimeProvider(Now),
+                Options.Create(new DhlExportOptions())
+            ).Handle(
             new GetOrderTrackingSetupQuery(),
             CancellationToken.None
         );
@@ -571,7 +577,11 @@ public class CancelReasonTests(SqlServerFixture fixture)
         await SetReasonsAsync(tenant, "Müşteri vazgeçti", "Kuyumcu kapalı");
 
         await using var read = fixture.CreateContext(tenant);
-        var setup = await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+        var setup = await new GetOrderTrackingSetupQueryHandler(
+                read,
+                new FixedTimeProvider(Now),
+                Options.Create(new DhlExportOptions())
+            ).Handle(
             new GetOrderTrackingSetupQuery(),
             CancellationToken.None
         );

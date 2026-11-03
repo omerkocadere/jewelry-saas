@@ -801,6 +801,7 @@
   "OrderTracking.Dhl.NoParcel": "Bu siparişte DHL kargosu yok.",
   "OrderTracking.Dhl.ParcelIncomplete": "Bu DHL satırında takip numarası yok.",
   "OrderTracking.Dhl.Unreadable": "Bu dosya DHL'in Gönderi Takip Raporu değil.",
+  "OrderTracking.Dhl.Off": "DHL Excel'i bu işletmede kapalı.",
   "OrderTracking.Call.Empty": "Tekrar arama aynı kalacaksa bir not yazılmalı.",
   "OrderTracking.Call.DayMissing": "Tekrar arama için bir gün seçilmeli.",
   "OrderTracking.Call.NotFound": "Arama kaydı bulunamadı.",

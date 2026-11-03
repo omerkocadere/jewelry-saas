@@ -39,6 +39,7 @@ using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductGroup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductKind;
+using KuyumSmart.Application.OrderTracking.Setup.SetDhlExport;
 using KuyumSmart.Application.OrderTracking.Setup.SetImportFrom;
 using KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 using KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
@@ -292,6 +293,8 @@ public class OrderTracking : IEndpointGroup
             .MapPut(SetOrderImportFrom, "import-from")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem();
+
+        owner.MapPut(SetDhlExport, "dhl-export").Produces(StatusCodes.Status204NoContent);
 
         // Deleting an order loses its history: the owner's, and only a cancelled WhatsApp one. Cancelling is everyone's.
         owner
@@ -701,6 +704,14 @@ public class OrderTracking : IEndpointGroup
 
     /// <summary>Set how far back web orders are brought in</summary>
     internal static async Task<IResult> SetOrderImportFrom(ISender sender, SetOrderImportFromCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Turn reading DHL's shipment export on or off</summary>
+    /// <remarks>The owner's. Off, an upload is refused; parcels already tied to their orders stay.</remarks>
+    internal static async Task<IResult> SetDhlExport(ISender sender, SetDhlExportCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

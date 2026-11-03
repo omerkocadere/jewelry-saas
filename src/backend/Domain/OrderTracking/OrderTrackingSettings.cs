@@ -91,7 +91,16 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// </summary>
     public int DuplicateWindowDays { get; private set; } = DefaultDuplicateWindowDays;
 
+    /// <summary>
+    /// The owner has turned on reading DHL's shipment export (<see cref="SetDhlExport"/>): an upload is taken only while
+    /// this is on. Off for every tenant until its owner says otherwise.
+    /// </summary>
+    public bool DhlExportOn { get; private set; }
+
     private OrderTrackingSettings() { }
+
+    /// <summary>The owner turns reading DHL's shipment export on or off. Parcels already tied stay as they are.</summary>
+    public void SetDhlExport(bool on) => DhlExportOn = on;
 
     /// <summary>
     /// The tenant's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and the

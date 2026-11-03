@@ -801,6 +801,7 @@
   "OrderTracking.Dhl.NoParcel": "Dieser Auftrag hat kein DHL-Paket.",
   "OrderTracking.Dhl.ParcelIncomplete": "Diese DHL-Zeile hat keine Sendungsnummer.",
   "OrderTracking.Dhl.Unreadable": "Diese Datei ist nicht der DHL-Sendungsverfolgungsbericht.",
+  "OrderTracking.Dhl.Off": "Die DHL-Excel-Datei ist für diesen Betrieb deaktiviert.",
   "OrderTracking.Call.Empty": "Ein Anruf, der den Rückruf unverändert lässt, braucht eine Notiz.",
   "OrderTracking.Call.DayMissing": "Ein Rückruf braucht einen Tag.",
   "OrderTracking.Call.NotFound": "Der Anruf wurde nicht gefunden.",

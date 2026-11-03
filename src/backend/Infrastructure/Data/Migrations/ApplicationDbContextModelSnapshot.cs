@@ -2898,6 +2898,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<bool>("DhlExportOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("DuplicateWindowDays")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

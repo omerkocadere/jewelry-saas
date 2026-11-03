@@ -1,9 +1,11 @@
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
@@ -109,7 +111,11 @@ public class DeleteProductionStageTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(user);
         var setup = (
-            await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            await new GetOrderTrackingSetupQueryHandler(
+                read,
+                new FixedTimeProvider(Now),
+                Options.Create(new DhlExportOptions())
+            ).Handle(
                 new GetOrderTrackingSetupQuery(),
                 CancellationToken.None
             )

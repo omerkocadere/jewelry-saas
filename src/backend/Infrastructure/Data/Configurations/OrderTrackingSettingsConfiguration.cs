@@ -32,6 +32,9 @@ public sealed class OrderTrackingSettingsConfiguration : IEntityTypeConfiguratio
         // A tenant whose row is older than the column reads the default — the migration adds it with the same value.
         builder.Property(s => s.DuplicateWindowDays).HasDefaultValue(OrderTrackingSettings.DefaultDuplicateWindowDays);
 
+        // Off until the owner turns it on; a row older than the column reads off — the migration adds it with the same value.
+        builder.Property(s => s.DhlExportOn).HasDefaultValue(false);
+
         // One row per tenant. Leading with TenantId, it also serves the tenant filter.
         builder.HasIndex(s => s.TenantId).IsUnique();
 
