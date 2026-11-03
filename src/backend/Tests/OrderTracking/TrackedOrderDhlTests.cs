@@ -108,7 +108,83 @@ public class TrackedOrderDhlTests
         Assert.Equal(Now, order.CarrierStatusAt);
         Assert.Equal(Now, order.LastActivityAt);
         Assert.Contains(Number, order.NumberSearchKey);
-        Assert.Equal("Delivered", Assert.Single(Steps(order, TrackedOrderEventKind.DhlParcelTaken)).Detail);
+        Assert.Equal(
+            "Delivered|Teslim Edildi",
+            Assert.Single(Steps(order, TrackedOrderEventKind.DhlParcelTaken)).Detail
+        );
+    }
+
+    /// <summary>
+    /// A delivered step never leaves the order without a delivered day: a row without one takes the moment the panel
+    /// learned it, and keeps it on the next upload rather than moving it.
+    /// </summary>
+    [Fact]
+    public void ADeliveredStepWithoutADay_IsDeliveredWhenLearned()
+    {
+        var order = Typed();
+        var undated = Delivered() with { DeliveredAt = null };
+
+        order.TakeDhlParcel(5, undated, Now);
+
+        Assert.Equal((TrackedOrderStatus.Delivered, Now), (order.Status, order.DeliveredAt!.Value));
+
+        order.TakeDhlParcel(5, undated, Now.AddHours(1));
+
+        Assert.Equal(Now, order.DeliveredAt);
+        Assert.Single(Steps(order, TrackedOrderEventKind.DhlParcelTaken));
+    }
+
+    /// <summary>A parcel without a tracking number is none: the order is left as it was.</summary>
+    [Fact]
+    public void AParcelWithoutANumber_IsRefused()
+    {
+        var order = Typed();
+
+        Assert.Equal(
+            OrderTrackingErrors.DhlParcelIncomplete,
+            order.TakeDhlParcel(5, Delivered() with { TrackingNumber = " " }, Now).Error
+        );
+        Assert.False(order.HoldsDhlParcel);
+        Assert.Equal(TrackedOrderStatus.Open, order.Status);
+    }
+
+    /// <summary>A new sentence on the same step is a step of the history: the spec's "each change of sentence".</summary>
+    [Fact]
+    public void ANewSentenceOnTheSameStep_IsRecorded()
+    {
+        var order = Typed();
+        var onTheRoad = new DhlParcelState(Number, ShippedAt, null, null, CarrierStep.InTransit, "Transfer Aşamasında");
+        order.TakeDhlParcel(5, onTheRoad, Now);
+
+        order.TakeDhlParcel(5, onTheRoad with { StatusText = "Gümrükte Bekliyor" }, Now.AddHours(1));
+
+        Assert.Equal(
+            ["InTransit|Transfer Aşamasında", "InTransit|Gümrükte Bekliyor"],
+            Steps(order, TrackedOrderEventKind.DhlParcelTaken).Select(e => e.Detail)
+        );
+        Assert.Equal(Now.AddHours(1), order.CarrierStatusAt);
+    }
+
+    /// <summary>
+    /// A delivered day DHL fills in later, on a step and a sentence that stay — one DHL starts writing tomorrow, read as
+    /// on its way — moves the order to delivered, and that change of status is a step of the history.
+    /// </summary>
+    [Fact]
+    public void ADayThatChangesTheStatus_IsRecorded()
+    {
+        var order = Typed();
+        var unknown = new DhlParcelState(Number, ShippedAt, null, null, CarrierStep.InTransit, "Komşuya Bırakıldı");
+        order.TakeDhlParcel(5, unknown, Now);
+
+        order.TakeDhlParcel(5, unknown with { DeliveredAt = DeliveredAt }, Now.AddHours(1));
+
+        Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
+        Assert.Equal(2, Steps(order, TrackedOrderEventKind.DhlParcelTaken).Count());
+        Assert.Equal(Now, order.CarrierStatusAt);
+
+        order.TakeDhlParcel(5, unknown with { DeliveredAt = DeliveredAt }, Now.AddHours(2));
+
+        Assert.Equal(2, Steps(order, TrackedOrderEventKind.DhlParcelTaken).Count());
     }
 
     [Fact]
@@ -158,7 +234,7 @@ public class TrackedOrderDhlTests
         Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
         Assert.Equal(Now.AddHours(2), order.CarrierStatusAt);
         Assert.Equal(
-            ["Undelivered", "Delivered"],
+            ["Undelivered|Teslim Edilemedi", "Delivered|Teslim Edildi"],
             Steps(order, TrackedOrderEventKind.DhlParcelTaken).Select(e => e.Detail)
         );
     }
@@ -270,14 +346,19 @@ public class TrackedOrderDhlTests
         Assert.Equal("Amount", step.Detail);
     }
 
-    /// <summary>A cancel is not parcel data: ikas cancels the order, which keeps DHL's parcel and shows the conflict.</summary>
+    /// <summary>
+    /// A cancel is not parcel data: ikas cancels an order whose parcel is on its way or delivered, which keeps DHL's
+    /// parcel and shows the conflict — unmarked and marked alike.
+    /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void IkasCancel_StillCancelsAnOrderWithADhlParcel(bool marked)
+    [InlineData(false, CarrierStep.Delivered)]
+    [InlineData(true, CarrierStep.Delivered)]
+    [InlineData(false, CarrierStep.Undelivered)]
+    [InlineData(true, CarrierStep.Undelivered)]
+    public void IkasCancel_StillCancelsAnOrderWithADhlParcel(bool marked, CarrierStep step)
     {
         var order = Web(marked);
-        order.TakeDhlParcel(5, Delivered(), Now);
+        order.TakeDhlParcel(5, step == CarrierStep.Delivered ? Delivered() : Undelivered(), Now);
 
         order.ApplyChannel(
             Channel(TrackedOrderStatus.Cancelled, changedAt: Now.AddHours(1), cancelledAt: Now.AddHours(1)),
@@ -287,9 +368,37 @@ public class TrackedOrderDhlTests
         Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
         Assert.Equal(TrackedOrder.ChannelCancelReason, order.CancelReason);
         Assert.Equal(Now.AddHours(1), order.CancelledAt);
-        Assert.Equal((5, Number, DeliveredAt), (order.DhlParcelId!.Value, order.TrackingNumber, order.DeliveredAt!.Value));
-        Assert.Equal(CarrierStep.Delivered, order.CarrierStep);
+        Assert.Equal((5, Number), (order.DhlParcelId!.Value, order.TrackingNumber));
+        Assert.Equal(step, order.CarrierStep);
         Assert.True(order.HasChannelConflict);
+    }
+
+    /// <summary>
+    /// A parcel that came back outlives ikas's cancel — ikas closing an order it refunds, catching up — unmarked and marked
+    /// alike: the order stays returned, with no conflict (ikas has closed it), and ikas's status is kept.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IkasCancel_LeavesAReturnedParcelReturned(bool marked)
+    {
+        var order = Web(marked);
+        order.TakeDhlParcel(
+            5,
+            new DhlParcelState(Number, ShippedAt, null, DeliveredAt, CarrierStep.Returned, "Geri Geliyor"),
+            Now
+        );
+
+        order.ApplyChannel(
+            Channel(TrackedOrderStatus.Cancelled, changedAt: Now.AddHours(1), cancelledAt: Now.AddHours(1)),
+            Now.AddHours(1)
+        );
+
+        Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+        Assert.Null(order.CancelReason);
+        Assert.Null(order.CancelledAt);
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.ChannelStatus);
+        Assert.False(order.HasChannelConflict);
     }
 
     /// <summary>A cancel taken back puts the order where DHL's parcel stands, not where ikas's status would.</summary>
@@ -359,13 +468,15 @@ public class TrackedOrderDhlTests
     }
 
     /// <summary>
-    /// ikas cancelled a marked order DHL had returned — the return stood. Without the parcel, ikas's cancel is what stands,
-    /// with the reason ikas's cancel always gives: the table holds no cancelled order without one.
+    /// ikas cancelled an order DHL had returned — the return stood, marked or not. Without the parcel, ikas's cancel is
+    /// what stands, with the reason ikas's cancel always gives: the table holds no cancelled order without one.
     /// </summary>
-    [Fact]
-    public void DroppingAReturnedParcel_LeavesIkasCancel()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DroppingAReturnedParcel_LeavesIkasCancel(bool marked)
     {
-        var order = Web(marked: true);
+        var order = Web(marked);
         order.TakeDhlParcel(
             5,
             new DhlParcelState(Number, ShippedAt, null, DeliveredAt, CarrierStep.Returned, "Geri Geliyor"),

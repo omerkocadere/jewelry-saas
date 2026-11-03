@@ -222,8 +222,9 @@ public enum TrackedOrderEventKind
     CallDeleted = 16,
 
     /// <summary>
-    /// DHL's export moved the order's parcel to another step — the first time it tied the parcel, and each step after —
-    /// the detail the <see cref="CarrierStep"/>'s name.
+    /// DHL's export changed the order's parcel — its step, its sentence, or the status it gives the order — the first time
+    /// it tied the parcel, and each change after. The detail is data, <c>{CarrierStep}|{sentence}</c>
+    /// ("Undelivered|Teslim Edilemedi"), for the screen to word.
     /// </summary>
     DhlParcelTaken = 17,
 

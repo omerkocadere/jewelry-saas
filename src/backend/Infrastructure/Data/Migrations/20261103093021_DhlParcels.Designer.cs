@@ -2626,7 +2626,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "WaitReason", "ShippedOn");
 
-                    b.ToTable("DhlParcels");
+                    b.ToTable("DhlParcels", t =>
+                        {
+                            t.HasCheckConstraint("CK_DhlParcels_TrackingNumber", "[TrackingNumber] <> N''");
+
+                            t.HasCheckConstraint("CK_DhlParcels_Wait", "([WaitReason] IS NULL AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) = 1 AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) IN (2, 3) AND [WaitOrderId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.DhlUpload", b =>

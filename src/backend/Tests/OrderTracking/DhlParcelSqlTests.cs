@@ -48,7 +48,7 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
                 "SUBE.NET"
             ),
             Now
-        );
+        ).Value;
 
     private static DhlParcelState StateOf(DhlParcel parcel) =>
         new(
@@ -167,6 +167,29 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
             "FK_TrackedOrders_DhlParcels_TenantId_DhlParcelId",
             (await RefusedAsync(tenant, $"DELETE FROM DhlParcels WHERE Id = {Id(parcel)}"))?.Message
         );
+    }
+
+    /// <summary>
+    /// The parcel's own rules at the table: a tracking number, and a wait beside an order exactly when its reason names
+    /// one — what the domain holds (<see cref="DhlParcel.From"/>, <see cref="DhlParcel.Wait"/>), against a script.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheTable_RefusesAParcelWithoutANumber_AndAWaitAgainstItsReason()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var parcel = Id(await SaveParcelAsync(tenant, Guid.NewGuid().ToString("N")[..12]));
+
+        Assert.Contains(
+            "CK_DhlParcels_TrackingNumber",
+            (await RefusedAsync(tenant, $"UPDATE DhlParcels SET TrackingNumber = N'' WHERE Id = {parcel}"))?.Message
+        );
+        foreach (var wrong in new[] { "WaitReason = 1, WaitOrderId = 7", "WaitReason = 2", "WaitReason = 3", "WaitOrderId = 7" })
+            Assert.Contains(
+                "CK_DhlParcels_Wait",
+                (await RefusedAsync(tenant, $"UPDATE DhlParcels SET {wrong} WHERE Id = {parcel}"))?.Message
+            );
+        foreach (var right in new[] { "WaitReason = 1, WaitOrderId = NULL", "WaitReason = 3, WaitOrderId = 7", "WaitReason = NULL, WaitOrderId = NULL" })
+            Assert.Null(await RefusedAsync(tenant, $"UPDATE DhlParcels SET {right} WHERE Id = {parcel}"));
     }
 
     /// <summary>One parcel per tracking number in a tenant; another tenant's parcel of the same number is its own.</summary>

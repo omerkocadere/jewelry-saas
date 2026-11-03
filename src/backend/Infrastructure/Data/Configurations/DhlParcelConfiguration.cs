@@ -30,5 +30,23 @@ public sealed class DhlParcelConfiguration : IEntityTypeConfiguration<DhlParcel>
 
         // The orders holding a parcel carry its tenant and are held to it by the pair.
         builder.HasAlternateKey(p => new { p.TenantId, p.Id });
+
+        builder.ToTable(table =>
+        {
+            // The tracking number is the parcel: a row without one is refused by the domain, and here.
+            table.HasCheckConstraint(
+                "CK_DhlParcels_TrackingNumber",
+                $"[{nameof(DhlParcel.TrackingNumber)}] <> N''"
+            );
+            // A parcel waits beside the order it would have tied to exactly when its reason names one (DhlParcel.Wait).
+            // IS NOT NULL is spelled out and ISNULL guards the reason: a CHECK passes on UNKNOWN, and NULL IN (2, 3) is
+            // UNKNOWN — an order with no reason would pass.
+            table.HasCheckConstraint(
+                "CK_DhlParcels_Wait",
+                $"([{nameof(DhlParcel.WaitReason)}] IS NULL AND [{nameof(DhlParcel.WaitOrderId)}] IS NULL) "
+                    + $"OR (ISNULL([{nameof(DhlParcel.WaitReason)}], 0) = {(int)DhlWaitReason.NoOrder} AND [{nameof(DhlParcel.WaitOrderId)}] IS NULL) "
+                    + $"OR (ISNULL([{nameof(DhlParcel.WaitReason)}], 0) IN ({(int)DhlWaitReason.OrderHasOtherNumber}, {(int)DhlWaitReason.OrderHasParcel}) AND [{nameof(DhlParcel.WaitOrderId)}] IS NOT NULL)"
+            );
+        });
     }
 }

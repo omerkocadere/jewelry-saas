@@ -799,6 +799,7 @@
   "OrderTracking.Dhl.OrderHasParcel": "This order already has a DHL parcel.",
   "OrderTracking.Dhl.ParcelLocked": "This parcel came from DHL's Excel; remove the match to change it.",
   "OrderTracking.Dhl.NoParcel": "This order has no DHL parcel.",
+  "OrderTracking.Dhl.ParcelIncomplete": "This DHL row has no tracking number.",
   "OrderTracking.Call.Empty": "A call that leaves the call-back as it is needs a note.",
   "OrderTracking.Call.DayMissing": "A call-back needs a day.",
   "OrderTracking.Call.NotFound": "The call was not found.",

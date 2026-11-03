@@ -73,9 +73,16 @@ public static class OrderTrackingErrors
         "This parcel came from DHL's export; undo the match instead."
     );
 
+    /// <summary>"Eşleşmeyi kaldır" on an order DHL's export never tied a parcel to — or one already undone.</summary>
     public static readonly Error DhlNoParcel = Error.Conflict(
         "OrderTracking.Dhl.NoParcel",
         "This order holds no DHL parcel."
+    );
+
+    /// <summary>A row of DHL's export without a tracking number is no parcel: nothing keys it, and no order can hold it.</summary>
+    public static readonly Error DhlParcelIncomplete = Error.Validation(
+        "OrderTracking.Dhl.ParcelIncomplete",
+        "This DHL row has no tracking number."
     );
 
     // ─── Calls ────────────────────────────────────────────────────────────────

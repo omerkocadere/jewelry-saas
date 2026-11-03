@@ -69,7 +69,7 @@ public class DhlParcelTests
     [Fact]
     public void AnUnknownSentence_IsInTransit_AndKeptAsWritten()
     {
-        var parcel = DhlParcel.From(Row("Gümrükte Bekliyor", "Gümrük"), Seen);
+        var parcel = DhlParcel.From(Row("Gümrükte Bekliyor", "Gümrük"), Seen).Value;
 
         Assert.Equal(CarrierStep.InTransit, parcel.Step);
         Assert.Equal("Gümrükte Bekliyor", parcel.StatusText);
@@ -84,9 +84,9 @@ public class DhlParcelTests
     public void AnOlderRow_NeverMovesADeliveredParcelBack()
     {
         var delivered = Shipped.AddDays(2);
-        var parcel = DhlParcel.From(Row("Teslim Edildi", "Teslim", deliveredOn: delivered), Seen);
+        var parcel = DhlParcel.From(Row("Teslim Edildi", "Teslim", deliveredOn: delivered), Seen).Value;
 
-        Assert.False(parcel.Update(Row("Teslim Edilemedi", "Devir"), Seen.AddHours(1)));
+        Assert.False(parcel.Update(Row("Teslim Edilemedi", "Devir"), Seen.AddHours(1)).Value);
         Assert.Equal(CarrierStep.Delivered, parcel.Step);
         Assert.Equal(delivered, parcel.DeliveredOn);
         Assert.Equal("Teslim Edildi", parcel.StatusText);
@@ -97,7 +97,7 @@ public class DhlParcelTests
             parcel.Update(
                 Row("Geri Geliyor", "İade", deliveredOn: delivered, Shipped.AddDays(6), returned),
                 Seen.AddHours(2)
-            )
+            ).Value
         );
         Assert.Equal(CarrierStep.Returned, parcel.Step);
         Assert.Equal(returned, parcel.ReturnedOn);
@@ -110,10 +110,10 @@ public class DhlParcelTests
         var parcel = DhlParcel.From(
             Row("Geri Geliyor", "İade", returnStartedOn: Shipped.AddDays(3), returnedOn: Shipped.AddDays(6)),
             Seen
-        );
+        ).Value;
 
-        Assert.False(parcel.Update(Row("Geri Geliyor", "İade", returnStartedOn: Shipped.AddDays(3)), Seen));
-        Assert.False(parcel.Update(Row("Teslim Edildi", "Teslim", deliveredOn: Shipped.AddDays(2)), Seen));
+        Assert.False(parcel.Update(Row("Geri Geliyor", "İade", returnStartedOn: Shipped.AddDays(3)), Seen).Value);
+        Assert.False(parcel.Update(Row("Teslim Edildi", "Teslim", deliveredOn: Shipped.AddDays(2)), Seen).Value);
         Assert.Equal(CarrierStep.Returned, parcel.Step);
         Assert.Null(parcel.DeliveredOn);
     }
@@ -122,9 +122,9 @@ public class DhlParcelTests
     [Fact]
     public void OnTheRoad_TheLatestRowIsTaken()
     {
-        var parcel = DhlParcel.From(Row("Teslim Edilemedi", "Devir"), Seen);
+        var parcel = DhlParcel.From(Row("Teslim Edilemedi", "Devir"), Seen).Value;
 
-        Assert.True(parcel.Update(Row("Alıcı Adresine Yönlendirildi", "Kuryede"), Seen.AddHours(1)));
+        Assert.True(parcel.Update(Row("Alıcı Adresine Yönlendirildi", "Kuryede"), Seen.AddHours(1)).Value);
         Assert.Equal(CarrierStep.OutForDelivery, parcel.Step);
     }
 
@@ -132,9 +132,9 @@ public class DhlParcelTests
     [Fact]
     public void TheSameRowAgain_ChangesOnlySeenAt()
     {
-        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen);
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
 
-        Assert.False(parcel.Update(Row("Transfer Aşamasında", "Yolda"), Seen.AddHours(3)));
+        Assert.False(parcel.Update(Row("Transfer Aşamasında", "Yolda"), Seen.AddHours(3)).Value);
         Assert.Equal(Seen.AddHours(3), parcel.SeenAt);
     }
 
@@ -142,7 +142,7 @@ public class DhlParcelTests
     [Fact]
     public void Tied_ClearsTheWait()
     {
-        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen);
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
 
         parcel.Wait(DhlWaitReason.OrderHasParcel, 42);
         Assert.Equal((DhlWaitReason.OrderHasParcel, 42), (parcel.WaitReason!.Value, parcel.WaitOrderId!.Value));
@@ -150,5 +150,36 @@ public class DhlParcelTests
         parcel.Tied();
         Assert.Null(parcel.WaitReason);
         Assert.Null(parcel.WaitOrderId);
+    }
+
+    /// <summary>
+    /// A wait names the order it would have tied to exactly when its reason is about one: a reason without its order, or
+    /// "no order" beside one, is the caller's mistake.
+    /// </summary>
+    [Fact]
+    public void AWait_NamesAnOrderExactlyWhenItsReasonDoes()
+    {
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+
+        Assert.Throws<ArgumentException>(() => parcel.Wait(DhlWaitReason.OrderHasOtherNumber, null));
+        Assert.Throws<ArgumentException>(() => parcel.Wait(DhlWaitReason.NoOrder, 42));
+        Assert.Null(parcel.WaitReason);
+
+        parcel.Wait(DhlWaitReason.NoOrder, null);
+        Assert.Equal(DhlWaitReason.NoOrder, parcel.WaitReason);
+    }
+
+    /// <summary>A row without a tracking number is no parcel: it is neither kept nor read onto one already kept.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ARowWithoutANumber_IsRefused(string number)
+    {
+        var blank = Row("Teslim Edildi", "Teslim", deliveredOn: Shipped.AddDays(2)) with { TrackingNumber = number };
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+
+        Assert.Equal(OrderTrackingErrors.DhlParcelIncomplete, DhlParcel.From(blank, Seen).Error);
+        Assert.Equal(OrderTrackingErrors.DhlParcelIncomplete, parcel.Update(blank, Seen.AddHours(1)).Error);
+        Assert.Equal(("123456789012", CarrierStep.InTransit, Seen), (parcel.TrackingNumber, parcel.Step, parcel.SeenAt));
     }
 }

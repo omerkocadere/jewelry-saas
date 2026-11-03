@@ -68,6 +68,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     table.PrimaryKey("PK_DhlParcels", x => x.Id);
                     table.UniqueConstraint("AK_DhlParcels_TenantId_Id", x => new { x.TenantId, x.Id });
+                    table.CheckConstraint("CK_DhlParcels_TrackingNumber", "[TrackingNumber] <> N''");
+                    table.CheckConstraint("CK_DhlParcels_Wait", "([WaitReason] IS NULL AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) = 1 AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) IN (2, 3) AND [WaitOrderId] IS NOT NULL)");
                 });
 
             migrationBuilder.CreateTable(

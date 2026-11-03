@@ -106,9 +106,12 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
 
     private DhlParcel() { }
 
-    /// <summary>A parcel seen for the first time.</summary>
-    public static DhlParcel From(DhlParcelData data, DateTimeOffset seenAt)
+    /// <summary>A parcel seen for the first time. A row without a tracking number is none, and is refused.</summary>
+    public static Result<DhlParcel> From(DhlParcelData data, DateTimeOffset seenAt)
     {
+        if (!HasNumber(data))
+            return Result.Failure<DhlParcel>(OrderTrackingErrors.DhlParcelIncomplete);
+
         var parcel = new DhlParcel { SeenAt = seenAt };
         parcel.Apply(data);
         return parcel;
@@ -116,10 +119,14 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// The parcel as a later upload carries it. Says whether anything but <see cref="SeenAt"/> changed: the same row again
-    /// changes nothing, and a row that would move the parcel back (<see cref="Reach"/>) is older news, left unread.
+    /// changes nothing, and a row that would move the parcel back (<see cref="Reach"/>) is older news, left unread. A row
+    /// without a tracking number is refused, and the parcel left as it was.
     /// </summary>
-    public bool Update(DhlParcelData data, DateTimeOffset seenAt)
+    public Result<bool> Update(DhlParcelData data, DateTimeOffset seenAt)
     {
+        if (!HasNumber(data))
+            return Result.Failure<bool>(OrderTrackingErrors.DhlParcelIncomplete);
+
         SeenAt = seenAt;
         if (Reach(StepOf(data)) < Reach(Step))
             return false;
@@ -129,9 +136,21 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
         return Data() != before;
     }
 
-    /// <summary>The parcel waits for a person, for <paramref name="reason"/>, beside the order it named, if any.</summary>
+    private static bool HasNumber(DhlParcelData data) =>
+        OrderText.Clean(data.TrackingNumber, TrackingNumberMaxLength) is not null;
+
+    /// <summary>
+    /// The parcel waits for a person, for <paramref name="reason"/>: beside the order it would have tied to when the
+    /// reason names one (<see cref="DhlWaitReason.OrderHasOtherNumber"/>, <see cref="DhlWaitReason.OrderHasParcel"/>), and
+    /// beside none for <see cref="DhlWaitReason.NoOrder"/> — the table holds the same rule (<c>CK_DhlParcels_Wait</c>).
+    /// </summary>
+    /// <exception cref="ArgumentException">The order is missing where the reason names one, or given where it names none:
+    /// the caller's mistake, never the data's.</exception>
     public void Wait(DhlWaitReason reason, int? orderId)
     {
+        if ((reason == DhlWaitReason.NoOrder) != (orderId is null))
+            throw new ArgumentException($"A parcel waiting for {reason} {(orderId is null ? "names an order" : "names none")}.", nameof(orderId));
+
         WaitReason = reason;
         WaitOrderId = orderId;
     }
