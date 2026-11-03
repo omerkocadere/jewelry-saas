@@ -834,6 +834,7 @@
   "Validation.OrderTracking.Plating.NotListed": "The plating is picked from the list; add it under Catalogue and Settings > Ready choices.",
   "Validation.OrderTracking.City.Unknown": "Choose a province from the list.",
   "Validation.OrderTracking.District.NotInCity": "This district is not in the chosen province.",
+  "Validation.OrderTracking.Dhl.FileType": "Choose DHL's shipment report: an .xls or .xlsx file.",
   "Validation.OrderTracking.Lines.TooMany": "An order can have at most {0} items.",
   "PropertyName.Stage": "Production stage",
   "Validation.OrderTracking.LineIds.TooMany": "At most {0} pieces can be ticked at once.",

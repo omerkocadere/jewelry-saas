@@ -9,6 +9,8 @@ using KuyumSmart.Application.OrderTracking.Customers.GetCustomer;
 using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
+using KuyumSmart.Application.OrderTracking.Dhl;
+using KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
 using KuyumSmart.Application.OrderTracking.Orders.CancelCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
@@ -228,6 +230,16 @@ public class OrderTracking : IEndpointGroup
         staff.MapGet(GetOrderLineChoices, "catalog/choices").Produces<OrderLineChoicesDto>(StatusCodes.Status200OK);
 
         staff.MapGet(GetOrderTrackingSetup, "setup").Produces<OrderTrackingSetupDto>(StatusCodes.Status200OK);
+
+        // Whoever records a shipment uploads DHL's report, which records them all.
+        staff
+            .MapPost(ImportDhlExport, "dhl/uploads")
+            .Produces<DhlUploadDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            // IFormFile endpoints get antiforgery metadata by default; CSRF is SameSite=Lax + CORS here
+            // (docs/auth/COOKIE-AUTH-MIGRATION.md).
+            .DisableAntiforgery();
 
         // ===== The owner: how the panel is set up =====
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
@@ -715,6 +727,19 @@ public class OrderTracking : IEndpointGroup
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Upload DHL's shipment report</summary>
+    /// <remarks>
+    /// The .xls (or .xlsx) DHL's portal exports. Each parcel ties itself to its order, or waits for a person; a row
+    /// shipped on or before the cutoff day is counted and not processed. Refused while the owner has the export off.
+    /// </remarks>
+    /// <returns>What became of the file's rows.</returns>
+    internal static async Task<IResult> ImportDhlExport(IFormFile file, ISender sender, CancellationToken ct)
+    {
+        using var content = file.OpenReadStream();
+        var result = await sender.Send(new ImportDhlExportCommand(content, file.FileName), ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     /// <summary>Set the tenant's ready-made choices</summary>

@@ -30,11 +30,24 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Rows shipped on or before the cutoff day, not processed.</summary>
     public int Skipped { get; private set; }
 
+    /// <summary>Rows that carry a tracking number but could not be read as a parcel — each named in <see cref="UnreadTrackingNumbers"/>.</summary>
+    public int Unreadable { get; private set; }
+
+    /// <summary>
+    /// The tracking number of each row that could not be read, in the file's order: a parcel that left must never look
+    /// unsent, so the summary names what it could not take.
+    /// </summary>
+    public List<string> UnreadTrackingNumbers { get; private set; } = [];
+
     /// <summary>The cutoff as it stood for this upload: a row shipped on this day or before is skipped.</summary>
     public DateOnly LastRefusedShipDay { get; private set; }
 
     private DhlUpload() { }
 
+    /// <summary>
+    /// The upload's summary. <paramref name="rows"/> is every data row the file held — tied, updated, waiting, skipped and
+    /// unreadable together.
+    /// </summary>
     public static DhlUpload Record(
         string fileName,
         int rows,
@@ -42,6 +55,7 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
         int updated,
         int waiting,
         int skipped,
+        IReadOnlyList<string> unreadTrackingNumbers,
         DateOnly lastRefusedShipDay
     ) =>
         new()
@@ -52,6 +66,8 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
             Updated = updated,
             Waiting = waiting,
             Skipped = skipped,
+            Unreadable = unreadTrackingNumbers.Count,
+            UnreadTrackingNumbers = [.. unreadTrackingNumbers],
             LastRefusedShipDay = lastRefusedShipDay,
         };
 }

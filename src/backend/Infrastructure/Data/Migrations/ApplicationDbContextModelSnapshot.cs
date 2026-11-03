@@ -2671,6 +2671,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Tied")
                         .HasColumnType("int");
 
+                    b.PrimitiveCollection<string>("UnreadTrackingNumbers")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValueSql("N'[]'");
+
+                    b.Property<int>("Unreadable")
+                        .HasColumnType("int");
+
                     b.Property<int>("Updated")
                         .HasColumnType("int");
 

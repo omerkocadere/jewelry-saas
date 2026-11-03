@@ -303,8 +303,8 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
                                 ShortStatus, Step, SeenAt, Created)
         VALUES (@t, LEFT(@key, 20), '2026-11-02', N'AYŞE YILMAZ', N'İSTANBUL', 0, N'Transfer Aşamasında', N'Yolda', 1,
                 @now, @now);
-        INSERT INTO DhlUploads (TenantId, FileName, Rows, Tied, Updated, Waiting, Skipped, LastRefusedShipDay, Created)
-        VALUES (@t, N'dhl.xls', 1, 0, 0, 1, 0, '2026-10-15', @now);
+        INSERT INTO DhlUploads (TenantId, FileName, Rows, Tied, Updated, Waiting, Skipped, Unreadable, LastRefusedShipDay, Created)
+        VALUES (@t, N'dhl.xls', 1, 0, 0, 1, 0, 0, '2026-10-15', @now);
 
         INSERT INTO OrderProductKinds (TenantId, Name, SortOrder, Created) VALUES (@t, N'Kolye', 1, @now);
         SET @kind = SCOPE_IDENTITY();

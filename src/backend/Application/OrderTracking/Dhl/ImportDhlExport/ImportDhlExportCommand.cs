@@ -1,0 +1,290 @@
+using System.Globalization;
+using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Domain.OrderTracking;
+
+namespace KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
+
+/// <summary>
+/// DHL's shipment export, uploaded: every parcel in it kept by its tracking number, tied to its order(s) by the first rule
+/// that fits, or left waiting for a person — and the upload summed up.
+/// </summary>
+/// <remarks>
+/// <para>The rules, first hit wins (the spec's "Tying a parcel to its order"): a parcel already tied updates every order
+/// holding it; else the orders holding its tracking number take it; else an ikas parcel's web order, by the ikas order
+/// number in its reference — waiting beside that order when it holds another parcel or another number; else the one
+/// open WhatsApp order that fits by name, province and door amount (<see cref="DhlMatching.AutoMatch"/>); else it waits.</para>
+/// <para>A row shipped on or before the cutoff (<see cref="DhlExportOptions.LastRefusedShipDay"/>) touches nothing, not
+/// even its parcel; it is only counted. Rows are read in the sheet's order, so a number the file carries twice is one
+/// parcel, the later row updating it.</para>
+/// </remarks>
+public sealed record ImportDhlExportCommand(Stream Content, string FileName) : ICommand<DhlUploadDto>, ITenantScoped;
+
+internal sealed class ImportDhlExportCommandHandler(
+    IApplicationDbContext context,
+    TimeProvider timeProvider,
+    IOptions<DhlExportOptions> options
+) : ICommandHandler<ImportDhlExportCommand, DhlUploadDto>
+{
+    public async Task<Result<DhlUploadDto>> Handle(ImportDhlExportCommand request, CancellationToken cancellationToken)
+    {
+        var settings = await context.OrderTrackingSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        if (settings is not { DhlExportOn: true })
+            return Result.Failure<DhlUploadDto>(OrderTrackingErrors.DhlOff);
+
+        // Read whole before anything is written: the stream is read once, and a replayed transaction reads the sheet.
+        var read = DhlExportFile.Read(request.Content);
+        if (read.IsFailure)
+            return Result.Failure<DhlUploadDto>(read.Error);
+
+        var sheet = read.Value;
+        var now = timeProvider.GetUtcNow();
+        var saved = await context.ExecuteInTransactionAsync(
+            ct => new Import(context, options.Value, now).RunAsync(sheet, request.FileName, ct),
+            cancellationToken
+        );
+        if (saved.IsFailure)
+            return Result.Failure<DhlUploadDto>(saved.Error);
+
+        var upload = saved.Value;
+        var names = await context.Users.ResolveAsync([upload.CreatedBy], cancellationToken);
+        return new DhlUploadDto(
+            upload.Id,
+            upload.Created,
+            names.Find(upload.CreatedBy)?.DisplayName,
+            upload.FileName,
+            upload.Rows,
+            upload.Tied,
+            upload.Updated,
+            upload.Waiting,
+            upload.Skipped,
+            upload.Unreadable,
+            [.. sheet.Unread.Select(u => new DhlUnreadRowDto(u.RowNumber, u.TrackingNumber, u.Reason))],
+            upload.LastRefusedShipDay
+        );
+    }
+
+    /// <summary>One run of the import inside its transaction: what it loaded, and what it has counted so far.</summary>
+    private sealed class Import(IApplicationDbContext context, DhlExportOptions options, DateTimeOffset now)
+    {
+        private Dictionary<string, DhlParcel> _parcels = [];
+
+        /// <summary>Each parcel's orders, by parcel id — those holding it already, and those it ties to in this run.</summary>
+        private readonly Dictionary<int, List<TrackedOrder>> _holders = [];
+
+        private ILookup<string, TrackedOrder> _byTrackingNumber = Array.Empty<TrackedOrder>().ToLookup(o => "");
+
+        /// <summary>The web orders by ikas order number; a number two orders share names neither.</summary>
+        private Dictionary<string, TrackedOrder> _byIkasNumber = [];
+
+        /// <summary>The open WhatsApp orders a parcel may tie to by itself; one leaves the list once it is tied.</summary>
+        private readonly List<MatchCandidate> _candidates = [];
+
+        private Dictionary<int, TrackedOrder> _candidateOrders = [];
+
+        private int _tied;
+        private int _updated;
+        private int _waiting;
+
+        public async Task<Result<DhlUpload>> RunAsync(DhlExportSheet sheet, string fileName, CancellationToken ct)
+        {
+            var cutoff = options.LastRefusedShipDay;
+            var rows = sheet.Parcels.Where(p => p.ShippedOn > cutoff).ToList();
+
+            if (rows.Count > 0)
+            {
+                await LoadAsync(rows, ct);
+
+                // A new parcel is saved first, for the id its orders hold it by — in the same transaction, so no one
+                // sees it before it is tied or waiting.
+                foreach (var row in rows)
+                {
+                    var key = KeyOf(row);
+                    if (_parcels.ContainsKey(key))
+                        continue;
+
+                    var created = DhlParcel.From(row, now);
+                    if (created.IsFailure)
+                        return Result.Failure<DhlUpload>(created.Error);
+                    context.DhlParcels.Add(created.Value);
+                    _parcels[key] = created.Value;
+                }
+                await context.SaveChangesAsync(ct);
+
+                foreach (var row in rows)
+                {
+                    var parcel = _parcels[KeyOf(row)];
+                    // The row a new parcel was made from changes nothing; a later row of the same number updates it.
+                    var updated = parcel.Update(row, now);
+                    if (updated.IsFailure)
+                        return Result.Failure<DhlUpload>(updated.Error);
+                    Place(parcel, row);
+                }
+            }
+
+            var upload = DhlUpload.Record(
+                fileName,
+                sheet.Parcels.Count + sheet.Unread.Count,
+                _tied,
+                _updated,
+                _waiting,
+                sheet.Parcels.Count - rows.Count,
+                [.. sheet.Unread.Select(u => u.TrackingNumber)],
+                cutoff
+            );
+            context.DhlUploads.Add(upload);
+            await context.SaveChangesAsync(ct);
+            return upload;
+        }
+
+        /// <summary>
+        /// Everything the rules read, in one query each — never a query per row: the parcels of the file's numbers and
+        /// the orders holding them, the orders holding those numbers, the web orders of its ikas numbers, and the open
+        /// WhatsApp orders placed from the window before its first ship day to its last.
+        /// </summary>
+        private async Task LoadAsync(List<DhlParcelData> rows, CancellationToken ct)
+        {
+            // One array parameter each, however many rows: the default, a parameter per value, stops at SQL Server's 2,100.
+            var numbers = rows.Select(KeyOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            _parcels = await context
+                .DhlParcels.Where(p => EF.Parameter(numbers).Contains(p.TrackingNumber))
+                .ToDictionaryAsync(p => p.TrackingNumber, StringComparer.OrdinalIgnoreCase, ct);
+
+            var parcelIds = _parcels.Values.Select(p => p.Id).ToList();
+            if (parcelIds.Count > 0)
+            {
+                var holding = await context
+                    .TrackedOrders.Where(o => o.DhlParcelId != null && EF.Parameter(parcelIds).Contains(o.DhlParcelId.Value))
+                    .ToListAsync(ct);
+                foreach (var order in holding)
+                    HoldersOf(order.DhlParcelId!.Value).Add(order);
+            }
+
+            var withNumber = await context
+                .TrackedOrders.Where(o => o.TrackingNumber != null && EF.Parameter(numbers).Contains(o.TrackingNumber))
+                .ToListAsync(ct);
+            _byTrackingNumber = withNumber.ToLookup(o => o.TrackingNumber!, StringComparer.OrdinalIgnoreCase);
+
+            var ikasNumbers = rows.Select(r => DhlMatching.IkasOrderNumberOf(r.Reference))
+                .OfType<int>()
+                .Distinct()
+                .Select(n => n.ToString(CultureInfo.InvariantCulture))
+                .ToList();
+            if (ikasNumbers.Count > 0)
+            {
+                var web = await context
+                    .TrackedOrders.Where(o =>
+                        o.Channel == OrderChannel.Web && EF.Parameter(ikasNumbers).Contains(o.ExternalOrderNumber!)
+                    )
+                    .ToListAsync(ct);
+                _byIkasNumber = web.GroupBy(o => o.ExternalOrderNumber!, StringComparer.Ordinal)
+                    .Where(g => g.Count() == 1)
+                    .ToDictionary(g => g.Key, g => g.Single(), StringComparer.Ordinal);
+            }
+
+            // The window reaches back from the earliest ship day and up to the latest: each parcel's own window lies within.
+            var from = rows.Min(r => r.ShippedOn).AddDays(-options.MatchWindowDays).AtTenantMidnight();
+            var until = rows.Max(r => r.ShippedOn).AddDays(1).AtTenantMidnight();
+            var open = await context
+                .TrackedOrders.Where(o =>
+                    o.Channel == OrderChannel.WhatsApp
+                    && o.Status == TrackedOrderStatus.Open
+                    && o.DhlParcelId == null
+                    && o.TrackingNumber == null
+                    && o.OrderedAt >= from
+                    && o.OrderedAt < until
+                )
+                .ToListAsync(ct);
+            _candidateOrders = open.ToDictionary(o => o.Id);
+            _candidates.AddRange(open.Select(o => MatchCandidate.Of(o, o.OrderedAt.TenantDay())));
+        }
+
+        /// <summary>Ties the parcel to its order(s) by the first rule that fits, or leaves it waiting, and counts the row.</summary>
+        private void Place(DhlParcel parcel, DhlParcelData row)
+        {
+            // 1. Already tied: every order holding it takes the row.
+            if (HoldersOf(parcel.Id) is { Count: > 0 } holders)
+            {
+                var state = DhlParcelStates.Of(parcel);
+                // Cannot fail: each holds this parcel, and the parcel has its number.
+                foreach (var order in holders)
+                    order.TakeDhlParcel(parcel.Id, state, now);
+                parcel.Tied();
+                _updated++;
+                return;
+            }
+
+            // 2. The orders a person or ikas wrote its tracking number on.
+            var numbered = _byTrackingNumber[parcel.TrackingNumber].Where(o => !o.HoldsDhlParcel).ToList();
+            if (numbered.Count > 0)
+            {
+                Tie(parcel, numbered);
+                return;
+            }
+
+            // 3. An ikas parcel: the web order its reference names, whatever its name, city or amount.
+            if (
+                DhlMatching.IkasOrderNumberOf(row.Reference) is { } ikasNumber
+                && _byIkasNumber.TryGetValue(ikasNumber.ToString(CultureInfo.InvariantCulture), out var web)
+            )
+            {
+                if (web.HoldsDhlParcel)
+                    Wait(parcel, DhlWaitReason.OrderHasParcel, web.Id);
+                else if (web.TrackingNumber is not null)
+                    Wait(parcel, DhlWaitReason.OrderHasOtherNumber, web.Id);
+                else
+                    Tie(parcel, [web]);
+                return;
+            }
+
+            // 4. The one open WhatsApp order that fits every rule.
+            if (DhlMatching.AutoMatch(row, _candidates, options.MatchWindowDays) is { } orderId)
+            {
+                Tie(parcel, [_candidateOrders[orderId]]);
+                return;
+            }
+
+            Wait(parcel, DhlWaitReason.NoOrder, null);
+        }
+
+        private void Tie(DhlParcel parcel, IReadOnlyList<TrackedOrder> orders)
+        {
+            var state = DhlParcelStates.Of(parcel);
+            var holders = HoldersOf(parcel.Id);
+            foreach (var order in orders)
+            {
+                // Each holds no parcel and the parcel has its number, so none is refused; one that were would not hold it.
+                if (order.TakeDhlParcel(parcel.Id, state, now).IsFailure)
+                    continue;
+                holders.Add(order);
+                _candidates.RemoveAll(c => c.OrderId == order.Id);
+            }
+
+            if (holders.Count == 0)
+            {
+                Wait(parcel, DhlWaitReason.NoOrder, null);
+                return;
+            }
+
+            parcel.Tied();
+            _tied++;
+        }
+
+        private void Wait(DhlParcel parcel, DhlWaitReason reason, int? orderId)
+        {
+            parcel.Wait(reason, orderId);
+            _waiting++;
+        }
+
+        private List<TrackedOrder> HoldersOf(int parcelId)
+        {
+            if (!_holders.TryGetValue(parcelId, out var holders))
+                _holders[parcelId] = holders = [];
+            return holders;
+        }
+
+        /// <summary>The tracking number as the parcel keeps it.</summary>
+        private static string KeyOf(DhlParcelData row) =>
+            OrderText.Clean(row.TrackingNumber, DhlParcel.TrackingNumberMaxLength) ?? string.Empty;
+    }
+}

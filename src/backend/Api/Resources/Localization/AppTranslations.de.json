@@ -834,6 +834,7 @@
   "Validation.OrderTracking.Plating.NotListed": "Die Beschichtung wird aus der Liste gewählt; fügen Sie sie unter Katalog und Einstellungen > Vorlagen hinzu.",
   "Validation.OrderTracking.City.Unknown": "Wählen Sie eine Provinz aus der Liste.",
   "Validation.OrderTracking.District.NotInCity": "Dieser Bezirk liegt nicht in der gewählten Provinz.",
+  "Validation.OrderTracking.Dhl.FileType": "Wählen Sie den Sendungsbericht von DHL: eine .xls- oder .xlsx-Datei.",
   "Validation.OrderTracking.Lines.TooMany": "Ein Auftrag kann höchstens {0} Artikel enthalten.",
   "PropertyName.Stage": "Fertigungsstufe",
   "Validation.OrderTracking.LineIds.TooMany": "Höchstens {0} Teile können auf einmal ausgewählt werden.",

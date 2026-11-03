@@ -834,6 +834,7 @@
   "Validation.OrderTracking.Plating.NotListed": "Kaplama listeden seçilir; Katalog ve Ayarlar > Hazır seçenekler'e ekleyin.",
   "Validation.OrderTracking.City.Unknown": "Listeden bir il seçin.",
   "Validation.OrderTracking.District.NotInCity": "Bu ilçe seçilen ilde değil.",
+  "Validation.OrderTracking.Dhl.FileType": "DHL'in Gönderi Takip Raporu'nu seçin: .xls ya da .xlsx dosyası.",
   "Validation.OrderTracking.Lines.TooMany": "Bir siparişte en fazla {0} ürün olabilir.",
   "PropertyName.Stage": "Üretim aşaması",
   "Validation.OrderTracking.LineIds.TooMany": "Tek seferde en fazla {0} ürün seçilebilir.",
