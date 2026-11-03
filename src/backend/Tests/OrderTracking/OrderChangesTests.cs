@@ -1,3 +1,4 @@
+using KuyumSmart.Infrastructure.Services.OrderTracking;
 using System.Linq.Expressions;
 using System.Threading.Channels;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
@@ -220,7 +221,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
             Assert.True(
                 (
-                    await new DeleteTrackedOrderCommandHandler(db, new FixedTimeProvider(Now)).Handle(
+                    await new DeleteTrackedOrderCommandHandler(db, new FixedTimeProvider(Now), new SqlDhlWriteLock(db)).Handle(
                         new DeleteTrackedOrderCommand(id),
                         CancellationToken.None
                     )
