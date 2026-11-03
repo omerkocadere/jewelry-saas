@@ -2629,6 +2629,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "WaitReason", "ShippedOn");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "WaitReason", "ShippedOn"), new[] { "SearchKey", "TrackingNumber" });
+
                     b.ToTable("DhlParcels", t =>
                         {
                             t.HasCheckConstraint("CK_DhlParcels_TrackingNumber", "[TrackingNumber] <> N''");

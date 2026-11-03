@@ -44,9 +44,10 @@ public interface IDhlParcelFilter
 /// <summary>The Kargolar list's question asked of the tenant's parcels, its order, and its bounds.</summary>
 /// <remarks>
 /// The search is a substring match over the recipient and province kept folded (<see cref="DhlParcel.SearchKey"/>,
-/// binary-collated), and a suffix match over the tracking number — neither read from an index. One tenant's parcels are a
-/// few thousand rows (~1,800 a month for Eli Star, the busiest), as the order list's own pre-folded keys are exempt for one
-/// tenant's orders (<c>backend.md</c>, "Search boxes").
+/// binary-collated), or a suffix match over the tracking number. Neither is a seek: parcels are never deleted and the table
+/// only grows, so both columns ride in the tab's index (<c>IX_DhlParcels_TenantId_WaitReason_ShippedOn</c>), and a search
+/// reads the tenant's range of the tab it is on there, never the table's rows; the list then reads its page's rows by id
+/// (<c>GetDhlParcelsQueryHandler</c>, <c>backend.md</c>, "Search boxes").
 /// </remarks>
 public static class DhlParcelFilter
 {

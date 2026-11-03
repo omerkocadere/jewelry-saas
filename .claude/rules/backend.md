@@ -112,8 +112,12 @@ hundred; the WhatsApp customers, one tenant's customer records, searched the ord
 pre-folded, binary-collated `Counterparty.NameSearchKey` the name index carries, where a term that
 matches nothing reads 259–380 pages at 20,000 cards; the sale search (`SaleFilters`), one tenant's
 fişler matched by their number as typed and by their customer's key; and the Kargolar list
-(`DhlParcelFilter`), one tenant's DHL parcels (~1,800 a month at the busiest), a substring of the
-pre-folded `DhlParcel.SearchKey` (recipient and province) or a tracking number's end.
+(`DhlParcelFilter`), a substring of the pre-folded, binary-collated `DhlParcel.SearchKey` (recipient and
+province) or a tracking number's end, both carried by the tab's index
+`IX_DhlParcels_TenantId_WaitReason_ShippedOn` (`INCLUDE (SearchKey, TrackingNumber)`): the page's ids and
+its count read the tenant's range of that tab there, then its rows by id. Measured on 1,023 parcels: 8–9
+pages for the ids and 8–9 for the count, whether the term matches or not, plus 2 a row for the page's 25;
+read as whole rows it scanned every tenant's parcels, 67 pages, even for a term that matched none.
 
 ---
 

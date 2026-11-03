@@ -55,11 +55,31 @@ internal sealed class GetDhlParcelsQueryHandler(IApplicationDbContext context)
             return Result.Failure<PaginatedList<DhlParcelListItemDto>>(OrderTrackingErrors.DhlOff);
 
         var filtered = await context.DhlParcels.AsNoTracking().FilterAsync(request, context, cancellationToken);
-        var page = await filtered
-            .OrderBy(request.OrderBy ?? DhlParcelFilter.DefaultOrder, GetDhlParcelsQuery.Sorts)
-            .PageByAsync(request, cancellationToken);
+        // The page by its ids first, then its rows: the ids, the count and a search come from the tenant's range of the
+        // tab's index, which carries what the search reads (IX_DhlParcels_TenantId_WaitReason_ShippedOn), and only the
+        // page's rows are read from the table. Asked for whole rows at once, SQL Server scanned the whole table — every
+        // tenant's parcels — even for a term that matched none: measured on 1,023 parcels, 67 pages that way; by id, 8–9
+        // pages for the ids and the count, and 2 a row for the page's 25.
+        var idPage = await PaginatedList<int>.CreateAsync(
+            filtered
+                .OrderBy(request.OrderBy ?? DhlParcelFilter.DefaultOrder, GetDhlParcelsQuery.Sorts)
+                .Select(p => p.Id),
+            request.PageNumberValue,
+            request.PageSizeValue,
+            cancellationToken
+        );
+        var ids = idPage.Items.ToList();
+        var rows = await context
+            .DhlParcels.AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+        var page = new PaginatedList<DhlParcel>(
+            [.. ids.Select(id => rows[id])],
+            idPage.TotalCount,
+            idPage.PageNumber,
+            idPage.PageSize
+        );
 
-        var ids = page.Items.Select(p => p.Id).ToList();
         var holders = await DhlParcelFilter.HoldersAsync(
             context.TrackedOrders.Where(o => o.DhlParcelId != null && ids.Contains(o.DhlParcelId.Value)),
             cancellationToken

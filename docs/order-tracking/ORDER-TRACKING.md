@@ -619,7 +619,8 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   - **Three tabs** in the address (`?tab=tied`, `?tab=uploads`): Bekleyen, Bağlı, Yüklemeler, each with its count.
   - **Filters** (`DhlParcelFilter`, the list's and its Excel's, `GET /dhl/parcels/export`): one search box — the
     recipient or province with or without marks (`DhlParcel.SearchKey`, both folded by `TextFolding.FoldDiacritics`,
-    apart by `|`), or digits alone as a tracking number's end ("…4780"); DHL's step; why it waits (waiting tab); the
+    apart by `|`), or digits alone as a tracking number's end ("…4780") — both carried by the tab's index
+    (`IX_DhlParcels_TenantId_WaitReason_ShippedOn`), the page read by its ids; DHL's step; why it waits (waiting tab); the
     ship day (the order list's periods); the province as the panel names it, matched against DHL's spellings of it
     (`AFYON` for Afyonkarahisar); whether DHL collects at the door. Sorted by ship day (default, newest first),
     recipient or door amount.

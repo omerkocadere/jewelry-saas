@@ -26,13 +26,17 @@ public sealed class DhlParcelConfiguration : IEntityTypeConfiguration<DhlParcel>
         // refused here and its upload reads the parcel again.
         builder.HasIndex(p => new { p.TenantId, p.TrackingNumber }).IsUnique();
 
-        // The waiting list: a tenant's waiting parcels, newest ship day first.
-        builder.HasIndex(p => new
-        {
-            p.TenantId,
-            p.WaitReason,
-            p.ShippedOn,
-        });
+        // The Kargolar list, either tab: a tenant's waiting parcels (WaitReason not null) or tied ones (null), newest ship
+        // day first. It carries what the search box reads — the folded recipient and province, the tracking number's
+        // end — so a search scans only this tenant's range of the tab it is on, and looks up the rows of its one page.
+        builder
+            .HasIndex(p => new
+            {
+                p.TenantId,
+                p.WaitReason,
+                p.ShippedOn,
+            })
+            .IncludeProperties(p => new { p.SearchKey, p.TrackingNumber });
 
         // The orders holding a parcel carry its tenant and are held to it by the pair.
         builder.HasAlternateKey(p => new { p.TenantId, p.Id });

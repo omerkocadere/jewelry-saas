@@ -228,6 +228,36 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         Assert.Equal(ids.Order(), await FoundAsync("  "));
     }
 
+    /// <summary>
+    /// A search runs only where the tab's index answers it: in the statement that pages the parcels' ids (and its count),
+    /// never in one that reads whole rows — those SQL Server answered by scanning every tenant's parcels. The page's rows
+    /// come after, by id, in the list's order.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASearch_ReadsOnlyIdsFromTheIndex_AndThePageByItsIds()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000110", ShipDay.AddDays(-1), "HANDE KARACA", "GAZİANTEP", 2000m),
+            Waiting("100000000111", ShipDay, "HANDE KAYA", "VAN", 10m),
+            Waiting("100000000112", ShipDay, "NİHAN MERT", "MUĞLA", 1500m)
+        );
+        var spy = new StatementSpy();
+        await using var db = fixture.CreateContext(tenant, spy);
+
+        var result = await new GetDhlParcelsQueryHandler(db).Handle(
+            new GetDhlParcelsQuery { SearchTerm = "hande" },
+            CancellationToken.None
+        );
+
+        Assert.Equal([ids[1], ids[0]], result.Value.Items.Select(p => p.Id));
+        var searches = spy.Sent.Where(s => s.Sql.Contains("[SearchKey] LIKE", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(searches);
+        Assert.All(searches, s => Assert.DoesNotContain("[StatusText]", s.Sql));
+    }
+
     [RequiresDockerFact]
     public async Task TheList_FiltersByWhyAParcelWaits()
     {
@@ -679,6 +709,18 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         );
     }
 
+    /// <summary>The journal takes paging alone, and a page no larger than any list's.</summary>
+    [RequiresDockerFact]
+    public async Task TheJournal_ServesAtMostTheLargestPage()
+    {
+        var tenant = await ATenantAsync(fixture);
+
+        var page = await JournalAsync(tenant, new GetDhlUploadsQuery { PageNumber = 0, PageSize = 500 });
+
+        Assert.Equal((1, QueryParamsBase.MaxPageSize), (page.PageNumber, page.PageSize));
+        Assert.False(typeof(QueryParamsBase).IsAssignableFrom(typeof(GetDhlUploadsQuery)));
+    }
+
     [RequiresDockerFact]
     public async Task AnotherTenantsUploads_AreNotInTheJournal()
     {
@@ -772,7 +814,7 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var waitingInVan = await ExportedAsync(tenant, new ExportDhlParcelsQuery { City = "Van" });
         var tied = await ExportedAsync(tenant, new ExportDhlParcelsQuery { Waiting = false });
 
-        Assert.Equal(3, waitingInVan.LastRowUsed().RowNumber());
+        Assert.Equal(3, waitingInVan.LastRowUsed()?.RowNumber());
         Assert.Equal(
             ["100000000091", "100000000090"],
             waitingInVan.Rows(2, 3).Select(r => r.Cell(Column(waitingInVan, "Export.Dhl.TrackingNumber")).GetString())
@@ -781,7 +823,7 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             "Export.Dhl.WaitReason.NoOrder",
             waitingInVan.Cell(2, Column(waitingInVan, "Export.Dhl.WaitReason")).GetString()
         );
-        Assert.Equal(2, tied.LastRowUsed().RowNumber());
+        Assert.Equal(2, tied.LastRowUsed()?.RowNumber());
         Assert.Equal("#9", tied.Cell(2, Column(tied, "Export.Dhl.Orders")).GetString());
     }
 
