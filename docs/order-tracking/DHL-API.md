@@ -9,14 +9,15 @@ still open. Verified on tenant 6 (Eli Star, `KuyumSmartTest`) on 2026-11-02.
 
 ## Decisions
 
-- **Web orders take ikas as the only truth.** What ikas shows is what the tenant reports. A web order
-  makes no DHL call, and a DHL/ikas mismatch is not ours to resolve. A sample of 20 ikas-"Shipped"
-  parcels showed 10 returned at DHL, 2 delivered, 8 in transit; 10 of 10 ikas-"Delivered" parcels matched
-  DHL on the same day.
-- **Phase 2 is the WhatsApp orders.** A WhatsApp order holds no tracking number (Eli Star: 457 of them,
-  none with one; all 723 DHL numbers sit on web orders). The task is to match DHL's parcels to those
-  orders by customer name and surname, phone and city, and fill in the tracking code. DHL is the truth
-  there.
+- **Phase 2 starts with the DHL portal's Excel export, for both channels** (decided 2026-11-03,
+  replacing the earlier "web orders take ikas only"). A sample of 20 ikas-"Shipped" parcels showed 10
+  returned at DHL, 2 delivered, 8 in transit; 10 of 10 ikas-"Delivered" parcels matched DHL on the same day.
+- **A web order's parcel data from the DHL export is never overwritten by ikas.** ikas keeps owning the
+  rest of the order. An ikas parcel is recognised by its reference `IK-<store>-<ikas order no>-<n>`; in the
+  October export all 723 of them whose tracking number sits on a web order carry that order's ikas number.
+- **A WhatsApp order holds no tracking number** (Eli Star: 457 of them, none with one). Its parcel is
+  found by customer name and surname, city and the amount DHL collects at the door (the export has no
+  phone). DHL is the truth there.
 - **Each tenant brings its own DHL credentials.** Nobody gives KuyumSmart a master key (ikas has none
   either). The tenant's own DHL rep issues them; the tenant types them into KuyumSmart's settings; they
   are stored encrypted per tenant like the ikas connection (`MarketplaceConnection` + `ISecretProtector`,
