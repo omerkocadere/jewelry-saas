@@ -23,11 +23,14 @@ public enum DhlUnreadReason
 
     /// <summary>A delivered, return-started or returned day is there but is no day (not blank, not <c>-</c>).</summary>
     BadDay = 4,
+
+    /// <summary><c>GONDERI NO</c> is text that is not all digits, on a row that carries a ship day or a recipient.</summary>
+    BadTrackingNumber = 5,
 }
 
 /// <summary>A row of DHL's report that holds a tracking number but could not be read as a parcel, named so the person sees it.</summary>
 /// <param name="RowNumber">The sheet's row, 1-based, as Excel numbers it.</param>
-/// <param name="TrackingNumber"><c>GONDERI NO</c> of the row.</param>
+/// <param name="TrackingNumber"><c>GONDERI NO</c> of the row, as written (trimmed).</param>
 /// <param name="Reason">What kept the row from being a parcel.</param>
 public sealed record DhlUnreadRow(int RowNumber, string TrackingNumber, DhlUnreadReason Reason);
 
@@ -43,9 +46,10 @@ public sealed record DhlExportSheet(IReadOnlyList<DhlParcelData> Parcels, IReadO
 /// change: the header row is found by its cells and every column by its name, never by its letter.</para>
 /// <para>The old <c>.xls</c> hands dates and amounts over as text (<c>31.10.2026</c>, <c>19,75</c>), an <c>.xlsx</c> as
 /// dates and numbers; both read the same.</para>
-/// <para>No row drops out unseen — a parcel that left must never look unsent. A row whose <c>GONDERI NO</c> is all digits
-/// is a parcel or is named in <see cref="DhlExportSheet.Unread"/> with its row number and reason; only the rows that
-/// are no data (a blank row, a totals line, text where the number goes) are passed over.</para>
+/// <para>No row drops out unseen — a parcel that left must never look unsent. A row with a <c>GONDERI NO</c> is a
+/// parcel or is named in <see cref="DhlExportSheet.Unread"/> with its row number and reason, a number that is not all
+/// digits included when the row carries a ship day or a recipient. Only the rows that are no parcel are passed over: a
+/// blank row, a row without a number, a footer or note line (text where the number goes, and no day or recipient).</para>
 /// </remarks>
 public static partial class DhlExportFile
 {
@@ -178,12 +182,20 @@ public static partial class DhlExportFile
         string? TextOrNull(string header) => Text(header) is { Length: > 0 } text ? text : null;
 
         var trackingNumber = Text(TrackingNumberHeader);
-        if (trackingNumber.Length == 0 || !trackingNumber.All(char.IsAsciiDigit))
+        if (trackingNumber.Length == 0)
         {
             return null;
         }
 
         DhlUnreadRow Unread(DhlUnreadReason reason) => new(rowNumber, trackingNumber, reason);
+
+        if (!trackingNumber.All(char.IsAsciiDigit))
+        {
+            // A footer or a note has text where the number goes and nothing else; a parcel with a garbled number
+            // still carries its ship day or its recipient.
+            var carriesParcel = Text(ShippedOnHeader) is not ("" or "-") || Text(RecipientHeader).Length > 0;
+            return carriesParcel ? Unread(DhlUnreadReason.BadTrackingNumber) : null;
+        }
 
         if (!TryDay(Cell(ShippedOnHeader), out var shippedOn) || shippedOn is null)
         {

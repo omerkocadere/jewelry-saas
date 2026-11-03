@@ -312,15 +312,16 @@ public class DhlExportFileTests
     }
 
     [Fact]
-    public void ARowThatIsNoData_IsPassedOver_ANamedOneIsNot()
+    public void ARowThatIsNoParcel_IsPassedOver()
     {
-        // A blank row, a totals line and a row whose number cell holds text are no parcels and no gap to report.
+        // A blank row, a row with no tracking number, a totals line and a note: nothing a parcel left behind.
         using var file = Workbook(
             Headers,
             RowOf(),
             Blank(),
-            RowOf(trackingNumber: "TOPLAM"),
-            RowOf(trackingNumber: "")
+            RowOf(trackingNumber: ""),
+            new Dictionary<string, object?> { ["GONDERI NO"] = "TOPLAM" },
+            new Dictionary<string, object?> { ["GONDERI NO"] = "Not: rapor DHL portalindan alinmistir", ["GONDERI TARIHI"] = "-" }
         );
 
         var sheet = Sheet(file);
@@ -398,6 +399,38 @@ public class DhlExportFileTests
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", doorAmount: number));
 
         Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount), Assert.Single(sheet.Unread));
+    }
+
+    [Theory]
+    [InlineData("4250 5432")]
+    [InlineData("10000000000X")]
+    [InlineData("TOPLAM")]
+    public void ATrackingNumberThatIsNotAllDigits_OnARowWithAShipDayAndRecipient_IsNamedAsWritten(string written)
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "  " + written + " "));
+
+        Assert.Equal(new DhlUnreadRow(5, written, DhlUnreadReason.BadTrackingNumber), Assert.Single(sheet.Unread));
+    }
+
+    [Fact]
+    public void ATrackingNumberThatIsNotAllDigits_OnARowWithOnlyAShipDay_OrOnlyARecipient_IsNamed()
+    {
+        using var file = Workbook(
+            Headers,
+            RowOf(),
+            new Dictionary<string, object?> { ["GONDERI NO"] = "10000000000X", ["GONDERI TARIHI"] = Day(2026, 10, 31) },
+            new Dictionary<string, object?> { ["GONDERI NO"] = "10000000000Y", ["ALICI ADI"] = "FATMA ÇELİK" }
+        );
+
+        var sheet = Sheet(file);
+
+        Assert.Equal(
+            [
+                new DhlUnreadRow(4, "10000000000X", DhlUnreadReason.BadTrackingNumber),
+                new DhlUnreadRow(5, "10000000000Y", DhlUnreadReason.BadTrackingNumber),
+            ],
+            sheet.Unread
+        );
     }
 
     [Fact]
