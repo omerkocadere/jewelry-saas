@@ -15,6 +15,7 @@
       ═══════════════════════════════════════════════════════ -->
   <ItemGroup Label="Application">
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <PackageVersion Include="ExcelDataReader" Version="3.9.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <PackageVersion Include="Mapster" Version="10.0.13" />
     <PackageVersion Include="MediatR" Version="14.2.0" />

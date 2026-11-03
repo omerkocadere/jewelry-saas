@@ -85,6 +85,12 @@ public static class OrderTrackingErrors
         "This DHL row has no tracking number."
     );
 
+    /// <summary>The upload is no workbook, or one without DHL's "GONDERI TARIHI" / "GONDERI NO" header row.</summary>
+    public static readonly Error DhlUnreadable = Error.Validation(
+        "OrderTracking.Dhl.Unreadable",
+        "The file is not DHL's shipment report."
+    );
+
     // ─── Calls ────────────────────────────────────────────────────────────────
     /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
     public static readonly Error CallEmpty = Error.Validation(

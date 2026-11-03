@@ -800,6 +800,7 @@
   "OrderTracking.Dhl.ParcelLocked": "Dieses Paket stammt aus der DHL-Excel-Datei; heben Sie die Zuordnung auf, um es zu ändern.",
   "OrderTracking.Dhl.NoParcel": "Dieser Auftrag hat kein DHL-Paket.",
   "OrderTracking.Dhl.ParcelIncomplete": "Diese DHL-Zeile hat keine Sendungsnummer.",
+  "OrderTracking.Dhl.Unreadable": "Diese Datei ist nicht der DHL-Sendungsverfolgungsbericht.",
   "OrderTracking.Call.Empty": "Ein Anruf, der den Rückruf unverändert lässt, braucht eine Notiz.",
   "OrderTracking.Call.DayMissing": "Ein Rückruf braucht einen Tag.",
   "OrderTracking.Call.NotFound": "Der Anruf wurde nicht gefunden.",
