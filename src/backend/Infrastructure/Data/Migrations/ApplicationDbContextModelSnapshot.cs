@@ -2532,6 +2532,153 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.DhlParcel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("DeliveredOn")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("DoorAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RecipientName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("ReturnStartedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ReturnedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly>("ShippedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ShortStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("StatusText")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TrackingNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("WaitOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WaitReason")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TrackingNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "WaitReason", "ShippedOn");
+
+                    b.ToTable("DhlParcels");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.DhlUpload", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("LastRefusedShipDay")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Rows")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Tied")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Updated")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Waiting")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("DhlUploads");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.OrderTracking.OrderCatalogProduct", b =>
                 {
                     b.Property<int>("Id")
@@ -2882,6 +3029,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTimeOffset?>("CarrierStatusAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CarrierStatusText")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("CarrierStep")
+                        .HasColumnType("int");
+
                     b.Property<int>("Channel")
                         .HasColumnType("int");
 
@@ -2930,6 +3087,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DhlParcelId")
+                        .HasColumnType("int");
 
                     b.Property<string>("District")
                         .IsRequired()
@@ -3051,11 +3211,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasDatabaseName("IX_TrackedOrders_SourceOrderId_Resend")
                         .HasFilter("[Kind] = 2 AND [SourceOrderId] IS NOT NULL AND [Status] <> 4");
 
+                    b.HasIndex("TenantId", "CarrierStep");
+
                     b.HasIndex("TenantId", "CustomerId");
 
                     b.HasIndex("TenantId", "CustomerKey");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "CustomerKey"), new[] { "Kind", "Status", "DuplicateDismissedAt", "OrderedAt", "Channel", "CustomerId", "Number" });
+
+                    b.HasIndex("TenantId", "DhlParcelId");
 
                     b.HasIndex("TenantId", "ExternalOrderId")
                         .IsUnique()
@@ -3077,6 +3241,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("CK_TrackedOrders_CallBackNote", "[CallBackNote] IS NULL OR ([CallBackOn] IS NOT NULL AND [CallBackNote] <> N'')");
 
                             t.HasCheckConstraint("CK_TrackedOrders_CancelReason", "([Status] = 4 AND [CancelReason] IS NOT NULL AND [CancelReason] <> N'') OR ([Status] <> 4 AND [CancelReason] IS NULL AND [CancelNote] IS NULL)");
+
+                            t.HasCheckConstraint("CK_TrackedOrders_DhlParcel", "([DhlParcelId] IS NULL AND [CarrierStep] IS NULL AND [CarrierStatusText] IS NULL AND [CarrierStatusAt] IS NULL) OR ([DhlParcelId] IS NOT NULL AND [CarrierStep] IS NOT NULL AND [CarrierStatusAt] IS NOT NULL AND [TrackingNumber] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_TrackedOrders_RemainingCollection", "([Channel] = 1 AND ISNULL([PaymentMethod], 0) = 4 AND [RemainingCollection] IS NOT NULL AND [RemainingCollection] >= 0 AND [RemainingCollection] <= [Total]) OR ((ISNULL([PaymentMethod], 0) <> 4 OR [Channel] <> 1) AND [RemainingCollection] IS NULL)");
                         });
@@ -6295,6 +6461,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasOne("KuyumSmart.Domain.OrderTracking.WhatsAppCustomer", "Customer")
                         .WithMany()
                         .HasForeignKey("TenantId", "CustomerId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("KuyumSmart.Domain.OrderTracking.DhlParcel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DhlParcelId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

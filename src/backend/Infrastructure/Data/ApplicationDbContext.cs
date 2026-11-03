@@ -129,6 +129,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
     public DbSet<OrderTrackingSettings> OrderTrackingSettings => Set<OrderTrackingSettings>();
     public DbSet<TrackedOrderCounter> TrackedOrderCounters => Set<TrackedOrderCounter>();
+    public DbSet<DhlParcel> DhlParcels => Set<DhlParcel>();
+    public DbSet<DhlUpload> DhlUploads => Set<DhlUpload>();
 
     // Invoicing — how a tenant invoices its sales, and the one record kept of each invoice: an online order's, or a
     // fiş's

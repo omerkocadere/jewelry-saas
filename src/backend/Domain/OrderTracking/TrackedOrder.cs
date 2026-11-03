@@ -25,6 +25,18 @@ public sealed record OrderShipment(
     DateTimeOffset? ReturnedAt = null
 );
 
+/// <summary>A DHL parcel as its order takes it (<see cref="TrackedOrder.TakeDhlParcel"/>): its number, its days, its step.</summary>
+/// <param name="ReturnedAt">The day the return reached the sender — set only on a parcel at <see cref="CarrierStep.Returned"/>.</param>
+/// <param name="StatusText">DHL's sentence, as written.</param>
+public sealed record DhlParcelState(
+    string TrackingNumber,
+    DateTimeOffset ShippedAt,
+    DateTimeOffset? DeliveredAt,
+    DateTimeOffset? ReturnedAt,
+    CarrierStep Step,
+    string StatusText
+);
+
 /// <summary>An order as the web shop has it now — everything the tenant does not decide itself.</summary>
 /// <param name="ChangedAt">When the web shop last changed it — which version of the order this is.</param>
 public sealed record ChannelOrder(
@@ -57,6 +69,9 @@ public sealed record ChannelOrder(
 /// the payment note, each line's production stage and "görsele göre punta" — belongs to the panel throughout, and the
 /// sync never touches it. An order typed in the panel belongs to the panel whole. A cancelled order stays cancelled:
 /// ikas never reopens it.</para>
+/// <para><b>A parcel from DHL's export is DHL's</b> (<see cref="DhlParcelId"/>): while the order holds one, neither the sync
+/// nor the "Kargo bilgisi" dialog writes its parcel fields or a status read from them — narrower than the mark, which
+/// tying a parcel never sets: ikas keeps owning the rest of the order, its cancel included.</para>
 /// <para><b>Nothing is written back to the web shop.</b> The panel reads it; WhatsApp orders live only here.</para>
 /// <para><b>The search keys are kept current by every change</b> (<see cref="OrderSearchText"/>), one per place the
 /// tenant looks an order up by — the customer, the phone, the numbers — and each line's, what is written on the piece,
@@ -99,6 +114,13 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public const int CarrierMaxLength = 100;
     public const int TrackingNumberMaxLength = 100;
     public const int TrackingLinkMaxLength = 500;
+
+    /// <summary>DHL's sentence (<c>GONDERI DURUM ACIKLAMA</c>) — "Alıcı Adresine Yönlendirildi" is the longest seen.</summary>
+    public const int CarrierStatusTextMaxLength = 100;
+
+    /// <summary>The carrier an order holding a parcel of DHL's export names.</summary>
+    public const string DhlCarrier = "DHL eCommerce";
+
     public const int CustomerSearchKeyMaxLength = NameMaxLength;
     public const int CustomerKeyMaxLength = PhoneMaxLength + 1 + CustomerSearchKeyMaxLength;
 
@@ -205,6 +227,22 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? DeliveredAt { get; private set; }
 
     /// <summary>
+    /// The parcel of DHL's export the order holds (<see cref="TakeDhlParcel"/>) — at most one; a parcel may be held by
+    /// several orders, the customer's two sent in one box. While it is held the parcel fields above are DHL's, locked
+    /// against the sync and the dialog.
+    /// </summary>
+    public int? DhlParcelId { get; private set; }
+
+    /// <summary>Where DHL says the parcel is — finer than <see cref="Status"/>. Held exactly while <see cref="DhlParcelId"/> is.</summary>
+    public CarrierStep? CarrierStep { get; private set; }
+
+    /// <summary>DHL's sentence, shown beside the status as written: "DHL: Teslim Edilemedi".</summary>
+    public string? CarrierStatusText { get; private set; }
+
+    /// <summary>When DHL's step or sentence last changed — the day the screen shows beside the sentence.</summary>
+    public DateTimeOffset? CarrierStatusAt { get; private set; }
+
+    /// <summary>
     /// The order's one call-back day — the plan, set and moved in place, closed by a call or given up. "Aranacaklar" lists
     /// the order for it, and the row shows the day, lit from that day on.
     /// </summary>
@@ -280,6 +318,9 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>The tenant marked the order "Güncellendi" (<see cref="MarkedUpdatedAt"/>).</summary>
     public bool IsMarkedUpdated => MarkedUpdatedAt is not null;
+
+    /// <summary>The order holds a parcel of DHL's export (<see cref="DhlParcelId"/>), and its parcel fields are DHL's.</summary>
+    public bool HoldsDhlParcel => DhlParcelId is not null;
 
     private TrackedOrder() { }
 
@@ -376,7 +417,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// shipped order, it is refunded, which ikas reads as Returned. For a cancel whose parcel has left there is also a
     /// parcel to stop. Two answers are no conflict because nothing is left to do: ikas has it returned (a refund — and a
     /// returned order is not cancelled there, so the flag of a cancel could never go), and ikas cancelled it. Never a
-    /// typed order: it has no web shop.
+    /// typed order for that: it has no web shop. And, of either channel, a cancelled order holding a parcel of DHL's
+    /// export (<see cref="DhlParcelId"/>): the parcel left after all, and there is a parcel to stop or take back.
     /// </summary>
     /// <remarks>
     /// One rule, written once: the list's "Çakışmalar" filter reads it as the query, a row asks it of the order
@@ -386,10 +428,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// along, and ikas catches up when its parcel does.
     /// </remarks>
     public static readonly Expression<Func<TrackedOrder, bool>> InChannelConflict = o =>
-        (o.Status == TrackedOrderStatus.Cancelled || o.Status == TrackedOrderStatus.Returned)
-        && o.Channel == OrderChannel.Web
-        && o.ChannelStatus != TrackedOrderStatus.Cancelled
-        && o.ChannelStatus != TrackedOrderStatus.Returned;
+        (
+            (o.Status == TrackedOrderStatus.Cancelled || o.Status == TrackedOrderStatus.Returned)
+            && o.Channel == OrderChannel.Web
+            && o.ChannelStatus != TrackedOrderStatus.Cancelled
+            && o.ChannelStatus != TrackedOrderStatus.Returned
+        ) || (o.Status == TrackedOrderStatus.Cancelled && o.DhlParcelId != null);
 
     private static readonly Func<TrackedOrder, bool> InChannelConflictNow = InChannelConflict.Compile();
 
@@ -465,7 +509,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     private TrackedOrderStatus StatusWhenReopened()
     {
-        if (IsManual)
+        // DHL's parcel says where the order stands, whichever channel: neither ikas's status nor the mark is asked.
+        if (IsManual || HoldsDhlParcel)
             return StatusOf(Parcel());
         if (IsMarkedUpdated)
             return Further(StatusOf(Parcel()), ChannelStatus ?? TrackedOrderStatus.Open);
@@ -959,10 +1004,12 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <remarks>
     /// The status follows the parcel's days, but never below one the order holds beyond them — ikas's "Delivered" or
     /// "Returned" with no day behind it: the dialog has days and no status box, so a carrier set right must not undo
-    /// what ikas said.
+    /// what ikas said. A parcel of DHL's export is not typed over (<see cref="DropDhlParcel"/> takes it off).
     /// </remarks>
     public Result RecordShipment(OrderShipment shipment, DateTimeOffset now)
     {
+        if (HoldsDhlParcel)
+            return Result.Failure(OrderTrackingErrors.DhlParcelLocked);
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
@@ -978,6 +1025,74 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         Record(TrackedOrderEventKind.ShipmentUpdated, Status.ToString(), now);
         RefreshSearchKey();
         MarkByHand(now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// The parcel DHL's export tied to this order, as its latest row has it: the parcel fields become DHL's — its
+    /// number, its days, no link — beside DHL's step and sentence, and the order stands where the parcel's days say. A
+    /// cancelled order stays cancelled, the parcel written all the same (<see cref="InChannelConflict"/>). A new step is
+    /// a step of the order's history; the same row again changes nothing. Never a hand edit: a web order is not marked.
+    /// </summary>
+    /// <remarks>An order holds one DHL parcel: another is refused, the same one is updated.</remarks>
+    public Result TakeDhlParcel(int parcelId, DhlParcelState state, DateTimeOffset now)
+    {
+        if (DhlParcelId is { } held && held != parcelId)
+            return Result.Failure(OrderTrackingErrors.DhlOrderHasParcel);
+
+        var stepBefore = CarrierStep;
+        var sentenceBefore = CarrierStatusText;
+        DhlParcelId = parcelId;
+        SetShipment(
+            new OrderShipment(
+                DhlCarrier,
+                state.TrackingNumber,
+                null,
+                state.ShippedAt,
+                state.DeliveredAt,
+                state.ReturnedAt
+            )
+        );
+        CarrierStep = state.Step;
+        CarrierStatusText = OrderText.Clean(state.StatusText, CarrierStatusTextMaxLength);
+        if (CarrierStep != stepBefore || CarrierStatusText != sentenceBefore)
+            CarrierStatusAt = now;
+        if (Status != TrackedOrderStatus.Cancelled)
+            Status = StatusOf(Parcel());
+        if (CarrierStep != stepBefore)
+            Record(TrackedOrderEventKind.DhlParcelTaken, state.Step.ToString(), now);
+        RefreshSearchKey();
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// "Eşleşmeyi kaldır": DHL's parcel leaves the order, with every parcel field, and the order goes back to where it
+    /// stood before it — a WhatsApp order open, a web order at the web shop's own status, whose sync may write its parcel
+    /// again. A cancelled order stays cancelled.
+    /// </summary>
+    public Result DropDhlParcel(DateTimeOffset now)
+    {
+        if (!HoldsDhlParcel)
+            return Result.Failure(OrderTrackingErrors.DhlNoParcel);
+
+        DhlParcelId = null;
+        CarrierStep = null;
+        CarrierStatusText = null;
+        CarrierStatusAt = null;
+        SetShipment(new OrderShipment(null, null, null, null, null));
+        if (Status != TrackedOrderStatus.Cancelled)
+        {
+            if (Channel == OrderChannel.WhatsApp)
+                Status = TrackedOrderStatus.Open;
+            // ikas cancelled the order while DHL had it returned (TakeOverMark keeps a return): without the parcel, ikas's
+            // cancel is what stands, as the sync's next turn would set it.
+            else if (ChannelStatus == TrackedOrderStatus.Cancelled)
+                CancelByChannel(now);
+            else
+                Status = ChannelStatus ?? TrackedOrderStatus.Open;
+        }
+        Record(TrackedOrderEventKind.DhlParcelDropped, detail: null, now);
+        RefreshSearchKey();
         return Result.Success();
     }
 
@@ -1026,27 +1141,31 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// the same tracking number or none — and ikas's cancel, the customer's, never a value the tenant typed. Otherwise the
     /// status goes the further of the parcel's and the web shop's own (<see cref="Further"/>): a web order's return
     /// reaches the panel as a status, never as a day. A cancelled order stays cancelled, and a returned one is not
-    /// cancelled by ikas's cancel (the way ikas closes an unpaid order it never shipped).
+    /// cancelled by ikas's cancel (the way ikas closes an unpaid order it never shipped). An order holding DHL's parcel
+    /// takes none of ikas's parcel and no status from it — only the cancel.
     /// </summary>
     private void TakeOverMark(ChannelOrder source, DateTimeOffset now)
     {
         ExternalOrderNumber = OrderText.Clean(source.ExternalOrderNumber, ExternalIdMaxLength);
         CustomerOrderCount = source.CustomerOrderCount;
 
-        var reported = source.Shipment;
-        // ikas's link tracks ikas's parcel: under another number the tenant typed it would open someone else's.
-        var sameParcel =
-            TrackingNumber is null
-            || TrackingNumber == OrderText.Clean(reported.TrackingNumber, TrackingNumberMaxLength);
-        var parcel = new OrderShipment(
-            Carrier ?? reported.Carrier,
-            TrackingNumber ?? reported.TrackingNumber,
-            TrackingLink ?? (sameParcel ? reported.TrackingLink : null),
-            ShippedAt ?? reported.ShippedAt,
-            DeliveredAt ?? reported.DeliveredAt,
-            ReturnedAt ?? reported.ReturnedAt
-        );
-        SetShipment(parcel);
+        if (!HoldsDhlParcel)
+        {
+            var reported = source.Shipment;
+            // ikas's link tracks ikas's parcel: under another number the tenant typed it would open someone else's.
+            var sameParcel =
+                TrackingNumber is null
+                || TrackingNumber == OrderText.Clean(reported.TrackingNumber, TrackingNumberMaxLength);
+            var parcel = new OrderShipment(
+                Carrier ?? reported.Carrier,
+                TrackingNumber ?? reported.TrackingNumber,
+                TrackingLink ?? (sameParcel ? reported.TrackingLink : null),
+                ShippedAt ?? reported.ShippedAt,
+                DeliveredAt ?? reported.DeliveredAt,
+                ReturnedAt ?? reported.ReturnedAt
+            );
+            SetShipment(parcel);
+        }
         ChannelStatus = source.Status;
         ChannelChangedAt = source.ChangedAt;
 
@@ -1058,13 +1177,22 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             // only ikas catching up, and the return — its day, its place in the customer's returns — stands.
             if (Status == TrackedOrderStatus.Returned)
                 return;
-            Status = TrackedOrderStatus.Cancelled;
-            CancelledAt = source.CancelledAt ?? now;
-            CancelReason = ChannelCancelReason;
+            CancelByChannel(source.CancelledAt ?? now);
             return;
         }
+        // DHL's parcel says where the order stands.
+        if (HoldsDhlParcel)
+            return;
         // The parcel as stored: a tracking number of spaces ikas sends is none, and ships nothing.
         Status = Further(StatusOf(Parcel()), source.Status);
+    }
+
+    /// <summary>The order cancelled the way ikas cancels it: no reason anyone picked, the system's own.</summary>
+    private void CancelByChannel(DateTimeOffset at)
+    {
+        Status = TrackedOrderStatus.Cancelled;
+        CancelledAt = at;
+        CancelReason = ChannelCancelReason;
     }
 
     /// <summary>The one of two statuses a parcel has gone further to (<see cref="Rank"/>); the first on a tie.</summary>
@@ -1081,7 +1209,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             _ => 0,
         };
 
-    /// <summary>All the web shop owns, as it has it now — an unmarked web order's, and a new one's.</summary>
+    /// <summary>
+    /// All the web shop owns, as it has it now — an unmarked web order's, and a new one's. An order holding DHL's parcel
+    /// keeps it, and the status it gives, unless ikas cancels the order: a cancel is not parcel data.
+    /// </summary>
     private void TakeChannel(ChannelOrder source)
     {
         ExternalOrderNumber = OrderText.Clean(source.ExternalOrderNumber, ExternalIdMaxLength);
@@ -1093,11 +1224,20 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         Total = source.Total;
         GiftNote = OrderText.Clean(source.GiftNote, NoteMaxLength);
         CustomerNote = OrderText.Clean(source.CustomerNote, NoteMaxLength);
-        SetShipment(source.Shipment);
-        Status = source.Status;
+        if (!HoldsDhlParcel)
+        {
+            SetShipment(source.Shipment);
+            Status = source.Status;
+            CancelledAt = source.CancelledAt;
+            CancelReason = source.Status == TrackedOrderStatus.Cancelled ? ChannelCancelReason : null;
+        }
+        else if (source.Status == TrackedOrderStatus.Cancelled)
+        {
+            Status = TrackedOrderStatus.Cancelled;
+            CancelledAt = source.CancelledAt;
+            CancelReason = ChannelCancelReason;
+        }
         ChannelStatus = source.Status;
-        CancelledAt = source.CancelledAt;
-        CancelReason = source.Status == TrackedOrderStatus.Cancelled ? ChannelCancelReason : null;
         ChannelChangedAt = source.ChangedAt;
 
         // Lines are matched by the web shop's line id, so a line keeps the stage and the punta mark the tenant gave it.

@@ -25,6 +25,7 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Property(o => o.Carrier).HasMaxLength(TrackedOrder.CarrierMaxLength);
         builder.Property(o => o.TrackingNumber).HasMaxLength(TrackedOrder.TrackingNumberMaxLength);
         builder.Property(o => o.TrackingLink).HasMaxLength(TrackedOrder.TrackingLinkMaxLength);
+        builder.Property(o => o.CarrierStatusText).HasMaxLength(TrackedOrder.CarrierStatusTextMaxLength);
         // The keys are folded before they are stored, and the term the same way before it is sent (OrderSearchText),
         // so the database compares them exactly: the Turkish collation's case-and-accent rules have nothing left to
         // match and only slow every substring scan.
@@ -52,6 +53,18 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             .HasForeignKey(o => new { o.TenantId, o.CustomerId })
             .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
+
+        // The parcel of DHL's export the order holds, of its own tenant: a parcel held by an order is never deleted from
+        // under it ("Eşleşmeyi kaldır" lets it go first).
+        builder
+            .HasOne<DhlParcel>()
+            .WithMany()
+            .HasForeignKey(o => new { o.TenantId, o.DhlParcelId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The list's status filter splits Kargoda into DHL's steps: "who do I call today" reads a step's orders.
+        builder.HasIndex(o => new { o.TenantId, o.CarrierStep });
 
         // A piece carries its order's tenant, and the key to the order is the pair: the database refuses a piece under
         // another tenant's number, or under none — the sync saves with no tenant session, so nothing else would stop
@@ -159,6 +172,13 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
                 "CK_TrackedOrders_RemainingCollection",
                 $"([{nameof(TrackedOrder.Channel)}] = {(int)OrderChannel.WhatsApp} AND ISNULL([{nameof(TrackedOrder.PaymentMethod)}], 0) = {(int)OrderPaymentMethod.BankTransfer} AND [{nameof(TrackedOrder.RemainingCollection)}] IS NOT NULL AND [{nameof(TrackedOrder.RemainingCollection)}] >= 0 AND [{nameof(TrackedOrder.RemainingCollection)}] <= [{nameof(TrackedOrder.Total)}]) "
                     + $"OR ((ISNULL([{nameof(TrackedOrder.PaymentMethod)}], 0) <> {(int)OrderPaymentMethod.BankTransfer} OR [{nameof(TrackedOrder.Channel)}] <> {(int)OrderChannel.WhatsApp}) AND [{nameof(TrackedOrder.RemainingCollection)}] IS NULL)"
+            );
+            // DHL's step, sentence and the moment they changed are held exactly while the order holds DHL's parcel, and that
+            // parcel has a tracking number on the order: tying writes them all, "Eşleşmeyi kaldır" clears them all.
+            table.HasCheckConstraint(
+                "CK_TrackedOrders_DhlParcel",
+                $"([{nameof(TrackedOrder.DhlParcelId)}] IS NULL AND [{nameof(TrackedOrder.CarrierStep)}] IS NULL AND [{nameof(TrackedOrder.CarrierStatusText)}] IS NULL AND [{nameof(TrackedOrder.CarrierStatusAt)}] IS NULL) "
+                    + $"OR ([{nameof(TrackedOrder.DhlParcelId)}] IS NOT NULL AND [{nameof(TrackedOrder.CarrierStep)}] IS NOT NULL AND [{nameof(TrackedOrder.CarrierStatusAt)}] IS NOT NULL AND [{nameof(TrackedOrder.TrackingNumber)}] IS NOT NULL)"
             );
             // A call-back's note goes with its day: none without one, and never an empty one (the domain nulls a blank).
             table.HasCheckConstraint(

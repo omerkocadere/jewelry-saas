@@ -60,6 +60,24 @@ public static class OrderTrackingErrors
         "Only a WhatsApp order paid by bank transfer has an amount left to collect."
     );
 
+    // ─── DHL's shipment export ────────────────────────────────────────────────
+    /// <summary>One DHL parcel per order: a second one for an order that holds one waits for a person.</summary>
+    public static readonly Error DhlOrderHasParcel = Error.Conflict(
+        "OrderTracking.Dhl.OrderHasParcel",
+        "This order already holds a DHL parcel."
+    );
+
+    /// <summary>A parcel DHL's export wrote is read-only in "Kargo bilgisi": "Eşleşmeyi kaldır" is the way to change it.</summary>
+    public static readonly Error DhlParcelLocked = Error.Conflict(
+        "OrderTracking.Dhl.ParcelLocked",
+        "This parcel came from DHL's export; undo the match instead."
+    );
+
+    public static readonly Error DhlNoParcel = Error.Conflict(
+        "OrderTracking.Dhl.NoParcel",
+        "This order holds no DHL parcel."
+    );
+
     // ─── Calls ────────────────────────────────────────────────────────────────
     /// <summary>A call that leaves the call-back as it is changes nothing but its row, so the row must say something.</summary>
     public static readonly Error CallEmpty = Error.Validation(

@@ -186,7 +186,8 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The tables that hold a tenant's rows only under a parent (spec §8.5) and the counters: a row of each tenant is
+    /// The tables that hold a tenant's rows only under a parent (spec §8.5), the counters, and DHL's parcels and uploads
+    /// (written by the upload alone, so no other seed fills them): a row of each tenant is
     /// seeded in every one, so the tenant's read of them is a read of rows.
     /// </summary>
     private static readonly Type[] SeededTypes =
@@ -208,6 +209,8 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
         typeof(ProductCodeCounter),
         typeof(SaleDocumentCounter),
         typeof(TrackedOrderCounter),
+        typeof(DhlParcel),
+        typeof(DhlUpload),
     ];
 
     /// <summary>
@@ -296,6 +299,12 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
         SET @order = SCOPE_IDENTITY();
         INSERT INTO TrackedOrderEvents (TenantId, TrackedOrderId, Kind, At, Created) VALUES (@t, @order, 1, @now, @now);
         INSERT INTO TrackedOrderCalls (TenantId, TrackedOrderId, CalledAt, Created) VALUES (@t, @order, @now, @now);
+        INSERT INTO DhlParcels (TenantId, TrackingNumber, ShippedOn, RecipientName, City, DoorAmount, StatusText,
+                                ShortStatus, Step, SeenAt, Created)
+        VALUES (@t, LEFT(@key, 20), '2026-11-02', N'AYŞE YILMAZ', N'İSTANBUL', 0, N'Transfer Aşamasında', N'Yolda', 1,
+                @now, @now);
+        INSERT INTO DhlUploads (TenantId, FileName, Rows, Tied, Updated, Waiting, Skipped, LastRefusedShipDay, Created)
+        VALUES (@t, N'dhl.xls', 1, 0, 0, 1, 0, '2026-10-15', @now);
 
         INSERT INTO OrderProductKinds (TenantId, Name, SortOrder, Created) VALUES (@t, N'Kolye', 1, @now);
         SET @kind = SCOPE_IDENTITY();
@@ -354,6 +363,8 @@ public class FailClosedFilterTests(SqlServerFixture fixture)
                 DELETE FROM TransferRequests WHERE TenantId IN (@a, @b);
                 DELETE FROM Vaults WHERE TenantId IN (@a, @b);
                 DELETE FROM TrackedOrders WHERE TenantId IN (@a, @b);
+                DELETE FROM DhlParcels WHERE TenantId IN (@a, @b);
+                DELETE FROM DhlUploads WHERE TenantId IN (@a, @b);
                 DELETE FROM OrderCatalogProducts WHERE TenantId IN (@a, @b);
                 DELETE FROM OrderProductGroups WHERE TenantId IN (@a, @b);
                 DELETE FROM OrderProductKinds WHERE TenantId IN (@a, @b);

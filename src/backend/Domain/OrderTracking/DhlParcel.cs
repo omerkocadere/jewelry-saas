@@ -1,0 +1,230 @@
+namespace KuyumSmart.Domain.OrderTracking;
+
+/// <summary>One row of DHL's shipment export, as read — the columns the panel uses, before it is kept as a parcel.</summary>
+/// <param name="ShippedOn"><c>GONDERI TARIHI</c>: the day the parcel left.</param>
+/// <param name="Reference"><c>REFERANS NO</c>: <c>IK-680901-2822-1</c> for an ikas parcel, <c>RF…</c> when typed at DHL.</param>
+/// <param name="RecipientName"><c>ALICI ADI</c>: name and surname in one cell, as DHL wrote them.</param>
+/// <param name="City"><c>VARIS IL</c>: the province, in DHL's spelling (<c>AFYON</c>).</param>
+/// <param name="DoorAmount"><c>KAPIDA TAHSILAT BEDELI</c>: what DHL collects at the door, 0 when nothing.</param>
+/// <param name="StatusText"><c>GONDERI DURUM ACIKLAMA</c>: DHL's sentence, shown as written.</param>
+/// <param name="ShortStatus"><c>GONDERI KISA ACIKLAMA</c>: DHL's short word.</param>
+/// <param name="DeliveredOn"><c>TESLIM TARIHI</c>.</param>
+/// <param name="ReturnStartedOn"><c>IADE DONUS TARIHI</c>: the day it turned back.</param>
+/// <param name="ReturnedOn"><c>IADE TESLIM TARIHI</c>: the day the return reached the sender.</param>
+/// <param name="Source"><c>GONDERI VERI KAYNAGI</c>: <c>SUBE.NET</c>, <c>SUBE.NET-TRENDYOL_MP</c>.</param>
+public sealed record DhlParcelData(
+    string TrackingNumber,
+    DateOnly ShippedOn,
+    string? Reference,
+    string RecipientName,
+    string City,
+    decimal DoorAmount,
+    string StatusText,
+    string ShortStatus,
+    DateOnly? DeliveredOn,
+    DateOnly? ReturnStartedOn,
+    DateOnly? ReturnedOn,
+    string? Source
+);
+
+/// <summary>
+/// A parcel of the tenant's, as DHL's shipment export last told it — keyed by its tracking number, updated by every later
+/// upload that carries it (overlapping exports are the normal case). Tied to its order(s) (<see cref="TrackedOrder.DhlParcelId"/>),
+/// or waiting for a person (<see cref="WaitReason"/>).
+/// </summary>
+/// <remarks>
+/// An export uploaded after a newer one is older news: it never moves a parcel back from where it came to rest —
+/// delivered, returned — nor from on its way back to on its way out (<see cref="Update"/>).
+/// </remarks>
+public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
+{
+    /// <summary>DHL's tracking numbers are 12 digits; the column leaves room should DHL lengthen them.</summary>
+    public const int TrackingNumberMaxLength = 20;
+
+    public const int ReferenceMaxLength = 100;
+    public const int RecipientNameMaxLength = 200;
+    public const int CityMaxLength = 100;
+
+    /// <summary>DHL's sentence, as long as the order keeps its copy (<see cref="TrackedOrder.CarrierStatusTextMaxLength"/>).</summary>
+    public const int StatusTextMaxLength = TrackedOrder.CarrierStatusTextMaxLength;
+
+    public const int ShortStatusMaxLength = 50;
+    public const int SourceMaxLength = 50;
+
+    public int TenantId { get; set; }
+
+    /// <summary><c>GONDERI NO</c> — one parcel per number in a tenant.</summary>
+    public string TrackingNumber { get; private set; } = string.Empty;
+
+    /// <summary><c>GONDERI TARIHI</c>: the day the parcel left.</summary>
+    public DateOnly ShippedOn { get; private set; }
+
+    /// <summary><c>REFERANS NO</c>: <c>IK-680901-2822-1</c> for an ikas parcel, <c>RF…</c> when typed at DHL.</summary>
+    public string? Reference { get; private set; }
+
+    /// <summary><c>ALICI ADI</c>: name and surname in one cell, as DHL wrote them.</summary>
+    public string RecipientName { get; private set; } = string.Empty;
+
+    /// <summary><c>VARIS IL</c>: the province, in DHL's spelling (<c>AFYON</c>).</summary>
+    public string City { get; private set; } = string.Empty;
+
+    /// <summary><c>KAPIDA TAHSILAT BEDELI</c>: what DHL collects at the door, 0 when nothing.</summary>
+    public decimal DoorAmount { get; private set; }
+
+    /// <summary><c>GONDERI DURUM ACIKLAMA</c>: DHL's sentence, shown as written.</summary>
+    public string StatusText { get; private set; } = string.Empty;
+
+    /// <summary><c>GONDERI KISA ACIKLAMA</c>: DHL's short word.</summary>
+    public string ShortStatus { get; private set; } = string.Empty;
+
+    /// <summary><c>TESLIM TARIHI</c>.</summary>
+    public DateOnly? DeliveredOn { get; private set; }
+
+    /// <summary><c>IADE DONUS TARIHI</c>: the day it turned back.</summary>
+    public DateOnly? ReturnStartedOn { get; private set; }
+
+    /// <summary><c>IADE TESLIM TARIHI</c>: the day the return reached the sender.</summary>
+    public DateOnly? ReturnedOn { get; private set; }
+
+    /// <summary><c>GONDERI VERI KAYNAGI</c>: <c>SUBE.NET</c>, <c>SUBE.NET-TRENDYOL_MP</c>.</summary>
+    public string? Source { get; private set; }
+
+    /// <summary>Where DHL says the parcel is (<see cref="StepOf"/>).</summary>
+    public CarrierStep Step { get; private set; }
+
+    /// <summary>When an upload last carried the parcel — moved by every one, whether it changed anything or not.</summary>
+    public DateTimeOffset SeenAt { get; private set; }
+
+    /// <summary>Why the parcel waits for a person; null once it is tied, or before it was tried.</summary>
+    public DhlWaitReason? WaitReason { get; private set; }
+
+    /// <summary>
+    /// The order the parcel would have tied to but for <see cref="WaitReason"/> — the ikas order holding another number,
+    /// the order holding another parcel. A note for the person, not a key: the order may be gone by the time it is read.
+    /// </summary>
+    public int? WaitOrderId { get; private set; }
+
+    private DhlParcel() { }
+
+    /// <summary>A parcel seen for the first time.</summary>
+    public static DhlParcel From(DhlParcelData data, DateTimeOffset seenAt)
+    {
+        var parcel = new DhlParcel { SeenAt = seenAt };
+        parcel.Apply(data);
+        return parcel;
+    }
+
+    /// <summary>
+    /// The parcel as a later upload carries it. Says whether anything but <see cref="SeenAt"/> changed: the same row again
+    /// changes nothing, and a row that would move the parcel back (<see cref="Reach"/>) is older news, left unread.
+    /// </summary>
+    public bool Update(DhlParcelData data, DateTimeOffset seenAt)
+    {
+        SeenAt = seenAt;
+        if (Reach(StepOf(data)) < Reach(Step))
+            return false;
+
+        var before = Data();
+        Apply(data);
+        return Data() != before;
+    }
+
+    /// <summary>The parcel waits for a person, for <paramref name="reason"/>, beside the order it named, if any.</summary>
+    public void Wait(DhlWaitReason reason, int? orderId)
+    {
+        WaitReason = reason;
+        WaitOrderId = orderId;
+    }
+
+    /// <summary>The parcel is tied to its order(s): it waits no longer.</summary>
+    public void Tied()
+    {
+        WaitReason = null;
+        WaitOrderId = null;
+    }
+
+    /// <summary>
+    /// Where DHL's row says the parcel is: its sentence, folded (<see cref="OrderSearchText.Compact"/>), else its short word;
+    /// one that names nothing known is still on its way. "Geri Geliyor" is home — returned — only with the day the return
+    /// reached the sender.
+    /// </summary>
+    public static CarrierStep StepOf(DhlParcelData data)
+    {
+        var step =
+            Sentences.GetValueOrDefault(OrderSearchText.Compact(data.StatusText))
+            ?? ShortWords.GetValueOrDefault(OrderSearchText.Compact(data.ShortStatus))
+            ?? CarrierStep.InTransit;
+        return step == CarrierStep.ComingBack && data.ReturnedOn is not null ? CarrierStep.Returned : step;
+    }
+
+    /// <summary>DHL's sentences, folded, each to its step — every one seen in the exports (October 2026, 1,800 rows).</summary>
+    private static readonly Dictionary<string, CarrierStep?> Sentences = Folded(
+        ("Teslim Edildi", CarrierStep.Delivered),
+        ("Geri Geliyor", CarrierStep.ComingBack),
+        ("Teslim Edilemedi", CarrierStep.Undelivered),
+        ("Alıcı Adresine Yönlendirildi", CarrierStep.OutForDelivery),
+        ("Varış Birimine Ulaştı", CarrierStep.AtBranch),
+        ("Transfer Aşamasında", CarrierStep.InTransit)
+    );
+
+    /// <summary>DHL's short words, folded, each to its step — what is read when the sentence is not known.</summary>
+    private static readonly Dictionary<string, CarrierStep?> ShortWords = Folded(
+        ("Teslim", CarrierStep.Delivered),
+        ("İade", CarrierStep.ComingBack),
+        ("Devir", CarrierStep.Undelivered),
+        ("Kuryede", CarrierStep.OutForDelivery),
+        ("Şubede", CarrierStep.AtBranch),
+        ("Yolda", CarrierStep.InTransit)
+    );
+
+    private static Dictionary<string, CarrierStep?> Folded(params (string Text, CarrierStep Step)[] entries) =>
+        entries.ToDictionary(e => OrderSearchText.Compact(e.Text), e => (CarrierStep?)e.Step);
+
+    /// <summary>
+    /// How far a parcel has come to rest: anywhere on the road (no order between those steps — the latest upload says
+    /// where it is), on its way back, delivered, returned. A delivered parcel may still come back as a return; a returned
+    /// one goes nowhere.
+    /// </summary>
+    private static int Reach(CarrierStep step) =>
+        step switch
+        {
+            CarrierStep.ComingBack => 1,
+            CarrierStep.Delivered => 2,
+            CarrierStep.Returned => 3,
+            _ => 0,
+        };
+
+    /// <summary>The row as the parcel holds it, to tell whether an update changed any of it.</summary>
+    private DhlParcelData Data() =>
+        new(
+            TrackingNumber,
+            ShippedOn,
+            Reference,
+            RecipientName,
+            City,
+            DoorAmount,
+            StatusText,
+            ShortStatus,
+            DeliveredOn,
+            ReturnStartedOn,
+            ReturnedOn,
+            Source
+        );
+
+    private void Apply(DhlParcelData data)
+    {
+        TrackingNumber = OrderText.Clean(data.TrackingNumber, TrackingNumberMaxLength) ?? string.Empty;
+        ShippedOn = data.ShippedOn;
+        Reference = OrderText.Clean(data.Reference, ReferenceMaxLength);
+        RecipientName = OrderText.Clean(data.RecipientName, RecipientNameMaxLength) ?? string.Empty;
+        City = OrderText.Clean(data.City, CityMaxLength) ?? string.Empty;
+        DoorAmount = decimal.Round(data.DoorAmount, 2, MidpointRounding.AwayFromZero);
+        StatusText = OrderText.Clean(data.StatusText, StatusTextMaxLength) ?? string.Empty;
+        ShortStatus = OrderText.Clean(data.ShortStatus, ShortStatusMaxLength) ?? string.Empty;
+        DeliveredOn = data.DeliveredOn;
+        ReturnStartedOn = data.ReturnStartedOn;
+        ReturnedOn = data.ReturnedOn;
+        Source = OrderText.Clean(data.Source, SourceMaxLength);
+        Step = StepOf(data);
+    }
+}

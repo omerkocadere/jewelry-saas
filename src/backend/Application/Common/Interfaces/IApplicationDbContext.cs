@@ -102,6 +102,10 @@ public interface IApplicationDbContext
     DbSet<OrderTrackingSettings> OrderTrackingSettings { get; }
     DbSet<TrackedOrderCounter> TrackedOrderCounters { get; }
 
+    // DHL's shipment export: the tenant's parcels as DHL last told them, and the uploads that told it.
+    DbSet<DhlParcel> DhlParcels { get; }
+    DbSet<DhlUpload> DhlUploads { get; }
+
     // Invoicing — how a tenant invoices its sales, and the one record kept of each invoice: an online order's, or a
     // fiş's
     DbSet<InvoicingSettings> InvoicingSettings { get; }

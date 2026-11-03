@@ -199,6 +199,15 @@ public enum TrackedOrderEventKind
     /// repeated its note, goes with it.
     /// </summary>
     CallDeleted = 16,
+
+    /// <summary>
+    /// DHL's export moved the order's parcel to another step — the first time it tied the parcel, and each step after —
+    /// the detail the <see cref="CarrierStep"/>'s name.
+    /// </summary>
+    DhlParcelTaken = 17,
+
+    /// <summary>"Eşleşmeyi kaldır": DHL's parcel left the order, which went back to where it stood before it.</summary>
+    DhlParcelDropped = 18,
 }
 
 /// <summary>What becomes of the order's call-back once the tenant has called the customer.</summary>
