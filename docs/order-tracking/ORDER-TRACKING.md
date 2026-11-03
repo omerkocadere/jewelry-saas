@@ -1,6 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: November 1, 2026 (the "Çakışma" flag is every order the panel closed — cancelled or returned — that ikas has not, red only for a cancel whose parcel has left; ikas's cancel leaves a returned order returned; earlier: a cancel says why — required at the box, the domain and the table; reopening a cancelled order; why a web order is not deleted)
+**Last Updated**: November 3, 2026 (DHL'in Excel'i: the Kargolar page, how a parcel of DHL's export reaches its order, its locks against ikas and the dialog, Kalan tahsilat, the switch and the cutoff; earlier: the "Çakışma" flag is every order the panel closed — cancelled or returned — that ikas has not, red only for a cancel whose parcel has left; ikas's cancel leaves a returned order returned; earlier: a cancel says why — required at the box, the domain and the table; reopening a cancelled order; why a web order is not deleted)
 
 A tenant's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -528,6 +528,103 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   A suspended tenant still reads (`/api/order-tracking` is a read-only path), and its sync goes on; only a
   tenant that may not read at all is skipped.
 
+## DHL'in Excel'i
+
+The tenant downloads DHL's "Gönderi Takip Raporu" from DHL's portal (an `.xls`; `.xlsx` is taken too) and uploads it on
+the **Kargolar** page; every parcel in it ties itself to its order, or waits on that page for a person. Both channels.
+Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-design.md); DHL's own API, still to come:
+[DHL-API.md](DHL-API.md). Code: `Application/OrderTracking/Dhl/`, `DhlParcel` / `DhlUpload` in `Domain/OrderTracking/`,
+`features/order-tracking/dhl-parcels/`.
+
+- **The switch** — "DHL Excel'i" under Katalog ve ayarlar → Bağlantı (`OrderTrackingSettings.DhlExportOn`, off by
+  default, `PUT /api/order-tracking/dhl-export`, `TenantAdmin` only). Off: every Kargolar endpoint answers
+  `OrderTracking.Dhl.Off` (409), the route and both "Kargolar" links are gone, the status filter has no DHL steps and
+  the Kalan tahsilat box is hidden. Turning it off keeps every parcel and every tie. The side menu learns it from the
+  profile (`UserProfileDto.DhlExportOn`, read only where the plan holds `OrderTracking`); saving the switch updates the
+  session, so the row follows without a reload.
+- **The file** is read by `DhlExportFile` (ExcelDataReader: ClosedXML reads no `.xls`). The header row is found by
+  its cells and every column by its name, never by its letter; a workbook without DHL's headers is refused
+  (`OrderTracking.Dhl.Unreadable`). 10 MB at most (`OrderTracking.DhlUploadMaxBytes`; a month of Eli Star is 2 MB).
+  A row with a tracking number that cannot be read (no ship day, no recipient, a bad amount or day) is listed by row
+  in the summary, never dropped unseen.
+- **The cutoff** — a row whose `GONDERI TARIHI` is on or before `DhlExport:LastRefusedShipDay` touches nothing, not even
+  its parcel; it is counted ("777 satır 15 Eki ve öncesi gönderilmiş — işlenmedi"). The day is the server's
+  configuration, never the client's: Production takes the code's default, **2026-11-03**; `appsettings.Development.json`
+  and `appsettings.Staging.json` set **2026-10-15** so the October exports are readable on the test database. Each upload
+  keeps the cutoff it ran under.
+- **The parcel** (`DhlParcel`, table `DhlParcels`) is the tenant's, keyed by its tracking number (`GONDERI NO`, unique
+  per tenant: `IX_DhlParcels_TenantId_TrackingNumber`). A later upload of the same number updates it — overlapping
+  exports several times a day are the normal case. Its **step** (`CarrierStep`) is read from DHL's sentence, else its
+  short word; Geri Geliyor is İade only with `IADE TESLIM TARIHI`. An older export uploaded after a newer one never
+  moves a parcel back from delivered or returned, nor from coming back to on its way out (`DhlParcel.Reach`).
+- **Tying, first hit wins** (`ImportDhlExportCommand`):
+  1. **Already tied** — every order holding it takes the new row ("güncellendi" in the summary).
+  2. **Untied by hand** (`DhlWaitReason.UntiedByHand`) — no rule below ties it again, its tracking number on an order
+     included (ikas writes the number back onto a web order it was untied from); it waits until a person ties it.
+  3. **Its tracking number already on an order** (typed in Kargo bilgisi, or written by ikas) — those orders.
+  4. **An ikas parcel** (`REFERANS NO` = `IK-<store>-<n>-<k>`) — the web order whose ikas number is `<n>`, no name, city
+     or amount asked. That order holding another DHL parcel → waits (`OrderHasParcel`, "#2822'nin zaten bir kargosu
+     var"); holding another tracking number → waits (`OrderHasOtherNumber`).
+  5. **A WhatsApp order, only when exactly one fits** (`DhlMatching.AutoMatch`): WhatsApp, **Hazırlanıyor (Open)**, no
+     DHL parcel and no tracking number, a payment method that is not blank or "Diğer", ordered on or before the ship day
+     and at most **60 days** before it (`DhlExport:MatchWindowDays`); the **name** has the same words as `ALICI ADI`
+     after folding case and Turkish marks, in any order; the **province** is the same, DHL's spelling mapped to the 81
+     provinces (`AFYON` = Afyonkarahisar); the **amount** — the order's expected door amount
+     (`TrackedOrder.ExpectedDoorAmount`: Kapıda nakit / kart → the total, Havale/EFT → Kalan tahsilat, Kredi kartı → 0)
+     equals `KAPIDA TAHSILAT BEDELI` (blank = 0). Two orders that fit → it waits.
+  6. Otherwise it waits (`NoOrder`).
+- **One DHL parcel per order; a parcel may hold several orders** (one customer's two orders in one box, tied by hand).
+  A cancelled order is never tied by a rule; tied by hand, or cancelled by ikas after its tie, it stays İptal, takes
+  DHL's fields and raises **Çakışma** (`TrackedOrder.InChannelConflict` gained "cancelled and holds a DHL parcel", both
+  channels).
+- **What a tie writes on the order** (`TrackedOrder.TakeDhlParcel`): carrier "DHL eCommerce", the tracking number, the
+  ship day; delivered → Teslim edildi with `TESLIM TARIHI`; returned → İade with `IADE TESLIM TARIHI`; every other step
+  → Kargoda. DHL's sentence and when it changed (`CarrierStatusText`, `CarrierStatusAt`) and the step (`CarrierStep`)
+  sit beside the status in the list and the drawer ("DHL: Teslim Edilemedi · 3 Kas"). Each change of step, sentence or
+  status is one history step (`DhlParcelTaken`; `DhlParcelDropped` for an untie); the same row again writes nothing.
+  `CK_TrackedOrders_DhlParcel` holds the step, the moment and a tracking number exactly while `DhlParcelId` is set;
+  the key is the pair `(TenantId, DhlParcelId)`, `Restrict`.
+- **Locked against ikas** — while an order holds a DHL parcel the sync writes none of its parcel fields and no status
+  read from them, an ikas refund included (`TakeChannel`, `TakeOverMark`). ikas keeps the customer, lines, prices and
+  its **cancel**. Narrower than "Güncellendi": a tie never sets `MarkedUpdatedAt`.
+- **Locked against the dialog** — "Kargo bilgisi" shows DHL's parcel read-only under "DHL'den geldi · {day} yüklemesi";
+  the server refuses a hand edit (`OrderTracking.Dhl.ParcelLocked`). Its one action is **Eşleşmeyi kaldır**
+  (`DELETE /dhl/parcels/{id}/orders`, `UntieDhlParcelCommand`): the parcel leaves every order holding it, each goes back
+  to where it stood before the parcel (`DropDhlParcel`: a WhatsApp order Hazırlanıyor, a web order ikas's own status —
+  ikas's cancel if it had cancelled — and ikas may write its parcel again; a cancelled order stays cancelled), and the
+  parcel waits as `UntiedByHand` — no later upload ties it by itself. An order without a DHL parcel keeps today's
+  manual Kargo bilgisi.
+- **The per-tenant DHL write lock** (`IDhlWriteLock`, `SqlDhlWriteLock`): `sp_getapplock` on `dhl-tenant:{tenantId}`,
+  exclusive, owned by the transaction, released by its commit or rollback; a write waits up to 20 s, then answers
+  `OrderTracking.Dhl.Busy` (409). **Every command that writes `DhlParcelId` or a parcel's wait must take it inside
+  `ExecuteInTransactionAsync`, before it reads anything it decides on** — today the upload, the tie, the untie and
+  deleting an order (`DeleteTrackedOrderCommand`, which puts a deleted order's parcel back to waiting). Two writers
+  without it each read the other's old state and can leave a parcel marked tied that no order holds. Should two uploads
+  still meet, the unique tracking number stops the second, which reads the parcels again and runs once more.
+- **Kalan tahsilat** (`TrackedOrder.RemainingCollection`) — what DHL is to collect at the door of a **WhatsApp order paid
+  by Havale/EFT**: 0 when everything came by transfer, the rest when part did. Required, never negative, never above the
+  total, and held by no other order (a web order never, whatever its method). Form, validator, domain
+  (`SettleRemainingCollection`) and the table agree: `CK_TrackedOrders_RemainingCollection` requires it exactly on a
+  WhatsApp bank-transfer order, between 0 and `Total`, and null everywhere else; the migration backfilled existing
+  bank-transfer orders with 0. The box shows only while the switch is on, and never in the list.
+- **The Kargolar page** (`/order-tracking/parcels`, `dhlOnGuard`; reached from the order list's header and the side
+  menu's "Kargolar" row). The upload (`POST /dhl/uploads`) and the hand tie are `AnyTenantRolePolicy`, like recording a
+  shipment; the switch is the owner's.
+  - **Suggestions** (`DhlMatching.Suggest`, ten at most) are a person's to confirm, never automatic: orders with no DHL
+    parcel, not cancelled, ordered on or before the ship day (no window, any channel, any status). Kept when the name
+    agrees at all, or the province and amount both do; a pair of one customer's orders whose amounts add up to DHL's is
+    offered together. The weights are the constants in `DhlMatching`.
+  - **Başka sipariş** ties up to ten orders at once (`PUT /dhl/parcels/{id}/orders`). It offers to set Kalan tahsilat to
+    DHL's figure only for exactly one WhatsApp bank-transfer order whose remainder differs and whose total covers DHL's
+    figure, off by default. Tying a parcel already tied moves it: its old orders go back first.
+  - **The guide** ("Eşleştirme nasıl çalışır?", `dhl-guide`) states every rule of this section with its numbers; the
+    cutoff and the window come from the server (`DhlExportSetupDto`), never a second copy. A rule added or changed
+    changes the guide in the same commit.
+- **The order list's status filter** splits Kargoda into DHL's steps (Yolda / Şubede, Kuryede, Teslim Edilemedi, Geri
+  Geliyor; `?status=dhl:Undelivered`) for both channels while the switch is on — "who do I call today" is one filter.
+- **Trap: an order marked Kargoda or Teslim by hand is never tied by a rule** (Open only). On Eli Star's test copy
+  most waiting WhatsApp parcels are of such orders; each takes one Eşleştir from its suggestion.
+
 ## Reports
 
 **Hidden for now:** the page has no menu row and no route, so nobody reaches it. The component
@@ -597,7 +694,7 @@ Traps the report is built around:
 
 ## Not built yet
 
-DHL's Excel matched to WhatsApp orders (phase 2; needs a real export from the tenant), then DHL's API.
+DHL's API (the Excel is built: [DHL'in Excel'i](#dhlin-exceli); what remains is in [DHL-API.md](DHL-API.md#open)).
 Stock by letter, invoicing from the panel, a customer's own order form, push notifications, a "Hediye / promosyon"
 kind (decided against: a free gift is a typed order at 0).
 
