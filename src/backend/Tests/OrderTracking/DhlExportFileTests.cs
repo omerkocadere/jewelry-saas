@@ -1,3 +1,4 @@
+using System.Text;
 using ClosedXML.Excel;
 using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Domain.OrderTracking;
@@ -6,7 +7,8 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// DHL's "Gönderi Takip Raporu" read into parcels: columns found by their header, days and amounts read whether the
-/// workbook holds them as dates and numbers or as text, anything that is not DHL's report refused.
+/// workbook holds them as dates and numbers or as text, a row with a tracking number that is no parcel named and never
+/// dropped, anything that is not DHL's report refused. Every name, number and reference here is invented.
 /// </summary>
 public class DhlExportFileTests
 {
@@ -51,13 +53,11 @@ public class DhlExportFileTests
         "EK TAKIP KODU",
     ];
 
-    private static DateTime Day(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
-
     private static readonly DhlParcelData Delivered = new(
-        "425054325212",
+        "100000000001",
         new DateOnly(2026, 10, 31),
-        "RF100725938",
-        "MEDİNE AYDINOĞLU",
+        "RF100000001",
+        "AYŞE KARACA",
         "BURSA",
         0m,
         "Teslim Edildi",
@@ -68,12 +68,14 @@ public class DhlExportFileTests
         "SUBE.NET"
     );
 
+    private static DateTime Day(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
+
     /// <summary>A row as the report writes it; any column not named here is empty.</summary>
     private static Dictionary<string, object?> RowOf(
-        string trackingNumber = "425054325212",
+        object? trackingNumber = null,
         object? shippedOn = null,
-        string? reference = "RF100725938",
-        string name = "MEDİNE AYDINOĞLU",
+        string? reference = "RF100000001",
+        string name = "AYŞE KARACA",
         string city = "BURSA",
         object? doorAmount = null,
         string sentence = "Teslim Edildi",
@@ -86,7 +88,7 @@ public class DhlExportFileTests
         new()
         {
             ["GONDERI TARIHI"] = shippedOn ?? Day(2026, 10, 31),
-            ["GONDERI NO"] = trackingNumber,
+            ["GONDERI NO"] = trackingNumber ?? "100000000001",
             ["REFERANS NO"] = reference,
             ["ALICI ADI"] = name,
             ["VARIS IL"] = city,
@@ -103,7 +105,7 @@ public class DhlExportFileTests
         RowOf(
             trackingNumber,
             Day(2026, 11, 1),
-            "IK-680901-2822-1",
+            "IK-100001-0001-1",
             name,
             "AFYON",
             1500d,
@@ -113,30 +115,40 @@ public class DhlExportFileTests
             source: "SUBE.NET-TRENDYOL_MP"
         );
 
+    private static Dictionary<string, object?> Blank() => [];
+
     /// <summary>
-    /// Builds DHL's layout: a title row, the header row, then the data rows. A string is a text cell, a
-    /// <see cref="DateTime"/> a date cell, a double a number cell, <c>null</c> an empty cell.
+    /// Builds DHL's layout: a title in row 1, the header row (row 2 unless <paramref name="headerRow"/> says otherwise),
+    /// then the data rows. A string is a text cell, a <see cref="DateTime"/> a date cell, a double a number cell,
+    /// <c>null</c> an empty cell.
     /// </summary>
-    private static MemoryStream Workbook(IReadOnlyList<string> headers, params Dictionary<string, object?>[] rows)
+    private static MemoryStream Workbook(
+        IReadOnlyList<string> headers,
+        IEnumerable<Dictionary<string, object?>> rows,
+        int headerRow = 2,
+        Action<XLWorkbook>? more = null
+    )
     {
         using var book = new XLWorkbook();
         var sheet = book.AddWorksheet("Sheet1");
         sheet.Cell(1, 1).Value = "1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu";
         for (var c = 0; c < headers.Count; c++)
         {
-            sheet.Cell(2, c + 1).Value = headers[c];
+            sheet.Cell(headerRow, c + 1).Value = headers[c];
         }
 
-        for (var r = 0; r < rows.Length; r++)
+        var r = headerRow;
+        foreach (var row in rows)
         {
+            r++;
             for (var c = 0; c < headers.Count; c++)
             {
-                if (!rows[r].TryGetValue(headers[c], out var value) || value is null)
+                if (!row.TryGetValue(headers[c], out var value) || value is null)
                 {
                     continue;
                 }
 
-                var cell = sheet.Cell(r + 3, c + 1);
+                var cell = sheet.Cell(r, c + 1);
                 switch (value)
                 {
                     case DateTime day:
@@ -152,23 +164,34 @@ public class DhlExportFileTests
             }
         }
 
+        more?.Invoke(book);
         var stream = new MemoryStream();
         book.SaveAs(stream);
         stream.Position = 0;
         return stream;
     }
 
-    private static IReadOnlyList<DhlParcelData> Parcels(MemoryStream stream)
+    private static MemoryStream Workbook(IReadOnlyList<string> headers, params Dictionary<string, object?>[] rows) =>
+        Workbook(headers, rows.AsEnumerable());
+
+    private static DhlExportSheet Sheet(MemoryStream stream)
     {
         var result = DhlExportFile.Read(stream);
         Assert.True(result.IsSuccess, result.Error.Code);
         return result.Value;
     }
 
+    private static IReadOnlyList<DhlParcelData> Parcels(MemoryStream stream)
+    {
+        var sheet = Sheet(stream);
+        Assert.Empty(sheet.Unread);
+        return sheet.Parcels;
+    }
+
     [Fact]
     public void ARealShapedReport_ReadsEveryParcel()
     {
-        using var file = Workbook(Headers, RowOf(), OnItsWay("425054325213", "AYŞE YILMAZ"), OnItsWay("425054325214", "ALİ VELİ"));
+        using var file = Workbook(Headers, RowOf(), OnItsWay("100000000002", "FATMA ÇELİK"), OnItsWay("100000000003", "MEHMET ÖZTÜRK"));
 
         var parcels = Parcels(file);
 
@@ -176,10 +199,10 @@ public class DhlExportFileTests
         Assert.Equal(Delivered, parcels[0]);
         Assert.Equal(
             new DhlParcelData(
-                "425054325213",
+                "100000000002",
                 new DateOnly(2026, 11, 1),
-                "IK-680901-2822-1",
-                "AYŞE YILMAZ",
+                "IK-100001-0001-1",
+                "FATMA ÇELİK",
                 "AFYON",
                 1500m,
                 "Dağıtımda",
@@ -197,13 +220,13 @@ public class DhlExportFileTests
     public void ColumnsAreFoundByName_NotByPlace()
     {
         var shuffled = Headers.Reverse().ToArray();
-        using var file = Workbook(shuffled, RowOf(), OnItsWay("425054325213", "AYŞE YILMAZ"));
+        using var file = Workbook(shuffled, RowOf(), OnItsWay("100000000002", "FATMA ÇELİK"));
 
         var parcels = Parcels(file);
 
         Assert.Equal(2, parcels.Count);
         Assert.Equal(Delivered, parcels[0]);
-        Assert.Equal("AYŞE YILMAZ", parcels[1].RecipientName);
+        Assert.Equal("FATMA ÇELİK", parcels[1].RecipientName);
     }
 
     [Fact]
@@ -240,6 +263,7 @@ public class DhlExportFileTests
     [InlineData("19,75", 19.75)]
     [InlineData("3000", 3000)]
     [InlineData("1.500,50", 1500.5)]
+    [InlineData("1500.50", 1500.5)]
     [InlineData("-", 0)]
     public void TurkishAmountText_IsReadAsMoney(string text, double expected)
     {
@@ -251,7 +275,7 @@ public class DhlExportFileTests
     [Fact]
     public void AnAmountInANumberCell_IsReadAsMoney()
     {
-        using var file = Workbook(Headers, RowOf(doorAmount: 3000d), OnItsWay("425054325213", "AYŞE YILMAZ"));
+        using var file = Workbook(Headers, RowOf(doorAmount: 3000d), OnItsWay("100000000002", "FATMA ÇELİK"));
 
         var parcels = Parcels(file);
 
@@ -260,15 +284,19 @@ public class DhlExportFileTests
     }
 
     [Fact]
+    public void ATrackingNumberInANumberCell_IsReadAsItsDigits()
+    {
+        using var file = Workbook(Headers, RowOf(trackingNumber: 100000000001d));
+
+        Assert.Equal(Delivered, Parcels(file).Single());
+    }
+
+    [Fact]
     public void DaysAsTextOrAsDates_ReadTheSame()
     {
         using var asDates = Workbook(
             Headers,
-            RowOf(
-                shippedOn: Day(2026, 10, 31),
-                deliveredOn: Day(2026, 11, 2),
-                returnStartedOn: Day(2026, 11, 1)
-            )
+            RowOf(shippedOn: Day(2026, 10, 31), deliveredOn: Day(2026, 11, 2), returnStartedOn: Day(2026, 11, 1))
         );
         using var asText = Workbook(
             Headers,
@@ -284,24 +312,21 @@ public class DhlExportFileTests
     }
 
     [Fact]
-    public void ARowWhoseTrackingNumberIsNotAllDigits_IsNoParcel()
+    public void ARowThatIsNoData_IsPassedOver_ANamedOneIsNot()
     {
-        using var file = Workbook(Headers, RowOf(), RowOf(trackingNumber: ""), RowOf(trackingNumber: "TOPLAM"));
-
-        Assert.Single(Parcels(file));
-    }
-
-    [Fact]
-    public void ARowWithoutAShipDayOrAName_IsSkipped()
-    {
+        // A blank row, a totals line and a row whose number cell holds text are no parcels and no gap to report.
         using var file = Workbook(
             Headers,
             RowOf(),
-            RowOf(trackingNumber: "425054325213", shippedOn: "-"),
-            RowOf(trackingNumber: "425054325214", name: "  ")
+            Blank(),
+            RowOf(trackingNumber: "TOPLAM"),
+            RowOf(trackingNumber: "")
         );
 
-        Assert.Equal(Delivered, Parcels(file).Single());
+        var sheet = Sheet(file);
+
+        Assert.Single(sheet.Parcels);
+        Assert.Empty(sheet.Unread);
     }
 
     [Fact]
@@ -310,14 +335,160 @@ public class DhlExportFileTests
         using var file = Workbook(
             Headers,
             RowOf(
-                trackingNumber: " 425054325212 ",
-                name: "  MEDİNE AYDINOĞLU ",
+                trackingNumber: " 100000000001 ",
+                name: "  AYŞE KARACA ",
                 city: " BURSA ",
                 sentence: " Teslim Edildi ",
                 shortWord: "Teslim ",
-                reference: " RF100725938 ",
+                reference: " RF100000001 ",
                 source: " SUBE.NET "
             )
+        );
+
+        Assert.Equal(Delivered, Parcels(file).Single());
+    }
+
+    // ─── A row with a tracking number that is no parcel is named, never dropped ──
+
+    private static DhlExportSheet ReadWithOneBadRow(Dictionary<string, object?> bad)
+    {
+        // Title 1, header 2, a parcel 3, a blank row 4, the bad row 5 — so a row number counts the gap too.
+        using var file = Workbook(Headers, RowOf(), Blank(), bad);
+        var sheet = Sheet(file);
+        Assert.Equal(Delivered, Assert.Single(sheet.Parcels));
+        return sheet;
+    }
+
+    [Theory]
+    [InlineData("-")]
+    [InlineData("")]
+    [InlineData("31/10/2026")]
+    public void ARowWithoutAShipDay_IsNamed(string shippedOn)
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", shippedOn: shippedOn));
+
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoShipDay), Assert.Single(sheet.Unread));
+    }
+
+    [Fact]
+    public void ARowWithoutARecipient_IsNamed()
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", name: "  "));
+
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoRecipient), Assert.Single(sheet.Unread));
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("-5")]
+    [InlineData("12,5,5")]
+    [InlineData("99999999999999999999999999999")]
+    public void ADoorAmountThatIsNoAmount_IsNamed(string text)
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", doorAmount: text));
+
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount), Assert.Single(sheet.Unread));
+    }
+
+    [Theory]
+    [InlineData(-5d)]
+    [InlineData(1e300)]
+    public void ADoorAmountInANumberCellThatIsNegativeOrPastMoney_IsNamed(double number)
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", doorAmount: number));
+
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount), Assert.Single(sheet.Unread));
+    }
+
+    [Fact]
+    public void AGarbledDeliveredDay_IsNamed()
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", deliveredOn: "yarın"));
+
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay), Assert.Single(sheet.Unread));
+    }
+
+    [Fact]
+    public void AGarbledReturnStartedDay_IsNamed()
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", returnStartedOn: "31/10/2026"));
+
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay), Assert.Single(sheet.Unread));
+    }
+
+    [Fact]
+    public void AGarbledReturnedDay_IsNamed()
+    {
+        var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", returnedOn: "x"));
+
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay), Assert.Single(sheet.Unread));
+    }
+
+    [Fact]
+    public void EveryBadRowIsNamed_InTheOrderOfTheFile()
+    {
+        using var file = Workbook(
+            Headers,
+            RowOf(),
+            RowOf(trackingNumber: "100000000002", name: ""),
+            OnItsWay("100000000003", "FATMA ÇELİK"),
+            RowOf(trackingNumber: "100000000004", doorAmount: "abc")
+        );
+
+        var sheet = Sheet(file);
+
+        Assert.Equal(["100000000001", "100000000003"], sheet.Parcels.Select(p => p.TrackingNumber));
+        Assert.Equal(
+            [
+                new DhlUnreadRow(4, "100000000002", DhlUnreadReason.NoRecipient),
+                new DhlUnreadRow(6, "100000000004", DhlUnreadReason.BadAmount),
+            ],
+            sheet.Unread
+        );
+    }
+
+    // ─── Where the header sits, which sheet, which file ──────────────────────────
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(10)]
+    public void TheHeaderRowIsFoundWithinTheFirstTenRows(int headerRow)
+    {
+        using var file = Workbook(Headers, [RowOf(), RowOf(trackingNumber: "100000000002", name: "")], headerRow);
+
+        var sheet = Sheet(file);
+
+        Assert.Equal(Delivered, Assert.Single(sheet.Parcels));
+        Assert.Equal(new DhlUnreadRow(headerRow + 2, "100000000002", DhlUnreadReason.NoRecipient), Assert.Single(sheet.Unread));
+    }
+
+    [Fact]
+    public void AHeaderRowBeyondTheTenthRow_IsRefused()
+    {
+        using var file = Workbook(Headers, [RowOf()], headerRow: 11);
+
+        Assert.Equal(OrderTrackingErrors.DhlUnreadable, DhlExportFile.Read(file).Error);
+    }
+
+    [Fact]
+    public void OnlyTheFirstSheetIsRead()
+    {
+        using var file = Workbook(
+            Headers,
+            [RowOf()],
+            more: book =>
+            {
+                var second = book.AddWorksheet("Sheet2");
+                for (var c = 0; c < Headers.Length; c++)
+                {
+                    second.Cell(2, c + 1).Value = Headers[c];
+                }
+
+                second.Cell(3, 1).Value = "31.10.2026";
+                second.Cell(3, 2).Value = "100000000009";
+                second.Cell(3, Array.IndexOf(Headers, "ALICI ADI") + 1).Value = "BAŞKA KİŞİ";
+            }
         );
 
         Assert.Equal(Delivered, Parcels(file).Single());
@@ -326,10 +497,7 @@ public class DhlExportFileTests
     [Fact]
     public void AWorkbookWithoutDhlHeaders_IsRefused()
     {
-        using var file = Workbook(
-            ["Ad", "Soyad"],
-            new Dictionary<string, object?> { ["Ad"] = "Ayşe", ["Soyad"] = "Yılmaz" }
-        );
+        using var file = Workbook(["Ad", "Soyad"], new Dictionary<string, object?> { ["Ad"] = "Ayşe", ["Soyad"] = "Karaca" });
 
         var result = DhlExportFile.Read(file);
 
@@ -341,6 +509,18 @@ public class DhlExportFileTests
     public void AReportMissingARequiredColumn_IsRefused()
     {
         using var file = Workbook(Headers.Where(h => h != "VARIS IL").ToArray(), RowOf());
+
+        Assert.Equal(OrderTrackingErrors.DhlUnreadable, DhlExportFile.Read(file).Error);
+    }
+
+    [Fact]
+    public void AnEmptySheet_IsRefused()
+    {
+        using var book = new XLWorkbook();
+        book.AddWorksheet("Sheet1");
+        using var file = new MemoryStream();
+        book.SaveAs(file);
+        file.Position = 0;
 
         Assert.Equal(OrderTrackingErrors.DhlUnreadable, DhlExportFile.Read(file).Error);
     }
@@ -382,10 +562,81 @@ public class DhlExportFileTests
     }
 
     [Fact]
+    public void ARenamedCsv_IsRefused()
+    {
+        var csv = string.Join(";", Headers) + "\r\n31.10.2026;100000000001;AYŞE KARACA\r\n";
+        using var file = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        Assert.Equal(OrderTrackingErrors.DhlUnreadable, DhlExportFile.Read(file).Error);
+    }
+
+    [Fact]
     public void AnEmptyStream_IsRefused()
     {
         using var file = new MemoryStream();
 
         Assert.Equal(OrderTrackingErrors.DhlUnreadable, DhlExportFile.Read(file).Error);
+    }
+
+    // ─── The old BIFF .xls, as DHL hands it over ────────────────────────────────
+
+    [Fact]
+    public void ABiffXls_ReadsTextDaysAmountsAndTurkishLetters()
+    {
+        // Made by Excel (BIFF8, "Excel 97-2003") from invented rows: text days and amounts as DHL's .xls keeps them,
+        // a date cell, a number cell, a tracking number typed as a number, and the letters ÇĞİÖŞÜ.
+        using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "OrderTracking", "Fixtures", "dhl-report-sample.xls"));
+
+        var result = DhlExportFile.Read(file);
+
+        Assert.True(result.IsSuccess, result.Error.Code);
+        Assert.Empty(result.Value.Unread);
+        Assert.Equal(
+            [
+                new DhlParcelData(
+                    "100000000001",
+                    new DateOnly(2026, 10, 31),
+                    "RF100000001",
+                    "ÇAĞLAR ŞAHİN",
+                    "İZMİR",
+                    1500m,
+                    "Teslim Edildi",
+                    "Teslim",
+                    new DateOnly(2026, 11, 2),
+                    null,
+                    null,
+                    "SUBE.NET"
+                ),
+                new DhlParcelData(
+                    "100000000002",
+                    new DateOnly(2026, 11, 1),
+                    "IK-100001-0001-1",
+                    "ÖZGÜR ÜNAL",
+                    "ANKARA",
+                    3000m,
+                    "Dağıtımda",
+                    "Yolda",
+                    null,
+                    null,
+                    null,
+                    "SUBE.NET-TRENDYOL_MP"
+                ),
+                new DhlParcelData(
+                    "100000000003",
+                    new DateOnly(2026, 10, 29),
+                    "RF100000003",
+                    "ŞÜKRÜ ÖĞÜT",
+                    "BURSA",
+                    19.75m,
+                    "Gönderi iade sürecinde",
+                    "İade",
+                    null,
+                    new DateOnly(2026, 11, 1),
+                    null,
+                    "SUBE.NET"
+                ),
+            ],
+            result.Value.Parcels
+        );
     }
 }
