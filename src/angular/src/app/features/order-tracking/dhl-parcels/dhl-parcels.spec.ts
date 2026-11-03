@@ -1,25 +1,32 @@
-import { Component, input, model, output } from '@angular/core';
+import { Component, input, model, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import type {
+  DhlCountsDto,
   DhlParcelListItemDto,
+  DhlSuggestionDto,
   DhlUploadDto,
   GetDhlParcelsParams,
   PaginatedListOfDhlParcelListItemDto,
+  PaginatedListOfDhlUploadDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { NavigationStore } from '@core/state';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
-import { ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, of, Subject, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { OrderDetail } from '../order-detail/order-detail';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { DhlGuide } from './dhl-guide';
 import { DhlMatchSheet } from './dhl-match-sheet';
 import { DhlParcels } from './dhl-parcels';
+import { DhlUploadJournal } from './dhl-upload-journal';
 
-// The sheet and the guide are their own business: here they stand in by selector.
+// The sheet, the guide, the order drawer and the journal are their own business: here they stand in by selector.
 @Component({ selector: 'app-dhl-match-sheet', template: '' })
 class SheetStub {
   readonly visible = model(false);
@@ -30,41 +37,91 @@ class SheetStub {
 @Component({ selector: 'app-dhl-guide', template: '' })
 class GuideStub {}
 
+@Component({ selector: 'app-order-detail', template: '' })
+class OrderDetailStub {
+  readonly orderId = model<number | null>(null);
+  readonly stages = input<unknown>();
+  readonly noteChoices = input<unknown>();
+  readonly changed = output();
+}
+
+@Component({ selector: 'app-dhl-upload-journal', template: 'the journal' })
+class JournalStub {
+  reload(): void {
+    /* a stand-in */
+  }
+}
+
+// jsdom has no `ResizeObserver`, which the desk table's fit to the screen (`ViewportFit`) asks for. Nothing here is
+// ever resized, so one that never reports is the whole of it.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    readonly observe = vi.fn();
+    readonly unobserve = vi.fn();
+    readonly disconnect = vi.fn();
+  },
+);
+
 const upload = (over: Partial<DhlUploadDto> = {}): DhlUploadDto => ({
   id: 1,
-  uploadedAt: '2026-11-02T14:28:00Z',
-  uploadedBy: 'Ayşe',
+  uploadedAt: '2026-11-03T15:21:00Z',
+  uploadedBy: 'Ünal',
   fileName: 'rapor.xls',
-  rows: 12,
-  tied: 7,
-  updated: 0,
-  waiting: 5,
+  rows: 1800,
+  tied: 0,
+  updated: 452,
+  waiting: 571,
   skipped: 0,
   unreadable: 0,
   unreadRows: [],
   lastRefusedShipDay: '2026-10-15',
+  rangeFrom: '2026-10-01',
+  rangeTo: '2026-11-02',
   ...over,
 });
 
-const parcel: DhlParcelListItemDto = {
+const best = (name: DhlSuggestionDto['name']): DhlSuggestionDto => ({
+  orders: [
+    {
+      id: 77,
+      number: 1372,
+      customerName: 'Hande Karaca',
+      city: 'Gaziantep',
+      orderedOn: '2026-10-28',
+      channel: 'WhatsApp',
+      paymentMethod: 'CashOnDelivery',
+      expectedDoorAmount: 2000,
+      total: 2000,
+      shippedByHand: true,
+    },
+  ],
+  name,
+  cityAgrees: true,
+  amountAgrees: true,
+  ordersAmount: 2000,
+});
+
+const parcel = (over: Partial<DhlParcelListItemDto> = {}): DhlParcelListItemDto => ({
   id: 9,
-  trackingNumber: '123456785212',
-  shippedOn: '2026-10-24',
-  recipientName: 'ASLI YILMAZ',
-  city: 'İZMİR',
-  doorAmount: 3000,
-  step: 'Delivered',
-  statusText: 'Teslim Edildi',
-  orderIds: [],
+  trackingNumber: '100000007044',
+  shippedOn: '2026-10-31',
+  recipientName: 'HANDE KARACA',
+  city: 'GAZİANTEP',
+  doorAmount: 2000,
+  step: 'OutForDelivery',
+  statusText: 'Alıcı Adresine Yönlendirildi',
+  orders: [],
   waitReason: 'NoOrder',
   waitOrderNumber: null,
-  best: null,
-};
+  best: best('Same'),
+  ...over,
+});
 
-const page = (items: DhlParcelListItemDto[]): PaginatedListOfDhlParcelListItemDto => ({
+const page = <T>(items: T[]) => ({
   items,
   pageNumber: 1,
-  pageSize: 20,
+  pageSize: 25,
   totalPages: 1,
   totalCount: items.length,
   hasPreviousPage: false,
@@ -72,52 +129,58 @@ const page = (items: DhlParcelListItemDto[]): PaginatedListOfDhlParcelListItemDt
 });
 
 const translations = {
-  'orderTracking.dhl.summary.rows': '{{count}} rows',
-  'orderTracking.dhl.summary.tied': '{{count}} tied',
-  'orderTracking.dhl.summary.waiting': '{{count}} waiting',
-  'orderTracking.dhl.summary.skipped': '{{count}} rows shipped on or before {{day}} — not read.',
+  'orderTracking.dhl.chip.waiting': '{{count}} waiting',
+  'orderTracking.dhl.chip.tied': '{{count}} tied',
+  'orderTracking.dhl.chip.lastAt': 'Last: {{at}}',
+  'orderTracking.dhl.chip.range': '{{range}}',
+  'orderTracking.dhl.chip.skipped': '{{count}} rows {{day}} and before — not read',
 };
 
 @Component({ template: '' })
-class OrdersPage {}
-
-/** What the specs reach past the template for: the list's state, to retry it as the load error's button does. */
-interface PageSeams {
-  parcels: { retry(): void };
-}
+class Blank {}
 
 async function render({
-  last = null as DhlUploadDto | null,
-  items = [parcel],
+  items = [parcel()],
+  counts = { waiting: 571, tied: 452, uploads: 4 } as DhlCountsDto,
+  last = upload() as DhlUploadDto | null,
   url = '/order-tracking/parcels',
-  importDhlExport = vi.fn<(body: { file: Blob }) => Observable<DhlUploadDto>>(() =>
-    of(upload({ rows: 30, tied: 20, waiting: 10 })),
-  ),
+  importDhlExport = vi.fn<(body: { file: Blob }) => Observable<DhlUploadDto>>(() => of(upload())),
 } = {}) {
   const getDhlParcels = vi.fn<
     (params: GetDhlParcelsParams) => Observable<PaginatedListOfDhlParcelListItemDto>
-  >((params) =>
-    // The tab's count asks one parcel; the list asks its page.
-    of(page(params.PageSize === 1 ? [parcel] : items)),
-  );
+  >(() => of(page(items)));
+  const getDhlCounts = vi.fn(() => of(counts));
   const getLastDhlUpload = vi.fn(() => of(last));
+  const getDhlUploads = vi.fn(() => of(page([]) as PaginatedListOfDhlUploadDto));
+  const tieDhlParcel = vi.fn(() => of(undefined));
+  const toast = { success: vi.fn(), warn: vi.fn() };
   TestBed.overrideComponent(DhlParcels, {
-    remove: { imports: [DhlMatchSheet, DhlGuide] },
-    add: { imports: [SheetStub, GuideStub] },
+    remove: { imports: [DhlMatchSheet, DhlGuide, OrderDetail, DhlUploadJournal] },
+    add: { imports: [SheetStub, GuideStub, OrderDetailStub, JournalStub] },
   });
   TestBed.configureTestingModule({
     providers: [
       providePrimeNG({}),
       provideRouter([
-        { path: 'order-tracking', component: OrdersPage },
-        { path: 'order-tracking/parcels', component: OrdersPage },
+        { path: 'order-tracking', component: Blank },
+        { path: 'order-tracking/parcels', component: Blank },
       ]),
       provideTranslocoTesting(translations),
       {
         provide: OrderTrackingService,
-        useValue: { getDhlParcels, getLastDhlUpload, importDhlExport },
+        useValue: {
+          getDhlParcels,
+          getDhlCounts,
+          getLastDhlUpload,
+          getDhlUploads,
+          importDhlExport,
+          tieDhlParcel,
+        },
       },
-      { provide: ToastHelper, useValue: { success: vi.fn() } },
+      { provide: OrderTrackingLookups, useValue: { setup: signal(undefined), places: signal([]) } },
+      { provide: NavigationStore, useValue: { isMobile: signal(false) } },
+      { provide: ToastHelper, useValue: toast },
+      { provide: ConfirmDialogHelper, useValue: { confirmRemove: vi.fn() } },
     ],
   });
   await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
@@ -132,149 +195,145 @@ async function render({
   };
   await vi.waitFor(async () => {
     await settle();
-    expect(getLastDhlUpload).toHaveBeenCalled();
-    expect(getDhlParcels.mock.calls.some(([params]) => params.PageSize !== 1)).toBe(true);
-    if (items.length) expect(host.textContent).toContain('ASLI YILMAZ');
-    else expect(host.querySelector('app-empty-state')).not.toBeNull();
+    expect(getDhlCounts).toHaveBeenCalled();
+    expect(host.textContent).toContain('571 waiting');
   });
 
+  /** A button by the words it shows. */
+  const button = (words: string) =>
+    [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      b.textContent?.includes(words),
+    );
   /** Picks a file in the hidden input, as the browser does after "DHL Excel yükle". */
   const pick = (file: File) => {
     const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
   };
-  const uploadButton = () =>
-    [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-      b.textContent?.includes('orderTracking.dhl.upload'),
-    )!;
-  /** The list's own reads — not the tab's count. */
-  const listReads = () =>
-    getDhlParcels.mock.calls.map(([params]) => params).filter((params) => params.PageSize !== 1);
-  const countReads = () =>
-    getDhlParcels.mock.calls.filter(([params]) => params.PageSize === 1).length;
-  /** A tab of the selectbutton, by its label: PrimeNG draws each as a toggle button of its own. */
-  const tabButton = (label: string) =>
-    [...host.querySelectorAll<HTMLElement>('p-selectbutton p-togglebutton')].find((b) =>
-      b.textContent?.includes(label),
-    )!;
+  const lastAsk = () => getDhlParcels.mock.calls.at(-1)?.[0];
   return {
-    fixture,
     host,
     settle,
+    button,
     pick,
-    uploadButton,
-    getDhlParcels,
-    getLastDhlUpload,
-    listReads,
-    countReads,
-    tabButton,
+    lastAsk,
     router,
-    page: fixture.componentInstance as unknown as PageSeams,
+    toast,
+    getDhlParcels,
+    getDhlCounts,
+    tieDhlParcel,
   };
 }
 
 describe('DhlParcels', () => {
-  it('uploading a file posts it and reloads the list and the summary', async () => {
-    const importDhlExport = vi.fn(() => of(upload({ rows: 30, tied: 20, waiting: 10 })));
-    const { host, settle, pick, getDhlParcels } = await render({ importDhlExport });
-    const listReads = getDhlParcels.mock.calls.length;
-    const file = new File(['x'], 'rapor.xls');
+  // The chips say where the tenant's parcels stand — every upload's, whatever the filter shows.
+  it('counts the waiting and the tied parcels, and the last upload', async () => {
+    const { host } = await render();
 
-    pick(file);
+    expect(host.textContent).toContain('571 waiting');
+    expect(host.textContent).toContain('452 tied');
+    expect(host.textContent).toContain('Last: 3 Nov');
+    expect(host.textContent).toContain('· Ünal');
+    expect(host.textContent).toContain('1 Oct – 2 Nov');
+  });
+
+  it('warns of the rows before the cutoff only when the last upload skipped some', async () => {
+    const quiet = await render({ last: upload({ skipped: 0 }) });
+    expect(quiet.host.textContent).not.toContain('not read');
+    TestBed.resetTestingModule();
+
+    const { host } = await render({ last: upload({ skipped: 777 }) });
+    expect(host.textContent).toContain('777 rows 15 Oct and before — not read');
+  });
+
+  it('opens the tied list from its chip, and keeps the tab in the address', async () => {
+    const { button, settle, lastAsk, router } = await render();
+
+    button('452 tied')!.click();
 
     await vi.waitFor(async () => {
       await settle();
-      expect(importDhlExport).toHaveBeenCalledWith({ file });
-      // The answer is the new summary: shown at once, never asked for again.
-      expect(host.textContent).toContain('30 rows');
-      expect(host.textContent).toContain('20 tied');
-      expect(host.textContent).toContain('10 waiting');
-      // The list, and the waiting count on its tab, are read again.
-      expect(getDhlParcels.mock.calls.length).toBeGreaterThan(listReads);
+      expect(lastAsk()?.Waiting).toBe(false);
+      expect(router.url).toBe('/order-tracking/parcels?tab=tied');
     });
   });
 
-  // A second tap while the first file is on its way would send it twice.
-  it('holds the upload button while a file is on its way', async () => {
+  it('opens on the journal the address names, and asks no parcel for it', async () => {
+    const { host, getDhlParcels } = await render({ url: '/order-tracking/parcels?tab=uploads' });
+
+    expect(host.textContent).toContain('the journal');
+    expect(getDhlParcels).not.toHaveBeenCalled();
+  });
+
+  it('asks the list what the address filters', async () => {
+    const { lastAsk } = await render({
+      url: '/order-tracking/parcels?q=mert&door=no&why=UntiedByHand&city=Mu%C4%9Fla',
+    });
+
+    expect(lastAsk()).toMatchObject({
+      Waiting: true,
+      SearchTerm: 'mert',
+      HasDoorAmount: false,
+      WaitReasons: ['UntiedByHand'],
+      City: 'Muğla',
+    });
+  });
+
+  // One tap ties a parcel only where the name agrees; otherwise the person picks in the sheet.
+  it('offers Eşleştir when the best offer’s name agrees, and ties it as offered', async () => {
+    const { button, tieDhlParcel } = await render({ items: [parcel({ best: best('Partial') })] });
+
+    button('orderTracking.dhl.tie')!.click();
+
+    expect(tieDhlParcel).toHaveBeenCalledWith(9, { orderIds: [77], takeDhlAmount: false });
+    expect(button('orderTracking.dhl.other')).toBeDefined();
+  });
+
+  it.each(['Different', 'Near'] as const)(
+    'offers no Eşleştir when the name is %s, only Başka sipariş',
+    async (name) => {
+      const { button } = await render({ items: [parcel({ best: best(name) })] });
+
+      expect(button('orderTracking.dhl.tie')).toBeUndefined();
+      expect(button('orderTracking.dhl.other')).toBeDefined();
+    },
+  );
+
+  it('says an offer’s order was shipped by hand', async () => {
+    const { host } = await render();
+
+    expect(host.textContent).toContain('orderTracking.dhl.shippedByHand');
+  });
+
+  it('uploads a file, reads the counts and the list again, and lists the rows it could not read', async () => {
     const reply = new Subject<DhlUploadDto>();
-    const { settle, pick, uploadButton } = await render({ importDhlExport: vi.fn(() => reply) });
+    const { pick, settle, button, getDhlCounts, getDhlParcels, toast, host } = await render({
+      importDhlExport: vi.fn(() => reply),
+    });
+    const counted = getDhlCounts.mock.calls.length;
+    const listed = getDhlParcels.mock.calls.length;
 
     pick(new File(['x'], 'rapor.xls'));
     await settle();
-    expect(uploadButton().disabled).toBe(true);
+    // A second tap while the file is on its way would send it twice.
+    expect(button('orderTracking.dhl.upload')!.disabled).toBe(true);
 
-    reply.next(upload());
+    reply.next(
+      upload({
+        unreadable: 1,
+        unreadRows: [{ rowNumber: 14, trackingNumber: '100000000099', reason: 'NoRecipient' }],
+      }),
+    );
     reply.complete();
-    await vi.waitFor(async () => {
-      await settle();
-      expect(uploadButton().disabled).toBe(false);
-    });
-  });
-
-  it('shows the cutoff note when rows were skipped', async () => {
-    const { host } = await render({ last: upload({ skipped: 240 }) });
-
-    expect(host.textContent).toContain('240 rows shipped on or before 15 Oct — not read.');
-  });
-
-  it('says nothing of the cutoff when no row was skipped', async () => {
-    const { host } = await render({ last: upload({ skipped: 0 }) });
-
-    expect(host.textContent).toContain('12 rows');
-    expect(host.textContent).not.toContain('not read');
-  });
-
-  // Before the first upload, "no parcel waits: every parcel is tied" would be a lie: nothing has been read yet.
-  it('points at the upload, not at tied parcels, before the first upload', async () => {
-    const { host } = await render({ last: null, items: [] });
-
-    expect(host.textContent).toContain('orderTracking.dhl.emptyNoUpload');
-    expect(host.textContent).not.toContain('orderTracking.dhl.emptyWaiting');
-  });
-
-  it('says no parcel waits once an upload has been read', async () => {
-    const { host } = await render({ last: upload(), items: [] });
-
-    expect(host.textContent).toContain('orderTracking.dhl.emptyWaiting');
-    expect(host.textContent).not.toContain('orderTracking.dhl.emptyNoUpload');
-  });
-
-  // The list's retry — its load error's button, or the panel's refresh — reads the tab's number too.
-  it('reads the waiting count again when the list is retried', async () => {
-    const { page, settle, countReads } = await render();
-    const before = countReads();
-
-    page.parcels.retry();
 
     await vi.waitFor(async () => {
       await settle();
-      expect(countReads()).toBeGreaterThan(before);
+      expect(toast.success).toHaveBeenCalled();
+      expect(getDhlCounts.mock.calls.length).toBeGreaterThan(counted);
+      expect(getDhlParcels.mock.calls.length).toBeGreaterThan(listed);
+      expect(document.body.textContent).toContain('100000000099');
+      expect(button('orderTracking.dhl.upload')!.disabled).toBe(false);
     });
-  });
-
-  // Back from a tied parcel's order lands on the address the list left: the tied list, not the waiting one.
-  it('opens on the tab the address names', async () => {
-    const { listReads } = await render({ url: '/order-tracking/parcels?tab=tied' });
-
-    expect(listReads().every((params) => params.Waiting === false)).toBe(true);
-  });
-
-  it('writes the tied tab into the address, and leaves the waiting one out', async () => {
-    const { settle, tabButton, router, listReads } = await render();
-    expect(router.url).toBe('/order-tracking/parcels');
-
-    tabButton('orderTracking.dhl.tab.tied').click();
-    await vi.waitFor(async () => {
-      await settle();
-      expect(router.url).toBe('/order-tracking/parcels?tab=tied');
-      expect(listReads().at(-1)?.Waiting).toBe(false);
-    });
-
-    tabButton('orderTracking.dhl.tab.waiting').click();
-    await vi.waitFor(async () => {
-      await settle();
-      expect(router.url).toBe('/order-tracking/parcels');
-    });
+    expect(host).toBeTruthy();
   });
 });

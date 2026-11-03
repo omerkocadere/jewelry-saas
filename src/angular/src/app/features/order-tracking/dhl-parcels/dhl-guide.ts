@@ -16,6 +16,7 @@ const SECTIONS = [
   'onePerOrder',
   'sumIsSuggestion',
   'locked',
+  'untied',
   'trendyol',
 ] as const;
 

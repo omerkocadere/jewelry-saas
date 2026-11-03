@@ -312,6 +312,9 @@ export class DhlMatchSheet {
       paymentMethod: order.paymentMethod,
       expectedDoorAmount: expectedDoorAmountOf(order.paymentMethod, order.total, remaining),
       total: order.total,
+      // As the server reads it for an offer: a WhatsApp order moves past Open only by a person's hand.
+      shippedByHand:
+        order.channel === 'WhatsApp' && order.status !== 'Open' && order.status !== 'Cancelled',
     };
     this.picked.update((current) => new Map(current).set(order.id, picked));
   }

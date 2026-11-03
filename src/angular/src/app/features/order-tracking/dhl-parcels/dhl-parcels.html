@@ -6,264 +6,613 @@
     backTo="/order-tracking"
   >
     <ng-template #actions>
+      @let mobile = nav.isMobile();
       <app-dhl-guide />
-    </ng-template>
-  </app-page-header>
-
-  <!-- The last upload and the next, in one box: what the file did, what was left out and why, and the button that sends
-       the next file. Full width on a phone. -->
-  <section
-    class="bg-content border-surface rounded-border flex flex-col gap-2 border p-3 sm:p-4"
-    aria-labelledby="dhlSummaryTitle"
-  >
-    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 id="dhlSummaryTitle" class="text-color font-semibold">
-        {{ t('orderTracking.dhl.summary.title') }}
-      </h2>
-      @if (summary(); as summary) {
-        <span class="text-muted-color text-sm tabular-nums">{{ summary.at }}</span>
-      }
-    </div>
-
-    @if (summary(); as summary) {
-      <p class="flex flex-wrap gap-x-2 gap-y-1">
-        <span>{{ summary.rows }}</span>
-        <span aria-hidden="true">·</span>
-        <b class="text-accent-success">{{ summary.tied }}</b>
-        @if (summary.updated; as updated) {
-          <span aria-hidden="true">·</span>
-          <span>{{ updated }}</span>
-        }
-        <span aria-hidden="true">·</span>
-        <b class="text-accent-error">{{ summary.waiting }}</b>
-      </p>
-      @if (summary.by) {
-        <p class="text-muted-color text-sm break-all">{{ summary.by }}</p>
-      }
-      @if (summary.skipped; as skipped) {
-        <p-message severity="warn" size="small">{{ skipped }}</p-message>
-      }
-      @if (summary.unreadable; as unreadable) {
-        <p-message severity="warn" size="small">
-          <span class="flex flex-col gap-1">
-            <b>{{ unreadable }}</b>
-            @for (row of summary.unreadRows; track $index) {
-              <span class="break-all">{{ row }}</span>
-            }
-          </span>
-        </p-message>
-      }
-    } @else if (summaryLoading()) {
-      <p class="text-muted-color text-sm">
-        <i class="pi pi-spin pi-spinner me-2" aria-hidden="true"></i>{{ t('common.loading') }}
-      </p>
-    } @else {
-      <p class="text-muted-color text-sm">{{ t('orderTracking.dhl.summary.none') }}</p>
-    }
-
-    <div class="flex">
+      <!-- The page's main action, green like "Yeni sipariş"; held while a file is on its way, so it is never sent twice. -->
       <button
         pButton
         type="button"
-        class="w-full sm:ms-auto sm:w-auto"
+        severity="success"
+        [iconOnly]="mobile"
         [disabled]="uploading()"
+        [attr.aria-label]="t('orderTracking.dhl.upload')"
         (click)="pickFile()"
       >
         <i [class]="uploading() ? 'pi pi-spin pi-spinner' : 'pi pi-upload'" aria-hidden="true"></i>
-        {{ t('orderTracking.dhl.upload') }}
+        @if (!mobile) {
+          <span>{{ t('orderTracking.dhl.upload') }}</span>
+        } @else {
+          <span class="sr-only">{{ t('orderTracking.dhl.upload') }}</span>
+        }
       </button>
-    </div>
-    <input
-      #fileInput
-      type="file"
-      class="hidden"
-      accept=".xls,.xlsx"
-      [attr.aria-label]="t('orderTracking.dhl.upload')"
-      (change)="onFile($event)"
-    />
-  </section>
+    </ng-template>
+  </app-page-header>
+  <input
+    #fileInput
+    type="file"
+    class="hidden"
+    accept=".xls,.xlsx"
+    [attr.aria-label]="t('orderTracking.dhl.upload')"
+    (change)="onFile($event)"
+  />
 
-  <!-- Waiting, or tied: which list this is — not a filter, so clearing the filters keeps it. -->
+  <!-- Where the parcels stand, in one row of chips: the waiting and the tied — every upload's, whatever the filter
+       shows; each opens its tab — the last upload, and its rows before the cutoff. Pressed while its tab is open. -->
+  <div class="flex flex-wrap items-center gap-2" data-testid="dhl-chips">
+    @let chip = chips();
+    @if (chip.waiting; as waiting) {
+      <button
+        pButton
+        type="button"
+        size="small"
+        severity="danger"
+        [outlined]="tab() !== 'waiting'"
+        [attr.aria-pressed]="tab() === 'waiting'"
+        (click)="setTab('waiting')"
+      >
+        <i class="pi pi-circle-fill text-xs" aria-hidden="true"></i>
+        <span>{{ waiting }}</span>
+      </button>
+    }
+    @if (chip.tied; as tied) {
+      <button
+        pButton
+        type="button"
+        size="small"
+        severity="success"
+        [outlined]="tab() !== 'tied'"
+        [attr.aria-pressed]="tab() === 'tied'"
+        (click)="setTab('tied')"
+      >
+        <i class="pi pi-check" aria-hidden="true"></i>
+        <span>{{ tied }}</span>
+      </button>
+    }
+    <button
+      pButton
+      type="button"
+      size="small"
+      severity="secondary"
+      [outlined]="tab() !== 'uploads'"
+      [attr.aria-pressed]="tab() === 'uploads'"
+      class="max-w-full text-start"
+      (click)="setTab('uploads')"
+    >
+      <!-- It wraps rather than cuts: who sent the file and the days it covered are what the chip is for. -->
+      <i class="pi pi-history" aria-hidden="true"></i>
+      <span class="min-w-0 whitespace-normal">{{ chip.last }}</span>
+    </button>
+    @if (chip.skipped; as skipped) {
+      <p-tag
+        severity="warn"
+        icon="pi pi-exclamation-triangle"
+        [value]="skipped"
+        [pt]="carrierTagPt.wrap"
+      />
+    }
+  </div>
+
+  <!-- Which list this is — not a filter, so clearing the filters keeps it. -->
   <p-selectbutton
-    [(ngModel)]="tab"
+    [ngModel]="tab()"
+    (ngModelChange)="setTab($event)"
     [options]="tabOptions()"
     optionLabel="label"
     optionValue="value"
     [allowEmpty]="false"
-    [fluid]="true"
     [attr.aria-label]="t('orderTracking.dhl.parcels.title')"
+    [pt]="{
+      root: { class: 'flex w-full sm:w-auto' },
+      pcToggleButton: { root: { class: 'flex-1 sm:flex-none' } },
+    }"
   />
 
-  <app-filter-panel barInline>
-    <!-- DHL's step, in reach while the panel is folded: "who do I call" is the question the list is opened with. -->
-    <div filterBar>
-      <p-select
-        [formField]="filterForm.step"
-        [options]="stepOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('orderTracking.dhl.stepFilter')"
-        [ariaLabel]="t('orderTracking.dhl.stepFilter')"
-        [showClear]="true"
-        fluid
-      />
-    </div>
-    <!-- The ship day, from and to: one tap to a day back, as the order list's own range. -->
-    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      <p-datepicker
-        #shippedFrom
-        inputId="dhl-from"
-        [formField]="filterForm.from"
-        [maxDate]="filterForm.to().value()"
-        [showIcon]="true"
-        [showClear]="true"
-        [showButtonBar]="true"
-        [selectOtherMonths]="true"
-        [placeholder]="t('orderTracking.dhl.from')"
-        [ariaLabel]="t('orderTracking.dhl.from')"
-        fluid
-      >
-        <ng-template #buttonbar>
-          <app-date-presets [picker]="shippedFrom" [days]="[0, -1, -3, -7]" />
-        </ng-template>
-      </p-datepicker>
-      <p-datepicker
-        #shippedTo
-        inputId="dhl-to"
-        [formField]="filterForm.to"
-        [minDate]="filterForm.from().value()"
-        [showIcon]="true"
-        [showClear]="true"
-        [showButtonBar]="true"
-        [selectOtherMonths]="true"
-        [placeholder]="t('orderTracking.dhl.to')"
-        [ariaLabel]="t('orderTracking.dhl.to')"
-        fluid
-      >
-        <ng-template #buttonbar>
-          <app-date-presets [picker]="shippedTo" [days]="[0, -1]" />
-        </ng-template>
-      </p-datepicker>
-    </div>
-  </app-filter-panel>
-
-  @if (failure(); as message) {
-    <app-load-error [message]="message" (retry)="parcels.retry()" />
+  @if (tab() === 'uploads') {
+    <app-dhl-upload-journal />
   } @else {
-    <!-- One card a parcel: who and how much, then where, when and the end of its number, with DHL's own sentence. -->
-    <ul class="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-      @for (card of cards(); track card.parcel.id) {
-        <li
-          class="bg-content border-surface rounded-border flex flex-col gap-2 border p-3"
-          [attr.aria-label]="card.parcel.recipientName"
-        >
-          <div class="flex items-start justify-between gap-2">
-            <span class="min-w-0 font-semibold break-words">{{ card.parcel.recipientName }}</span>
-            <span class="shrink-0 font-semibold tabular-nums">{{ card.amount }}</span>
-          </div>
-          <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <span class="tabular-nums">{{ card.meta }}</span>
-            <p-tag
-              [value]="card.parcel.statusText"
-              [severity]="carrierStepSeverity(card.parcel.step)"
-              [pt]="carrierTagPt"
-            />
-          </div>
-          @if (card.waitNote; as note) {
-            <p class="text-accent-warn text-sm">{{ note }}</p>
-          }
+    <app-filter-panel barInline [exportFn]="exportFn" [exportFileName]="exportFileName">
+      <!-- One box for the recipient, the province and a tracking number's end: in reach while the panel is folded. -->
+      <div filterBar>
+        <p-iconfield>
+          <p-inputicon class="pi pi-search" />
+          <input
+            pInputText
+            type="search"
+            enterkeyhint="search"
+            fluid
+            [formField]="filterForm.search"
+            [placeholder]="t('orderTracking.dhl.searchPlaceholder')"
+            [attr.aria-label]="t('orderTracking.dhl.searchPlaceholder')"
+          />
+        </p-iconfield>
+      </div>
 
-          @if (tab() === 'waiting') {
-            <div class="border-surface flex flex-col gap-1.5 border-t border-dashed pt-2">
-              @if (card.best; as best) {
-                <span class="text-muted-color text-sm">{{ best.title }}</span>
-                <span class="text-sm break-words">
-                  <b>{{ best.numbers }}</b> {{ best.line }}
-                </span>
-                <app-dhl-agreement
-                  [suggestion]="best.suggestion"
-                  [doorAmount]="card.parcel.doorAmount"
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <!-- The ship day — the order list's periods; "Aralık" opens its two days beside them. -->
+        <div class="flex flex-col gap-2 sm:col-span-full sm:flex-row sm:flex-wrap sm:items-center">
+          <p-selectbutton
+            [ngModel]="filterForm.period().value() ?? 'all'"
+            (ngModelChange)="onPeriodChange($event)"
+            [options]="periodOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            [attr.aria-label]="t('orderTracking.dhl.shipDay')"
+            [pt]="{ root: { class: 'flex flex-wrap' } }"
+          />
+          @if (filterForm.period().value() === 'custom') {
+            <!-- `selectOtherMonths`: opened on the first of a month, the very first cell is otherwise a dead day. -->
+            <p-datepicker
+              #shippedFrom
+              inputId="dhl-from"
+              [formField]="filterForm.from"
+              [maxDate]="filterForm.to().value()"
+              [showIcon]="true"
+              [showClear]="true"
+              [showButtonBar]="true"
+              [selectOtherMonths]="true"
+              [placeholder]="t('orderTracking.dhl.from')"
+              [ariaLabel]="t('orderTracking.dhl.from')"
+              class="sm:w-44"
+              fluid
+            >
+              <ng-template #buttonbar>
+                <app-date-presets [picker]="shippedFrom" [days]="[0, -1, -3, -7]" />
+              </ng-template>
+            </p-datepicker>
+            <p-datepicker
+              #shippedTo
+              inputId="dhl-to"
+              [formField]="filterForm.to"
+              [minDate]="filterForm.from().value()"
+              [showIcon]="true"
+              [showClear]="true"
+              [showButtonBar]="true"
+              [selectOtherMonths]="true"
+              [placeholder]="t('orderTracking.dhl.to')"
+              [ariaLabel]="t('orderTracking.dhl.to')"
+              class="sm:w-44"
+              fluid
+            >
+              <ng-template #buttonbar>
+                <app-date-presets [picker]="shippedTo" [days]="[0, -1]" />
+              </ng-template>
+            </p-datepicker>
+          }
+        </div>
+        <p-select
+          [formField]="filterForm.step"
+          [options]="stepOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('orderTracking.dhl.stepFilter')"
+          [ariaLabel]="t('orderTracking.dhl.stepFilter')"
+          [showClear]="true"
+          fluid
+        />
+        @if (tab() === 'waiting') {
+          <p-select
+            [formField]="filterForm.waitReason"
+            [options]="whyOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [placeholder]="t('orderTracking.dhl.whyFilter')"
+            [ariaLabel]="t('orderTracking.dhl.whyFilter')"
+            [showClear]="true"
+            fluid
+          />
+        }
+        <!-- The province as the panel names it; the server reads DHL's spellings of it (AFYON is Afyonkarahisar). -->
+        <p-select
+          [formField]="filterForm.city"
+          [options]="cityOptions()"
+          optionLabel="name"
+          optionValue="name"
+          [placeholder]="t('orderTracking.field.city')"
+          [ariaLabel]="t('orderTracking.field.city')"
+          [showClear]="true"
+          [filter]="true"
+          filterLocale="en"
+          fluid
+        />
+        <p-select
+          [formField]="filterForm.door"
+          [options]="doorOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('orderTracking.dhl.doorFilter')"
+          [ariaLabel]="t('orderTracking.dhl.doorFilter')"
+          [showClear]="true"
+          fluid
+        />
+      </div>
+    </app-filter-panel>
+
+    @if (!failure()) {
+      <!-- The view's own control: "Sırala" on a phone, "Sütunlar" on a desk. -->
+      <div class="-mt-2 flex justify-end px-1">
+        @if (nav.isMobile()) {
+          <p-select
+            [ngModel]="phoneSort()"
+            (ngModelChange)="setPhoneSort($event)"
+            [options]="phoneSortOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [placeholder]="t('orderTracking.dhl.sort.label')"
+            [ariaLabel]="t('orderTracking.dhl.sort.label')"
+            size="small"
+          />
+        } @else {
+          <app-column-picker [choice]="columns" />
+        }
+      </div>
+    }
+
+    <!-- DHL's own sentence, cut short in a desk cell with the whole of it on hover, wrapped on a phone. -->
+    <ng-template #step let-parcel let-desk="desk">
+      <p-tag
+        [value]="parcel.statusText"
+        [severity]="carrierStepSeverity(parcel.step)"
+        [pt]="desk ? carrierTagPt.truncate : carrierTagPt.wrap"
+        [attr.title]="desk ? parcel.statusText : null"
+      />
+    </ng-template>
+
+    <!-- An order's number: it opens the order over the page. -->
+    <ng-template #orderLink let-id="id" let-number="number">
+      <button
+        type="button"
+        class="text-primary cursor-pointer font-semibold tabular-nums hover:underline"
+        (click)="openOrder(id)"
+      >
+        #{{ number }}
+      </button>
+    </ng-template>
+
+    <!-- The best offer: the order(s), what agrees, and whether a person marked its order shipped by hand. -->
+    <ng-template #offer let-row>
+      @if (row.best; as best) {
+        <div class="flex min-w-0 flex-col gap-1">
+          <span class="text-sm break-words">
+            @for (order of best.orders; track order.id; let last = $last) {
+              <ng-container
+                [ngTemplateOutlet]="orderLink"
+                [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
+              />
+              @if (!last) {
+                +
+              }
+            }
+            {{ best.line }}
+          </span>
+          <app-dhl-agreement [suggestion]="best.suggestion" [doorAmount]="row.parcel.doorAmount" />
+          @if (best.byHand) {
+            <span class="text-muted-color text-sm">{{ t('orderTracking.dhl.shippedByHand') }}</span>
+          }
+          @if (!best.atOnce) {
+            <span class="text-muted-color text-sm">{{ t('orderTracking.dhl.nameDiffers') }}</span>
+          }
+        </div>
+      } @else {
+        <span class="text-muted-color text-sm">{{ t('orderTracking.dhl.noSuggestion') }}</span>
+      }
+    </ng-template>
+
+    <!-- A waiting parcel's actions: one tap only where the name agrees, the sheet always. -->
+    <ng-template #waitingActions let-row>
+      <div class="flex flex-wrap gap-2">
+        @if (row.best) {
+          @if (row.best.atOnce) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              class="whitespace-nowrap"
+              severity="success"
+              [disabled]="tying() !== null"
+              (click)="tieBest(row.parcel)"
+            >
+              <i
+                [class]="tying() === row.parcel.id ? 'pi pi-spin pi-spinner' : 'pi pi-link'"
+                aria-hidden="true"
+              ></i>
+              {{ t('orderTracking.dhl.tie') }}
+            </button>
+          }
+          <button
+            pButton
+            type="button"
+            size="small"
+            class="whitespace-nowrap"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="tying() === row.parcel.id"
+            (click)="openSheet(row.parcel)"
+          >
+            {{ t('orderTracking.dhl.other') }}
+          </button>
+        } @else {
+          <button
+            pButton
+            type="button"
+            size="small"
+            class="whitespace-nowrap"
+            severity="secondary"
+            [outlined]="true"
+            (click)="openSheet(row.parcel)"
+          >
+            <i class="pi pi-search" aria-hidden="true"></i>
+            {{ t('orderTracking.dhl.search') }}
+          </button>
+        }
+      </div>
+    </ng-template>
+
+    <!-- A tied parcel's orders, each opening over the page. -->
+    <ng-template #tiedOrders let-row>
+      <span class="flex flex-wrap gap-x-2 gap-y-1">
+        @for (order of row.parcel.orders; track order.id) {
+          <ng-container
+            [ngTemplateOutlet]="orderLink"
+            [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
+          />
+        }
+      </span>
+    </ng-template>
+
+    <ng-template #untieButton let-row>
+      <button
+        pButton
+        type="button"
+        size="small"
+        class="whitespace-nowrap"
+        severity="danger"
+        [outlined]="true"
+        (click)="untie(row.parcel)"
+      >
+        <i class="pi pi-link" aria-hidden="true"></i>
+        {{ t('orderTracking.dhl.untie') }}
+      </button>
+    </ng-template>
+
+    @if (failure(); as message) {
+      <app-load-error [message]="message" (retry)="parcels.retry()" />
+    } @else if (nav.isMobile()) {
+      <!-- ── Phone: a parcel a row — who and how much, then where, when and DHL's word, then what to do ── -->
+      @if (rows().length) {
+        <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+          @for (row of rows(); track row.parcel.id) {
+            <li
+              class="flex flex-col gap-2 px-3 py-2.5"
+              [attr.aria-label]="row.parcel.recipientName"
+            >
+              <span class="flex items-baseline justify-between gap-2">
+                <span class="min-w-0 font-semibold break-words">{{
+                  row.parcel.recipientName
+                }}</span>
+                <span class="shrink-0 font-semibold tabular-nums">{{ row.amount }}</span>
+              </span>
+              <span class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span>{{ row.parcel.city }}</span>
+                <span class="tabular-nums">{{ row.shipped }}</span>
+                <span class="tabular-nums" [title]="row.parcel.trackingNumber">{{
+                  row.numberEnd
+                }}</span>
+                <ng-container
+                  [ngTemplateOutlet]="step"
+                  [ngTemplateOutletContext]="{ $implicit: row.parcel }"
                 />
-                <div class="mt-1 flex flex-wrap gap-2">
-                  <button
-                    pButton
-                    type="button"
-                    size="small"
-                    [disabled]="tying() !== null"
-                    (click)="tieBest(card.parcel)"
-                  >
-                    <i
-                      [class]="tying() === card.parcel.id ? 'pi pi-spin pi-spinner' : 'pi pi-link'"
-                      aria-hidden="true"
-                    ></i>
-                    {{ t('orderTracking.dhl.tie') }}
-                  </button>
-                  <button
-                    pButton
-                    type="button"
-                    size="small"
-                    [outlined]="true"
-                    [disabled]="tying() === card.parcel.id"
-                    (click)="openSheet(card.parcel)"
-                  >
-                    {{ t('orderTracking.dhl.other') }}
-                  </button>
+              </span>
+              @if (tab() === 'waiting') {
+                @if (row.wait; as wait) {
+                  <p-tag [value]="wait.label" [severity]="wait.severity" class="self-start" />
+                }
+                <div class="border-surface flex flex-col gap-2 border-t border-dashed pt-2">
+                  <ng-container
+                    [ngTemplateOutlet]="offer"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                  <ng-container
+                    [ngTemplateOutlet]="waitingActions"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
                 </div>
               } @else {
-                <span class="text-muted-color text-sm">{{
-                  t('orderTracking.dhl.noSuggestion')
-                }}</span>
-                <div class="mt-1 flex">
-                  <button
-                    pButton
-                    type="button"
-                    size="small"
-                    [outlined]="true"
-                    (click)="openSheet(card.parcel)"
-                  >
-                    <i class="pi pi-search" aria-hidden="true"></i>
-                    {{ t('orderTracking.dhl.search') }}
-                  </button>
+                <div
+                  class="border-surface flex flex-wrap items-center justify-between gap-2 border-t border-dashed pt-2"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="tiedOrders"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                  <ng-container
+                    [ngTemplateOutlet]="untieButton"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
                 </div>
               }
-            </div>
-          } @else {
-            <!-- A tied parcel's order(s), opened in the order list's drawer — where "Eşleşmeyi kaldır" lives. -->
-            <div class="border-surface flex flex-wrap gap-2 border-t border-dashed pt-2">
-              @for (order of card.orders; track order.id) {
-                <a
-                  pButton
-                  size="small"
-                  [outlined]="true"
-                  routerLink="/order-tracking"
-                  [queryParams]="{ order: order.id }"
-                >
-                  <i class="pi pi-external-link" aria-hidden="true"></i>
-                  {{ order.label }}
-                </a>
-              }
-            </div>
+            </li>
           }
-        </li>
+        </ul>
       }
-    </ul>
+      @if (parcels.isEmpty() && parcels.hasValue()) {
+        <app-empty-state icon="pi pi-box" [message]="emptyMessage()" />
+      }
+      @if (parcels.hasMore()) {
+        <div
+          appInfiniteScroll
+          [disabled]="parcels.status() === 'loading'"
+          (scrolled)="parcels.loadMore()"
+          aria-hidden="true"
+        ></div>
+      }
+      <app-infinite-scroll-footer
+        [state]="parcels"
+        [endOfResultsLabel]="t('orderTracking.dhl.allShown')"
+      />
+    } @else {
+      <!-- ── Desk: a table like Siparişler — sorted by the ship day, the recipient or the amount, paged by the server ── -->
+      <p-card>
+        <p-table
+          [appTableState]="parcels"
+          [value]="rows()"
+          [lazy]="true"
+          [paginator]="true"
+          [(first)]="parcels.first"
+          [(rows)]="parcels.pageSize"
+          [rowsPerPageOptions]="[25, 50, 100]"
+          [showCurrentPageReport]="true"
+          [currentPageReportTemplate]="t('common.pageReport')"
+          [totalRecords]="parcels.totalCount()"
+          [loading]="parcels.status() === 'loading'"
+          (onSort)="parcels.onSort($event)"
+          dataKey="parcel.id"
+          [appViewportFit]="host"
+          #fit="appViewportFit"
+          [scrollable]="true"
+          [scrollHeight]="fit.height()"
+          size="small"
+        >
+          <ng-template #header>
+            <tr>
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="shippedOn">
+                {{ t('orderTracking.dhl.column.shippedOn') }} <p-sorticon field="shippedOn" />
+              </th>
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="recipientName">
+                {{ t('orderTracking.dhl.column.recipient') }} <p-sorticon field="recipientName" />
+              </th>
+              @if (shows('trackingNumber')) {
+                <th scope="col" class="whitespace-nowrap">
+                  {{ t('orderTracking.dhl.column.trackingNumber') }}
+                </th>
+              }
+              @if (shows('doorAmount')) {
+                <th scope="col" class="text-right whitespace-nowrap" pSortableColumn="doorAmount">
+                  {{ t('orderTracking.dhl.column.doorAmount') }} <p-sorticon field="doorAmount" />
+                </th>
+              }
+              @if (shows('step')) {
+                <th scope="col" class="whitespace-nowrap">
+                  {{ t('orderTracking.dhl.column.step') }}
+                </th>
+              }
+              @if (shows('waitReason')) {
+                <th scope="col" class="whitespace-nowrap">
+                  {{ t('orderTracking.dhl.column.waitReason') }}
+                </th>
+              }
+              <th scope="col">
+                {{
+                  t(
+                    tab() === 'waiting'
+                      ? 'orderTracking.dhl.column.best'
+                      : 'orderTracking.dhl.column.orders'
+                  )
+                }}
+              </th>
+              <th scope="col">
+                <span class="sr-only">{{ t('common.actions') }}</span>
+              </th>
+            </tr>
+          </ng-template>
 
-    @if (parcels.isEmpty() && parcels.hasValue()) {
-      <app-empty-state icon="pi pi-box" [message]="emptyMessage()" />
+          <ng-template #body let-row>
+            <tr>
+              <td class="align-top whitespace-nowrap tabular-nums">{{ row.shipped }}</td>
+              <td class="align-top">
+                <div class="font-semibold">{{ row.parcel.recipientName }}</div>
+                <div class="text-muted-color text-sm">{{ row.parcel.city }}</div>
+              </td>
+              @if (shows('trackingNumber')) {
+                <td
+                  class="align-top whitespace-nowrap tabular-nums"
+                  [title]="row.parcel.trackingNumber"
+                >
+                  {{ row.numberEnd }}
+                </td>
+              }
+              @if (shows('doorAmount')) {
+                <td class="text-right align-top whitespace-nowrap tabular-nums">
+                  {{ row.amount }}
+                </td>
+              }
+              @if (shows('step')) {
+                <td class="align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="step"
+                    [ngTemplateOutletContext]="{ $implicit: row.parcel, desk: true }"
+                  />
+                </td>
+              }
+              @if (shows('waitReason')) {
+                <td class="align-top">
+                  @if (row.wait; as wait) {
+                    <p-tag [value]="wait.label" [severity]="wait.severity" [pt]="nowrapTag" />
+                  }
+                </td>
+              }
+              @if (tab() === 'waiting') {
+                <td class="max-w-96 min-w-56 align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="offer"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                </td>
+                <td class="align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="waitingActions"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                </td>
+              } @else {
+                <td class="align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="tiedOrders"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                </td>
+                <td class="align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="untieButton"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                </td>
+              }
+            </tr>
+          </ng-template>
+
+          <ng-template #emptymessage>
+            <tr>
+              <td [attr.colspan]="colspan()">
+                <app-empty-state icon="pi pi-box" [message]="emptyMessage()" />
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </p-card>
     }
-    @if (parcels.hasMore()) {
-      <div
-        appInfiniteScroll
-        [disabled]="parcels.status() === 'loading'"
-        (scrolled)="parcels.loadMore()"
-        aria-hidden="true"
-      ></div>
-    }
-    <app-infinite-scroll-footer
-      [state]="parcels"
-      [endOfResultsLabel]="t('orderTracking.dhl.allShown')"
-    />
   }
 </div>
 
 <app-dhl-match-sheet [(visible)]="sheetOpen" [parcel]="matching()" (tied)="onTied()" />
+
+<app-order-detail
+  [orderId]="openOrderId()"
+  (orderIdChange)="onOrderChange($event)"
+  [stages]="stages()"
+  [noteChoices]="noteChoices()"
+  (changed)="onOrderSaved()"
+/>
+
+<!-- The rows the last file could not give as parcels: where they are in it, their number, and why. -->
+<app-dialog [(visible)]="unreadOpen" [title]="t('orderTracking.dhl.unread.title')" width="max-w-lg">
+  <ul class="flex flex-col gap-1">
+    @for (line of unreadLines(); track $index) {
+      <li class="flex flex-wrap gap-x-2 text-sm">
+        <span class="text-muted-color">{{ line.row }}</span>
+        <span class="tabular-nums">{{ line.number }}</span>
+        <span>{{ line.reason }}</span>
+      </li>
+    }
+  </ul>
+</app-dialog>

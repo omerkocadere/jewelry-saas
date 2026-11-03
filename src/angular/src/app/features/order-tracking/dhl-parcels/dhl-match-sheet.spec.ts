@@ -43,6 +43,7 @@ const order = (over: Partial<DhlSuggestedOrderDto>): DhlSuggestedOrderDto => ({
   paymentMethod: 'CashOnDelivery',
   expectedDoorAmount: 1500,
   total: 1500,
+  shippedByHand: false,
   ...over,
 });
 
@@ -74,7 +75,7 @@ const parcel = (doorAmount: number): DhlParcelListItemDto => ({
   doorAmount,
   step: 'ComingBack',
   statusText: 'Geri Geliyor',
-  orderIds: [],
+  orders: [],
   waitReason: 'NoOrder',
   waitOrderNumber: null,
   best: null,
