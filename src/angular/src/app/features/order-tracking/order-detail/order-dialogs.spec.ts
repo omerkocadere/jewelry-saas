@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import type { TrackedOrderDetailDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { TranslocoService } from '@jsverse/transloco';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { formatDay, tenantDayOf } from '@shared/utils/date-range';
 import { of } from 'rxjs';
@@ -31,12 +33,12 @@ interface ShipmentSeams {
 
 function open(
   order: TrackedOrderDetailDto,
-  seams: { api?: object; confirm?: object } = {},
+  seams: { api?: object; confirm?: object; words?: Record<string, string> } = {},
 ) {
   TestBed.configureTestingModule({
     imports: [OrderShipmentDialog],
     providers: [
-      provideTranslocoTesting(),
+      provideTranslocoTesting(seams.words),
       { provide: OrderTrackingService, useValue: seams.api ?? {} },
       { provide: ToastHelper, useValue: {} },
       { provide: ConfirmDialogHelper, useValue: seams.confirm ?? {} },
@@ -398,6 +400,28 @@ describe('OrderShipmentDialog', () => {
       expect(typed.carrier().disabled()).toBe(false);
       expect(typed.trackingNumber().disabled()).toBe(false);
       expect(typed.shippedOn().disabled()).toBe(false);
+    });
+
+    // "DHL'den geldi · 3 Kas yüklemesi": the tenant's day the export's state was read — 01:30 on the 3rd in Istanbul is still
+    // the 2nd in UTC. A parcel with no read moment says only where it came from.
+    it('says the tenant’s day the state was read in the note, and only where it came from when there is none', () => {
+      const words = {
+        'orderTracking.dhl.lockedNote': 'From DHL · uploaded {{day}}',
+        'orderTracking.dhl.fromDhl': 'From DHL',
+      };
+      const noteOf = (at: string | null) => {
+        TestBed.resetTestingModule();
+        const order = tied();
+        const { fixture } = open(
+          { ...order, order: { ...order.order, carrierStatusAt: at } } as TrackedOrderDetailDto,
+          { words },
+        );
+        TestBed.inject(TranslocoService).load(DEFAULT_LANG).subscribe();
+        return (fixture.componentInstance as unknown as { lockedNote(): string }).lockedNote();
+      };
+
+      expect(noteOf('2026-11-02T22:30:00Z')).toBe('From DHL · uploaded 3 Nov');
+      expect(noteOf(null)).toBe('From DHL');
     });
 
     it('takes the match off after the tenant says yes, by the parcel’s id and not the order’s', () => {

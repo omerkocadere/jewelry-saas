@@ -401,6 +401,28 @@ describe('OrderDetail', () => {
       expect((conflict?.querySelector('p-message') as unknown as { severity: string }).severity).toBe('error');
     });
 
+    // The parcel DHL brought back is no parcel to stop: amber, and said so — the match is all that is left to take off.
+    it('words a cancelled order whose DHL parcel came back as amber, with no parcel to stop', async () => {
+      const held = cancelledOrder(
+        {},
+        {
+          channelStatus: null,
+          hasChannelConflict: true,
+          carrierStep: 'Returned',
+          dhlParcelId: 3,
+        },
+      );
+      const { fixture } = await render(held, true);
+      const conflict = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="channel-conflict"]',
+      );
+
+      expect(conflict?.textContent).toContain('orderTracking.conflict.messageDhlReturned');
+      expect(
+        (conflict?.querySelector('p-message') as unknown as { severity: string }).severity,
+      ).toBe('warn');
+    });
+
     // ikas cancelled it too: reopened here, the sync would cancel it again — so the drawer does not offer it.
     it('offers no reopen of an order ikas cancelled too', async () => {
       const held = cancelledOrder({ canReopen: false }, { channelStatus: 'Cancelled' });

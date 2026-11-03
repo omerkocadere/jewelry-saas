@@ -39,6 +39,14 @@ describe('conflictIsUrgent', () => {
     expect(conflictIsUrgent('Returned', null, 'ComingBack')).toBe(false);
     expect(conflictIsUrgent('Shipped', 'Shipped', 'InTransit')).toBe(false);
   });
+
+  // A parcel DHL has brought back is back: nothing is left to stop, only the match to take off — amber, whatever ikas shows.
+  it('a cancelled order whose DHL parcel is back is not urgent', () => {
+    expect(conflictIsUrgent('Cancelled', null, 'Returned')).toBe(false);
+    expect(conflictIsUrgent('Cancelled', 'Shipped', 'Returned')).toBe(false);
+    expect(conflictIsUrgent('Cancelled', null, 'Delivered')).toBe(true);
+    expect(conflictIsUrgent('Cancelled', null, 'ComingBack')).toBe(true);
+  });
 });
 
 const piece = (choices: TrackedOrderLineDto['choices']): TrackedOrderLineDto =>

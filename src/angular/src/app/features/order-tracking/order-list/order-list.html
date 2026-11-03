@@ -189,7 +189,8 @@
       <!-- Where the parcel is, one state at a time — delivered, returned and cancelled each on its own. With the DHL
            switch on, DHL's steps are a second group beside the states, so "who do I call today" is this same box. -->
       <p-select
-        [formField]="filterForm.status"
+        [ngModel]="shownStatus()"
+        (ngModelChange)="onStatusChange($event)"
         [options]="statusOptions()"
         [group]="statusGrouped()"
         optionGroupLabel="label"
@@ -647,16 +648,20 @@
   </ng-template>
 
   <!-- DHL's own sentence beside the order's status, and the tenant's day it was read: what DHL said, never typed. -->
-  <ng-template #carrierLine let-order>
+  <ng-template #carrierLine let-order let-desk="desk">
     @if (order.carrierStatusText; as text) {
+      @let line =
+        t('orderTracking.dhl.line', {
+          text,
+          day: order.carrierStatusAt ? (carrierDay(order.carrierStatusAt) | date: 'd MMM') : '',
+        });
+      <!-- DHL writes the sentence, so it never stretches its place: it wraps in the phone's head, and is cut short on the
+           desk's parcel cell (which never wraps) with the whole sentence on hover. -->
       <p-tag
-        [value]="
-          t('orderTracking.dhl.line', {
-            text,
-            day: order.carrierStatusAt ? (carrierDay(order.carrierStatusAt) | date: 'd MMM') : '',
-          })
-        "
+        [value]="line"
         [severity]="order.carrierStep ? carrierStepSeverity(order.carrierStep) : 'secondary'"
+        [pt]="desk ? carrierTagPt.truncate : carrierTagPt.wrap"
+        [attr.title]="desk ? line : null"
       />
     }
   </ng-template>
@@ -1108,7 +1113,7 @@
                   />
                   <ng-container
                     [ngTemplateOutlet]="carrierLine"
-                    [ngTemplateOutletContext]="{ $implicit: order }"
+                    [ngTemplateOutletContext]="{ $implicit: order, desk: true }"
                   />
                   @if (order.hasChannelConflict) {
                     <p-tag

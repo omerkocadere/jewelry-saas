@@ -75,3 +75,26 @@ export function carrierStepsOf(value: string): CarrierStep[] | null {
  * reader's own clock, which west of Istanbul is still the day before.
  */
 export const carrierDay = (at: string): Date => parseDay(tenantDayOf(at));
+
+/**
+ * The status the list asks and its box shows: a DHL step rests (is no status) while the tenant's DHL switch is off, since
+ * the box has no such option then and the list would otherwise be filtered by what nobody can see or clear. An order's own
+ * status never rests. The caller says `dhlOff` only when it knows — a setup not read yet is not "off", so a link keeps
+ * what it says.
+ */
+export const restingDhlStatus = <T extends string>(status: T | null, dhlOff: boolean): T | null =>
+  dhlOff && status !== null && carrierStepsOf(status) ? null : status;
+
+/**
+ * How the tag with DHL's sentence sits where it is drawn. DHL writes the sentence, so its length is not ours: it must never
+ * stretch the place it sits in. On a phone (the order's head, the drawer) it wraps inside its row; on the desk's parcel
+ * cell, which never wraps, it is cut short at a width and the whole sentence is the tag's `title`. Whole class names: a
+ * fragment assembled at the call site never reaches the production stylesheet.
+ */
+export const CARRIER_TAG_PT = {
+  wrap: {
+    root: { class: 'max-w-full text-start whitespace-normal' },
+    label: { class: 'break-words' },
+  },
+  truncate: { root: { class: 'max-w-64' }, label: { class: 'min-w-0 truncate' } },
+} as const;

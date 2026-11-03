@@ -6,6 +6,7 @@ import {
   carrierStepsOf,
   DHL_STATUS_PREFIX,
   dhlStatusOptions,
+  restingDhlStatus,
 } from './dhl-labels';
 
 // The key stands for itself, so what the filter offers is read off the options as they are.
@@ -72,5 +73,19 @@ describe('carrierDay', () => {
     const day = carrierDay('2026-10-29T23:30:00Z');
 
     expect([day.getFullYear(), day.getMonth() + 1, day.getDate()]).toEqual([2026, 10, 30]);
+  });
+});
+
+// The tenant's DHL switch is off: the filter's DHL group is gone from the box, so a step left in the address or the draft
+// asks nothing — the box and the question read this one rule.
+describe('restingDhlStatus', () => {
+  it('reads a DHL step as no status while the switch is off, and keeps it otherwise', () => {
+    expect(restingDhlStatus('dhl:InTransit,AtBranch', true)).toBeNull();
+    expect(restingDhlStatus('dhl:InTransit,AtBranch', false)).toBe('dhl:InTransit,AtBranch');
+  });
+
+  it('never touches an order status or no status', () => {
+    expect(restingDhlStatus('Shipped', true)).toBe('Shipped');
+    expect(restingDhlStatus(null, true)).toBeNull();
   });
 });

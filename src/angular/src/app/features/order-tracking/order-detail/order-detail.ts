@@ -35,7 +35,7 @@ import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
-import { carrierDay, carrierStepSeverity, CARRIER_STEPS } from '../dhl-labels';
+import { CARRIER_STEPS, CARRIER_TAG_PT, carrierDay, carrierStepSeverity } from '../dhl-labels';
 import { conflictIsUrgent, lineAttributes, ORDER_MARK_PT, statusSeverity } from '../order-labels';
 import { CallBackDay } from '../call-back-day';
 import { OrderCancelDialog } from './order-cancel-dialog';
@@ -121,6 +121,7 @@ export class OrderDetail {
   protected readonly statusSeverity = statusSeverity;
   protected readonly carrierStepSeverity = carrierStepSeverity;
   protected readonly carrierDay = carrierDay;
+  protected readonly carrierTagPt = CARRIER_TAG_PT;
   protected readonly markPt = ORDER_MARK_PT;
   protected readonly conflictIsUrgent = conflictIsUrgent;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
@@ -187,6 +188,8 @@ export class OrderDetail {
     // A cancelled order holding a DHL parcel is a conflict by the parcel, whichever channel it came by — and a typed
     // order has no ikas status to name.
     if (order?.status === 'Cancelled' && order.carrierStep) {
+      // The parcel DHL brought back is no parcel to stop: only its match is left to take off.
+      if (order.carrierStep === 'Returned') return this.t('orderTracking.conflict.messageDhlReturned');
       return this.t('orderTracking.conflict.messageDhl', {
         step: this.t(`orderTracking.carrierStep.${order.carrierStep}`),
       });

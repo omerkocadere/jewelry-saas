@@ -141,8 +141,10 @@ export const parcelHasLeft = (channelStatus: TrackedOrderStatus | null | undefin
   channelStatus === 'Shipped' || channelStatus === 'Delivered';
 
 /**
- * Whether a conflict is red: only a cancelled order whose parcel has left in ikas, or that holds a DHL parcel
- * (`carrierStep`: DHL read it, so it is on the road whatever ikas says), for it has a parcel to stop. A returned order's
+ * Whether a conflict is red: only a cancelled order with a parcel to stop. A parcel of DHL's export (`carrierStep`) is
+ * read by DHL's own step, which is truer than ikas's: on the road, at a branch, out with the courier or delivered it is
+ * still to be stopped (red); one DHL has brought back (`Returned`) is already back, so what is left is only the match to
+ * take off (amber). With none, ikas's word decides: the parcel has left there (shipped or delivered). A returned order's
  * parcel is already back, so whatever ikas shows, what is left is only the return to be made there (amber) — the
  * server's rule is `TrackedOrder.InChannelConflict`; this only colours it.
  */
@@ -150,7 +152,9 @@ export const conflictIsUrgent = (
   status: TrackedOrderStatus,
   channelStatus: TrackedOrderStatus | null | undefined,
   carrierStep?: CarrierStep | null,
-): boolean => status === 'Cancelled' && (parcelHasLeft(channelStatus) || carrierStep != null);
+): boolean =>
+  status === 'Cancelled' &&
+  (carrierStep != null ? carrierStep !== 'Returned' : parcelHasLeft(channelStatus));
 
 /**
  * The carriers the tenant ships with, offered in "Kargo bilgisi" — brand names, the same in every language. The box

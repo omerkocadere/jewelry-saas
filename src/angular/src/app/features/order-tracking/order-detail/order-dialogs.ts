@@ -684,10 +684,6 @@ export class OrderShipmentDialog {
   });
 
   /**
-   * "Kargo bilgisini kaldır": the parcel saved with nothing in it, which the server reads as the order never shipped — it
-   * goes back to "Hazırlanıyor" with its parcel gone. Asked first: it takes every field, not one.
-   */
-  /**
    * "Eşleşmeyi kaldır": the parcel leaves the order (each tied order goes back to where it stood before it) and returns
    * to the waiting list. Asked first, as the removal of any parcel is.
    */
@@ -706,6 +702,10 @@ export class OrderShipmentDialog {
     });
   }
 
+  /**
+   * "Kargo bilgisini kaldır": the parcel saved with nothing in it, which the server reads as the order never shipped — it
+   * goes back to "Hazırlanıyor" with its parcel gone. Asked first: it takes every field, not one.
+   */
   protected removeParcel(): void {
     const id = this.order().order.id;
     this.confirm.confirmRemove(

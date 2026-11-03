@@ -104,10 +104,12 @@ import {
   statusSeverity,
 } from '../order-labels';
 import {
+  CARRIER_TAG_PT,
   carrierDay,
   carrierStepSeverity,
   carrierStepsOf,
   dhlStatusOptions,
+  restingDhlStatus,
   type DhlStatusValue,
 } from '../dhl-labels';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
@@ -358,6 +360,7 @@ export class OrderList {
   protected readonly statusSeverity = statusSeverity;
   protected readonly carrierStepSeverity = carrierStepSeverity;
   protected readonly carrierDay = carrierDay;
+  protected readonly carrierTagPt = CARRIER_TAG_PT;
   protected readonly markPt = ORDER_MARK_PT;
   protected readonly stageTag = stageTag;
   protected readonly conflictIsUrgent = conflictIsUrgent;
@@ -462,6 +465,21 @@ export class OrderList {
    * "Kargoda" DHL's steps; off, the five states are a plain list (the template reads {@link statusGrouped}).
    */
   protected readonly statusGrouped = computed(() => !!this.setup()?.dhl.on);
+  /** The tenant's DHL switch is known to be off — a setup not read yet is not "off", so a link keeps what it says. */
+  private readonly dhlOff = computed(() => this.setup()?.dhl.on === false);
+
+  /**
+   * The status the list asks and the box shows: a DHL step left in the address or the draft rests while the switch is off
+   * ({@link restingDhlStatus}), so the list is never filtered by what the box cannot show or clear.
+   */
+  protected readonly shownStatus = computed(() =>
+    restingDhlStatus(this.draft().status, this.dhlOff()),
+  );
+
+  protected onStatusChange(status: Filters['status']): void {
+    this.draft.update((draft) => ({ ...draft, status }));
+  }
+
   protected readonly statusOptions = computed(() => {
     const statuses = labelledOptions<TrackedOrderStatus | DhlStatusValue>(
       this.t,
@@ -570,7 +588,11 @@ export class OrderList {
    */
   private readonly criteria = computed<Asked>(() => {
     const asked = this.askedSearch();
-    return { ...this.draft(), search: asked.term?.trim() ? asked : null };
+    return {
+      ...this.draft(),
+      status: this.shownStatus(),
+      search: asked.term?.trim() ? asked : null,
+    };
   });
 
   protected readonly minLetters = MIN_LETTERS;

@@ -25,6 +25,7 @@ import { ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
 import { EMPTY, NEVER, of, Subject, type Observable } from 'rxjs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { OrderList } from './order-list';
 
 /** The list's own methods and signals, which its template reaches and a spec has to as well. */
@@ -52,10 +53,13 @@ function render({
   api = {},
   query = {},
   changed$ = EMPTY,
+  dhlOn,
 }: {
   api?: Partial<Record<keyof OrderTrackingService, unknown>>;
   query?: Params;
   changed$?: Observable<OrdersChanged>;
+  /** The tenant's DHL switch; left out, the setup has not been read yet. */
+  dhlOn?: boolean;
 } = {}) {
   // What the list draws is its children's business: here the desk row's click alone.
   TestBed.overrideComponent(OrderList, { set: { imports: [], template: '' } });
@@ -88,6 +92,13 @@ function render({
       {
         provide: OrderConflictAlerts,
         useValue: { count: signal(0), refresh: () => undefined },
+      },
+      {
+        provide: OrderTrackingLookups,
+        useValue: {
+          setup: signal(dhlOn === undefined ? null : { dhl: { on: dhlOn }, kinds: [], stages: [] }),
+          places: signal([]),
+        },
       },
       { provide: ToastHelper, useValue: {} },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(true) } },
@@ -192,16 +203,16 @@ describe('OrderList — the stream', () => {
 });
 
 describe('OrderList — the status filter', () => {
-  const asked = (query: Params) => {
+  const asked = (query: Params, dhlOn?: boolean) => {
     const getTrackedOrders = vi.fn(() => NEVER);
-    render({ api: { getTrackedOrders }, query });
+    render({ api: { getTrackedOrders }, query, dhlOn });
     TestBed.tick();
     return (getTrackedOrders.mock.calls as unknown as [Record<string, unknown>][])[0][0];
   };
 
   // DHL's steps are a finer cut of "Kargoda", asked of the server as steps, never as a status it has no such value for.
   it('a dhl: status sends CarrierSteps, not Statuses', () => {
-    const params = asked({ status: 'dhl:InTransit,AtBranch' });
+    const params = asked({ status: 'dhl:InTransit,AtBranch' }, true);
 
     expect(params['CarrierSteps']).toEqual(['InTransit', 'AtBranch']);
     expect(params['Statuses']).toBeUndefined();
@@ -212,6 +223,22 @@ describe('OrderList — the status filter', () => {
 
     expect(params['Statuses']).toEqual(['Shipped']);
     expect(params['CarrierSteps']).toBeUndefined();
+  });
+
+  // The box no longer offers DHL's steps once the tenant's switch is off: a step left in the address asks nothing, or the
+  // list would be filtered by what the box cannot show. Until the setup is read the switch is not known off, and the link
+  // keeps what it says.
+  it('lets a dhl: status rest while the DHL switch is off, and keeps it until the setup is read', () => {
+    const off = asked({ status: 'dhl:ComingBack' }, false);
+    expect(off['CarrierSteps']).toBeUndefined();
+    expect(off['Statuses']).toBeUndefined();
+
+    TestBed.resetTestingModule();
+    expect(asked({ status: 'dhl:ComingBack' })['CarrierSteps']).toEqual(['ComingBack']);
+  });
+
+  it('keeps an order status whatever the DHL switch says', () => {
+    expect(asked({ status: 'Shipped' }, false)['Statuses']).toEqual(['Shipped']);
   });
 
   it('asks for neither on an address holding a step DHL does not have', () => {
