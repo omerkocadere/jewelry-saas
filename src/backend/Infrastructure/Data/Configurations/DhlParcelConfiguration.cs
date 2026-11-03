@@ -34,10 +34,7 @@ public sealed class DhlParcelConfiguration : IEntityTypeConfiguration<DhlParcel>
         builder.ToTable(table =>
         {
             // The tracking number is the parcel: a row without one is refused by the domain, and here.
-            table.HasCheckConstraint(
-                "CK_DhlParcels_TrackingNumber",
-                $"[{nameof(DhlParcel.TrackingNumber)}] <> N''"
-            );
+            table.HasCheckConstraint("CK_DhlParcels_TrackingNumber", $"[{nameof(DhlParcel.TrackingNumber)}] <> N''");
             // A parcel waits beside the order it would have tied to exactly when its reason names one (DhlParcel.Wait);
             // one untied by hand (DhlParcel.Untied) names none.
             // IS NOT NULL is spelled out and ISNULL guards the reason: a CHECK passes on UNKNOWN, and NULL IN (2, 3) is

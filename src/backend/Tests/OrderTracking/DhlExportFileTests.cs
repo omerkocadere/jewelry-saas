@@ -68,7 +68,8 @@ public class DhlExportFileTests
         "SUBE.NET"
     );
 
-    private static DateTime Day(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
+    private static DateTime Day(int year, int month, int day) =>
+        new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
 
     /// <summary>The ship day <see cref="RowOf"/> writes unless told otherwise — what an unread row still says it left on.</summary>
     private static readonly DateOnly October31 = new(2026, 10, 31);
@@ -194,7 +195,12 @@ public class DhlExportFileTests
     [Fact]
     public void ARealShapedReport_ReadsEveryParcel()
     {
-        using var file = Workbook(Headers, RowOf(), OnItsWay("100000000002", "FATMA ÇELİK"), OnItsWay("100000000003", "MEHMET ÖZTÜRK"));
+        using var file = Workbook(
+            Headers,
+            RowOf(),
+            OnItsWay("100000000002", "FATMA ÇELİK"),
+            OnItsWay("100000000003", "MEHMET ÖZTÜRK")
+        );
 
         var parcels = Parcels(file);
 
@@ -248,7 +254,14 @@ public class DhlExportFileTests
     {
         using var file = Workbook(
             Headers,
-            RowOf(deliveredOn: "-", returnStartedOn: "-", returnedOn: "", doorAmount: null, reference: null, source: null)
+            RowOf(
+                deliveredOn: "-",
+                returnStartedOn: "-",
+                returnedOn: "",
+                doorAmount: null,
+                reference: null,
+                source: null
+            )
         );
 
         var parcel = Parcels(file).Single();
@@ -324,7 +337,11 @@ public class DhlExportFileTests
             Blank(),
             RowOf(trackingNumber: ""),
             new Dictionary<string, object?> { ["GONDERI NO"] = "TOPLAM" },
-            new Dictionary<string, object?> { ["GONDERI NO"] = "Not: rapor DHL portalindan alinmistir", ["GONDERI TARIHI"] = "-" }
+            new Dictionary<string, object?>
+            {
+                ["GONDERI NO"] = "Not: rapor DHL portalindan alinmistir",
+                ["GONDERI TARIHI"] = "-",
+            }
         );
 
         var sheet = Sheet(file);
@@ -379,7 +396,10 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", name: "  "));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoRecipient, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoRecipient, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Theory]
@@ -391,7 +411,10 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", doorAmount: text));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Theory]
@@ -401,7 +424,10 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", doorAmount: number));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Theory]
@@ -412,7 +438,10 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "  " + written + " "));
 
-        Assert.Equal(new DhlUnreadRow(5, written, DhlUnreadReason.BadTrackingNumber, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(5, written, DhlUnreadReason.BadTrackingNumber, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Fact]
@@ -441,7 +470,10 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", deliveredOn: "yarın"));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Fact]
@@ -449,7 +481,10 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", returnStartedOn: "31/10/2026"));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Fact]
@@ -457,7 +492,10 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", returnedOn: "x"));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Fact]
@@ -496,7 +534,10 @@ public class DhlExportFileTests
         var sheet = Sheet(file);
 
         Assert.Equal(Delivered, Assert.Single(sheet.Parcels));
-        Assert.Equal(new DhlUnreadRow(headerRow + 2, "100000000002", DhlUnreadReason.NoRecipient, October31), Assert.Single(sheet.Unread));
+        Assert.Equal(
+            new DhlUnreadRow(headerRow + 2, "100000000002", DhlUnreadReason.NoRecipient, October31),
+            Assert.Single(sheet.Unread)
+        );
     }
 
     [Fact]
@@ -533,7 +574,10 @@ public class DhlExportFileTests
     [Fact]
     public void AWorkbookWithoutDhlHeaders_IsRefused()
     {
-        using var file = Workbook(["Ad", "Soyad"], new Dictionary<string, object?> { ["Ad"] = "Ayşe", ["Soyad"] = "Karaca" });
+        using var file = Workbook(
+            ["Ad", "Soyad"],
+            new Dictionary<string, object?> { ["Ad"] = "Ayşe", ["Soyad"] = "Karaca" }
+        );
 
         var result = DhlExportFile.Read(file);
 
@@ -621,7 +665,9 @@ public class DhlExportFileTests
     {
         // Made by Excel (BIFF8, "Excel 97-2003") from invented rows: text days and amounts as DHL's .xls keeps them,
         // a date cell, a number cell, a tracking number typed as a number, and the letters ÇĞİÖŞÜ.
-        using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "OrderTracking", "Fixtures", "dhl-report-sample.xls"));
+        using var file = File.OpenRead(
+            Path.Combine(AppContext.BaseDirectory, "OrderTracking", "Fixtures", "dhl-report-sample.xls")
+        );
 
         var result = DhlExportFile.Read(file);
 

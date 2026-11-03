@@ -96,7 +96,11 @@ public static partial class DhlExportFile
     ];
 
     /// <summary>Turkish numbers — <c>1.500,50</c> — without depending on culture data the host may not carry.</summary>
-    private static readonly NumberFormatInfo Turkish = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
+    private static readonly NumberFormatInfo Turkish = new()
+    {
+        NumberGroupSeparator = ".",
+        NumberDecimalSeparator = ",",
+    };
 
     static DhlExportFile()
     {
@@ -139,7 +143,13 @@ public static partial class DhlExportFile
             return Result.Success(new DhlExportSheet(parcels, unread));
         }
         catch (Exception e)
-            when (e is ExcelReaderException or InvalidDataException or IOException or XmlException or NotSupportedException)
+            when (e
+                    is ExcelReaderException
+                        or InvalidDataException
+                        or IOException
+                        or XmlException
+                        or NotSupportedException
+            )
         {
             // Not a workbook, damaged, password-protected: the caller's answer is the same. Anything else is a bug
             // of ours and surfaces as one.
@@ -251,8 +261,10 @@ public static partial class DhlExportFile
         {
             null => string.Empty,
             string text => text.Trim(),
-            double number when double.IsInteger(number) && Math.Abs(number) < 1e15 =>
-                number.ToString("F0", CultureInfo.InvariantCulture),
+            double number when double.IsInteger(number) && Math.Abs(number) < 1e15 => number.ToString(
+                "F0",
+                CultureInfo.InvariantCulture
+            ),
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture).Trim(),
             _ => cell.ToString()?.Trim() ?? string.Empty,
         };
@@ -278,7 +290,15 @@ public static partial class DhlExportFile
                     return true;
                 }
 
-                if (DateTime.TryParseExact(trimmed, DayFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                if (
+                    DateTime.TryParseExact(
+                        trimmed,
+                        DayFormats,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var parsed
+                    )
+                )
                 {
                     day = DateOnly.FromDateTime(parsed);
                     return true;

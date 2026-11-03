@@ -94,10 +94,12 @@ public class DhlParcelTests
 
         var returned = Shipped.AddDays(9);
         Assert.True(
-            parcel.Update(
-                Row("Geri Geliyor", "İade", deliveredOn: delivered, Shipped.AddDays(6), returned),
-                Seen.AddHours(2)
-            ).Value
+            parcel
+                .Update(
+                    Row("Geri Geliyor", "İade", deliveredOn: delivered, Shipped.AddDays(6), returned),
+                    Seen.AddHours(2)
+                )
+                .Value
         );
         Assert.Equal(CarrierStep.Returned, parcel.Step);
         Assert.Equal(returned, parcel.ReturnedOn);
@@ -107,10 +109,12 @@ public class DhlParcelTests
     [Fact]
     public void AnOlderRow_NeverMovesAReturnedParcelBack()
     {
-        var parcel = DhlParcel.From(
-            Row("Geri Geliyor", "İade", returnStartedOn: Shipped.AddDays(3), returnedOn: Shipped.AddDays(6)),
-            Seen
-        ).Value;
+        var parcel = DhlParcel
+            .From(
+                Row("Geri Geliyor", "İade", returnStartedOn: Shipped.AddDays(3), returnedOn: Shipped.AddDays(6)),
+                Seen
+            )
+            .Value;
 
         Assert.False(parcel.Update(Row("Geri Geliyor", "İade", returnStartedOn: Shipped.AddDays(3)), Seen).Value);
         Assert.False(parcel.Update(Row("Teslim Edildi", "Teslim", deliveredOn: Shipped.AddDays(2)), Seen).Value);
@@ -201,6 +205,9 @@ public class DhlParcelTests
 
         Assert.Equal(OrderTrackingErrors.DhlParcelIncomplete, DhlParcel.From(blank, Seen).Error);
         Assert.Equal(OrderTrackingErrors.DhlParcelIncomplete, parcel.Update(blank, Seen.AddHours(1)).Error);
-        Assert.Equal(("123456789012", CarrierStep.InTransit, Seen), (parcel.TrackingNumber, parcel.Step, parcel.SeenAt));
+        Assert.Equal(
+            ("123456789012", CarrierStep.InTransit, Seen),
+            (parcel.TrackingNumber, parcel.Step, parcel.SeenAt)
+        );
     }
 }

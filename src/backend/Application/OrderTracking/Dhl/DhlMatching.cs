@@ -102,14 +102,14 @@ public static partial class DhlMatching
     /// on or before the ship day and at most <paramref name="windowDays"/> before it.
     /// </summary>
     public static bool MayTieAutomatically(MatchCandidate c, DateOnly shippedOn, int windowDays) =>
-        c is
-        {
-            Channel: OrderChannel.WhatsApp,
-            Status: TrackedOrderStatus.Open,
-            HoldsParcel: false,
-            TrackingNumber: null,
-            PaymentMethod: not null and not OrderPaymentMethod.Other,
-        }
+        c
+            is {
+                Channel: OrderChannel.WhatsApp,
+                Status: TrackedOrderStatus.Open,
+                HoldsParcel: false,
+                TrackingNumber: null,
+                PaymentMethod: not null and not OrderPaymentMethod.Other,
+            }
         && c.OrderedOn <= shippedOn
         && c.OrderedOn >= shippedOn.AddDays(-windowDays);
 
@@ -125,7 +125,9 @@ public static partial class DhlMatching
             return null;
 
         var fits = candidates
-            .Where(c => MayTieAutomatically(c, parcel.ShippedOn, windowDays) && c.ExpectedDoorAmount == parcel.DoorAmount)
+            .Where(c =>
+                MayTieAutomatically(c, parcel.ShippedOn, windowDays) && c.ExpectedDoorAmount == parcel.DoorAmount
+            )
             .Where(c => NameKey(c.CustomerName) == nameKey && ProvinceOf(c.City) == province)
             .Take(2)
             .ToList();
@@ -138,7 +140,11 @@ public static partial class DhlMatching
     /// placed on or before the ship day (no window) that agrees on a name, or on city and amount together; and every pair of
     /// one customer's such orders whose amounts add up to DHL's. Highest score first, then the newest order.
     /// </summary>
-    public static IReadOnlyList<DhlSuggestion> Suggest(DhlParcelData parcel, IReadOnlyList<MatchCandidate> candidates, int take)
+    public static IReadOnlyList<DhlSuggestion> Suggest(
+        DhlParcelData parcel,
+        IReadOnlyList<MatchCandidate> candidates,
+        int take
+    )
     {
         var parcelKey = NameKey(parcel.RecipientName);
         var province = ProvinceOf(parcel.City);
@@ -163,7 +169,9 @@ public static partial class DhlMatching
             if (name == NameAgreement.Different && !(r.CityAgrees && amount))
                 continue;
 
-            offers.Add((new DhlSuggestion([r.Order], name, r.CityAgrees, amount, r.Amount), Score(name, r.CityAgrees, amount)));
+            offers.Add(
+                (new DhlSuggestion([r.Order], name, r.CityAgrees, amount, r.Amount), Score(name, r.CityAgrees, amount))
+            );
         }
 
         // Only pairs: a customer's two orders in one box is the case seen; larger sets multiply the guesses. A name with
@@ -187,7 +195,13 @@ public static partial class DhlMatching
 
                         offers.Add(
                             (
-                                new DhlSuggestion([orders[i].Order, orders[j].Order], name, city, true, parcel.DoorAmount),
+                                new DhlSuggestion(
+                                    [orders[i].Order, orders[j].Order],
+                                    name,
+                                    city,
+                                    true,
+                                    parcel.DoorAmount
+                                ),
                                 Score(name, city, true)
                             )
                         );
@@ -211,13 +225,15 @@ public static partial class DhlMatching
     private sealed record Read(MatchCandidate Order, string Key, bool CityAgrees, decimal Amount);
 
     private static int Score(NameAgreement name, bool city, bool amount) =>
-        (name switch
-        {
-            NameAgreement.Same => SameNameScore,
-            NameAgreement.Partial => PartialNameScore,
-            NameAgreement.Near => NearNameScore,
-            _ => 0,
-        })
+        (
+            name switch
+            {
+                NameAgreement.Same => SameNameScore,
+                NameAgreement.Partial => PartialNameScore,
+                NameAgreement.Near => NearNameScore,
+                _ => 0,
+            }
+        )
         + (city ? CityScore : 0)
         + (amount ? AmountScore : 0);
 
@@ -233,13 +249,17 @@ public static partial class DhlMatching
         var parcelWords = parcelKey.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var orderWords = orderKey.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var shared = parcelWords.Intersect(orderWords, StringComparer.Ordinal).Count();
-        var (fewer, more) = parcelWords.Length <= orderWords.Length ? (parcelWords, orderWords) : (orderWords, parcelWords);
+        var (fewer, more) =
+            parcelWords.Length <= orderWords.Length ? (parcelWords, orderWords) : (orderWords, parcelWords);
         if (shared >= 2 && shared == fewer.Length && fewer.Length < more.Length)
             return NameAgreement.Partial;
 
         // Both keys are sorted, so words pair up in order; a misspelt first letter can reorder them, and that
         // is a miss, not a guess worth offering.
-        if (parcelWords.Length == orderWords.Length && parcelWords.Zip(orderWords).All(p => WithinOneEdit(p.First, p.Second)))
+        if (
+            parcelWords.Length == orderWords.Length
+            && parcelWords.Zip(orderWords).All(p => WithinOneEdit(p.First, p.Second))
+        )
             return NameAgreement.Near;
 
         return NameAgreement.Different;
