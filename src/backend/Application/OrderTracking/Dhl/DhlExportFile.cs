@@ -32,7 +32,11 @@ public enum DhlUnreadReason
 /// <param name="RowNumber">The sheet's row, 1-based, as Excel numbers it.</param>
 /// <param name="TrackingNumber"><c>GONDERI NO</c> of the row, as written (trimmed).</param>
 /// <param name="Reason">What kept the row from being a parcel.</param>
-public sealed record DhlUnreadRow(int RowNumber, string TrackingNumber, DhlUnreadReason Reason);
+/// <param name="ShippedOn">
+/// <c>GONDERI TARIHI</c> when it could be read — every reason but <see cref="DhlUnreadReason.NoShipDay"/>, and a garbled
+/// number's row only when it carries a day — so a row shipped on or before the cutoff is skipped like any other.
+/// </param>
+public sealed record DhlUnreadRow(int RowNumber, string TrackingNumber, DhlUnreadReason Reason, DateOnly? ShippedOn);
 
 /// <summary>What a DHL report held: the parcels it read, and the rows with a tracking number it could not.</summary>
 public sealed record DhlExportSheet(IReadOnlyList<DhlParcelData> Parcels, IReadOnlyList<DhlUnreadRow> Unread);
@@ -187,7 +191,10 @@ public static partial class DhlExportFile
             return null;
         }
 
-        DhlUnreadRow Unread(DhlUnreadReason reason) => new(rowNumber, trackingNumber, reason);
+        // Read before anything is judged, so a row that is no parcel still says when it left.
+        var shippedOn = TryDay(Cell(ShippedOnHeader), out var day) ? day : null;
+
+        DhlUnreadRow Unread(DhlUnreadReason reason) => new(rowNumber, trackingNumber, reason, shippedOn);
 
         if (!trackingNumber.All(char.IsAsciiDigit))
         {
@@ -197,7 +204,7 @@ public static partial class DhlExportFile
             return carriesParcel ? Unread(DhlUnreadReason.BadTrackingNumber) : null;
         }
 
-        if (!TryDay(Cell(ShippedOnHeader), out var shippedOn) || shippedOn is null)
+        if (shippedOn is null)
         {
             return Unread(DhlUnreadReason.NoShipDay);
         }

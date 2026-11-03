@@ -70,6 +70,9 @@ public class DhlExportFileTests
 
     private static DateTime Day(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
 
+    /// <summary>The ship day <see cref="RowOf"/> writes unless told otherwise — what an unread row still says it left on.</summary>
+    private static readonly DateOnly October31 = new(2026, 10, 31);
+
     /// <summary>A row as the report writes it; any column not named here is empty.</summary>
     private static Dictionary<string, object?> RowOf(
         object? trackingNumber = null,
@@ -368,7 +371,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", shippedOn: shippedOn));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoShipDay), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoShipDay, null), Assert.Single(sheet.Unread));
     }
 
     [Fact]
@@ -376,7 +379,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", name: "  "));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoRecipient), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.NoRecipient, October31), Assert.Single(sheet.Unread));
     }
 
     [Theory]
@@ -388,7 +391,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", doorAmount: text));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount, October31), Assert.Single(sheet.Unread));
     }
 
     [Theory]
@@ -398,7 +401,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", doorAmount: number));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadAmount, October31), Assert.Single(sheet.Unread));
     }
 
     [Theory]
@@ -409,7 +412,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "  " + written + " "));
 
-        Assert.Equal(new DhlUnreadRow(5, written, DhlUnreadReason.BadTrackingNumber), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, written, DhlUnreadReason.BadTrackingNumber, October31), Assert.Single(sheet.Unread));
     }
 
     [Fact]
@@ -426,8 +429,8 @@ public class DhlExportFileTests
 
         Assert.Equal(
             [
-                new DhlUnreadRow(4, "10000000000X", DhlUnreadReason.BadTrackingNumber),
-                new DhlUnreadRow(5, "10000000000Y", DhlUnreadReason.BadTrackingNumber),
+                new DhlUnreadRow(4, "10000000000X", DhlUnreadReason.BadTrackingNumber, October31),
+                new DhlUnreadRow(5, "10000000000Y", DhlUnreadReason.BadTrackingNumber, null),
             ],
             sheet.Unread
         );
@@ -438,7 +441,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", deliveredOn: "yarın"));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31), Assert.Single(sheet.Unread));
     }
 
     [Fact]
@@ -446,7 +449,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", returnStartedOn: "31/10/2026"));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31), Assert.Single(sheet.Unread));
     }
 
     [Fact]
@@ -454,7 +457,7 @@ public class DhlExportFileTests
     {
         var sheet = ReadWithOneBadRow(RowOf(trackingNumber: "100000000002", returnedOn: "x"));
 
-        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(5, "100000000002", DhlUnreadReason.BadDay, October31), Assert.Single(sheet.Unread));
     }
 
     [Fact]
@@ -473,8 +476,8 @@ public class DhlExportFileTests
         Assert.Equal(["100000000001", "100000000003"], sheet.Parcels.Select(p => p.TrackingNumber));
         Assert.Equal(
             [
-                new DhlUnreadRow(4, "100000000002", DhlUnreadReason.NoRecipient),
-                new DhlUnreadRow(6, "100000000004", DhlUnreadReason.BadAmount),
+                new DhlUnreadRow(4, "100000000002", DhlUnreadReason.NoRecipient, October31),
+                new DhlUnreadRow(6, "100000000004", DhlUnreadReason.BadAmount, October31),
             ],
             sheet.Unread
         );
@@ -493,7 +496,7 @@ public class DhlExportFileTests
         var sheet = Sheet(file);
 
         Assert.Equal(Delivered, Assert.Single(sheet.Parcels));
-        Assert.Equal(new DhlUnreadRow(headerRow + 2, "100000000002", DhlUnreadReason.NoRecipient), Assert.Single(sheet.Unread));
+        Assert.Equal(new DhlUnreadRow(headerRow + 2, "100000000002", DhlUnreadReason.NoRecipient, October31), Assert.Single(sheet.Unread));
     }
 
     [Fact]

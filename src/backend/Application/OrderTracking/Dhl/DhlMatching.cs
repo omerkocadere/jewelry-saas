@@ -175,21 +175,23 @@ public static partial class DhlMatching
                 var orders = customer.OrderBy(r => r.Order.OrderedOn).ThenBy(r => r.Order.Number).ToList();
                 var name = AgreementOf(parcelKey, customer.Key);
                 for (var i = 0; i < orders.Count; i++)
-                for (var j = i + 1; j < orders.Count; j++)
                 {
-                    if (orders[i].Amount + orders[j].Amount != parcel.DoorAmount)
-                        continue;
+                    for (var j = i + 1; j < orders.Count; j++)
+                    {
+                        if (orders[i].Amount + orders[j].Amount != parcel.DoorAmount)
+                            continue;
 
-                    var city = orders[i].CityAgrees && orders[j].CityAgrees;
-                    if (name == NameAgreement.Different && !city)
-                        continue;
+                        var city = orders[i].CityAgrees && orders[j].CityAgrees;
+                        if (name == NameAgreement.Different && !city)
+                            continue;
 
-                    offers.Add(
-                        (
-                            new DhlSuggestion([orders[i].Order, orders[j].Order], name, city, true, parcel.DoorAmount),
-                            Score(name, city, true)
-                        )
-                    );
+                        offers.Add(
+                            (
+                                new DhlSuggestion([orders[i].Order, orders[j].Order], name, city, true, parcel.DoorAmount),
+                                Score(name, city, true)
+                            )
+                        );
+                    }
                 }
             }
         }

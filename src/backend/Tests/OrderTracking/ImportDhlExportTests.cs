@@ -10,6 +10,7 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -208,10 +209,10 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         FakeCurrentUser tenant,
         Stream file,
         string fileName = "GonderiTakip.xls",
-        StatementSpy? spy = null
+        IInterceptor? interceptor = null
     )
     {
-        await using var db = spy is null ? fixture.CreateContext(tenant) : fixture.CreateContext(tenant, spy);
+        await using var db = interceptor is null ? fixture.CreateContext(tenant) : fixture.CreateContext(tenant, interceptor);
         return await new ImportDhlExportCommandHandler(
             db,
             new FixedTimeProvider(Now),
@@ -504,6 +505,148 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
             Assert.Equal(TrackedOrderStatus.Delivered, (await OrderAsync(tenant, id)).Status);
     }
 
+    /// <summary>An order tied by name, city and amount leaves the list: the customer's next parcel finds her other order.</summary>
+    [RequiresDockerFact]
+    public async Task AnOrderTiedInTheFile_IsNoCandidateForTheNextRow()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var ids = await SeedAsync(
+            tenant,
+            WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)),
+            WhatsApp(2, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-1))
+        );
+
+        var upload = await ImportedAsync(
+            tenant,
+            // Only the first order was placed by the first parcel's day; both by the second's — but one is taken.
+            new Row("100000000021", ShipDay.AddDays(-2), "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m),
+            new Row("100000000022", ShipDay, "RF2", "ZEYNEP ARSLAN", "AFYON", 1500m)
+        );
+
+        Assert.Equal((2, 2, 0, 0, 0, 0), Counts(upload));
+        Assert.Equal("100000000021", (await OrderAsync(tenant, ids[0])).TrackingNumber);
+        Assert.Equal("100000000022", (await OrderAsync(tenant, ids[1])).TrackingNumber);
+    }
+
+    // ─── A person's untie, and two uploads at once ─────────────────────────
+
+    /// <summary>
+    /// "Eşleşmeyi kaldır" is a person's decision: the next upload of the same rows ties neither parcel again — not the
+    /// WhatsApp one by name, city and amount, not the ikas one by its order number — until a person ties it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AParcelAPersonUntied_WaitsForAPerson_UntilAPersonTiesIt()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var ids = await SeedAsync(
+            tenant,
+            WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)),
+            Web(2, "2822")
+        );
+        Row[] rows =
+        [
+            new("100000000023", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m),
+            new("100000000024", ShipDay, "IK-680901-2822-1", "SELİN KAYA", "İSTANBUL", 0m),
+        ];
+        Assert.Equal((2, 2, 0, 0, 0, 0), Counts(await ImportedAsync(tenant, rows)));
+
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            foreach (var order in await db.TrackedOrders.Where(o => ids.Contains(o.Id)).ToListAsync())
+                Assert.True(order.DropDhlParcel(Now).IsSuccess);
+            foreach (var parcel in await db.DhlParcels.ToListAsync())
+                parcel.Untied();
+            await db.SaveChangesAsync();
+        }
+
+        var again = await ImportedAsync(tenant, rows);
+
+        Assert.Equal((2, 0, 0, 2, 0, 0), Counts(again));
+        Assert.All(await ParcelsAsync(tenant), p => Assert.Equal((DhlWaitReason?)DhlWaitReason.UntiedByHand, p.WaitReason));
+        foreach (var id in ids)
+            Assert.Null((await OrderAsync(tenant, id)).DhlParcelId);
+
+        // A person ties the WhatsApp parcel back: it waits no longer, and the next upload updates it.
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            var order = await db.TrackedOrders.SingleAsync(o => o.Id == ids[0]);
+            var parcel = await db.DhlParcels.SingleAsync(p => p.TrackingNumber == "100000000023");
+            Assert.True(order.TakeDhlParcel(parcel.Id, DhlParcelStates.Of(parcel), Now).IsSuccess);
+            parcel.Tied();
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal((2, 0, 1, 1, 0, 0), Counts(await ImportedAsync(tenant, rows)));
+        Assert.Null((await ParcelsAsync(tenant)).Single(p => p.TrackingNumber == "100000000023").WaitReason);
+    }
+
+    /// <summary>Runs <paramref name="first"/> once, just before the first save that adds a parcel — losing the race to it.</summary>
+    private sealed class BeforeTheFirstParcelIsSaved(Func<Task> first) : SaveChangesInterceptor
+    {
+        private bool _ran;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!_ran && eventData.Context!.ChangeTracker.Entries<DhlParcel>().Any(e => e.State == EntityState.Added))
+            {
+                _ran = true;
+                await first();
+            }
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Two people upload the same report at once: the second, about to save the parcels the first has just saved, meets
+    /// them at the unique number, reads them again and ends as an update — no error, one parcel per number.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSameReportUploadedTwiceAtOnce_BothSucceed_OneParcelPerNumber()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var order = (await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3))))[0];
+        Row[] rows =
+        [
+            new("100000000025", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m),
+            new("100000000026", ShipDay, "RF2", "KİMSE YOK", "VAN", 700m),
+        ];
+        DhlUploadDto? first = null;
+
+        using var file = Report(rows);
+        var second = await ImportAsync(
+            tenant,
+            file,
+            interceptor: new BeforeTheFirstParcelIsSaved(async () => first = await ImportedAsync(tenant, rows))
+        );
+
+        Assert.True(second.IsSuccess, second.IsFailure ? second.Error.Code : null);
+        Assert.Equal((2, 1, 0, 1, 0, 0), Counts(first!));
+        Assert.Equal((2, 0, 1, 1, 0, 0), Counts(second.Value));
+        Assert.Equal(["100000000025", "100000000026"], (await ParcelsAsync(tenant)).Select(p => p.TrackingNumber));
+        Assert.NotNull((await OrderAsync(tenant, order)).DhlParcelId);
+    }
+
+    /// <summary>A failed save that is no lost race is not dressed up as one: it surfaces, and nothing is kept.</summary>
+    [RequiresDockerFact]
+    public async Task AFailedSaveThatIsNoRace_Surfaces()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        using var file = Report(new Row("100000000027", ShipDay, "RF1", "KİMSE YOK", "VAN", 700m));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            ImportAsync(
+                tenant,
+                file,
+                interceptor: new BeforeTheFirstParcelIsSaved(() => throw new DbUpdateException("The disk is full."))
+            )
+        );
+        Assert.Empty(await ParcelsAsync(tenant));
+    }
+
     /// <summary>The rules read what they need once per upload, never per row: forty rows read as often as two.</summary>
     [RequiresDockerFact]
     public async Task TheReads_DoNotGrowWithTheRows()
@@ -528,7 +671,7 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
             await SeedAsync(tenant, Web(1, "3002"), WhatsApp(2, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay));
             var spy = new StatementSpy();
             using var file = Report(Rows(count));
-            Assert.True((await ImportAsync(tenant, file, spy: spy)).IsSuccess);
+            Assert.True((await ImportAsync(tenant, file, interceptor: spy)).IsSuccess);
             return spy.Sent.Count(s => s.Sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase));
         }
 
@@ -554,6 +697,22 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         var kept = await db.DhlUploads.AsNoTracking().SingleAsync(u => u.Id == upload.Id);
         Assert.Equal(1, kept.Unreadable);
         Assert.Equal(["100000000017"], kept.UnreadTrackingNumbers);
+    }
+
+    /// <summary>A row that is no parcel but left on or before the cutoff is skipped like any other such row, not named.</summary>
+    [RequiresDockerFact]
+    public async Task AnUnreadableRowOnOrBeforeTheCutoff_IsSkipped()
+    {
+        var tenant = await ATenantWithDhlAsync();
+
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000028", Cutoff, "RF1", "", "VAN", 700m),
+            new Row("100000000029", Cutoff.AddDays(1), "RF2", "", "VAN", 700m)
+        );
+
+        Assert.Equal((2, 0, 0, 0, 1, 1), Counts(upload));
+        Assert.Equal([new DhlUnreadRowDto(4, "100000000029", DhlUnreadReason.NoRecipient)], upload.UnreadRows);
     }
 
     // ─── Tenants, the switch, a file that is no report ─────────────────────

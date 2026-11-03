@@ -2627,7 +2627,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_DhlParcels_TrackingNumber", "[TrackingNumber] <> N''");
 
-                            t.HasCheckConstraint("CK_DhlParcels_Wait", "([WaitReason] IS NULL AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) = 1 AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) IN (2, 3) AND [WaitOrderId] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_DhlParcels_Wait", "([WaitReason] IS NULL AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) IN (1, 4) AND [WaitOrderId] IS NULL) OR (ISNULL([WaitReason], 0) IN (2, 3) AND [WaitOrderId] IS NOT NULL)");
                         });
                 });
 

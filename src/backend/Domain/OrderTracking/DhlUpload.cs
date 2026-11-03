@@ -45,12 +45,11 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
     private DhlUpload() { }
 
     /// <summary>
-    /// The upload's summary. <paramref name="rows"/> is every data row the file held — tied, updated, waiting, skipped and
-    /// unreadable together.
+    /// The upload's summary. <see cref="Rows"/> is summed from its parts — tied, updated, waiting, skipped and unreadable —
+    /// so no row is left out of the count.
     /// </summary>
     public static DhlUpload Record(
         string fileName,
-        int rows,
         int tied,
         int updated,
         int waiting,
@@ -61,7 +60,7 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
         new()
         {
             FileName = OrderText.Clean(fileName, FileNameMaxLength) ?? string.Empty,
-            Rows = rows,
+            Rows = tied + updated + waiting + skipped + unreadTrackingNumbers.Count,
             Tied = tied,
             Updated = updated,
             Waiting = waiting,

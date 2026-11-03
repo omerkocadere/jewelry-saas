@@ -183,12 +183,12 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
             "CK_DhlParcels_TrackingNumber",
             (await RefusedAsync(tenant, $"UPDATE DhlParcels SET TrackingNumber = N'' WHERE Id = {parcel}"))?.Message
         );
-        foreach (var wrong in new[] { "WaitReason = 1, WaitOrderId = 7", "WaitReason = 2", "WaitReason = 3", "WaitOrderId = 7" })
+        foreach (var wrong in new[] { "WaitReason = 1, WaitOrderId = 7", "WaitReason = 2", "WaitReason = 3", "WaitReason = 4, WaitOrderId = 7", "WaitOrderId = 7" })
             Assert.Contains(
                 "CK_DhlParcels_Wait",
                 (await RefusedAsync(tenant, $"UPDATE DhlParcels SET {wrong} WHERE Id = {parcel}"))?.Message
             );
-        foreach (var right in new[] { "WaitReason = 1, WaitOrderId = NULL", "WaitReason = 3, WaitOrderId = 7", "WaitReason = NULL, WaitOrderId = NULL" })
+        foreach (var right in new[] { "WaitReason = 1, WaitOrderId = NULL", "WaitReason = 3, WaitOrderId = 7", "WaitReason = 4, WaitOrderId = NULL", "WaitReason = NULL, WaitOrderId = NULL" })
             Assert.Null(await RefusedAsync(tenant, $"UPDATE DhlParcels SET {right} WHERE Id = {parcel}"));
     }
 

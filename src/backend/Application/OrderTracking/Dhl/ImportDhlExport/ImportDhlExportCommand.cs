@@ -14,9 +14,13 @@ namespace KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 /// holding it; else the orders holding its tracking number take it; else an ikas parcel's web order, by the ikas order
 /// number in its reference — waiting beside that order when it holds another parcel or another number; else the one
 /// open WhatsApp order that fits by name, province and door amount (<see cref="DhlMatching.AutoMatch"/>); else it waits.</para>
+/// <para>A parcel a person untied (<see cref="DhlWaitReason.UntiedByHand"/>) is passed by the ikas number and the
+/// name, city and amount: a wrong tie undone stays undone until a person ties it, or its number is typed on an order.</para>
 /// <para>A row shipped on or before the cutoff (<see cref="DhlExportOptions.LastRefusedShipDay"/>) touches nothing, not
-/// even its parcel; it is only counted. Rows are read in the sheet's order, so a number the file carries twice is one
-/// parcel, the later row updating it.</para>
+/// even its parcel; it is only counted — an unreadable row too, when its ship day could be read. Rows are read in the
+/// sheet's order, so a number the file carries twice is one parcel, the later row updating it.</para>
+/// <para>Two uploads of the same report at the same moment: the second's new parcels meet the first's at the unique
+/// tracking number, and it runs once more, reading them as known.</para>
 /// </remarks>
 public sealed record ImportDhlExportCommand(Stream Content, string FileName) : ICommand<DhlUploadDto>, ITenantScoped;
 
@@ -37,12 +41,43 @@ internal sealed class ImportDhlExportCommandHandler(
         if (read.IsFailure)
             return Result.Failure<DhlUploadDto>(read.Error);
 
-        var sheet = read.Value;
-        var now = timeProvider.GetUtcNow();
-        var saved = await context.ExecuteInTransactionAsync(
-            ct => new Import(context, options.Value, now).RunAsync(sheet, request.FileName, ct),
-            cancellationToken
+        // The cutoff splits the file before anything is loaded: a row shipped on or before it is counted and touches
+        // nothing, an unreadable one too when its ship day could be read.
+        var cutoff = options.Value.LastRefusedShipDay;
+        var file = new Sheet(
+            request.FileName,
+            [.. read.Value.Parcels.Where(p => p.ShippedOn > cutoff)],
+            [.. read.Value.Unread.Where(u => !(u.ShippedOn <= cutoff))],
+            read.Value.Parcels.Count(p => p.ShippedOn <= cutoff) + read.Value.Unread.Count(u => u.ShippedOn <= cutoff),
+            cutoff
         );
+        var now = timeProvider.GetUtcNow();
+
+        Import? attempt = null;
+        Result<DhlUpload> saved;
+        try
+        {
+            saved = await ImportOnceAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // WHICH DbUpdateException was it? Ask the database rather than the exception (as the inspiration promote
+            // does — sniffing SQL error numbers would drag the provider into this layer). This attempt rolled back, so
+            // a parcel it was about to make that is there now was saved by another upload of the same report, at the
+            // same moment: the race IX_DhlParcels_TenantId_TrackingNumber closes. The import is idempotent — read the
+            // parcels again and run once more. Anything else is a real write failure.
+            var made = attempt?.Made ?? [];
+            var lostTheRace =
+                made.Count > 0
+                && await context.DhlParcels.AnyAsync(
+                    p => EF.Parameter(made).Contains(p.TrackingNumber),
+                    CancellationToken.None
+                );
+            if (!lostTheRace)
+                throw;
+
+            saved = await ImportOnceAsync();
+        }
         if (saved.IsFailure)
             return Result.Failure<DhlUploadDto>(saved.Error);
 
@@ -59,14 +94,41 @@ internal sealed class ImportDhlExportCommandHandler(
             upload.Waiting,
             upload.Skipped,
             upload.Unreadable,
-            [.. sheet.Unread.Select(u => new DhlUnreadRowDto(u.RowNumber, u.TrackingNumber, u.Reason))],
+            [.. file.Unread.Select(u => new DhlUnreadRowDto(u.RowNumber, u.TrackingNumber, u.Reason))],
             upload.LastRefusedShipDay
         );
+
+        // A fresh run for each attempt: the transaction helper clears the tracker before it, and replays it on a
+        // transient fault.
+        Task<Result<DhlUpload>> ImportOnceAsync() =>
+            context.ExecuteInTransactionAsync(
+                ct =>
+                {
+                    attempt = new Import(context, options.Value.MatchWindowDays, now);
+                    return attempt.RunAsync(file, ct);
+                },
+                cancellationToken
+            );
     }
 
+    /// <summary>The report as the import takes it, split by the cutoff.</summary>
+    /// <param name="Rows">The parcels' rows shipped after the cutoff, in the sheet's order.</param>
+    /// <param name="Unread">The rows that could not be read and were not shipped on or before the cutoff.</param>
+    /// <param name="Skipped">The rows shipped on or before the cutoff, read or not.</param>
+    private sealed record Sheet(
+        string FileName,
+        IReadOnlyList<DhlParcelData> Rows,
+        IReadOnlyList<DhlUnreadRow> Unread,
+        int Skipped,
+        DateOnly Cutoff
+    );
+
     /// <summary>One run of the import inside its transaction: what it loaded, and what it has counted so far.</summary>
-    private sealed class Import(IApplicationDbContext context, DhlExportOptions options, DateTimeOffset now)
+    private sealed class Import(IApplicationDbContext context, int windowDays, DateTimeOffset now)
     {
+        /// <summary>The tracking numbers this run made a parcel of — what a lost race is told by.</summary>
+        public List<string> Made { get; } = [];
+
         private Dictionary<string, DhlParcel> _parcels = [];
 
         /// <summary>Each parcel's orders, by parcel id — those holding it already, and those it ties to in this run.</summary>
@@ -86,11 +148,9 @@ internal sealed class ImportDhlExportCommandHandler(
         private int _updated;
         private int _waiting;
 
-        public async Task<Result<DhlUpload>> RunAsync(DhlExportSheet sheet, string fileName, CancellationToken ct)
+        public async Task<Result<DhlUpload>> RunAsync(Sheet sheet, CancellationToken ct)
         {
-            var cutoff = options.LastRefusedShipDay;
-            var rows = sheet.Parcels.Where(p => p.ShippedOn > cutoff).ToList();
-
+            var rows = sheet.Rows;
             if (rows.Count > 0)
             {
                 await LoadAsync(rows, ct);
@@ -108,6 +168,7 @@ internal sealed class ImportDhlExportCommandHandler(
                         return Result.Failure<DhlUpload>(created.Error);
                     context.DhlParcels.Add(created.Value);
                     _parcels[key] = created.Value;
+                    Made.Add(key);
                 }
                 await context.SaveChangesAsync(ct);
 
@@ -123,14 +184,13 @@ internal sealed class ImportDhlExportCommandHandler(
             }
 
             var upload = DhlUpload.Record(
-                fileName,
-                sheet.Parcels.Count + sheet.Unread.Count,
+                sheet.FileName,
                 _tied,
                 _updated,
                 _waiting,
-                sheet.Parcels.Count - rows.Count,
+                sheet.Skipped,
                 [.. sheet.Unread.Select(u => u.TrackingNumber)],
-                cutoff
+                sheet.Cutoff
             );
             context.DhlUploads.Add(upload);
             await context.SaveChangesAsync(ct);
@@ -142,7 +202,7 @@ internal sealed class ImportDhlExportCommandHandler(
         /// the orders holding them, the orders holding those numbers, the web orders of its ikas numbers, and the open
         /// WhatsApp orders placed from the window before its first ship day to its last.
         /// </summary>
-        private async Task LoadAsync(List<DhlParcelData> rows, CancellationToken ct)
+        private async Task LoadAsync(IReadOnlyList<DhlParcelData> rows, CancellationToken ct)
         {
             // One array parameter each, however many rows: the default, a parameter per value, stops at SQL Server's 2,100.
             var numbers = rows.Select(KeyOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -183,7 +243,7 @@ internal sealed class ImportDhlExportCommandHandler(
             }
 
             // The window reaches back from the earliest ship day and up to the latest: each parcel's own window lies within.
-            var from = rows.Min(r => r.ShippedOn).AddDays(-options.MatchWindowDays).AtTenantMidnight();
+            var from = rows.Min(r => r.ShippedOn).AddDays(-windowDays).AtTenantMidnight();
             var until = rows.Max(r => r.ShippedOn).AddDays(1).AtTenantMidnight();
             var open = await context
                 .TrackedOrders.Where(o =>
@@ -222,6 +282,14 @@ internal sealed class ImportDhlExportCommandHandler(
                 return;
             }
 
+            // A person took it off its order: no guess of the import's ties it again — only a person (or a number typed
+            // on an order, above). It waits as it was left.
+            if (parcel.WaitReason == DhlWaitReason.UntiedByHand)
+            {
+                _waiting++;
+                return;
+            }
+
             // 3. An ikas parcel: the web order its reference names, whatever its name, city or amount.
             if (
                 DhlMatching.IkasOrderNumberOf(row.Reference) is { } ikasNumber
@@ -238,7 +306,7 @@ internal sealed class ImportDhlExportCommandHandler(
             }
 
             // 4. The one open WhatsApp order that fits every rule.
-            if (DhlMatching.AutoMatch(row, _candidates, options.MatchWindowDays) is { } orderId)
+            if (DhlMatching.AutoMatch(row, _candidates, windowDays) is { } orderId)
             {
                 Tie(parcel, [_candidateOrders[orderId]]);
                 return;
@@ -262,7 +330,11 @@ internal sealed class ImportDhlExportCommandHandler(
 
             if (holders.Count == 0)
             {
-                Wait(parcel, DhlWaitReason.NoOrder, null);
+                // A parcel untied by hand keeps saying so.
+                if (parcel.WaitReason == DhlWaitReason.UntiedByHand)
+                    _waiting++;
+                else
+                    Wait(parcel, DhlWaitReason.NoOrder, null);
                 return;
             }
 

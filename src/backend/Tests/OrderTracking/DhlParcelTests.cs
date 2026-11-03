@@ -169,6 +169,27 @@ public class DhlParcelTests
         Assert.Equal(DhlWaitReason.NoOrder, parcel.WaitReason);
     }
 
+    /// <summary>
+    /// "Eşleşmeyi kaldır" leaves the parcel waiting for a person, beside no order; only a person's hand says so — a rule's
+    /// wait never does — and a person's tie clears it.
+    /// </summary>
+    [Fact]
+    public void Untied_WaitsForAPerson_AndATieClearsIt()
+    {
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+        parcel.Wait(DhlWaitReason.OrderHasParcel, 42);
+
+        parcel.Untied();
+        Assert.Equal(((DhlWaitReason?)DhlWaitReason.UntiedByHand, (int?)null), (parcel.WaitReason, parcel.WaitOrderId));
+
+        Assert.Throws<ArgumentException>(() => parcel.Wait(DhlWaitReason.UntiedByHand, null));
+        Assert.Throws<ArgumentException>(() => parcel.Wait(DhlWaitReason.UntiedByHand, 42));
+        Assert.Equal(DhlWaitReason.UntiedByHand, parcel.WaitReason);
+
+        parcel.Tied();
+        Assert.Null(parcel.WaitReason);
+    }
+
     /// <summary>A row without a tracking number is no parcel: it is neither kept nor read onto one already kept.</summary>
     [Theory]
     [InlineData("")]

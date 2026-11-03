@@ -61,6 +61,9 @@ public class OrderTracking : IEndpointGroup
 
     public static string? RoutePrefix => "/api/order-tracking";
 
+    /// <summary>The largest DHL report an upload takes, in bytes.</summary>
+    public const long DhlUploadMaxBytes = 10 * 1024 * 1024;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // Nothing about an order is kept, the browser's cache included: an order carries the buyer's name, phone and
@@ -237,6 +240,9 @@ public class OrderTracking : IEndpointGroup
             .Produces<DhlUploadDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
+            // A month of Eli Star's parcels is a 2 MB .xls: 10 MB leaves room for a long month, and stops a stray video
+            // well short of the server's 30 MB default.
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(DhlUploadMaxBytes))
             // IFormFile endpoints get antiforgery metadata by default; CSRF is SameSite=Lax + CORS here
             // (docs/auth/COOKIE-AUTH-MIGRATION.md).
             .DisableAntiforgery();

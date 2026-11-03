@@ -4,14 +4,16 @@ using KuyumSmart.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// Who reaches DHL's export: the owner turns it on or off; every tenant role uploads it, as every role records a
-/// shipment today.
+/// Who reaches DHL's export, and how large a report it takes: the owner turns it on or off; every tenant role uploads
+/// it, as every role records a shipment today.
 /// </summary>
 /// <remarks>
 /// The route table is the one startup builds (<see cref="WebApplicationExtensions.MapEndpoints"/> over the services
@@ -19,9 +21,11 @@ namespace KuyumSmart.Tests.OrderTracking;
 /// </remarks>
 public class DhlRoutesTests
 {
+    private const string Upload = "/api/order-tracking/dhl/uploads";
+
     private static readonly Lazy<Task<RouteEndpoint[]>> Routes = new(MapAsync);
 
-    private static async Task<RouteEndpoint[]> MapAsync()
+    private static WebApplication App()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.Configuration.AddInMemoryCollection(
@@ -36,8 +40,12 @@ public class DhlRoutesTests
         builder.Services.AddRateLimiting();
         builder.Services.AddJsonDefaults();
         builder.Services.AddOpenApiWithSecurity();
+        return builder.Build();
+    }
 
-        await using var app = builder.Build();
+    private static async Task<RouteEndpoint[]> MapAsync()
+    {
+        await using var app = App();
         app.MapEndpoints(typeof(KuyumSmart.Api.Endpoints.OrderTracking).Assembly);
 
         return [.. ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()];
@@ -67,9 +75,45 @@ public class DhlRoutesTests
     [Fact]
     public async Task TheUpload_IsEveryTenantRoles()
     {
-        Assert.Equal(
-            [SecurityExtensions.AnyTenantRolePolicy],
-            await PoliciesOfAsync(HttpMethods.Post, "/api/order-tracking/dhl/uploads")
+        Assert.Equal([SecurityExtensions.AnyTenantRolePolicy], await PoliciesOfAsync(HttpMethods.Post, Upload));
+    }
+
+    /// <summary>The server's body limit as the request reaches it — what routing set it to for the matched endpoint.</summary>
+    private sealed class BodyLimit : IHttpMaxRequestBodySizeFeature
+    {
+        public bool IsReadOnly => false;
+
+        public long? MaxRequestBodySize { get; set; } = 30_000_000;
+    }
+
+    /// <summary>
+    /// A report larger than 10 MB is refused before it is read: routing lowers the server's 30 MB limit for the upload
+    /// alone. Read off the real pipeline — routing, then a stop before the endpoint runs.
+    /// </summary>
+    [Fact]
+    public async Task TheUpload_TakesAtMostTenMegabytes()
+    {
+        await using var app = App();
+        app.UseRouting();
+        long? limit = null;
+        app.Use(
+            (HttpContext http, RequestDelegate _) =>
+            {
+                limit = http.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize;
+                return Task.CompletedTask;
+            }
         );
+        app.MapEndpoints(typeof(KuyumSmart.Api.Endpoints.OrderTracking).Assembly);
+        var pipeline = ((IApplicationBuilder)app).Build();
+
+        using var scope = app.Services.CreateScope();
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        http.Request.Method = HttpMethods.Post;
+        http.Request.Path = Upload;
+        http.Features.Set<IHttpMaxRequestBodySizeFeature>(new BodyLimit());
+        await pipeline(http);
+
+        Assert.Equal(KuyumSmart.Api.Endpoints.OrderTracking.DhlUploadMaxBytes, limit);
+        Assert.Equal(10 * 1024 * 1024, limit);
     }
 }

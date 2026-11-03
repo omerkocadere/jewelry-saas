@@ -39,4 +39,10 @@ public enum DhlWaitReason
 
     /// <summary>Its order already holds another DHL parcel (<see cref="DhlParcel.WaitOrderId"/>): one parcel per order.</summary>
     OrderHasParcel = 3,
+
+    /// <summary>
+    /// A person took it off its order ("Eşleşmeyi kaldır", <see cref="DhlParcel.Untied"/>): no rule ties it again by the
+    /// ikas number or by name, city and amount — only a person, or a tracking number typed on an order.
+    /// </summary>
+    UntiedByHand = 4,
 }

@@ -96,6 +96,7 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset SeenAt { get; private set; }
 
     /// <summary>Why the parcel waits for a person; null once it is tied, or before it was tried.</summary>
+    /// <remarks><see cref="DhlWaitReason.UntiedByHand"/> is set by <see cref="Untied"/> alone, never by <see cref="Wait"/>.</remarks>
     public DhlWaitReason? WaitReason { get; private set; }
 
     /// <summary>
@@ -144,15 +145,28 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     /// reason names one (<see cref="DhlWaitReason.OrderHasOtherNumber"/>, <see cref="DhlWaitReason.OrderHasParcel"/>), and
     /// beside none for <see cref="DhlWaitReason.NoOrder"/> — the table holds the same rule (<c>CK_DhlParcels_Wait</c>).
     /// </summary>
-    /// <exception cref="ArgumentException">The order is missing where the reason names one, or given where it names none:
-    /// the caller's mistake, never the data's.</exception>
+    /// <exception cref="ArgumentException">The order is missing where the reason names one, or given where it names none;
+    /// or the reason is <see cref="DhlWaitReason.UntiedByHand"/>, which only <see cref="Untied"/> sets: the caller's
+    /// mistake, never the data's.</exception>
     public void Wait(DhlWaitReason reason, int? orderId)
     {
+        if (reason == DhlWaitReason.UntiedByHand)
+            throw new ArgumentException("A parcel is untied by hand through Untied(), never by a rule.", nameof(reason));
         if ((reason == DhlWaitReason.NoOrder) != (orderId is null))
             throw new ArgumentException($"A parcel waiting for {reason} {(orderId is null ? "names an order" : "names none")}.", nameof(orderId));
 
         WaitReason = reason;
         WaitOrderId = orderId;
+    }
+
+    /// <summary>
+    /// A person took the parcel off its order(s) — "Eşleşmeyi kaldır": it waits for a person, and the import's own
+    /// guesses (the ikas number, name, city and amount) pass it by from now on, so a wrong tie undone stays undone.
+    /// </summary>
+    public void Untied()
+    {
+        WaitReason = DhlWaitReason.UntiedByHand;
+        WaitOrderId = null;
     }
 
     /// <summary>The parcel is tied to its order(s): it waits no longer.</summary>
