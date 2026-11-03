@@ -13,6 +13,7 @@ public sealed record DhlUnreadRowDto(int? RowNumber, string TrackingNumber, DhlU
 /// <see cref="Tied"/> + <see cref="Updated"/> + <see cref="Waiting"/> + <see cref="Skipped"/> + <see cref="Unreadable"/>.
 /// </summary>
 /// <param name="UploadedBy">The name of the person who uploaded it; null when the account is gone.</param>
+/// <param name="Rows">The distinct parcels the file held (tied, updated and waiting, each once), plus the rows shipped on or before the cutoff and the unreadable rows.</param>
 /// <param name="Tied">Rows whose parcel tied itself to an order this time.</param>
 /// <param name="Updated">Rows whose parcel was tied already, its order(s) updated from the row.</param>
 /// <param name="Waiting">Rows whose parcel waits for a person.</param>
