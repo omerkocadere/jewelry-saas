@@ -20,7 +20,7 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// DHL's shipment export uploaded against a real database: each parcel ties itself to its order by the first rule that
-/// fits — already tied, the same tracking number, the ikas order number, exactly one open WhatsApp order — or waits for a
+/// fits — already tied, the same tracking number, the ikas order number, exactly one WhatsApp order (open, or shipped by hand without a number) — or waits for a
 /// person; rows on or before the cutoff touch nothing; the same file twice ties nothing twice; another tenant's orders are
 /// never reached. Every name, number and reference here is invented.
 /// </summary>
@@ -532,6 +532,132 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         Assert.Equal((2, 2, 0, 0, 0, 0), Counts(upload));
         Assert.Equal("100000000021", (await OrderAsync(tenant, ids[0])).TrackingNumber);
         Assert.Equal("100000000022", (await OrderAsync(tenant, ids[1])).TrackingNumber);
+    }
+
+    // ─── DHL is the only authority: an order shipped by hand, without a number ─
+
+    /// <summary>A WhatsApp order a person marked in "Kargo bilgisi" with a carrier and a day, but no tracking number.</summary>
+    private static TrackedOrder ShippedByHand(
+        int number,
+        string name,
+        string city,
+        decimal price,
+        DateTimeOffset? deliveredAt = null
+    )
+    {
+        var order = WhatsApp(number, name, city, price, ShipDay.AddDays(-5));
+        Assert.True(
+            order
+                .RecordShipment(
+                    new OrderShipment("DHL eCommerce", null, null, ShipDay.AddDays(-4).AtTenantMidnight(), deliveredAt),
+                    Now.AddDays(-4)
+                )
+                .IsSuccess
+        );
+        Assert.Equal(deliveredAt is null ? TrackedOrderStatus.Shipped : TrackedOrderStatus.Delivered, order.Status);
+        Assert.Null(order.TrackingNumber);
+        return order;
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOrderShippedByHandWithoutANumber_IsTied_AndDhlsParcelReplacesWhatWasTyped()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var order = (await SeedAsync(tenant, ShippedByHand(1, "Gizem Çelik", "Gaziantep", 2000m)))[0];
+
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000041", ShipDay, "RF1", "ÇELİK GİZEM", "GAZİANTEP", 2000m)
+        );
+
+        Assert.Equal((1, 1, 0, 0, 0, 0), Counts(upload));
+        var parcel = Assert.Single(await ParcelsAsync(tenant));
+        var tied = await OrderAsync(tenant, order);
+        Assert.Equal(
+            (
+                (int?)parcel.Id,
+                TrackedOrderStatus.Shipped,
+                TrackedOrder.DhlCarrier,
+                "100000000041",
+                (DateTimeOffset?)ShipDay.AtTenantMidnight(),
+                "Alıcı Adresine Yönlendirildi"
+            ),
+            (tied.DhlParcelId, tied.Status, tied.Carrier, tied.TrackingNumber, tied.ShippedAt, tied.CarrierStatusText)
+        );
+    }
+
+    /// <summary>DHL says what the parcel is: a hand-delivered order whose parcel is still on the road is Kargoda, a hand-Kargoda one DHL delivered is Teslim edildi.</summary>
+    [RequiresDockerFact]
+    public async Task DhlsStepSetsTheStatus_OverWhatAPersonMarked()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var ids = await SeedAsync(
+            tenant,
+            ShippedByHand(1, "Gizem Çelik", "Gaziantep", 2000m, deliveredAt: ShipDay.AddDays(-2).AtTenantMidnight()),
+            ShippedByHand(2, "Mert Yalman", "Konya", 1200m)
+        );
+
+        var upload = await ImportedAsync(
+            tenant,
+            new Row("100000000042", ShipDay, "RF1", "GİZEM ÇELİK", "GAZİANTEP", 2000m, "Dağıtım Merkezinde", "Yolda"),
+            new Row(
+                "100000000043",
+                ShipDay,
+                "RF2",
+                "MERT YALMAN",
+                "KONYA",
+                1200m,
+                "Teslim Edildi",
+                "Teslim",
+                DeliveredOn: ShipDay.AddDays(2)
+            )
+        );
+
+        Assert.Equal((2, 2, 0, 0, 0, 0), Counts(upload));
+        var onTheRoad = await OrderAsync(tenant, ids[0]);
+        Assert.Equal(
+            (TrackedOrderStatus.Shipped, (DateTimeOffset?)null, "Dağıtım Merkezinde"),
+            (onTheRoad.Status, onTheRoad.DeliveredAt, onTheRoad.CarrierStatusText)
+        );
+        var delivered = await OrderAsync(tenant, ids[1]);
+        Assert.Equal(
+            (TrackedOrderStatus.Delivered, (DateTimeOffset?)ShipDay.AddDays(2).AtTenantMidnight()),
+            (delivered.Status, delivered.DeliveredAt)
+        );
+    }
+
+    /// <summary>The hand state is not restored: untying leaves the order Hazırlanıyor with no parcel field.</summary>
+    [RequiresDockerFact]
+    public async Task UntyingAnOrderThatWasShippedByHand_LeavesItOpen()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var order = (await SeedAsync(tenant, ShippedByHand(1, "Gizem Çelik", "Gaziantep", 2000m)))[0];
+        await ImportedAsync(tenant, new Row("100000000044", ShipDay, "RF1", "GİZEM ÇELİK", "GAZİANTEP", 2000m));
+
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            Assert.True((await db.TrackedOrders.SingleAsync(o => o.Id == order)).DropDhlParcel(Now).IsSuccess);
+            await db.SaveChangesAsync();
+        }
+
+        var open = await OrderAsync(tenant, order);
+        Assert.Equal(
+            (TrackedOrderStatus.Open, (int?)null, (string?)null, (string?)null, (DateTimeOffset?)null),
+            (open.Status, open.DhlParcelId, open.Carrier, open.TrackingNumber, open.ShippedAt)
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOrderShippedByHandWithADifferentNumber_IsNotTied()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var order = (await SeedAsync(tenant, Typed(1, "555555555555")))[0];
+
+        var upload = await ImportedAsync(tenant, new Row("100000000045", ShipDay, "RF1", "DENİZ AYDIN", "BURSA", 900m));
+
+        Assert.Equal((1, 0, 0, 1, 0, 0), Counts(upload));
+        var untouched = await OrderAsync(tenant, order);
+        Assert.Equal(("555555555555", (int?)null), (untouched.TrackingNumber, untouched.DhlParcelId));
     }
 
     // ─── A person's untie, and two uploads at once ─────────────────────────

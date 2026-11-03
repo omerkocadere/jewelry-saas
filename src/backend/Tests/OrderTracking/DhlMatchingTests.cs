@@ -153,12 +153,46 @@ public class DhlMatchingTests
     }
 
     [Fact]
-    public void ACancelledOrShippedOrder_IsNotTied()
+    public void ACancelledOrReturnedOrder_OrOneHoldingAParcelOrANumber_IsNotTied()
     {
         Assert.Null(DhlMatching.AutoMatch(Parcel(), [Order(status: TrackedOrderStatus.Cancelled)], 60));
-        Assert.Null(DhlMatching.AutoMatch(Parcel(), [Order(status: TrackedOrderStatus.Shipped)], 60));
+        Assert.Null(DhlMatching.AutoMatch(Parcel(), [Order(status: TrackedOrderStatus.Returned)], 60));
         Assert.Null(DhlMatching.AutoMatch(Parcel(), [Order(holdsParcel: true)], 60));
         Assert.Null(DhlMatching.AutoMatch(Parcel(), [Order(tracking: "999")], 60));
+    }
+
+    /// <remarks>DHL is the only authority: an order a person marked shipped or delivered, with no tracking number, is still the parcel's.</remarks>
+    [Theory]
+    [InlineData(TrackedOrderStatus.Shipped)]
+    [InlineData(TrackedOrderStatus.Delivered)]
+    public void AnOrderShippedByHand_WithNoTrackingNumber_IsTied(TrackedOrderStatus status)
+    {
+        var order = Order(status: status);
+
+        Assert.True(DhlMatching.MayTieAutomatically(order, ShipDay, 60));
+        Assert.Equal(order.OrderId, DhlMatching.AutoMatch(Parcel(), [order], 60));
+    }
+
+    [Theory]
+    [InlineData(TrackedOrderStatus.Shipped)]
+    [InlineData(TrackedOrderStatus.Delivered)]
+    public void AnOrderShippedByHand_WithATrackingNumber_IsNotTied(TrackedOrderStatus status) =>
+        Assert.Null(DhlMatching.AutoMatch(Parcel(), [Order(status: status, tracking: "999")], 60));
+
+    [Fact]
+    public void AnOrderShippedByHand_AndAnOpenOne_BothFitting_TieNothing() =>
+        Assert.Null(
+            DhlMatching.AutoMatch(Parcel(), [Order(status: TrackedOrderStatus.Shipped), Order(daysBeforeShip: 5)], 60)
+        );
+
+    [Fact]
+    public void Suggest_OffersAnOrderShippedByHand()
+    {
+        var order = Order(status: TrackedOrderStatus.Delivered);
+
+        var suggestion = Assert.Single(DhlMatching.Suggest(Parcel(), [order], 5));
+
+        Assert.Equal(order.OrderId, Assert.Single(suggestion.Orders).OrderId);
     }
 
     [Fact]

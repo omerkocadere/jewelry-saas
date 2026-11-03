@@ -13,7 +13,8 @@ namespace KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
 /// <para>The rules, first hit wins (the spec's "Tying a parcel to its order"): a parcel already tied updates every order
 /// holding it; else the orders holding its tracking number take it; else an ikas parcel's web order, by the ikas order
 /// number in its reference — waiting beside that order when it holds another parcel or another number; else the one
-/// open WhatsApp order that fits by name, province and door amount (<see cref="DhlMatching.AutoMatch"/>); else it waits.</para>
+/// WhatsApp order that fits by name, province and door amount — one still open, or marked shipped or delivered by hand with no
+/// number, DHL being the only authority (<see cref="DhlMatching.AutoMatch"/>); else it waits.</para>
 /// <para>A parcel a person untied (<see cref="DhlWaitReason.UntiedByHand"/>) is passed by every rule that ties it by itself —
 /// its tracking number on an order too, which ikas writes back onto the web order it was untied from: a wrong tie undone
 /// stays undone until a person ties it.</para>
@@ -137,7 +138,7 @@ internal sealed class ImportDhlExportCommandHandler(
         /// <summary>The web orders by ikas order number; a number two orders share names neither.</summary>
         private Dictionary<string, TrackedOrder> _byIkasNumber = [];
 
-        /// <summary>The open WhatsApp orders a parcel may tie to by itself; one leaves the list once it is tied.</summary>
+        /// <summary>The WhatsApp orders a parcel may tie to by itself (open, or shipped by hand without a number); one leaves the list once it is tied.</summary>
         private readonly List<MatchCandidate> _candidates = [];
 
         private Dictionary<int, TrackedOrder> _candidateOrders = [];
@@ -197,8 +198,8 @@ internal sealed class ImportDhlExportCommandHandler(
 
         /// <summary>
         /// Everything the rules read, in one query each — never a query per row: the parcels of the file's numbers and
-        /// the orders holding them, the orders holding those numbers, the web orders of its ikas numbers, and the open
-        /// WhatsApp orders placed from the window before its first ship day to its last.
+        /// the orders holding them, the orders holding those numbers, the web orders of its ikas numbers, and the
+        /// candidate WhatsApp orders placed from the window before its first ship day to its last.
         /// </summary>
         private async Task LoadAsync(IReadOnlyList<DhlParcelData> rows, CancellationToken ct)
         {
@@ -245,18 +246,24 @@ internal sealed class ImportDhlExportCommandHandler(
             // The window reaches back from the earliest ship day and up to the latest: each parcel's own window lies within.
             var from = rows.Min(r => r.ShippedOn).AddDays(-windowDays).AtTenantMidnight();
             var until = rows.Max(r => r.ShippedOn).AddDays(1).AtTenantMidnight();
-            var open = await context
+            // Open, or shipped / delivered by hand with no number: DHL's parcel replaces what a person typed
+            // (DhlMatching.MayTieAutomatically decides each candidate again).
+            var candidates = await context
                 .TrackedOrders.Where(o =>
                     o.Channel == OrderChannel.WhatsApp
-                    && o.Status == TrackedOrderStatus.Open
+                    && (
+                        o.Status == TrackedOrderStatus.Open
+                        || o.Status == TrackedOrderStatus.Shipped
+                        || o.Status == TrackedOrderStatus.Delivered
+                    )
                     && o.DhlParcelId == null
                     && o.TrackingNumber == null
                     && o.OrderedAt >= from
                     && o.OrderedAt < until
                 )
                 .ToListAsync(ct);
-            _candidateOrders = open.ToDictionary(o => o.Id);
-            _candidates.AddRange(open.Select(o => MatchCandidate.Of(o, o.OrderedAt.TenantDay())));
+            _candidateOrders = candidates.ToDictionary(o => o.Id);
+            _candidates.AddRange(candidates.Select(o => MatchCandidate.Of(o, o.OrderedAt.TenantDay())));
         }
 
         /// <summary>Ties the parcel to its order(s) by the first rule that fits, or leaves it waiting, and counts the row.</summary>
@@ -306,7 +313,7 @@ internal sealed class ImportDhlExportCommandHandler(
                 return;
             }
 
-            // 4. The one open WhatsApp order that fits every rule.
+            // 4. The one WhatsApp order, open or shipped by hand without a number, that fits every rule.
             if (DhlMatching.AutoMatch(row, _candidates, windowDays) is { } orderId)
             {
                 Tie(parcel, [_candidateOrders[orderId]]);

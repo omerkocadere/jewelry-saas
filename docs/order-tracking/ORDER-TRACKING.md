@@ -565,8 +565,10 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   4. **An ikas parcel** (`REFERANS NO` = `IK-<store>-<n>-<k>`) — the web order whose ikas number is `<n>`, no name, city
      or amount asked. That order holding another DHL parcel → waits (`OrderHasParcel`, "#2822'nin zaten bir kargosu
      var"); holding another tracking number → waits (`OrderHasOtherNumber`).
-  5. **A WhatsApp order, only when exactly one fits** (`DhlMatching.AutoMatch`): WhatsApp, **Hazırlanıyor (Open)**, no
-     DHL parcel and no tracking number, a payment method that is not blank or "Diğer", ordered on or before the ship day
+  5. **A WhatsApp order, only when exactly one fits** (`DhlMatching.AutoMatch`): WhatsApp, **Hazırlanıyor (Open)** or
+     **Kargoda / Teslim edildi entered by hand with no tracking number** (DHL is the only authority — its parcel replaces
+     what was typed; never İptal or İade), no DHL parcel and no tracking number, a payment method that is not blank or
+     "Diğer", ordered on or before the ship day
      and at most **60 days** before it (`DhlExport:MatchWindowDays`); the **name** has the same words as `ALICI ADI`
      after folding case and Turkish marks, in any order; the **province** is the same, DHL's spelling mapped to the 81
      provinces (`AFYON` = Afyonkarahisar); the **amount** — the order's expected door amount
@@ -622,8 +624,12 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
     changes the guide in the same commit.
 - **The order list's status filter** splits Kargoda into DHL's steps (Yolda / Şubede, Kuryede, Teslim Edilemedi, Geri
   Geliyor; `?status=dhl:Undelivered`) for both channels while the switch is on — "who do I call today" is one filter.
-- **Trap: an order marked Kargoda or Teslim by hand is never tied by a rule** (Open only). On Eli Star's test copy
-  most waiting WhatsApp parcels are of such orders; each takes one Eşleştir from its suggestion.
+- **DHL is the only authority** (2026-11-03). On Eli Star's test copy most waiting WhatsApp parcels belonged to orders
+  marked Kargoda or Teslim edildi by hand with no number (174 orders; once an Open-only rule skipped them), so such an
+  order now ties itself like an open one. The tie writes DHL's carrier, number and days over the typed ones and the
+  status follows DHL (a hand-Teslim order whose parcel is still on the road becomes Kargoda; a hand-Kargoda one DHL
+  delivered becomes Teslim edildi). **Eşleşmeyi kaldır** leaves it Hazırlanıyor — the hand state is not restored. One
+  that carries a tracking number is no candidate: an equal number is rule 3, a different one never ties by itself.
 
 ## Reports
 

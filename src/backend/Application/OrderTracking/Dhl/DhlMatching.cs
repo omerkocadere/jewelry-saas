@@ -97,15 +97,17 @@ public static partial class DhlMatching
     public static string? ProvinceOf(string city) => TurkeyPlaces.FindCity(city);
 
     /// <summary>
-    /// Whether an order may be tied to a parcel shipped on the given day without a person: a WhatsApp order still open,
-    /// holding no parcel and no tracking number, that says how it is paid (not "other" — nothing is known of its door), placed
-    /// on or before the ship day and at most <paramref name="windowDays"/> before it.
+    /// Whether an order may be tied to a parcel shipped on the given day without a person: a WhatsApp order holding no
+    /// parcel and no tracking number — still open, or marked shipped or delivered by hand without a number (DHL is the
+    /// only authority: its parcel replaces what was typed) — never cancelled or returned, that says how it is paid (not
+    /// "other" — nothing is known of its door), placed on or before the ship day and at most
+    /// <paramref name="windowDays"/> before it.
     /// </summary>
     public static bool MayTieAutomatically(MatchCandidate c, DateOnly shippedOn, int windowDays) =>
         c
             is {
                 Channel: OrderChannel.WhatsApp,
-                Status: TrackedOrderStatus.Open,
+                Status: TrackedOrderStatus.Open or TrackedOrderStatus.Shipped or TrackedOrderStatus.Delivered,
                 HoldsParcel: false,
                 TrackingNumber: null,
                 PaymentMethod: not null and not OrderPaymentMethod.Other,
