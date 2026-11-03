@@ -6,12 +6,16 @@
  * OpenAPI spec version: v1
  */
 import type { CarrierStep } from './carrierStep';
+import type { DhlWaitReason } from './dhlWaitReason';
 
 export type GetDhlParcelsParams = {
   Waiting?: boolean;
   Steps?: CarrierStep[];
+  WaitReasons?: DhlWaitReason[];
   From?: string;
   To?: string;
+  City?: string;
+  HasDoorAmount?: boolean;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

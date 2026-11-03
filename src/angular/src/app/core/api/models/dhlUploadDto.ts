@@ -21,4 +21,8 @@ export interface DhlUploadDto {
   unreadable: number;
   unreadRows: DhlUnreadRowDto[];
   lastRefusedShipDay: string;
+  /** @nullable */
+  rangeFrom: string | null;
+  /** @nullable */
+  rangeTo: string | null;
 }

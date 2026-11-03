@@ -7,6 +7,7 @@
  */
 import type { CarrierStep } from './carrierStep';
 import type { DhlSuggestionDto } from './dhlSuggestionDto';
+import type { DhlTiedOrderDto } from './dhlTiedOrderDto';
 import type { DhlWaitReason } from './dhlWaitReason';
 
 export interface DhlParcelListItemDto {
@@ -18,7 +19,7 @@ export interface DhlParcelListItemDto {
   doorAmount: number;
   step: CarrierStep;
   statusText: string;
-  orderIds: number[];
+  orders: DhlTiedOrderDto[];
   waitReason: null | DhlWaitReason;
   /** @nullable */
   waitOrderNumber: number | null;

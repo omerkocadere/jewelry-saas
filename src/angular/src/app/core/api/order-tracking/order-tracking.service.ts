@@ -19,12 +19,15 @@ import type {
   ClassifyCatalogProductsCommand,
   CreateTrackedOrderCommand,
   CustomerHistoryDto,
+  DhlCountsDto,
   DhlSuggestionDto,
   DhlUploadDto,
   DismissTrackedOrderDuplicateCommand,
+  ExportDhlParcelsParams,
   ExportTrackedOrdersParams,
   GetCustomerHistoryParams,
   GetDhlParcelsParams,
+  GetDhlUploadsParams,
   GetOrderCatalogParams,
   GetOrderCustomersParams,
   GetOrderLineChoicesParams,
@@ -35,6 +38,7 @@ import type {
   OrderTrackingSetupDto,
   PaginatedListOfCatalogProductDto,
   PaginatedListOfDhlParcelListItemDto,
+  PaginatedListOfDhlUploadDto,
   PaginatedListOfOrderCustomerDto,
   PaginatedListOfTrackedOrderListItemDto,
   ParseOrderAddressQuery,
@@ -1631,6 +1635,51 @@ export class OrderTrackingService {
     });
   }
   /**
+   * The upload journal, newest first: when and by whom each report was uploaded, the days it covered and what became
+   * of its rows. Refused while the owner has the export off.
+   * @summary List the tenant's DHL uploads
+   */
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/uploads`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
    * The Kargolar page's list: the parcels waiting for a person unless asked otherwise, newest ship day first, each with
    * the order that suits it best. Refused while the owner has the export off.
    * @summary List the tenant's DHL parcels
@@ -1673,6 +1722,88 @@ export class OrderTrackingService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
+    });
+  }
+  /**
+   * The parcels the Kargolar list's tab and filter show, newest ship day first, as Excel or CSV. Refused while the
+   * owner has the export off.
+   * @summary Export the tenant's DHL parcels
+   */
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<Blob>;
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/order-tracking/dhl/parcels/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/order-tracking/dhl/parcels/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/order-tracking/dhl/parcels/export`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<Blob>;
+  }
+  /**
+   * How many parcels wait for a person and how many are tied, from every upload, and how many uploads were made —
+   * whatever the list's filter. Refused while the owner has the export off.
+   * @summary Count the tenant's DHL parcels and uploads
+   */
+  getDhlCounts<TData = DhlCountsDto>(options?: HttpClientBodyOptions): Observable<TData>;
+  getDhlCounts<TData = DhlCountsDto>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlCounts<TData = DhlCountsDto>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlCounts<TData = DhlCountsDto>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/counts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/counts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/counts`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
     });
   }
   /**

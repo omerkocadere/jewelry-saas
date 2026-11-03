@@ -19,4 +19,5 @@ export interface DhlSuggestedOrderDto {
   /** @nullable */
   expectedDoorAmount: number | null;
   total: number;
+  shippedByHand: boolean;
 }
