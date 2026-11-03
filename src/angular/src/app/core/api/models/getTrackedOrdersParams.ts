@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { CallFilter } from './callFilter';
+import type { CarrierStep } from './carrierStep';
 import type { CatalogFulfilment } from './catalogFulfilment';
 import type { OrderChannel } from './orderChannel';
 import type { OrderDate } from './orderDate';
@@ -42,6 +43,7 @@ export type GetTrackedOrdersParams = {
   UrgentOnly?: boolean;
   DuplicatesOnly?: boolean;
   ConflictsOnly?: boolean;
+  CarrierSteps?: CarrierStep[];
   City?: string;
   District?: string;
   PageNumber?: number;

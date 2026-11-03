@@ -23,6 +23,8 @@ export interface CreateTrackedOrderCommand {
   paymentStatus?: null | OrderPaymentStatus;
   /** @nullable */
   paymentNote?: string | null;
+  /** @nullable */
+  remainingCollection?: number | null;
   shippingFee: number;
   /** @nullable */
   giftNote?: string | null;

@@ -26,4 +26,6 @@ export const TrackedOrderEventKind = {
   CallBackSet: 'CallBackSet',
   Reopened: 'Reopened',
   CallDeleted: 'CallDeleted',
+  DhlParcelTaken: 'DhlParcelTaken',
+  DhlParcelDropped: 'DhlParcelDropped',
 } as const;

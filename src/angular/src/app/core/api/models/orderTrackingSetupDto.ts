@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { DhlExportSetupDto } from './dhlExportSetupDto';
 import type { OrderChoicesDto } from './orderChoicesDto';
 import type { OrderTrackingStatusDto } from './orderTrackingStatusDto';
 import type { ProductionStageDto } from './productionStageDto';
@@ -18,4 +19,5 @@ export interface OrderTrackingSetupDto {
   status: OrderTrackingStatusDto;
   choices: OrderChoicesDto;
   systemCancelReasons: string[];
+  dhl: DhlExportSetupDto;
 }

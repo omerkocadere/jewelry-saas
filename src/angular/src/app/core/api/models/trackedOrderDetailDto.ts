@@ -18,6 +18,8 @@ export interface TrackedOrderDetailDto {
   customerNote: string | null;
   shippingFee: number;
   /** @nullable */
+  remainingCollection: number | null;
+  /** @nullable */
   carrier: string | null;
   /** @nullable */
   deliveredAt: string | null;

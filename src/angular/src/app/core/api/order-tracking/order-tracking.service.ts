@@ -19,17 +19,22 @@ import type {
   ClassifyCatalogProductsCommand,
   CreateTrackedOrderCommand,
   CustomerHistoryDto,
+  DhlSuggestionDto,
+  DhlUploadDto,
   DismissTrackedOrderDuplicateCommand,
   ExportTrackedOrdersParams,
   GetCustomerHistoryParams,
+  GetDhlParcelsParams,
   GetOrderCatalogParams,
   GetOrderCustomersParams,
   GetOrderLineChoicesParams,
   GetTrackedOrdersParams,
+  ImportDhlExportBody,
   MarkTrackedOrderUpdatedCommand,
   OrderLineChoicesDto,
   OrderTrackingSetupDto,
   PaginatedListOfCatalogProductDto,
+  PaginatedListOfDhlParcelListItemDto,
   PaginatedListOfOrderCustomerDto,
   PaginatedListOfTrackedOrderListItemDto,
   ParseOrderAddressQuery,
@@ -38,6 +43,7 @@ import type {
   SaveProductGroupCommand,
   SaveProductKindCommand,
   SaveProductionStageCommand,
+  SetDhlExportCommand,
   SetLinesStageResult,
   SetOrderChoicesCommand,
   SetOrderImportFromCommand,
@@ -46,6 +52,7 @@ import type {
   SetTrackedOrderLinesStageCommand,
   SetVariantMappingRequest,
   SyncOrderTrackingNowCommand,
+  TieDhlParcelRequest,
   TrackedOrderDetailDto,
   TurkeyCity,
   UpdateCatalogProductCommand,
@@ -1581,6 +1588,260 @@ export class OrderTrackingService {
     });
   }
   /**
+   * The .xls (or .xlsx) DHL's portal exports. Each parcel ties itself to its order, or waits for a person; a row
+   * shipped on or before the cutoff day is counted and not processed. Refused while the owner has the export off.
+   * @summary Upload DHL's shipment report
+   */
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const formData = new FormData();
+    formData.append(`file`, importDhlExportBody.file);
+
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/order-tracking/dhl/uploads`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/order-tracking/dhl/uploads`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/order-tracking/dhl/uploads`, formData, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * The Kargolar page's list: the parcels waiting for a person unless asked otherwise, newest ship day first, each with
+   * the order that suits it best. Refused while the owner has the export off.
+   * @summary List the tenant's DHL parcels
+   */
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/parcels`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * The ten best: an order, or two of one customer's whose amounts add up to DHL's, with what agrees. Only orders
+   * without a parcel, not cancelled, placed on or before the ship day and within 120 days of it.
+   * @summary Rank the orders to offer for a DHL parcel
+   */
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels/${id}/suggestions`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels/${id}/suggestions`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/parcels/${id}/suggestions`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * What the latest upload held and what became of its rows; empty before the first upload.
+   * @summary Read the last DHL upload's summary
+   */
+  getLastDhlUpload<TData = DhlUploadDto | void>(options?: HttpClientBodyOptions): Observable<TData>;
+  getLastDhlUpload<TData = DhlUploadDto | void>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getLastDhlUpload<TData = DhlUploadDto | void>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getLastDhlUpload<TData = DhlUploadDto | void>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads/last`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads/last`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/uploads/last`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * One to ten orders of the tenant's, none holding another parcel. A parcel already tied leaves its old orders first.
+   * With TakeDhlAmount, the one bank-transfer WhatsApp order takes DHL's door amount as its amount left to collect.
+   * @summary Tie a DHL parcel to orders by hand
+   */
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/dhl/parcels/${id}/orders`,
+        tieDhlParcelRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/dhl/parcels/${id}/orders`,
+        tieDhlParcelRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/dhl/parcels/${id}/orders`,
+      tieDhlParcelRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * The parcel leaves every order holding it, each going back to where it stood before, and returns to the waiting
+   * list, where only a person ties it again.
+   * @summary Undo a DHL parcel's match
+   */
+  untieDhlParcel<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
+  untieDhlParcel<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  untieDhlParcel<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  untieDhlParcel<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/dhl/parcels/${id}/orders`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/dhl/parcels/${id}/orders`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/dhl/parcels/${id}/orders`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * @summary Classify one catalogue product
    */
   updateCatalogProduct<TData = void>(
@@ -2018,6 +2279,45 @@ export class OrderTrackingService {
     }
 
     return this.http.put<TData>(`/api/order-tracking/import-from`, setOrderImportFromCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * The owner's. Off, an upload is refused; parcels already tied to their orders stay.
+   * @summary Turn reading DHL's shipment export on or off
+   */
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(`/api/order-tracking/dhl-export`, setDhlExportCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(`/api/order-tracking/dhl-export`, setDhlExportCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.put<TData>(`/api/order-tracking/dhl-export`, setDhlExportCommand, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
