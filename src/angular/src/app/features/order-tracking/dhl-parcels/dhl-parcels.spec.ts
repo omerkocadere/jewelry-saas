@@ -1,6 +1,6 @@
-import { Component, input, model, output, signal } from '@angular/core';
+import { Component, input, model, output } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import type {
   DhlParcelListItemDto,
   DhlUploadDto,
@@ -11,7 +11,6 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
-import { NavigationStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, of, Subject, type Observable } from 'rxjs';
@@ -79,15 +78,28 @@ const translations = {
   'orderTracking.dhl.summary.skipped': '{{count}} rows shipped on or before {{day}} — not read.',
 };
 
+@Component({ template: '' })
+class OrdersPage {}
+
+/** What the specs reach past the template for: the list's state, to retry it as the load error's button does. */
+interface PageSeams {
+  parcels: { retry(): void };
+}
+
 async function render({
   last = null as DhlUploadDto | null,
+  items = [parcel],
+  url = '/order-tracking/parcels',
   importDhlExport = vi.fn<(body: { file: Blob }) => Observable<DhlUploadDto>>(() =>
     of(upload({ rows: 30, tied: 20, waiting: 10 })),
   ),
 } = {}) {
   const getDhlParcels = vi.fn<
     (params: GetDhlParcelsParams) => Observable<PaginatedListOfDhlParcelListItemDto>
-  >(() => of(page([parcel])));
+  >((params) =>
+    // The tab's count asks one parcel; the list asks its page.
+    of(page(params.PageSize === 1 ? [parcel] : items)),
+  );
   const getLastDhlUpload = vi.fn(() => of(last));
   TestBed.overrideComponent(DhlParcels, {
     remove: { imports: [DhlMatchSheet, DhlGuide] },
@@ -96,17 +108,21 @@ async function render({
   TestBed.configureTestingModule({
     providers: [
       providePrimeNG({}),
-      provideRouter([]),
+      provideRouter([
+        { path: 'order-tracking', component: OrdersPage },
+        { path: 'order-tracking/parcels', component: OrdersPage },
+      ]),
       provideTranslocoTesting(translations),
       {
         provide: OrderTrackingService,
         useValue: { getDhlParcels, getLastDhlUpload, importDhlExport },
       },
-      { provide: NavigationStore, useValue: { isMobile: signal(true) } },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
     ],
   });
   await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+  const router = TestBed.inject(Router);
+  await router.navigateByUrl(url);
   const fixture = TestBed.createComponent(DhlParcels);
   const host = fixture.nativeElement as HTMLElement;
   const settle = async () => {
@@ -116,7 +132,10 @@ async function render({
   };
   await vi.waitFor(async () => {
     await settle();
-    expect(host.textContent).toContain('ASLI YILMAZ');
+    expect(getLastDhlUpload).toHaveBeenCalled();
+    expect(getDhlParcels.mock.calls.some(([params]) => params.PageSize !== 1)).toBe(true);
+    if (items.length) expect(host.textContent).toContain('ASLI YILMAZ');
+    else expect(host.querySelector('app-empty-state')).not.toBeNull();
   });
 
   /** Picks a file in the hidden input, as the browser does after "DHL Excel yükle". */
@@ -129,7 +148,30 @@ async function render({
     [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
       b.textContent?.includes('orderTracking.dhl.upload'),
     )!;
-  return { fixture, host, settle, pick, uploadButton, getDhlParcels, getLastDhlUpload };
+  /** The list's own reads — not the tab's count. */
+  const listReads = () =>
+    getDhlParcels.mock.calls.map(([params]) => params).filter((params) => params.PageSize !== 1);
+  const countReads = () =>
+    getDhlParcels.mock.calls.filter(([params]) => params.PageSize === 1).length;
+  /** A tab of the selectbutton, by its label: PrimeNG draws each as a toggle button of its own. */
+  const tabButton = (label: string) =>
+    [...host.querySelectorAll<HTMLElement>('p-selectbutton p-togglebutton')].find((b) =>
+      b.textContent?.includes(label),
+    )!;
+  return {
+    fixture,
+    host,
+    settle,
+    pick,
+    uploadButton,
+    getDhlParcels,
+    getLastDhlUpload,
+    listReads,
+    countReads,
+    tabButton,
+    router,
+    page: fixture.componentInstance as unknown as PageSeams,
+  };
 }
 
 describe('DhlParcels', () => {
@@ -181,5 +223,58 @@ describe('DhlParcels', () => {
 
     expect(host.textContent).toContain('12 rows');
     expect(host.textContent).not.toContain('not read');
+  });
+
+  // Before the first upload, "no parcel waits: every parcel is tied" would be a lie: nothing has been read yet.
+  it('points at the upload, not at tied parcels, before the first upload', async () => {
+    const { host } = await render({ last: null, items: [] });
+
+    expect(host.textContent).toContain('orderTracking.dhl.emptyNoUpload');
+    expect(host.textContent).not.toContain('orderTracking.dhl.emptyWaiting');
+  });
+
+  it('says no parcel waits once an upload has been read', async () => {
+    const { host } = await render({ last: upload(), items: [] });
+
+    expect(host.textContent).toContain('orderTracking.dhl.emptyWaiting');
+    expect(host.textContent).not.toContain('orderTracking.dhl.emptyNoUpload');
+  });
+
+  // The list's retry — its load error's button, or the panel's refresh — reads the tab's number too.
+  it('reads the waiting count again when the list is retried', async () => {
+    const { page, settle, countReads } = await render();
+    const before = countReads();
+
+    page.parcels.retry();
+
+    await vi.waitFor(async () => {
+      await settle();
+      expect(countReads()).toBeGreaterThan(before);
+    });
+  });
+
+  // Back from a tied parcel's order lands on the address the list left: the tied list, not the waiting one.
+  it('opens on the tab the address names', async () => {
+    const { listReads } = await render({ url: '/order-tracking/parcels?tab=tied' });
+
+    expect(listReads().every((params) => params.Waiting === false)).toBe(true);
+  });
+
+  it('writes the tied tab into the address, and leaves the waiting one out', async () => {
+    const { settle, tabButton, router, listReads } = await render();
+    expect(router.url).toBe('/order-tracking/parcels');
+
+    tabButton('orderTracking.dhl.tab.tied').click();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(router.url).toBe('/order-tracking/parcels?tab=tied');
+      expect(listReads().at(-1)?.Waiting).toBe(false);
+    });
+
+    tabButton('orderTracking.dhl.tab.waiting').click();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(router.url).toBe('/order-tracking/parcels');
+    });
   });
 });

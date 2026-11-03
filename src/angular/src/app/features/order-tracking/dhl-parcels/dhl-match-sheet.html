@@ -80,7 +80,7 @@
                   <b class="min-w-0 break-words"
                     >#{{ row.order.number }} {{ row.order.customerName }}</b
                   >
-                  <span class="shrink-0 tabular-nums">{{ foundAmount(row.order) }}</span>
+                  <span class="shrink-0 tabular-nums">{{ row.amount }}</span>
                 </span>
                 <span class="text-muted-color text-sm">{{ row.meta }}</span>
                 @if (row.heldElsewhere) {

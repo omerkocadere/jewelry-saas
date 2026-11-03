@@ -5,7 +5,11 @@ import type {
   DhlParcelListItemDto,
   DhlSuggestedOrderDto,
   DhlSuggestionDto,
+  GetTrackedOrdersParams,
+  PaginatedListOfTrackedOrderListItemDto,
   TieDhlParcelRequest,
+  TrackedOrderDetailDto,
+  TrackedOrderListItemDto,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
@@ -13,7 +17,7 @@ import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { NavigationStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
-import { firstValueFrom, of, type Observable } from 'rxjs';
+import { firstValueFrom, of, Subject, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DhlMatchSheet } from './dhl-match-sheet';
 
@@ -25,6 +29,8 @@ interface SheetSeams {
   offersTake(): boolean;
   take: { set(on: boolean): void };
   tie(): Promise<void>;
+  toggleFound(order: TrackedOrderListItemDto): Promise<void>;
+  search: { set(text: string): void };
 }
 
 const order = (over: Partial<DhlSuggestedOrderDto>): DhlSuggestedOrderDto => ({
@@ -74,7 +80,31 @@ const parcel = (doorAmount: number): DhlParcelListItemDto => ({
   best: null,
 });
 
-async function render(doorAmount: number) {
+/** A WhatsApp bank-transfer order the search found: its remainder is read before it is ticked. */
+const found = {
+  id: 40,
+  number: 7,
+  channel: 'WhatsApp',
+  status: 'Open',
+  customerName: 'Mehmet Kaya',
+  city: 'Afyonkarahisar',
+  orderedAt: '2026-10-21T09:00:00Z',
+  paymentMethod: 'BankTransfer',
+  total: 1500,
+  dhlParcelId: null,
+} as unknown as TrackedOrderListItemDto;
+
+async function render(
+  doorAmount: number,
+  {
+    getTrackedOrder = vi.fn<(id: number) => Observable<TrackedOrderDetailDto>>(() =>
+      of({ remainingCollection: 0 } as TrackedOrderDetailDto),
+    ),
+  } = {},
+) {
+  const getTrackedOrders = vi.fn<
+    (params: GetTrackedOrdersParams) => Observable<PaginatedListOfTrackedOrderListItemDto>
+  >(() => of({ items: [] } as unknown as PaginatedListOfTrackedOrderListItemDto));
   const tieDhlParcel = vi.fn<(id: number, body: TieDhlParcelRequest) => Observable<undefined>>(() =>
     of(undefined),
   );
@@ -90,7 +120,8 @@ async function render(doorAmount: number) {
         provide: OrderTrackingService,
         useValue: {
           getDhlParcelSuggestions: () => of([offer([first]), offer([transfer])]),
-          getTrackedOrders: vi.fn(),
+          getTrackedOrders,
+          getTrackedOrder,
           tieDhlParcel,
         },
       },
@@ -107,7 +138,13 @@ async function render(doorAmount: number) {
   fixture.componentInstance.tied.subscribe(tied);
   fixture.detectChanges();
   await fixture.whenStable();
-  return { sheet: fixture.componentInstance as unknown as SheetSeams, fixture, tieDhlParcel, tied };
+  return {
+    sheet: fixture.componentInstance as unknown as SheetSeams,
+    fixture,
+    tieDhlParcel,
+    tied,
+    getTrackedOrders,
+  };
 }
 
 describe('DhlMatchSheet', () => {
@@ -191,5 +228,48 @@ describe('DhlMatchSheet', () => {
     await sheet.tie();
 
     expect(tieDhlParcel).toHaveBeenCalledWith(9, { orderIds: [3], takeDhlAmount: false });
+  });
+
+  // A tenant's first orders have one digit: "7" is an order number, and is asked. One letter is not.
+  it('searches one digit, but not one letter', async () => {
+    const { sheet, fixture, getTrackedOrders } = await render(1500);
+
+    sheet.search.set('a');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    fixture.detectChanges();
+    expect(getTrackedOrders).not.toHaveBeenCalled();
+
+    sheet.search.set('7');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(getTrackedOrders).toHaveBeenCalledWith(
+        { SearchTerm: '7', PageSize: 10 },
+        expect.anything(),
+      );
+    });
+  });
+
+  // The remainder's read is slow; the sheet may have moved to another parcel by the time it answers.
+  it('never ticks a slow read’s order into another parcel’s selection', async () => {
+    const reply = new Subject<TrackedOrderDetailDto>();
+    const { sheet, fixture } = await render(1500, { getTrackedOrder: vi.fn(() => reply) });
+
+    const ticking = sheet.toggleFound(found);
+    fixture.componentRef.setInput('parcel', { ...parcel(1500), id: 10 });
+    fixture.detectChanges();
+    reply.next({ remainingCollection: 0 } as TrackedOrderDetailDto);
+    reply.complete();
+    await ticking;
+
+    expect(sheet.pickedIds()).toEqual([]);
+  });
+
+  it('ticks a found bank-transfer order with its remainder once read', async () => {
+    const { sheet } = await render(1500);
+
+    await sheet.toggleFound(found);
+
+    expect(sheet.pickedIds()).toEqual([40]);
+    expect(sheet.offersTake()).toBe(true);
   });
 });

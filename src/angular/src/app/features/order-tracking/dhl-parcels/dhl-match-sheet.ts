@@ -54,6 +54,12 @@ import {
 const SEARCH_PAGE_SIZE = 10;
 
 /**
+ * Whether a typed search is worth asking: two letters of a name or a phone, but any order number — "7" is the seventh
+ * order, and a tenant's first orders have one digit.
+ */
+export const searchable = (term: string): boolean => term.length >= 2 || /^\d+$/.test(term);
+
+/**
  * "Başka sipariş" — a waiting parcel tied by hand: the orders the server ranks for it, a search over all the tenant's
  * orders for one it did not rank, and any number of them ticked, since one box may carry a customer's two orders. Under
  * them the ticked orders' sum against what DHL collected; and when the one ticked order is a bank-transfer WhatsApp order
@@ -133,7 +139,7 @@ export class DhlMatchSheet {
   private readonly foundResource = rxResource({
     params: () => {
       const term = this.term();
-      return this.visible() && term.length >= 2
+      return this.visible() && searchable(term)
         ? { SearchTerm: term, PageSize: SEARCH_PAGE_SIZE }
         : undefined;
     },
@@ -183,6 +189,9 @@ export class DhlMatchSheet {
     return page.items.map((order) => ({
       order,
       checked: picked.has(order.id),
+      // The figure a ticked order stands for beside DHL's; until it is ticked (a bank-transfer order's remainder is read
+      // then), its total.
+      amount: this.foundAmount(picked.get(order.id), order),
       // An order may hold one DHL parcel: one that holds another is shown, and cannot be ticked.
       heldElsewhere: order.dhlParcelId !== null && order.dhlParcelId !== parcelId,
       // Where, when, how it is paid and where it stands: a cancelled order may be picked by hand, and says so.
@@ -196,6 +205,10 @@ export class DhlMatchSheet {
         .join(' · '),
     }));
   });
+
+  private foundAmount(ticked: DhlSuggestedOrderDto | undefined, order: TrackedOrderListItemDto) {
+    return ticked ? orderAmountText(ticked, this.t, this.money) : this.money(order.total);
+  }
 
   private day(date: Date): string {
     return formatDate(date, 'd MMM', this.locale);
@@ -277,12 +290,15 @@ export class DhlMatchSheet {
 
     let remaining: number | null = null;
     if (order.channel === 'WhatsApp' && order.paymentMethod === 'BankTransfer') {
+      // The sheet the read was asked from: a slow answer that lands after the sheet moved to another parcel — or was
+      // closed and opened again — must not tick an order in that one's selection.
+      const askedFor = this.opening();
       this.reading.set(order.id);
       // A refusal is toasted by the interceptor, and the order stays unticked.
       const detail = await lastValueFrom(this.api.getTrackedOrder(order.id))
         .catch(() => null)
         .finally(() => this.reading.set(null));
-      if (!detail) return;
+      if (!detail || this.opening() !== askedFor) return;
       remaining = detail.remainingCollection;
     }
 
@@ -298,12 +314,6 @@ export class DhlMatchSheet {
       total: order.total,
     };
     this.picked.update((current) => new Map(current).set(order.id, picked));
-  }
-
-  /** The figure a found order stands for, once ticked — its row shows the total until then. */
-  protected foundAmount(order: TrackedOrderListItemDto): string {
-    const picked = this.picked().get(order.id);
-    return picked ? orderAmountText(picked, this.t, this.money) : this.money(order.total);
   }
 
   protected retrySuggestions(): void {

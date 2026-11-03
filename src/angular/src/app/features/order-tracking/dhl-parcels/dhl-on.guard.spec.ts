@@ -14,9 +14,8 @@ function setUp(setup: unknown, settled = true) {
   const answer = TestBed.runInInjectionContext(() =>
     // The guard reads neither the route nor the URL.
     dhlOnGuard(...([] as unknown as Parameters<typeof dhlOnGuard>)),
-  ) as Observable<boolean | UrlTree>;
-  expect(isObservable(answer)).toBe(true);
-  return { lookups, answer: firstValueFrom(answer) };
+  );
+  return { lookups, answer };
 }
 
 const dhl = (on: boolean) => ({
@@ -24,23 +23,27 @@ const dhl = (on: boolean) => ({
 });
 
 describe('dhlOnGuard', () => {
-  it('opens the page while DHL is on', async () => {
-    expect(await setUp(dhl(true)).answer).toBe(true);
+  // A setup already read is answered at once: no watch is left behind for each navigation.
+  it('opens the page at once while DHL is on', () => {
+    expect(setUp(dhl(true)).answer).toBe(true);
   });
 
-  it('sends a tenant with DHL off to the order list', async () => {
-    const answer = await setUp(dhl(false)).answer;
+  it('sends a tenant with DHL off to the order list at once', () => {
+    const { answer } = setUp(dhl(false));
 
+    expect(answer).toBeInstanceOf(UrlTree);
     expect(TestBed.inject(Router).serializeUrl(answer as UrlTree)).toBe('/order-tracking');
   });
 
   // A page opened cold asks before the setup has come back: "not read yet" is not "off".
   it('waits for the setup before it decides', async () => {
     const { lookups, answer } = setUp(null, false);
+    expect(isObservable(answer)).toBe(true);
+
     lookups.setup.set(dhl(true));
     lookups.setupSettled.set(true);
     TestBed.tick();
 
-    expect(await answer).toBe(true);
+    expect(await firstValueFrom(answer as Observable<boolean | UrlTree>)).toBe(true);
   });
 });

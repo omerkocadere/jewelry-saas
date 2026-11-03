@@ -1,7 +1,7 @@
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { IkasConnectionService } from '@core/api/ikas-connection/ikas-connection.service';
-import type { DhlExportSetupDto, OrderTrackingStatusDto } from '@core/api/models';
+import type { DhlExportSetupDto, OrderTrackingStatusDto, UserProfileDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
@@ -87,13 +87,17 @@ describe('SyncTab', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  // Two quick turns would race: the second would be sent while the first is still on its way, and either could land last.
   // The side menu's Kargolar row follows the session's flag, so a saved switch moves it with no reload.
   it('tells the session the switch was saved, so the menu follows', async () => {
     const setDhlExport = vi.fn(() => of(undefined));
     const { tab } = await render({ setDhlExport });
     const session = TestBed.inject(SessionStore);
-    session.setUser({ id: 1, email: 'a@b.c', roles: [], dhlExportOn: false } as never);
+    session.setUser({
+      id: 1,
+      email: 'a@b.c',
+      roles: [],
+      dhlExportOn: false,
+    } as unknown as UserProfileDto);
 
     await tab.setDhl(true);
     expect(session.dhlExportOn()).toBe(true);
@@ -106,13 +110,19 @@ describe('SyncTab', () => {
     const setDhlExport = vi.fn(() => throwError(() => new Error('refused')));
     const { tab } = await render({ setDhlExport });
     const session = TestBed.inject(SessionStore);
-    session.setUser({ id: 1, email: 'a@b.c', roles: [], dhlExportOn: false } as never);
+    session.setUser({
+      id: 1,
+      email: 'a@b.c',
+      roles: [],
+      dhlExportOn: false,
+    } as unknown as UserProfileDto);
 
     await tab.setDhl(true);
 
     expect(session.dhlExportOn()).toBe(false);
   });
 
+  // Two quick turns would race: the second would be sent while the first is still on its way, and either could land last.
   it('holds the switch while its save is on its way', async () => {
     const reply = new Subject<undefined>();
     const setDhlExport = vi.fn(() => reply);

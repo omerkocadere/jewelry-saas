@@ -2,6 +2,7 @@ import { formatDate } from '@angular/common';
 import {
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   LOCALE_ID,
@@ -11,7 +12,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   CarrierStep,
   DhlParcelListItemDto,
@@ -23,7 +24,6 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
-import { NavigationStore } from '@core/state';
 import { InfiniteScroll, runBusy, TableState, ToastHelper } from '@core/ui';
 import { heldValue, valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -85,7 +85,6 @@ export class DhlParcels {
   private readonly api = inject(OrderTrackingService);
   private readonly toast = inject(ToastHelper);
   private readonly locale = inject(LOCALE_ID);
-  protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
   private readonly money = injectMoney();
   protected readonly carrierStepSeverity = carrierStepSeverity;
@@ -104,8 +103,16 @@ export class DhlParcels {
   private readonly criteria = signal(DhlParcels.defaults());
   protected readonly filterForm = form(this.criteria);
 
-  /** The list's tab — not a filter: it says which list this is, and clearing the filters keeps it. */
-  protected readonly tab = signal<ParcelTab>('waiting');
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /**
+   * The list's tab — not a filter: it says which list this is, and clearing the filters keeps it. It is in the address
+   * (`?tab=tied`), so Back from a tied parcel's order comes back to the tied list; waiting, the default, leaves it out.
+   */
+  protected readonly tab = signal<ParcelTab>(
+    this.route.snapshot.queryParamMap.get('tab') === 'tied' ? 'tied' : 'waiting',
+  );
 
   constructor() {
     // Cards at every width, the next page read as the reader nears the end: a parcel is read and acted on one at a time.
@@ -125,6 +132,16 @@ export class DhlParcels {
         // Suppressed: the page draws its own failure, with a retry.
         fetch: (params) => this.api.getDhlParcels(params, suppressErrors()),
       });
+
+    effect(() => {
+      const tab = this.tab() === 'tied' ? 'tied' : null;
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { tab },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
   }
 
   protected readonly stepOptions = computed(() =>
@@ -210,17 +227,17 @@ export class DhlParcels {
 
   // ── the list ─────────────────────────────────────────────────────────────
 
-  /** Read again after an upload or a tie: the list from its first page, and the waiting count. */
-  private readonly countTick = signal(0);
-
+  /**
+   * Read again after an upload or a tie: the list from its first page — and with it the waiting count, which follows
+   * every reload of the list (a retry and the panel's refresh included).
+   */
   private readAgain(): void {
     this.parcels.reload();
-    this.countTick.update((tick) => tick + 1);
   }
 
   /** How many wait, whatever the filters — the tab's number. One parcel a page: only the count is read. */
   private readonly waitingCountResource = rxResource({
-    params: () => ({ tick: this.countTick() }),
+    params: () => ({ reload: this.parcels.reloads() }),
     stream: () =>
       this.api
         .getDhlParcels({ Waiting: true, PageSize: 1 }, suppressErrors())
@@ -248,11 +265,21 @@ export class DhlParcels {
       : null,
   );
 
-  protected readonly emptyMessage = computed(() =>
-    this.t(
-      this.tab() === 'waiting' ? 'orderTracking.dhl.emptyWaiting' : 'orderTracking.dhl.emptyTied',
-    ),
+  /** Known to have had no upload yet — not merely a summary still on its way, or one that failed. */
+  private readonly neverUploaded = computed(
+    () => this.lastUploadResource.hasValue() && this.lastUpload() === null,
   );
+
+  /**
+   * What an empty list says. Before the first upload neither list can say anything of the parcels — "every parcel is
+   * tied" would be a lie told to the one who has not sent DHL's report yet — so both point at the upload.
+   */
+  protected readonly emptyMessage = computed(() => {
+    if (this.neverUploaded()) return this.t('orderTracking.dhl.emptyNoUpload');
+    return this.t(
+      this.tab() === 'waiting' ? 'orderTracking.dhl.emptyWaiting' : 'orderTracking.dhl.emptyTied',
+    );
+  });
 
   protected readonly cards = computed(() =>
     this.parcels.visibleItems().map((parcel) => ({

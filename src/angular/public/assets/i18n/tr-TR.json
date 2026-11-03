@@ -4119,6 +4119,7 @@
   "orderTracking.dhl.to": "Gönderi: bitiş",
   "orderTracking.dhl.emptyWaiting": "Bekleyen kargo yok: her kargo siparişine bağlı.",
   "orderTracking.dhl.emptyTied": "Eşleşmiş kargo yok.",
+  "orderTracking.dhl.emptyNoUpload": "Henüz DHL Excel'i yüklenmedi. DHL portalından Gönderi Takip Raporu'nu indirip «DHL Excel yükle» ile yükleyin.",
   "orderTracking.dhl.allShown": "Tüm kargolar gösterildi",
   "orderTracking.dhl.wait.OrderHasOtherNumber": "#{{number}} siparişinde başka bir takip numarası yazılı.",
   "orderTracking.dhl.wait.OrderHasParcel": "#{{number}} siparişinin zaten bir kargosu var.",

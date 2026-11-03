@@ -4119,6 +4119,7 @@
   "orderTracking.dhl.to": "Shipped until",
   "orderTracking.dhl.emptyWaiting": "No parcel is waiting: every parcel is tied to its order.",
   "orderTracking.dhl.emptyTied": "No matched parcels.",
+  "orderTracking.dhl.emptyNoUpload": "No DHL Excel has been uploaded yet. Download the shipment tracking report from DHL's portal and send it with “Upload DHL Excel”.",
   "orderTracking.dhl.allShown": "All parcels shown",
   "orderTracking.dhl.wait.OrderHasOtherNumber": "Order #{{number}} holds another tracking number.",
   "orderTracking.dhl.wait.OrderHasParcel": "Order #{{number}} already has a parcel.",

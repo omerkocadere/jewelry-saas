@@ -4119,6 +4119,7 @@
   "orderTracking.dhl.to": "Versandt bis",
   "orderTracking.dhl.emptyWaiting": "Kein Paket wartet: jedes Paket ist seiner Bestellung zugeordnet.",
   "orderTracking.dhl.emptyTied": "Keine zugeordneten Pakete.",
+  "orderTracking.dhl.emptyNoUpload": "Noch kein DHL-Excel hochgeladen. Laden Sie den Sendungsverfolgungsbericht aus dem DHL-Portal herunter und senden Sie ihn mit „DHL-Excel hochladen“.",
   "orderTracking.dhl.allShown": "Alle Pakete angezeigt",
   "orderTracking.dhl.wait.OrderHasOtherNumber": "Bestellung #{{number}} hat eine andere Sendungsnummer.",
   "orderTracking.dhl.wait.OrderHasParcel": "Bestellung #{{number}} hat schon ein Paket.",
