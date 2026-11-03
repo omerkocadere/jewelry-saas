@@ -37,6 +37,13 @@ own status onto the order, and lists every parcel it could not tie so a person t
 - **DHL-written parcel data is locked against hand edits.** The only action on it is "Eşleşmeyi kaldır" (undo a wrong
   match: the parcel goes back to the unmatched list). Orders with no DHL parcel keep today's manual "Kargo bilgisi".
 - A separate page for this is a good idea ("Kargolar").
+- **DHL is the only authority** (2026-11-03, after the test run: Eli Star's staff had marked 174 WhatsApp orders
+  Kargoda/Teslim edildi by hand with no tracking number, so their parcels waited). Such an order ties itself like an
+  open one, and DHL's data replaces what was typed. "Eşleşmeyi kaldır" leaves it Hazırlanıyor.
+- **The Kargolar page is a table** (`p-table`, like Siparişler) on the desk, with the order list's phone rows on a
+  phone — not cards.
+- **The summary states where the file's parcels stand**: how many are tied to their orders, how many wait, how many
+  rows were before the cutoff — not only what this upload changed.
 
 ## Non-goals
 
@@ -110,7 +117,8 @@ In this order, first hit wins:
 3. **ikas parcel** (`REFERANS NO` = `IK-<store>-<n>-<k>`): the web order whose ikas order number is `<n>`. No name, city or
    amount check. If that order already holds a *different* tracking number, the parcel waits for a person.
 4. **WhatsApp order, automatic**, only when **exactly one** order passes all of:
-   - WhatsApp channel; **Open** (nobody marks an order Kargoda by hand — the export is what ships it); holds no parcel;
+   - WhatsApp channel; **Open**, or Kargoda / Teslim edildi entered by hand with **no tracking number** (DHL is the
+     only authority — its data replaces what was typed); never İptal or İade; holds no parcel;
      ordered on or before the parcel's `GONDERI TARIHI` and at most 60 days before it (a repeat customer's old,
      never-closed order must not catch her new parcel);
    - **name**: the same words as `ALICI ADI` after folding case and Turkish marks, order of words ignored;
@@ -170,7 +178,7 @@ Geliyor — so "who do I call today" is one filter, both channels. No new filter
 
 Every rule that decides whether a parcel ties itself goes into the page's guide (the shared `GuideDrawer`, a labelled
 trigger such as "Eşleştirme nasıl çalışır?"), with its numbers: the cutoff day (read from the server, never a second
-copy), only Open WhatsApp orders, name / city / amount and which amount each payment method means (Kalan tahsilat for
+copy), WhatsApp orders that are open or were marked shipped/delivered by hand without a tracking number, name / city / amount and which amount each payment method means (Kalan tahsilat for
 Havale/EFT), the 60-day window, one parcel per order, a two-order sum is only a suggestion, ikas parcels by ikas order
 number, an already typed tracking number wins, DHL data locked and "Eşleşmeyi kaldır", Trendyol under the same rules.
 A rule added or changed later changes the guide in the same commit.
@@ -227,7 +235,11 @@ backfills existing bank-transfer orders with 0. A web order does not have it (ik
 ## Calls made in this document (not the owner's words)
 
 - Automatic match only on exactly one candidate; a two-order sum is a suggestion, not automatic.
-- Automatic candidates: Open WhatsApp orders only, ordered within 60 days before the ship day. A tracking number
+- One-tap "Eşleştir" on a waiting parcel only when its best suggestion agrees on the name; otherwise only "Başka
+  sipariş" (203 of 404 best suggestions in the test run agreed on city and amount alone).
+- A parcel a person untied is never tied again by a later upload, and the guide says so.
+- Automatic candidates: WhatsApp orders that are Open, or Kargoda/Teslim edildi by hand with no tracking number,
+  ordered within 60 days before the ship day. A tracking number
   already on an order wins over every other rule; a different one makes the parcel wait.
 - One DHL parcel per order; a second one waits with a note.
 - A parcel on a cancelled order keeps the order İptal and raises the existing Çakışma flag.
