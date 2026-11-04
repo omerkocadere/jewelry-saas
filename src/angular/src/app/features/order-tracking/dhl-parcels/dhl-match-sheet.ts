@@ -349,15 +349,11 @@ export class DhlMatchSheet {
     );
   }
 
-  /** The parcel's second line: where it went, when it left, the end of its number. */
+  /** The parcel's second line: where it went, when it left, its number. */
   protected readonly parcelMeta = computed(() => {
     const parcel = this.parcel();
     return parcel
-      ? [
-          parcel.city,
-          this.day(parseDay(parcel.shippedOn)),
-          `…${parcel.trackingNumber.slice(-4)}`,
-        ].join(' · ')
+      ? [parcel.city, this.day(parseDay(parcel.shippedOn)), parcel.trackingNumber].join(' · ')
       : '';
   });
 

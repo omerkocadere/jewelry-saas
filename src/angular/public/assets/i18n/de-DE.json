@@ -4149,8 +4149,6 @@
   "orderTracking.dhl.sheet.sumEqual": "{{sum}} = DHL {{dhl}}",
   "orderTracking.dhl.sheet.sumDiffers": "{{sum}} ≠ DHL {{dhl}}",
   "orderTracking.dhl.sheet.takeAmount": "Offenen Betrag auf DHLs {{amount}} setzen",
-  "orderTracking.dhl.chip.waiting": "Warten auf ihren Auftrag: {{count}}",
-  "orderTracking.dhl.chip.tied": "Ihrem Auftrag zugeordnet: {{count}}",
   "orderTracking.dhl.chip.lastAt": "Letzter Upload: {{at}}",
   "orderTracking.dhl.chip.range": "umfasst {{range}}",
   "orderTracking.dhl.chip.none": "Noch kein Upload",

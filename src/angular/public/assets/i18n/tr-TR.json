@@ -4149,8 +4149,6 @@
   "orderTracking.dhl.sheet.sumEqual": "{{sum}} = DHL {{dhl}}",
   "orderTracking.dhl.sheet.sumDiffers": "{{sum}} ≠ DHL {{dhl}}",
   "orderTracking.dhl.sheet.takeAmount": "Kalan tahsilatı DHL'e göre {{amount}} yap",
-  "orderTracking.dhl.chip.waiting": "{{count}} kargo sipariş bekliyor",
-  "orderTracking.dhl.chip.tied": "{{count}} kargo siparişine bağlı",
   "orderTracking.dhl.chip.lastAt": "Son yükleme: {{at}}",
   "orderTracking.dhl.chip.range": "{{range}} aralığı",
   "orderTracking.dhl.chip.none": "Henüz yükleme yok",

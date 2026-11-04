@@ -129,8 +129,9 @@ const page = <T>(items: T[]) => ({
 });
 
 const translations = {
-  'orderTracking.dhl.chip.waiting': '{{count}} waiting',
-  'orderTracking.dhl.chip.tied': '{{count}} tied',
+  'orderTracking.dhl.tab.waiting': 'Waiting',
+  'orderTracking.dhl.tab.tied': 'Tied',
+  'orderTracking.dhl.tab.uploads': 'Uploads',
   'orderTracking.dhl.chip.lastAt': 'Last: {{at}}',
   'orderTracking.dhl.chip.range': '{{range}}',
   'orderTracking.dhl.chip.skipped': '{{count}} rows {{day}} and before — not read',
@@ -196,7 +197,7 @@ async function render({
   await vi.waitFor(async () => {
     await settle();
     expect(getDhlCounts).toHaveBeenCalled();
-    expect(host.textContent).toContain('571 waiting');
+    expect(host.textContent).toContain('Waiting 571');
   });
 
   /** A button by the words it shows. */
@@ -226,15 +227,24 @@ async function render({
 }
 
 describe('DhlParcels', () => {
-  // The chips say where the tenant's parcels stand — every upload's, whatever the filter shows.
-  it('counts the waiting and the tied parcels, and the last upload', async () => {
+  // The tabs say where the tenant's parcels stand — every upload's, whatever the filter shows — and the tags over
+  // them say what the last upload did; nothing is said twice.
+  it('counts the waiting and the tied parcels in the tabs, and tells of the last upload', async () => {
     const { host } = await render();
 
-    expect(host.textContent).toContain('571 waiting');
-    expect(host.textContent).toContain('452 tied');
+    expect(host.textContent).toContain('Waiting 571');
+    expect(host.textContent).toContain('Tied 452');
+    expect(host.querySelector('[data-testid="dhl-chips"] button')).toBeNull();
     expect(host.textContent).toContain('Last: 3 Nov');
     expect(host.textContent).toContain('· Ünal');
     expect(host.textContent).toContain('1 Oct – 2 Nov');
+  });
+
+  it('writes a parcel’s whole tracking number, not its end', async () => {
+    const { host } = await render({ items: [parcel()] });
+
+    expect(host.textContent).toContain('100000007044');
+    expect(host.textContent).not.toContain('…7044');
   });
 
   it('warns of the rows before the cutoff only when the last upload skipped some', async () => {
@@ -246,10 +256,12 @@ describe('DhlParcels', () => {
     expect(host.textContent).toContain('777 rows 15 Oct and before — not read');
   });
 
-  it('opens the tied list from its chip, and keeps the tab in the address', async () => {
-    const { button, settle, lastAsk, router } = await render();
+  it('opens the tied list from its tab, and keeps the tab in the address', async () => {
+    const { host, settle, lastAsk, router } = await render();
 
-    button('452 tied')!.click();
+    [...host.querySelectorAll<HTMLElement>('p-selectbutton [role="button"], p-selectbutton button')]
+      .find((tab) => tab.textContent?.includes('Tied 452'))!
+      .click();
 
     await vi.waitFor(async () => {
       await settle();

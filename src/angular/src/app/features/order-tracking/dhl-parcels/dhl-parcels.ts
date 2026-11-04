@@ -129,14 +129,14 @@ export const tiesAtOnce = (best: DhlSuggestionDto | null): boolean =>
  * "Kargolar" — DHL's shipment report comes in here, and every parcel that could not find its order by itself waits here
  * for a person: no parcel that left may look unsent. A table like Siparişler on a desk, the order list's rows on a phone.
  *
- * <p><b>Over the table, where the parcels stand:</b> how many wait and how many are tied, from every upload (each chip
- * opens its tab), the last upload — when, who and the days its report covered — and, when it had any, its rows before the
- * cutoff. "DHL Excel yükle" is the page's main action, in its header.</p>
+ * <p><b>Over the table, what the last upload did:</b> when, who and the days its report covered, and, when it had any,
+ * its rows before the cutoff. "DHL Excel yükle" is the page's main action, in its header.</p>
  *
- * <p><b>Three tabs</b>, kept in the address with the filters: the waiting parcels, each with the order(s) that suit it
- * best (one tap ties them when the name agrees, {@link tiesAtOnce}; "Başka sipariş" opens {@link DhlMatchSheet}), the tied
- * ones with their orders and "Eşleşmeyi kaldır", and the upload journal ({@link DhlUploadJournal}). An order opens over
- * the page, in the order list's drawer.</p>
+ * <p><b>Three tabs</b>, each with the count of every upload's parcels, kept in the address with the filters: the
+ * waiting parcels, each with the order(s) that suit it best (one tap ties them when the name agrees,
+ * {@link tiesAtOnce}; "Başka sipariş" opens {@link DhlMatchSheet}), the tied ones with their orders and "Eşleşmeyi
+ * kaldır", and the upload journal ({@link DhlUploadJournal}). An order opens over the page, in the order list's
+ * drawer.</p>
  *
  * <p>The route opens only while the tenant's DHL switch is on (`dhlOnGuard`); the endpoints refuse it otherwise.</p>
  */
@@ -288,11 +288,11 @@ export class DhlParcels {
   };
   protected readonly exportFileName = () => `kargolar-${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
 
-  // ── where the parcels stand: the chips over the list ─────────────────────
+  // ── the tabs' counts and the last upload, over the list ──────────────────
 
   /**
    * The tenant's waiting and tied parcels and its uploads, read again with every reload of the list — an upload, a tie,
-   * an untie, the panel's refresh — and held while the next is out, so the chips never blink.
+   * an untie, the panel's refresh — and held while the next is out, so the tabs' counts never blink.
    */
   private readonly countsResource = rxResource({
     params: () => ({ reload: this.parcels.reloads() }),
@@ -307,15 +307,8 @@ export class DhlParcels {
   private readonly lastUpload = valueOr(this.lastUploadResource, null);
 
   protected readonly chips = computed(() => {
-    const counts = this.counts();
     const last = this.lastUpload();
     return {
-      waiting:
-        counts === undefined
-          ? null
-          : this.t('orderTracking.dhl.chip.waiting', { count: counts.waiting }),
-      tied:
-        counts === undefined ? null : this.t('orderTracking.dhl.chip.tied', { count: counts.tied }),
       last: last ? this.lastChip(last) : this.t('orderTracking.dhl.chip.none'),
       skipped:
         last && last.skipped > 0
@@ -473,7 +466,6 @@ export class DhlParcels {
       parcel,
       amount: this.money(parcel.doorAmount),
       shipped: formatDate(parseDay(parcel.shippedOn), 'dd.MM.yyyy', this.locale),
-      numberEnd: `…${parcel.trackingNumber.slice(-4)}`,
       wait: parcel.waitReason
         ? {
             label: [

@@ -36,52 +36,12 @@
     (change)="onFile($event)"
   />
 
-  <!-- Where the parcels stand, in one row of chips: the waiting and the tied — every upload's, whatever the filter
-       shows; each opens its tab — the last upload, and its rows before the cutoff. Pressed while its tab is open. -->
+  <!-- What the last upload did, in one row of tags: when, who and the days its report covered, and its rows before the
+       cutoff. Information only — the tabs under it are the way to a list, with every upload's counts. -->
   <div class="flex flex-wrap items-center gap-2" data-testid="dhl-chips">
     @let chip = chips();
-    @if (chip.waiting; as waiting) {
-      <button
-        pButton
-        type="button"
-        size="small"
-        severity="danger"
-        [outlined]="tab() !== 'waiting'"
-        [attr.aria-pressed]="tab() === 'waiting'"
-        (click)="setTab('waiting')"
-      >
-        <i class="pi pi-circle-fill text-xs" aria-hidden="true"></i>
-        <span>{{ waiting }}</span>
-      </button>
-    }
-    @if (chip.tied; as tied) {
-      <button
-        pButton
-        type="button"
-        size="small"
-        severity="success"
-        [outlined]="tab() !== 'tied'"
-        [attr.aria-pressed]="tab() === 'tied'"
-        (click)="setTab('tied')"
-      >
-        <i class="pi pi-check" aria-hidden="true"></i>
-        <span>{{ tied }}</span>
-      </button>
-    }
-    <button
-      pButton
-      type="button"
-      size="small"
-      severity="secondary"
-      [outlined]="tab() !== 'uploads'"
-      [attr.aria-pressed]="tab() === 'uploads'"
-      class="max-w-full text-start"
-      (click)="setTab('uploads')"
-    >
-      <!-- It wraps rather than cuts: who sent the file and the days it covered are what the chip is for. -->
-      <i class="pi pi-history" aria-hidden="true"></i>
-      <span class="min-w-0 whitespace-normal">{{ chip.last }}</span>
-    </button>
+    <!-- It wraps rather than cuts: who sent the file and the days it covered are what the tag is for. -->
+    <p-tag severity="secondary" icon="pi pi-history" [value]="chip.last" [pt]="carrierTagPt.wrap" />
     @if (chip.skipped; as skipped) {
       <p-tag
         severity="warn"
@@ -395,9 +355,7 @@
               <span class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <span>{{ row.parcel.city }}</span>
                 <span class="tabular-nums">{{ row.shipped }}</span>
-                <span class="tabular-nums" [title]="row.parcel.trackingNumber">{{
-                  row.numberEnd
-                }}</span>
+                <span class="tabular-nums">{{ row.parcel.trackingNumber }}</span>
                 <ng-container
                   [ngTemplateOutlet]="step"
                   [ngTemplateOutletContext]="{ $implicit: row.parcel }"
@@ -524,11 +482,8 @@
                 <div class="text-muted-color text-sm">{{ row.parcel.city }}</div>
               </td>
               @if (shows('trackingNumber')) {
-                <td
-                  class="align-top whitespace-nowrap tabular-nums"
-                  [title]="row.parcel.trackingNumber"
-                >
-                  {{ row.numberEnd }}
+                <td class="align-top whitespace-nowrap tabular-nums">
+                  {{ row.parcel.trackingNumber }}
                 </td>
               }
               @if (shows('doorAmount')) {

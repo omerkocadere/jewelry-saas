@@ -621,11 +621,14 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
 - **The Kargolar page** (`/order-tracking/parcels`, `dhlOnGuard`; reached from the order list's header and the side
   menu's "Kargolar" row). The upload (`POST /dhl/uploads`) and the hand tie are `AnyTenantRolePolicy`, like recording a
   shipment; the switch is the owner's. A table like Siparişler (owner, 2026-11-03), the order list's phone rows at 375 px:
-  - **Over the table, one row of chips**: the parcels waiting and the parcels tied, from every upload
-    (`GET /dhl/counts`, its own read because a tie or an untie moves them without an upload); the last upload — its day,
-    who sent it and the days its report covered; and, amber, the last upload's rows on or before the cutoff. A waiting or
-    tied chip opens its tab. "DHL Excel yükle" is the header's button; rows the file could not read open in a dialog.
-  - **Three tabs** in the address (`?tab=tied`, `?tab=uploads`): Bekleyen, Bağlı, Yüklemeler, each with its count.
+  - **Over the table, one row of tags** (information only — the tabs are the way to a list, so nothing is said twice,
+    owner 2026-11-04): the last upload — its day, who sent it and the days its report covered; and, amber, the last
+    upload's rows on or before the cutoff. "DHL Excel yükle" is the header's button; rows the file could not read open in
+    a dialog.
+  - **Three tabs** in the address (`?tab=tied`, `?tab=uploads`): Bekleyen, Bağlı, Yüklemeler, each with its count from
+    every upload (`GET /dhl/counts`, its own read because a tie or an untie moves them without an upload).
+  - **The tracking number is written whole** in the table, the phone rows and the match sheet; the search box still takes
+    its end, or all of it.
   - **Filters** (`DhlParcelFilter`, the list's and its Excel's, `GET /dhl/parcels/export`): one search box — the
     recipient or province with or without marks (`DhlParcel.SearchKey`, both folded by `TextFolding.FoldDiacritics`,
     apart by `|`), or digits alone as a tracking number's end ("…4780") — both carried by the tab's index
