@@ -3864,7 +3864,7 @@
   "orderTracking.duplicate.dismiss": "Bu mükerrer değil",
   "orderTracking.duplicate.restore": "Mükerrer uyarısını geri getir",
   "orderTracking.duplicate.compare": "Karşılaştır",
-  "orderTracking.duplicate.count": "{{count}} sipariş mükerrer olabilir",
+  "orderTracking.duplicate.count": "{{count}} olası mükerrer",
   "orderTracking.compare.title": "Mükerrer siparişleri karşılaştır",
   "orderTracking.compare.open": "Siparişi aç",
   "orderTracking.compare.newTab": "(yeni sekmede açılır)",

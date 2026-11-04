@@ -3864,7 +3864,7 @@
   "orderTracking.duplicate.dismiss": "Kein Duplikat",
   "orderTracking.duplicate.restore": "Duplikatwarnung wiederherstellen",
   "orderTracking.duplicate.compare": "Vergleichen",
-  "orderTracking.duplicate.count": "{{count}} Aufträge sind mögliche Duplikate",
+  "orderTracking.duplicate.count": "{{count}} mögliche Duplikate",
   "orderTracking.compare.title": "Mögliche Duplikate vergleichen",
   "orderTracking.compare.open": "Auftrag öffnen",
   "orderTracking.compare.newTab": "(öffnet in einem neuen Tab)",

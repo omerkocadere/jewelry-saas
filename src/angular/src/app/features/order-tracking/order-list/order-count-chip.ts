@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 
 /**
- * One of the chips over the order list — "N arama günü geldi", "N sipariş mükerrer olabilir", "N sipariş çakışıyor": a
+ * One of the chips over the order list — "N arama günü geldi", "N olası mükerrer", "N sipariş çakışıyor": a
  * count over the whole tenant that opens those orders alone with one press.
  *
  * <p><b>Alike by construction.</b> The three behave the same on purpose, and one component is how they stay that way.
