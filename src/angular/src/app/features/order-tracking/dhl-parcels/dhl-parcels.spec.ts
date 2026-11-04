@@ -335,6 +335,16 @@ describe('DhlParcels', () => {
     expect(text(cost)).toContain('orderTracking.dhl.shippedByHand');
   });
 
+  // The desk table is striped and ruled (owner, 2026-11-04): a row is two lines high and read across, many rows deep.
+  it('draws the desk table striped, with its gridlines', async () => {
+    const { host } = await render({ items: [parcel()] });
+
+    const table = host.querySelector('p-table')!;
+
+    expect(table.className).toContain('p-datatable-striped');
+    expect(table.className).toContain('p-datatable-gridlines');
+  });
+
   // The buttons are one under the other in two rows of equal height: Eşleştir in the first, Başka sipariş in the second,
   // in every row — so a button is never where the one above it is not.
   it.each([
