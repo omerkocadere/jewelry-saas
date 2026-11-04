@@ -229,33 +229,45 @@
       </button>
     </ng-template>
 
-    <!-- The best offer: the order(s), what agrees, and whether a person marked its order shipped by hand. -->
+    <!-- The best offer on a phone: the order(s), a tag a rule of the match — name, province, amount — and a tag when a
+         person marked its order shipped by hand. A name that does not agree is its amber or red tag. On the desk the
+         same parts are columns. -->
     <ng-template #offer let-row>
       @if (row.best; as best) {
-        <div class="flex min-w-0 flex-col gap-1">
-          <span class="text-sm break-words">
-            @for (order of best.orders; track order.id; let last = $last) {
-              <ng-container
-                [ngTemplateOutlet]="orderLink"
-                [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
-              />
-              @if (!last) {
-                +
-              }
-            }
-            {{ best.line }}
-          </span>
+        <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <ng-container
+            [ngTemplateOutlet]="offerOrders"
+            [ngTemplateOutletContext]="{ $implicit: best }"
+          />
           <app-dhl-agreement [suggestion]="best.suggestion" [doorAmount]="row.parcel.doorAmount" />
-          @if (best.byHand) {
-            <span class="text-muted-color text-sm">{{ t('orderTracking.dhl.shippedByHand') }}</span>
-          }
-          @if (!best.atOnce) {
-            <span class="text-muted-color text-sm">{{ t('orderTracking.dhl.nameDiffers') }}</span>
-          }
         </div>
       } @else {
         <span class="text-muted-color text-sm">{{ t('orderTracking.dhl.noSuggestion') }}</span>
       }
+    </ng-template>
+
+    <!-- The offer's order number(s), and a tag when a person marked its order shipped by hand. -->
+    <ng-template #offerOrders let-best>
+      <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="font-semibold break-words">
+          @for (order of best.orders; track order.id; let last = $last) {
+            <ng-container
+              [ngTemplateOutlet]="orderLink"
+              [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
+            />
+            @if (!last) {
+              +
+            }
+          }
+        </span>
+        @if (best.byHand) {
+          <p-tag
+            severity="secondary"
+            icon="pi pi-info-circle"
+            [value]="t('orderTracking.dhl.shippedByHand')"
+          />
+        }
+      </span>
     </ng-template>
 
     <!-- A waiting parcel's actions: one tap only where the name agrees, the sheet always. -->
@@ -459,15 +471,21 @@
                   {{ t('orderTracking.dhl.column.waitReason') }}
                 </th>
               }
-              <th scope="col">
-                {{
-                  t(
-                    tab() === 'waiting'
-                      ? 'orderTracking.dhl.column.best'
-                      : 'orderTracking.dhl.column.orders'
-                  )
-                }}
-              </th>
+              @if (tab() === 'waiting') {
+                <!-- The best offer mirrors the parcel beside it: the order, then who it is for — the name over the province,
+                     as the recipient's cell has them — then its amount; so down the rows each stands under the last. -->
+                <th scope="col" class="whitespace-nowrap">
+                  {{ t('orderTracking.dhl.column.best') }}
+                </th>
+                <th scope="col" class="whitespace-nowrap">
+                  {{ t('orderTracking.dhl.column.bestRecipient') }}
+                </th>
+                <th scope="col" class="whitespace-nowrap">
+                  {{ t('orderTracking.dhl.column.bestAmount') }}
+                </th>
+              } @else {
+                <th scope="col">{{ t('orderTracking.dhl.column.orders') }}</th>
+              }
               <th scope="col">
                 <span class="sr-only">{{ t('common.actions') }}</span>
               </th>
@@ -507,12 +525,39 @@
                 </td>
               }
               @if (tab() === 'waiting') {
-                <td class="max-w-96 min-w-56 align-top">
-                  <ng-container
-                    [ngTemplateOutlet]="offer"
-                    [ngTemplateOutletContext]="{ $implicit: row }"
-                  />
-                </td>
+                @if (row.best; as best) {
+                  <td class="align-top">
+                    <ng-container
+                      [ngTemplateOutlet]="offerOrders"
+                      [ngTemplateOutletContext]="{ $implicit: best }"
+                    />
+                  </td>
+                  <td class="max-w-56 align-top">
+                    <span class="flex flex-col items-start gap-1">
+                      <app-dhl-agreement
+                        [suggestion]="best.suggestion"
+                        [doorAmount]="row.parcel.doorAmount"
+                        only="name"
+                      />
+                      <app-dhl-agreement
+                        [suggestion]="best.suggestion"
+                        [doorAmount]="row.parcel.doorAmount"
+                        only="city"
+                      />
+                    </span>
+                  </td>
+                  <td class="align-top">
+                    <app-dhl-agreement
+                      [suggestion]="best.suggestion"
+                      [doorAmount]="row.parcel.doorAmount"
+                      only="amount"
+                    />
+                  </td>
+                } @else {
+                  <td class="text-muted-color align-top text-sm" colspan="3">
+                    {{ t('orderTracking.dhl.noSuggestion') }}
+                  </td>
+                }
                 <td class="align-top">
                   <ng-container
                     [ngTemplateOutlet]="waitingActions"

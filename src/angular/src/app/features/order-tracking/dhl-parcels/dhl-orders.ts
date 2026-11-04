@@ -54,24 +54,6 @@ export function orderAmountText(
     : money(doorOf(order));
 }
 
-/**
- * An offer of one order, or of one customer's several sent in one box, in two parts: the numbers ("#2841 + #2856") and
- * whose they are, where, and for how much ("Aslı Yılmaz · İzmir · 1.500 ₺ + 1.500 ₺").
- */
-export function describeOrders(
-  orders: readonly DhlSuggestedOrderDto[],
-  t: TranslateFn,
-  money: (amount: number) => string,
-): { numbers: string; line: string } {
-  const [first] = orders;
-  return {
-    numbers: orders.map((o) => `#${o.number}`).join(' + '),
-    line: [
-      first?.customerName,
-      first?.city,
-      orders.map((o) => orderAmountText(o, t, money)).join(' + '),
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  };
-}
+/** An offer of one order, or of one customer's several sent in one box, by its numbers: "#2841 + #2856". */
+export const numbersOf = (orders: readonly DhlSuggestedOrderDto[]): string =>
+  orders.map((o) => `#${o.number}`).join(' + ');

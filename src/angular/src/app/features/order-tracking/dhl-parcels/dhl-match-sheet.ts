@@ -43,10 +43,10 @@ import { debounceTime, distinctUntilChanged, lastValueFrom, map } from 'rxjs';
 import { CARRIER_TAG_PT, carrierStepSeverity } from '../dhl-labels';
 import { DhlAgreement } from './dhl-agreement';
 import {
-  describeOrders,
   doorOf,
   expectedDoorAmountOf,
   injectMoney,
+  numbersOf,
   orderAmountText,
 } from './dhl-orders';
 
@@ -169,8 +169,7 @@ export class DhlMatchSheet {
       suggestion,
       key: suggestion.orders.map((o) => o.id).join('-'),
       checked: suggestion.orders.every((o) => picked.has(o.id)),
-      ...describeOrders(suggestion.orders, this.t, this.money),
-      amount: this.money(suggestion.ordersAmount),
+      numbers: numbersOf(suggestion.orders),
       // When each was ordered, and how it is paid: "21 Eki · Havale / EFT".
       meta: [
         suggestion.orders.map((o) => this.day(parseDay(o.orderedOn))).join(' + '),

@@ -317,6 +317,24 @@ describe('DhlParcels', () => {
     expect(host.textContent).toContain('orderTracking.dhl.shippedByHand');
   });
 
+  // The offer mirrors the parcel: its order, then who it is for — the name over the province — then its amount, each in
+  // its own cell, so down the rows each stands under the last and a row stays two lines high.
+  it('draws the best offer as three desk cells: the order, the name over the province, the amount', async () => {
+    const { host } = await render({ items: [parcel()] });
+
+    const cells = [...host.querySelectorAll('tbody tr:first-child td')];
+    const text = (cell: Element | undefined) => cell?.textContent?.replace(/\s+/g, ' ').trim();
+    const offerAt = cells.findIndex((cell) => text(cell)?.includes('#1372'));
+
+    expect(offerAt).toBeGreaterThan(-1);
+    expect(host.querySelectorAll('thead th')).toHaveLength(cells.length);
+    expect(cells[offerAt + 1]!.querySelectorAll('p-tag')).toHaveLength(2);
+    expect(text(cells[offerAt + 1])).toContain('Hande Karaca');
+    expect(text(cells[offerAt + 1])).toContain('Gaziantep');
+    expect(cells[offerAt + 2]!.querySelectorAll('p-tag')).toHaveLength(1);
+    expect(text(cells[offerAt + 2])).toContain('2,000');
+  });
+
   it('uploads a file, reads the counts and the list again, and lists the rows it could not read', async () => {
     const reply = new Subject<DhlUploadDto>();
     const { pick, settle, button, getDhlCounts, getDhlParcels, toast, host } = await render({
