@@ -567,7 +567,8 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
      var"); holding another tracking number → waits (`OrderHasOtherNumber`).
   5. **A WhatsApp order, only when exactly one fits** (`DhlMatching.AutoMatch`): WhatsApp, **Hazırlanıyor (Open)** or
      **Kargoda / Teslim edildi entered by hand with no tracking number** (DHL is the only authority — its parcel replaces
-     what was typed; never İptal or İade), no DHL parcel and no tracking number, a payment method that is not blank or
+     what was typed, whatever carrier was typed, PTT included; never İptal or İade), no DHL parcel and no tracking
+     number, a payment method that is not blank or
      "Diğer", ordered on or before the ship day
      and at most **60 days** before it (`DhlExport:MatchWindowDays`); the **name** has the same words as `ALICI ADI`
      after folding case and Turkish marks, in any order; the **province** is the same, DHL's spelling mapped to the 81
@@ -588,7 +589,8 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   `CK_TrackedOrders_DhlParcel` holds the step, the moment and a tracking number exactly while `DhlParcelId` is set;
   the key is the pair `(TenantId, DhlParcelId)`, `Restrict`.
 - **Locked against ikas** — while an order holds a DHL parcel the sync writes none of its parcel fields and no status
-  read from them, an ikas refund included (`TakeChannel`, `TakeOverMark`). ikas keeps the customer, lines, prices and
+  read from them, an ikas refund included (`TakeChannel`, `TakeOverMark`): a parcel DHL calls Teslim Edildi stays
+  Teslim edildi after an ikas refund (owner, 2026-11-04: "DHL tek yetkilidir"). ikas keeps the customer, lines, prices and
   its **cancel**. Narrower than "Güncellendi": a tie never sets `MarkedUpdatedAt`.
 - **Locked against the dialog** — "Kargo bilgisi" shows DHL's parcel read-only under "DHL'den geldi · {day} yüklemesi";
   the server refuses a hand edit (`OrderTracking.Dhl.ParcelLocked`). Its one action is **Eşleşmeyi kaldır**

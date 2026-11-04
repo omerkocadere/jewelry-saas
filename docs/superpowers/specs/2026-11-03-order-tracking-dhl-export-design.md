@@ -39,7 +39,9 @@ own status onto the order, and lists every parcel it could not tie so a person t
 - A separate page for this is a good idea ("Kargolar").
 - **DHL is the only authority** (2026-11-03, after the test run: Eli Star's staff had marked 174 WhatsApp orders
   Kargoda/Teslim edildi by hand with no tracking number, so their parcels waited). Such an order ties itself like an
-  open one, and DHL's data replaces what was typed. "Eşleşmeyi kaldır" leaves it Hazırlanıyor.
+  open one, and DHL's data replaces what was typed. "Eşleşmeyi kaldır" leaves it Hazırlanıyor. Confirmed 2026-11-04
+  for both edge cases: a hand-typed other carrier (PTT) with no tracking number does not keep an order out of tying,
+  and an ikas refund does not turn a parcel DHL delivered into İade.
 - **The Kargolar page is a table** (`p-table`, like Siparişler) on the desk, with the order list's phone rows on a
   phone — not cards.
 - **The summary states where the file's parcels stand**: how many are tied to their orders, how many wait, how many
