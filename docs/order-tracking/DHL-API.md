@@ -33,10 +33,11 @@ still open. Verified on tenant 6 (Eli Star, `KuyumSmartTest`) on 2026-11-02.
 - 250 calls per day and one per 5 s per app; "not suitable for production".
 - **It answers only for a number we already hold** and returns city and country, no recipient name or
   phone. It cannot do the WhatsApp matching.
-- **DHL will not raise the quota for us.** The support FAQ for third-party vendors says an organisation
-  with no direct DHL business or shipping account gets no increase; the users register on the developer
-  portal themselves and share their access. (The upgrade form's banner says partners can be granted
-  upgrades; the FAQ says no. The form was filled in and not submitted.)
+- **DHL will not raise the quota for us.** The support FAQ for third-party vendors (the page shows
+  "modified Fri 12 Jun" and no year) says an organisation with no direct DHL business or shipping
+  account gets no increase; the users register on the developer portal themselves and share their
+  access, so every tenant's own app gets its own 250 calls a day. (The upgrade form's banner says
+  partners can be granted upgrades; the FAQ says no. The form was filled in and not submitted.)
 
 **Terms:** the data is for "your own or your customers'" tracking purposes, never handed to third
 parties, no advertising; delete it 30 days after delivery unless agreed otherwise; show "Delivered by
