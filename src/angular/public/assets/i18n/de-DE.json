@@ -4172,8 +4172,6 @@
   "orderTracking.dhl.column.step": "DHL-Status",
   "orderTracking.dhl.column.waitReason": "Warum wartet es",
   "orderTracking.dhl.column.best": "Vorgeschlagener Auftrag",
-  "orderTracking.dhl.column.bestRecipient": "Auftragsempfänger",
-  "orderTracking.dhl.column.bestAmount": "Auftragsbetrag",
   "orderTracking.dhl.column.orders": "Auftrag/Aufträge",
   "orderTracking.dhl.sort.label": "Sortieren",
   "orderTracking.dhl.sort.shippedOnDesc": "Neueste Sendungen zuerst",

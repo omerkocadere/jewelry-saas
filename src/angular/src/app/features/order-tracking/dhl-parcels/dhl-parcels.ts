@@ -96,8 +96,6 @@ type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 
 /** The desk table's columns that always show: the ship day, the recipient, the offer or the orders, the actions. */
 const FIXED_COLUMN_COUNT = 4;
-/** The offer is three columns on the waiting tab — the order, who it is for, its amount — so two more. */
-const OFFER_EXTRA_COLUMNS = 2;
 
 /**
  * What a phone sorts by — the desk's column heads as one choice, each the way it is read. The first is the list's own
@@ -439,10 +437,7 @@ export class DhlParcels {
     );
   }
   protected readonly colspan = computed(
-    () =>
-      FIXED_COLUMN_COUNT +
-      (this.tab() === 'waiting' ? OFFER_EXTRA_COLUMNS : 0) +
-      OPTIONAL_COLUMNS.filter((column) => this.shows(column)).length,
+    () => FIXED_COLUMN_COUNT + OPTIONAL_COLUMNS.filter((column) => this.shows(column)).length,
   );
 
   protected readonly phoneSortOptions = computed(() =>
@@ -487,7 +482,6 @@ export class DhlParcels {
             suggestion: parcel.best,
             orders: parcel.best.orders,
             atOnce: tiesAtOnce(parcel.best),
-            byHand: parcel.best.orders.some((order) => order.shippedByHand),
           }
         : null,
     })),

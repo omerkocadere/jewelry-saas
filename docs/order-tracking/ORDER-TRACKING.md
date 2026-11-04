@@ -638,12 +638,14 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
     recipient or door amount.
   - **Eşleştir** (one tap) only when the best offer's name agrees (`Same` or `Partial`); "Başka sipariş" always. An offer
     whose WhatsApp order a person marked shipped by hand says "elle kargolandı" (`DhlSuggestedOrderDto.ShippedByHand`).
-    **The offer mirrors the parcel's row** (owner, 2026-11-04; rows stay two lines): on the desk it is three columns —
-    the order, then who it is for (a name tag over a province tag, as the recipient's cell has the DHL name over its
-    city), then its amount — so down the rows each stands under the last. Each tag says what the order has with an icon
-    and a colour for how it reads against DHL (✓ the same, − some of the name, ✗ different); the verdict in words is its
-    tooltip; an amount that differs names DHL's ("₺1.259 · DHL ₺0"). A phone and the sheet draw the same tags in a line
+    **The offer is one column of two lines** (owner, 2026-11-04 — rows stay two lines, and three columns for it was
+    too many): the order number, and beside it who the order is for (a name tag and a province tag) over what it costs
+    (an amount tag, and "elle kargolandı" when a person marked it). Each tag says what the order has with an icon and a
+    colour for how it reads against DHL (✓ the same, − some of the name, ✗ different); the verdict in words is its
+    tooltip; an amount that differs names DHL's ("₺1.259 · DHL ₺0"). A phone and the sheet draw the same tags
     (`DhlAgreement`). A name that does not agree shows as an amber or red tag; there is no one-tap Eşleştir then.
+    **The buttons stand one under the other, in the same place in every row**: Eşleştir in the first row, "Başka
+    sipariş" in the second; where there is no Eşleştir the first row stays empty.
     The Bağlı tab lists each parcel's orders (`DhlTiedOrderDto`), each opening the order drawer over the page, and
     **Eşleşmeyi kaldır**.
   - **The upload journal** (`GET /dhl/uploads`, newest first): when, who, the file, its counts, and the days the report

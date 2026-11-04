@@ -4172,8 +4172,6 @@
   "orderTracking.dhl.column.step": "DHL durumu",
   "orderTracking.dhl.column.waitReason": "Neden bekliyor",
   "orderTracking.dhl.column.best": "Önerilen sipariş",
-  "orderTracking.dhl.column.bestRecipient": "Siparişteki alıcı",
-  "orderTracking.dhl.column.bestAmount": "Siparişteki tutar",
   "orderTracking.dhl.column.orders": "Sipariş(ler)",
   "orderTracking.dhl.sort.label": "Sırala",
   "orderTracking.dhl.sort.shippedOnDesc": "Yeni gönderiler önce",

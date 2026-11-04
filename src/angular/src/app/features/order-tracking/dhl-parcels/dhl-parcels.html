@@ -229,16 +229,23 @@
       </button>
     </ng-template>
 
-    <!-- The best offer on a phone: the order(s), a tag a rule of the match — name, province, amount — and a tag when a
-         person marked its order shipped by hand. A name that does not agree is its amber or red tag. On the desk the
-         same parts are columns. -->
+    <!-- The best offer, the same on the desk and on a phone: its order number(s), and beside them two lines — who the
+         order is for (name, province), then what it costs and whether it was shipped by hand — each a tag that says how
+         it reads against DHL's. A name that does not agree is its amber or red tag. -->
     <ng-template #offer let-row>
       @if (row.best; as best) {
-        <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <ng-container
-            [ngTemplateOutlet]="offerOrders"
-            [ngTemplateOutletContext]="{ $implicit: best }"
-          />
+        <div class="flex min-w-0 items-start gap-3">
+          <span class="min-w-14 shrink-0 pt-0.5 font-semibold break-words">
+            @for (order of best.orders; track order.id; let last = $last) {
+              <ng-container
+                [ngTemplateOutlet]="orderLink"
+                [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
+              />
+              @if (!last) {
+                +
+              }
+            }
+          </span>
           <app-dhl-agreement [suggestion]="best.suggestion" [doorAmount]="row.parcel.doorAmount" />
         </div>
       } @else {
@@ -246,77 +253,45 @@
       }
     </ng-template>
 
-    <!-- The offer's order number(s), and a tag when a person marked its order shipped by hand. -->
-    <ng-template #offerOrders let-best>
-      <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span class="font-semibold break-words">
-          @for (order of best.orders; track order.id; let last = $last) {
-            <ng-container
-              [ngTemplateOutlet]="orderLink"
-              [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
-            />
-            @if (!last) {
-              +
-            }
-          }
-        </span>
-        @if (best.byHand) {
-          <p-tag
-            severity="secondary"
-            icon="pi pi-info-circle"
-            [value]="t('orderTracking.dhl.shippedByHand')"
-          />
-        }
-      </span>
-    </ng-template>
-
-    <!-- A waiting parcel's actions: one tap only where the name agrees, the sheet always. -->
-    <ng-template #waitingActions let-row>
-      <div class="flex flex-wrap gap-2">
-        @if (row.best) {
-          @if (row.best.atOnce) {
-            <button
-              pButton
-              type="button"
-              size="small"
-              class="whitespace-nowrap"
-              severity="success"
-              [disabled]="tying() !== null"
-              (click)="tieBest(row.parcel)"
-            >
-              <i
-                [class]="tying() === row.parcel.id ? 'pi pi-spin pi-spinner' : 'pi pi-link'"
-                aria-hidden="true"
-              ></i>
-              {{ t('orderTracking.dhl.tie') }}
-            </button>
-          }
+    <!-- A waiting parcel's actions: one tap only where the name agrees, the sheet always. On the desk they are one under
+         the other in two rows of equal height, Eşleştir in the first and the sheet's button in the second, in every row;
+         where there is no Eşleştir the first row stays empty, so a button is never where the one above it is not. -->
+    <ng-template #waitingActions let-row let-desk="desk">
+      <div [class]="desk ? 'grid grid-rows-2 gap-1' : 'flex flex-wrap gap-2'">
+        @if (row.best?.atOnce) {
           <button
             pButton
             type="button"
             size="small"
             class="whitespace-nowrap"
-            severity="secondary"
-            [outlined]="true"
-            [disabled]="tying() === row.parcel.id"
-            (click)="openSheet(row.parcel)"
+            [class.row-start-1]="desk"
+            severity="success"
+            [disabled]="tying() !== null"
+            (click)="tieBest(row.parcel)"
           >
-            {{ t('orderTracking.dhl.other') }}
+            <i
+              [class]="tying() === row.parcel.id ? 'pi pi-spin pi-spinner' : 'pi pi-link'"
+              aria-hidden="true"
+            ></i>
+            {{ t('orderTracking.dhl.tie') }}
           </button>
-        } @else {
-          <button
-            pButton
-            type="button"
-            size="small"
-            class="whitespace-nowrap"
-            severity="secondary"
-            [outlined]="true"
-            (click)="openSheet(row.parcel)"
-          >
+        }
+        <button
+          pButton
+          type="button"
+          size="small"
+          class="whitespace-nowrap"
+          [class.row-start-2]="desk"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="tying() === row.parcel.id"
+          (click)="openSheet(row.parcel)"
+        >
+          @if (!row.best) {
             <i class="pi pi-search" aria-hidden="true"></i>
-            {{ t('orderTracking.dhl.search') }}
-          </button>
-        }
+          }
+          {{ t(row.best ? 'orderTracking.dhl.other' : 'orderTracking.dhl.search') }}
+        </button>
       </div>
     </ng-template>
 
@@ -471,21 +446,15 @@
                   {{ t('orderTracking.dhl.column.waitReason') }}
                 </th>
               }
-              @if (tab() === 'waiting') {
-                <!-- The best offer mirrors the parcel beside it: the order, then who it is for — the name over the province,
-                     as the recipient's cell has them — then its amount; so down the rows each stands under the last. -->
-                <th scope="col" class="whitespace-nowrap">
-                  {{ t('orderTracking.dhl.column.best') }}
-                </th>
-                <th scope="col" class="whitespace-nowrap">
-                  {{ t('orderTracking.dhl.column.bestRecipient') }}
-                </th>
-                <th scope="col" class="whitespace-nowrap">
-                  {{ t('orderTracking.dhl.column.bestAmount') }}
-                </th>
-              } @else {
-                <th scope="col">{{ t('orderTracking.dhl.column.orders') }}</th>
-              }
+              <th scope="col" class="whitespace-nowrap">
+                {{
+                  t(
+                    tab() === 'waiting'
+                      ? 'orderTracking.dhl.column.best'
+                      : 'orderTracking.dhl.column.orders'
+                  )
+                }}
+              </th>
               <th scope="col">
                 <span class="sr-only">{{ t('common.actions') }}</span>
               </th>
@@ -525,43 +494,16 @@
                 </td>
               }
               @if (tab() === 'waiting') {
-                @if (row.best; as best) {
-                  <td class="align-top">
-                    <ng-container
-                      [ngTemplateOutlet]="offerOrders"
-                      [ngTemplateOutletContext]="{ $implicit: best }"
-                    />
-                  </td>
-                  <td class="max-w-56 align-top">
-                    <span class="flex flex-col items-start gap-1">
-                      <app-dhl-agreement
-                        [suggestion]="best.suggestion"
-                        [doorAmount]="row.parcel.doorAmount"
-                        only="name"
-                      />
-                      <app-dhl-agreement
-                        [suggestion]="best.suggestion"
-                        [doorAmount]="row.parcel.doorAmount"
-                        only="city"
-                      />
-                    </span>
-                  </td>
-                  <td class="align-top">
-                    <app-dhl-agreement
-                      [suggestion]="best.suggestion"
-                      [doorAmount]="row.parcel.doorAmount"
-                      only="amount"
-                    />
-                  </td>
-                } @else {
-                  <td class="text-muted-color align-top text-sm" colspan="3">
-                    {{ t('orderTracking.dhl.noSuggestion') }}
-                  </td>
-                }
+                <td class="max-w-md min-w-72 align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="offer"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                </td>
                 <td class="align-top">
                   <ng-container
                     [ngTemplateOutlet]="waitingActions"
-                    [ngTemplateOutletContext]="{ $implicit: row }"
+                    [ngTemplateOutletContext]="{ $implicit: row, desk: true }"
                   />
                 </td>
               } @else {

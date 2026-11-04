@@ -317,23 +317,45 @@ describe('DhlParcels', () => {
     expect(host.textContent).toContain('orderTracking.dhl.shippedByHand');
   });
 
-  // The offer mirrors the parcel: its order, then who it is for — the name over the province — then its amount, each in
-  // its own cell, so down the rows each stands under the last and a row stays two lines high.
-  it('draws the best offer as three desk cells: the order, the name over the province, the amount', async () => {
+  // One column for the offer, two lines high like the recipient's cell beside it: who the order is for (name, province),
+  // then what it costs and whether it was shipped by hand.
+  it('draws the best offer in one desk cell of two lines', async () => {
     const { host } = await render({ items: [parcel()] });
 
     const cells = [...host.querySelectorAll('tbody tr:first-child td')];
     const text = (cell: Element | undefined) => cell?.textContent?.replace(/\s+/g, ' ').trim();
-    const offerAt = cells.findIndex((cell) => text(cell)?.includes('#1372'));
+    const offer = cells.find((cell) => text(cell)?.includes('#1372'))!;
+    const [who, cost] = [...offer.querySelectorAll('app-dhl-agreement > span')];
 
-    expect(offerAt).toBeGreaterThan(-1);
     expect(host.querySelectorAll('thead th')).toHaveLength(cells.length);
-    expect(cells[offerAt + 1]!.querySelectorAll('p-tag')).toHaveLength(2);
-    expect(text(cells[offerAt + 1])).toContain('Hande Karaca');
-    expect(text(cells[offerAt + 1])).toContain('Gaziantep');
-    expect(cells[offerAt + 2]!.querySelectorAll('p-tag')).toHaveLength(1);
-    expect(text(cells[offerAt + 2])).toContain('2,000');
+    expect(who!.textContent).toContain('Hande Karaca');
+    expect(who!.textContent).toContain('Gaziantep');
+    expect(who!.querySelectorAll('p-tag')).toHaveLength(2);
+    expect(text(cost)).toContain('2,000');
+    expect(text(cost)).toContain('orderTracking.dhl.shippedByHand');
   });
+
+  // The buttons are one under the other in two rows of equal height: Eşleştir in the first, Başka sipariş in the second,
+  // in every row — so a button is never where the one above it is not.
+  it.each([
+    ['Same', true],
+    ['Different', false],
+  ] as const)(
+    'puts Eşleştir in the first row and Başka sipariş in the second, the name %s',
+    async (name, ties) => {
+      const { host } = await render({ items: [parcel({ best: best(name) })] });
+
+      const actions = host.querySelector('tbody tr:first-child td:last-child > div')!;
+      const buttons = [...actions.querySelectorAll('button')];
+      const other = buttons.at(-1)!;
+
+      expect(actions.className).toContain('grid-rows-2');
+      expect(buttons).toHaveLength(ties ? 2 : 1);
+      expect(other.textContent).toContain('orderTracking.dhl.other');
+      expect(other.className).toContain('row-start-2');
+      if (ties) expect(buttons[0]!.className).toContain('row-start-1');
+    },
+  );
 
   it('uploads a file, reads the counts and the list again, and lists the rows it could not read', async () => {
     const reply = new Subject<DhlUploadDto>();
