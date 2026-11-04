@@ -4179,6 +4179,8 @@
   "orderTracking.dhl.sort.recipientNameAsc": "Empfänger A–Z",
   "orderTracking.dhl.sort.doorAmountDesc": "Höchste Nachnahme",
   "orderTracking.dhl.shippedByHand": "Von Hand versandt",
+  "orderTracking.dhl.rivals": "{{count}} weitere gleich gut",
+  "orderTracking.dhl.rivalsHint": "Ein weiterer Auftrag passt genauso gut, daher keine Zuordnung mit einem Tipp; unter Anderer Auftrag den richtigen wählen.",
   "orderTracking.dhl.unread.title": "Nicht lesbare Zeilen",
   "orderTracking.dhl.journal.at": "Hochgeladen",
   "orderTracking.dhl.journal.by": "Von",

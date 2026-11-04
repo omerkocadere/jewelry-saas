@@ -65,12 +65,17 @@ public sealed record DhlSuggestedOrderDto(
 /// An order, or the several of one customer sent in one box, offered for a parcel, with what agrees (<see cref="DhlSuggestion"/>).
 /// </summary>
 /// <param name="OrdersAmount">What the offered orders expect at the door, summed — beside the parcel's own figure.</param>
+/// <param name="Rivals">
+/// How many other offers for the parcel are exactly as good (<see cref="DhlSuggestion.Rivals"/>): above 0, this one is
+/// not the obvious order, and the list does not offer to tie it with one tap.
+/// </param>
 public sealed record DhlSuggestionDto(
     IReadOnlyList<DhlSuggestedOrderDto> Orders,
     NameAgreement Name,
     bool CityAgrees,
     bool AmountAgrees,
-    decimal OrdersAmount
+    decimal OrdersAmount,
+    int Rivals
 );
 
 /// <summary>An order holding a DHL parcel, as the Kargolar list names it: "#2822", opening the order.</summary>

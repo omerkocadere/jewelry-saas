@@ -246,7 +246,11 @@
               }
             }
           </span>
-          <app-dhl-agreement [suggestion]="best.suggestion" [doorAmount]="row.parcel.doorAmount" />
+          <app-dhl-agreement
+            [suggestion]="best.suggestion"
+            [doorAmount]="row.parcel.doorAmount"
+            rivalsNote
+          />
         </div>
       } @else {
         <span class="text-muted-color text-sm">{{ t('orderTracking.dhl.noSuggestion') }}</span>

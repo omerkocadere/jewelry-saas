@@ -99,6 +99,7 @@ const best = (name: DhlSuggestionDto['name']): DhlSuggestionDto => ({
   name,
   cityAgrees: true,
   amountAgrees: true,
+  rivals: 0,
   ordersAmount: 2000,
 });
 
@@ -299,6 +300,18 @@ describe('DhlParcels', () => {
 
     expect(tieDhlParcel).toHaveBeenCalledWith(9, { orderIds: [77], takeDhlAmount: false });
     expect(button('orderTracking.dhl.other')).toBeDefined();
+  });
+
+  // One customer's Monday and Tuesday orders of one amount: the parcel fits both alike, so no one tap picks for the
+  // person; the offer says another is as good, and the sheet is the way.
+  it('offers no Eşleştir while another offer is just as good, and says so', async () => {
+    const { button, host } = await render({
+      items: [parcel({ best: { ...best('Same'), rivals: 1 } })],
+    });
+
+    expect(button('orderTracking.dhl.tie')).toBeUndefined();
+    expect(button('orderTracking.dhl.other')).toBeDefined();
+    expect(host.textContent).toContain('orderTracking.dhl.rivals');
   });
 
   it.each(['Different', 'Near'] as const)(

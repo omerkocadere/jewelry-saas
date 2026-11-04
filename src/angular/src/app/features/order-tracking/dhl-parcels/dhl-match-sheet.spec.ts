@@ -52,6 +52,7 @@ const offer = (orders: DhlSuggestedOrderDto[]): DhlSuggestionDto => ({
   name: 'Same',
   cityAgrees: true,
   amountAgrees: false,
+  rivals: 0,
   ordersAmount: orders.reduce((sum, o) => sum + (o.expectedDoorAmount ?? o.total), 0),
 });
 

@@ -59,12 +59,18 @@ public enum NameAgreement
 
 /// <summary>An order, or the several of one customer sent in one box, offered for a parcel, with what agrees.</summary>
 /// <param name="OrdersAmount">What the offered orders expect at the door, summed (an order that does not say counts its total).</param>
+/// <param name="Rivals">
+/// How many other offers for the same parcel are exactly as good (the same score), so that this one is not the obvious
+/// one: one customer's Monday and Tuesday orders of the same amount, and a parcel that fits both. 0 when it stands alone at
+/// its score. Counted over every offer, not only the ones a caller takes.
+/// </param>
 public sealed record DhlSuggestion(
     IReadOnlyList<MatchCandidate> Orders,
     NameAgreement Name,
     bool CityAgrees,
     bool AmountAgrees,
-    decimal OrdersAmount
+    decimal OrdersAmount,
+    int Rivals = 0
 );
 
 /// <summary>
@@ -212,13 +218,17 @@ public static partial class DhlMatching
             }
         }
 
-        return offers
+        var ranked = offers
             .OrderByDescending(o => o.Score)
             .ThenByDescending(o => o.Suggestion.Orders.Max(c => c.OrderedOn))
             .ThenByDescending(o => o.Suggestion.Orders.Max(c => c.Number))
-            .Take(take)
-            .Select(o => o.Suggestion)
             .ToList();
+
+        // The newest-first order breaks a tie only to give the list a shape: offers of one score are equally good, and
+        // the one on top is no likelier than the next. Each says how many it shares its score with, so a caller that
+        // takes only the first (the Kargolar list) still knows not to tie it with one tap.
+        var rivals = ranked.GroupBy(o => o.Score).ToDictionary(g => g.Key, g => g.Count() - 1);
+        return [.. ranked.Take(take).Select(o => o.Suggestion with { Rivals = rivals[o.Score] })];
     }
 
     private static decimal AmountOf(MatchCandidate c) => c.ExpectedDoorAmount ?? c.Total;

@@ -103,6 +103,7 @@ internal static class DhlSuggestions
             suggestion.Name,
             suggestion.CityAgrees,
             suggestion.AmountAgrees,
-            suggestion.OrdersAmount
+            suggestion.OrdersAmount,
+            suggestion.Rivals
         );
 }

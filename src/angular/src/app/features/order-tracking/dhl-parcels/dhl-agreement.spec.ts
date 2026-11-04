@@ -20,6 +20,7 @@ const translations = {
   'orderTracking.dhl.agree.different': 'Different',
   'orderTracking.dhl.agree.amountNo': '{{ours}} · DHL {{dhl}}',
   'orderTracking.dhl.transferLeft': 'Transfer, {{amount}} left',
+  'orderTracking.dhl.rivals': '{{count}} more just as good',
 };
 
 const order = (over: Partial<DhlSuggestedOrderDto> = {}): DhlSuggestedOrderDto => ({
@@ -41,11 +42,12 @@ const offer = (over: Partial<DhlSuggestionDto> = {}): DhlSuggestionDto => ({
   name: 'Same',
   cityAgrees: true,
   amountAgrees: true,
+  rivals: 0,
   ordersAmount: 1259,
   ...over,
 });
 
-async function render(suggestion: DhlSuggestionDto, doorAmount: number) {
+async function render(suggestion: DhlSuggestionDto, doorAmount: number, rivalsNote = false) {
   TestBed.configureTestingModule({
     providers: [providePrimeNG({}), provideTranslocoTesting(translations)],
   });
@@ -53,6 +55,7 @@ async function render(suggestion: DhlSuggestionDto, doorAmount: number) {
   const fixture = TestBed.createComponent(DhlAgreement);
   fixture.componentRef.setInput('suggestion', suggestion);
   fixture.componentRef.setInput('doorAmount', doorAmount);
+  fixture.componentRef.setInput('rivalsNote', rivalsNote);
   fixture.detectChanges();
   const host = fixture.nativeElement as HTMLElement;
   // One tag a rule — name, province, amount — each with what the order says and, as its tooltip, what that reads as.
@@ -80,6 +83,22 @@ describe('DhlAgreement', () => {
     expect(tags[1]!.icon).toContain('pi-times');
     expect(tags[2]).toMatchObject({ text: '₺1,259 · DHL ₺0', hint: 'Amount: Different' });
     expect(tags[2]!.icon).toContain('pi-times');
+  });
+
+  // Monday's and Tuesday's orders of one amount fit a parcel alike: the list says the offer it shows has a rival, and the
+  // sheet, which lists them all, does not say it over each.
+  it('says other offers are just as good only where asked, and only when there are', async () => {
+    const withRival = offer({ rivals: 1 });
+
+    const listed = await render(withRival, 1259, true);
+    TestBed.resetTestingModule();
+    const inSheet = await render(withRival, 1259, false);
+    TestBed.resetTestingModule();
+    const alone = await render(offer(), 1259, true);
+
+    expect(listed.map((tag) => tag.text)).toContain('1 more just as good');
+    expect(inSheet.map((tag) => tag.text)).not.toContain('1 more just as good');
+    expect(alone).toHaveLength(3);
   });
 
   it('adds the amounts of one customer’s orders in one box up to their sum', async () => {

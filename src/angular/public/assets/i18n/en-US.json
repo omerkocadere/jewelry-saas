@@ -4179,6 +4179,8 @@
   "orderTracking.dhl.sort.recipientNameAsc": "Recipient A–Z",
   "orderTracking.dhl.sort.doorAmountDesc": "Highest amount at the door",
   "orderTracking.dhl.shippedByHand": "Shipped by hand",
+  "orderTracking.dhl.rivals": "{{count}} more just as good",
+  "orderTracking.dhl.rivalsHint": "Another order fits just as well, so no one tap ties it; pick the right one under Another order.",
   "orderTracking.dhl.unread.title": "Rows that could not be read",
   "orderTracking.dhl.journal.at": "Uploaded",
   "orderTracking.dhl.journal.by": "By",

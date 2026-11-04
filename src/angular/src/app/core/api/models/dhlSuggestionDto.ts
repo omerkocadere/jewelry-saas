@@ -14,4 +14,5 @@ export interface DhlSuggestionDto {
   cityAgrees: boolean;
   amountAgrees: boolean;
   ordersAmount: number;
+  rivals: number;
 }

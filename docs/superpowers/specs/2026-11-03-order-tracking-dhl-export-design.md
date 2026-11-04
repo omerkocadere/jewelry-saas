@@ -253,6 +253,9 @@ backfills existing bank-transfer orders with 0. A web order does not have it (ik
 - Kredi kartı → expected door amount 0; no method / "Diğer" → never automatic.
 - `Geri Geliyor` without a return-received day keeps the order Kargoda.
 - One parcel may tie to several orders; an order holds at most one DHL parcel.
+- Two orders of one customer that fit a parcel alike (Monday's and Tuesday's, one amount) tie to neither by
+  themselves and wait; their offers carry `Rivals`, and the list's one-tap Eşleştir is not offered for an offer that has a
+  rival (the person picks through "Başka sipariş").
 - A cancelled or returned order is never matched by name, city and amount (it can be picked by hand); the same tracking
   number or the ikas order number ties it all the same, because the parcel did leave — a cancelled one then shows the
   red Çakışma, which tells the tenant to stop it.

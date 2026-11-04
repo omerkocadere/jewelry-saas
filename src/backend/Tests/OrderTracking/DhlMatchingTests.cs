@@ -195,6 +195,52 @@ public class DhlMatchingTests
         Assert.Equal(order.OrderId, Assert.Single(suggestion.Orders).OrderId);
     }
 
+    // One customer, a Monday order and a Tuesday order of the same amount, and a parcel on Wednesday that fits both: no
+    // rule can say which it carries, so nothing ties by itself and the two offers are each other's rivals.
+    [Fact]
+    public void TwoOrdersOfOneCustomerThatFitAParcelAlike_AreNotTied_AndAreEachOthersRivals()
+    {
+        var monday = Order(daysBeforeShip: 2);
+        var tuesday = Order(daysBeforeShip: 1);
+
+        Assert.Null(DhlMatching.AutoMatch(Parcel(), [monday, tuesday], 60));
+        var offers = DhlMatching.Suggest(Parcel(), [monday, tuesday], 5);
+
+        Assert.Equal([tuesday.OrderId, monday.OrderId], offers.Select(o => o.Orders[0].OrderId));
+        Assert.All(offers, offer => Assert.Equal(1, offer.Rivals));
+    }
+
+    // The Kargolar list asks for the best offer only; its rivals are counted over all of them all the same.
+    [Fact]
+    public void TheBestOffer_KnowsItsRivals_WhenOnlyItIsTaken()
+    {
+        var offers = DhlMatching.Suggest(Parcel(), [Order(daysBeforeShip: 2), Order(daysBeforeShip: 1), Order()], 1);
+
+        Assert.Equal(2, Assert.Single(offers).Rivals);
+    }
+
+    [Fact]
+    public void AnOfferAlone_HasNoRivals_AndNeitherDoesOneThatOutscoresTheNext()
+    {
+        var sameName = Order(city: "İzmir", total: 900m);
+        var cityAndAmount = Order(name: "Mehmet Kaya");
+
+        Assert.Equal(0, Assert.Single(DhlMatching.Suggest(Parcel(), [Order()], 5)).Rivals);
+        Assert.All(DhlMatching.Suggest(Parcel(), [cityAndAmount, sameName], 5), offer => Assert.Equal(0, offer.Rivals));
+    }
+
+    // Monday's order took the Wednesday parcel by hand; Tuesday's parcel, shipped later, finds only Tuesday's order free.
+    [Fact]
+    public void WhenOneOrderHoldsItsParcel_TheOtherOneIsTheOnlyFit()
+    {
+        var monday = Order(daysBeforeShip: 2, holdsParcel: true);
+        var tuesday = Order(daysBeforeShip: 1);
+
+        Assert.Equal(tuesday.OrderId, DhlMatching.AutoMatch(Parcel(), [monday, tuesday], 60));
+        var offer = Assert.Single(DhlMatching.Suggest(Parcel(), [monday, tuesday], 5));
+        Assert.Equal(0, offer.Rivals);
+    }
+
     [Fact]
     public void AWebOrder_IsNeverTiedByName() =>
         Assert.Null(DhlMatching.AutoMatch(Parcel(), [Order(channel: OrderChannel.Web)], 60));

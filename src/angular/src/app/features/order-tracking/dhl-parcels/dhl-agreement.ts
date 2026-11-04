@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { booleanAttribute, Component, computed, input } from '@angular/core';
 import type { DhlSuggestionDto, NameAgreement } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { Tag } from 'primeng/tag';
@@ -33,7 +33,8 @@ interface AgreementTag {
 
 /**
  * What an offer shares with the parcel, in two lines of the same shape for every offer: first who the order is for —
- * its name and its province — then what it costs, with a note when a person marked it shipped by hand. One tag for each
+ * its name and its province — then what it costs, with a note when a person marked it shipped by hand and, in the list, when other offers are just
+ * as good. One tag for each
  * rule the automatic match asks for, saying what the order has, with an icon and a colour for how that reads against
  * DHL (✓ the same, − some of it, ✗ different); the field and the verdict in words are its tooltip and its label for a
  * screen reader. DHL's own name and province are in the parcel's row beside it; an amount that differs names DHL's
@@ -59,6 +60,15 @@ interface AgreementTag {
           [pt]="tagPt"
         />
       }
+      @if (rivalsNote() && suggestion().rivals > 0) {
+        <p-tag
+          severity="warn"
+          icon="pi pi-exclamation-triangle"
+          [value]="t('orderTracking.dhl.rivals', { count: suggestion().rivals })"
+          [pt]="tagPt"
+          [attr.title]="t('orderTracking.dhl.rivalsHint')"
+        />
+      }
     </span>
 
     <ng-template #chip let-tag>
@@ -81,6 +91,11 @@ export class DhlAgreement {
   readonly suggestion = input.required<DhlSuggestionDto>();
   /** What DHL collected at the door for the parcel. */
   readonly doorAmount = input.required<number>();
+  /**
+   * Whether to say that other offers are just as good ({@link DhlSuggestionDto.rivals}): the list does, for the one offer
+   * it shows; the sheet lists all of them, and each one saying so would only repeat it.
+   */
+  readonly rivalsNote = input(false, { transform: booleanAttribute });
 
   /** Whether a person marked one of the offered orders shipped by hand: its parcel is not DHL's yet. */
   protected readonly byHand = computed(() => this.suggestion().orders.some((o) => o.shippedByHand));

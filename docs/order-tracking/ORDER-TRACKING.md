@@ -636,7 +636,10 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
     ship day (the order list's periods); the province as the panel names it, matched against DHL's spellings of it
     (`AFYON` for Afyonkarahisar); whether DHL collects at the door. Sorted by ship day (default, newest first),
     recipient or door amount.
-  - **Eşleştir** (one tap) only when the best offer's name agrees (`Same` or `Partial`); "Başka sipariş" always. An offer
+  - **Eşleştir** (one tap) only when the best offer's name agrees (`Same` or `Partial`) **and no other offer is exactly as
+    good** (`DhlSuggestion.Rivals`, owner 2026-11-04: one customer's Monday and Tuesday orders of one amount fit a Wednesday
+    parcel alike, so nothing ties by itself and the one on top, merely the newer, is not picked for the person; a tag says
+    "1 eşit öneri daha"); "Başka sipariş" always. An offer
     whose WhatsApp order a person marked shipped by hand says "elle kargolandı" (`DhlSuggestedOrderDto.ShippedByHand`).
     **The offer is one column of two lines** (owner, 2026-11-04 — rows stay two lines, and three columns for it was
     too many): the order number, and beside it who the order is for (a name tag and a province tag) over what it costs

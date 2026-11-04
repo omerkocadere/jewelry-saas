@@ -120,10 +120,12 @@ const WAIT_SEVERITY = {
 
 /**
  * Whether one tap may tie a parcel to its best offer: only when the name agrees — the same words, or one's words among
- * the other's. A near spelling or another name goes through "Başka sipariş", where the person sees the rest.
+ * the other's — and no other offer is exactly as good. Two orders of one customer, a Monday's and a Tuesday's of the
+ * same amount, fit a parcel alike, and the one on top is no likelier than the other: the person picks it through
+ * "Başka sipariş", as a near spelling or another name does, where they see the rest.
  */
 export const tiesAtOnce = (best: DhlSuggestionDto | null): boolean =>
-  best?.name === 'Same' || best?.name === 'Partial';
+  (best?.name === 'Same' || best?.name === 'Partial') && best.rivals === 0;
 
 /**
  * "Kargolar" — DHL's shipment report comes in here, and every parcel that could not find its order by itself waits here
@@ -133,8 +135,8 @@ export const tiesAtOnce = (best: DhlSuggestionDto | null): boolean =>
  * its rows before the cutoff. "DHL Excel yükle" is the page's main action, in its header.</p>
  *
  * <p><b>Three tabs</b>, each with the count of every upload's parcels, kept in the address with the filters: the
- * waiting parcels, each with the order(s) that suit it best (one tap ties them when the name agrees,
- * {@link tiesAtOnce}; "Başka sipariş" opens {@link DhlMatchSheet}), the tied ones with their orders and "Eşleşmeyi
+ * waiting parcels, each with the order(s) that suit it best (one tap ties them when the name agrees and no other
+ * offer is as good, {@link tiesAtOnce}; "Başka sipariş" opens {@link DhlMatchSheet}), the tied ones with their orders and "Eşleşmeyi
  * kaldır", and the upload journal ({@link DhlUploadJournal}). An order opens over the page, in the order list's
  * drawer.</p>
  *

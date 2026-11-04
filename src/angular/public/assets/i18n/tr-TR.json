@@ -4179,6 +4179,8 @@
   "orderTracking.dhl.sort.recipientNameAsc": "Alıcı A–Z",
   "orderTracking.dhl.sort.doorAmountDesc": "Kapıda tutarı en yüksek",
   "orderTracking.dhl.shippedByHand": "Elle kargolandı",
+  "orderTracking.dhl.rivals": "{{count}} eşit öneri daha",
+  "orderTracking.dhl.rivalsHint": "Aynı derecede uyan başka sipariş de var; tek dokunuşla eşleşmez, doğrusunu Başka sipariş’ten seçin.",
   "orderTracking.dhl.unread.title": "Okunamayan satırlar",
   "orderTracking.dhl.journal.at": "Yüklendi",
   "orderTracking.dhl.journal.by": "Yükleyen",
