@@ -619,7 +619,7 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   WhatsApp bank-transfer order, between 0 and `Total`, and null everywhere else; the migration backfilled existing
   bank-transfer orders with 0. The box shows only while the switch is on, and never in the list.
 - **The Kargolar page** (`/order-tracking/parcels`, `dhlOnGuard`; reached from the order list's header and the side
-  menu's "Kargolar" row). The upload (`POST /dhl/uploads`) and the hand tie are `AnyTenantRolePolicy`, like recording a
+  menu's "Kargolar" row, right above "Katalog ve Ayarlar" — owner, 2026-11-05). The upload (`POST /dhl/uploads`) and the hand tie are `AnyTenantRolePolicy`, like recording a
   shipment; the switch is the owner's. A table like Siparişler (owner, 2026-11-03), the order list's phone rows at 375 px:
   - **Over the table, one row of tags** (information only — the tabs are the way to a list, so nothing is said twice,
     owner 2026-11-04): the last upload — its day, who sent it and the days its report covered; and, amber, the last

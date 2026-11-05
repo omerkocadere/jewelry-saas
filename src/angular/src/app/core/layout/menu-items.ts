@@ -204,17 +204,6 @@ export function getMenuItems(
               description: t('nav.desc.orderTrackingOrders'),
               routerLink: '/order-tracking',
             },
-            // DHL's parcels, while the owner's "DHL Excel'i" switch is on: the page's endpoints refuse otherwise.
-            // Every tenant role — they are staff endpoints.
-            ...rowsIf(session.dhlExportOn(), [
-              {
-                id: 'order-tracking-parcels',
-                label: t('nav.orderTrackingParcels'),
-                icon: 'pi pi-truck',
-                description: t('nav.desc.orderTrackingParcels'),
-                routerLink: '/order-tracking/parcels',
-              },
-            ]),
             {
               id: 'order-tracking-new',
               label: t('nav.orderTrackingNew'),
@@ -229,6 +218,18 @@ export function getMenuItems(
               description: t('nav.desc.orderTrackingCustomers'),
               routerLink: '/order-tracking/customers',
             },
+            // DHL's parcels, while the owner's "DHL Excel'i" switch is on: the page's endpoints refuse otherwise.
+            // Every tenant role — they are staff endpoints. Right above the settings (owner, 2026-11-05), so the
+            // row sits last for the roles that have none.
+            ...rowsIf(session.dhlExportOn(), [
+              {
+                id: 'order-tracking-parcels',
+                label: t('nav.orderTrackingParcels'),
+                icon: 'pi pi-truck',
+                description: t('nav.desc.orderTrackingParcels'),
+                routerLink: '/order-tracking/parcels',
+              },
+            ]),
             ...rowsIf(session.isTenantAdmin(), [
               {
                 id: 'order-tracking-settings',

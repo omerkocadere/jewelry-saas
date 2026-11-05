@@ -113,14 +113,16 @@ describe('getMenuItems', () => {
     const orderTrackingIds = () =>
       row('order-tracking-group')?.children?.map((child) => child.id) ?? [];
 
-    it('is the second row of Sipariş Takip while the DHL switch is on, for every tenant role', () => {
+    it('sits right above Katalog ve Ayarlar while the DHL switch is on, for every tenant role', () => {
       for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer, AppRoles.StoreStaff]) {
         signIn(role, ['Core', 'OrderTracking'], true, true);
 
-        expect(orderTrackingIds().slice(0, 2)).toEqual([
-          'order-tracking-orders',
-          'order-tracking-parcels',
-        ]);
+        // The settings are the owner's: the roles without them have Kargolar as their last row.
+        const ids = orderTrackingIds();
+        const settingsAt = ids.indexOf('order-tracking-settings');
+        expect(ids.indexOf('order-tracking-parcels')).toBe(
+          settingsAt === -1 ? ids.length - 1 : settingsAt - 1,
+        );
         expect(row('order-tracking-parcels')).toMatchObject({
           label: 'nav.orderTrackingParcels',
           description: 'nav.desc.orderTrackingParcels',
@@ -165,9 +167,19 @@ describe('getMenuItems', () => {
 
       expect(sectionOf('order-tracking-orders')).toEqual([
         'order-tracking-orders',
-        'order-tracking-parcels',
         'order-tracking-new',
         'order-tracking-customers',
+        'order-tracking-parcels',
+      ]);
+
+      signIn(AppRoles.TenantAdmin, ['OrderTracking'], true, true);
+
+      expect(sectionOf('order-tracking-orders')).toEqual([
+        'order-tracking-orders',
+        'order-tracking-new',
+        'order-tracking-customers',
+        'order-tracking-parcels',
+        'order-tracking-settings',
       ]);
     });
 
