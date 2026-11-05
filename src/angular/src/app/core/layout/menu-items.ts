@@ -66,7 +66,8 @@ interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
  * A heading whose every row is locked is locked with them, and drawn as that one row: a heading that
  * kept its chevron over four locked rows read as something to open, and opened on nothing. A heading
  * with one row that still opens stays a heading, its locked rows beside the open one. A heading left
- * with no row at all is dropped.
+ * with no row at all is dropped. Without the counter, where nothing is locked, a heading that is no module's (Yönetim)
+ * left with one row gives way to it too.
  *
  * With `alone` — the plan is one smaller module and nothing else — a module's heading gives way to its
  * rows: the menu is that module, so a heading over them names what the tenant already knows and costs a
@@ -90,6 +91,9 @@ function applyPlan(
     const under = applyPlan(children, session, showLocked, alone, own);
     if (under.length === 0) return [];
     if (alone && module) return under;
+    // Without the counter nothing is locked, and a heading that is no module's — Yönetim — can be left with one row: it
+    // is drawn as that row, since a heading over one row only costs a tap to open (owner, 2026-11-05).
+    if (!showLocked && !module && under.length === 1 && !under[0]?.children) return under;
     return under.every((row) => row.unavailable)
       ? [{ ...item, unavailable: 'module' }]
       : [{ ...item, children: under }];
@@ -141,8 +145,10 @@ export function getMenuItems(
   // adds. A plan without the counter draws only its own rows.
   const showLocked = session.canUseModule('Core');
   // The counter and the online orders invoice; the order panel alone does not (owner, 2026-11-05), so a plan that is that
-  // module alone has neither the list of invoices nor the settings that make them.
+  // module alone has neither the list of invoices nor the settings that make them — and, by the owner's word, no
+  // subscription screen: its Yönetim holds the users alone, drawn as that one row.
   const invoices = session.canUseModule('Core') || session.canUseModule('Marketplace');
+  const orderPanelAlone = !invoices && session.canUseModule('OrderTracking');
 
   // A plan that is one smaller module and nothing else draws that module's rows with no heading over them.
   const alone = !showLocked && TENANT_MODULES.filter((m) => session.canUseModule(m)).length === 1;
@@ -580,14 +586,16 @@ export function getMenuItems(
             module: null,
           },
         ]),
-        {
-          id: 'admin-subscription',
-          label: t('nav.subscriptionInfo'),
-          icon: 'pi pi-credit-card',
-          description: t('nav.desc.subscriptionInfo'),
-          routerLink: '/admin/subscription',
-          module: null,
-        },
+        ...rowsIf(!orderPanelAlone, [
+          {
+            id: 'admin-subscription',
+            label: t('nav.subscriptionInfo'),
+            icon: 'pi pi-credit-card',
+            description: t('nav.desc.subscriptionInfo'),
+            routerLink: '/admin/subscription',
+            module: null,
+          },
+        ]),
         {
           id: 'admin-users',
           label: t('nav.userManagement'),

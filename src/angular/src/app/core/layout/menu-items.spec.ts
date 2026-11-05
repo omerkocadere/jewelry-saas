@@ -94,11 +94,12 @@ describe('getMenuItems', () => {
       'order-tracking-settings',
     ]);
     expect(openLeaves()).toContain('order-tracking-orders');
-    // Subscription and users: the order panel invoices nothing, so Fatura ayarları is not among them.
-    expect(row('admin')?.children?.map((child) => child.id)).toEqual([
-      'admin-subscription',
-      'admin-users',
-    ]);
+    // The order panel invoices nothing and shows no subscription: Yönetim is left with the users, drawn as that one row
+    // (owner, 2026-11-05) — no heading to open over it.
+    expect(row('admin')).toBeUndefined();
+    expect(row('admin-users')).toMatchObject({ routerLink: '/admin/users' });
+    expect(row('admin-invoicing')).toBeUndefined();
+    expect(row('admin-subscription')).toBeUndefined();
 
     signIn(AppRoles.StoreStaff, ['OrderTracking']);
     expect(sectionOf('order-tracking-orders')).toEqual([
@@ -279,7 +280,7 @@ describe('getMenuItems', () => {
 
   // The order panel invoices nothing, so on a plan that is that module alone the owner's list would never fill (owner,
   // 2026-11-05). Any plan that also has the counter or the online orders keeps it.
-  it('leaves the invoice list and its settings off a plan that is the order panel alone, and keeps them on any other', () => {
+  it('leaves the invoice list, its settings and the subscription off a plan that is the order panel alone, and keeps them on any other', () => {
     signIn(AppRoles.TenantAdmin, ['OrderTracking']);
     expect(row('invoices')).toBeUndefined();
     expect(row('admin-invoicing')).toBeUndefined();
@@ -287,10 +288,14 @@ describe('getMenuItems', () => {
     signIn(AppRoles.TenantAdmin, ['OrderTracking', 'Marketplace']);
     expect(row('invoices')?.routerLink).toBe('/invoices');
     expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
+    expect(row('admin-subscription')?.routerLink).toBe('/admin/subscription');
 
     signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking']);
     expect(row('invoices')?.routerLink).toBe('/invoices');
     expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
+    expect(row('admin-subscription')?.routerLink).toBe('/admin/subscription');
+    // Yönetim stays a heading wherever it holds more than the users.
+    expect(row('admin')?.children?.map((child) => child.id)).toContain('admin-users');
   });
 
   it('puts Yeni Satış right above Faturalar, and AI Studio right above Yönetim', () => {
