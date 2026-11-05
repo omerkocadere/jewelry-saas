@@ -94,7 +94,11 @@ describe('getMenuItems', () => {
       'order-tracking-settings',
     ]);
     expect(openLeaves()).toContain('order-tracking-orders');
-    expect(row('admin')?.children).toHaveLength(3);
+    // Subscription and users: the order panel invoices nothing, so Fatura ayarları is not among them.
+    expect(row('admin')?.children?.map((child) => child.id)).toEqual([
+      'admin-subscription',
+      'admin-users',
+    ]);
 
     signIn(AppRoles.StoreStaff, ['OrderTracking']);
     expect(sectionOf('order-tracking-orders')).toEqual([
@@ -275,15 +279,18 @@ describe('getMenuItems', () => {
 
   // The order panel invoices nothing, so on a plan that is that module alone the owner's list would never fill (owner,
   // 2026-11-05). Any plan that also has the counter or the online orders keeps it.
-  it('leaves the invoice list off a plan that is the order panel alone, and keeps it on any other', () => {
+  it('leaves the invoice list and its settings off a plan that is the order panel alone, and keeps them on any other', () => {
     signIn(AppRoles.TenantAdmin, ['OrderTracking']);
     expect(row('invoices')).toBeUndefined();
+    expect(row('admin-invoicing')).toBeUndefined();
 
     signIn(AppRoles.TenantAdmin, ['OrderTracking', 'Marketplace']);
     expect(row('invoices')?.routerLink).toBe('/invoices');
+    expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
 
     signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking']);
     expect(row('invoices')?.routerLink).toBe('/invoices');
+    expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
   });
 
   it('puts Yeni Satış right above Faturalar, and AI Studio right above Yönetim', () => {

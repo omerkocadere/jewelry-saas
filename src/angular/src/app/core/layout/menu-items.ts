@@ -140,6 +140,9 @@ export function getMenuItems(
   // A plan with the counter draws the rows of the module it lacks, locked: the tenant sees what the other plan
   // adds. A plan without the counter draws only its own rows.
   const showLocked = session.canUseModule('Core');
+  // The counter and the online orders invoice; the order panel alone does not (owner, 2026-11-05), so a plan that is that
+  // module alone has neither the list of invoices nor the settings that make them.
+  const invoices = session.canUseModule('Core') || session.canUseModule('Marketplace');
 
   // A plan that is one smaller module and nothing else draws that module's rows with no heading over them.
   const alone = !showLocked && TENANT_MODULES.filter((m) => session.canUseModule(m)).length === 1;
@@ -326,22 +329,17 @@ export function getMenuItems(
       routerLink: '/pos',
     },
     // The owner's list of what the tenant invoiced: its endpoint is the owner's alone — a stock officer
-    // issues an invoice from the fiş and reads nothing across the whole tenant — so the row is too. Not on a plan that is
-    // the order panel alone (owner, 2026-11-05): the panel invoices nothing, so the list would be one it never fills.
-    ...rowsIf(
-      session.isTenantAdmin() &&
-        (session.canUseModule('Core') || session.canUseModule('Marketplace')),
-      [
-        {
-          id: 'invoices',
-          label: t('nav.invoices'),
-          icon: 'pi pi-file-edit',
-          description: t('nav.desc.invoices'),
-          routerLink: '/invoices',
-          module: null,
-        },
-      ],
-    ),
+    // issues an invoice from the fiş and reads nothing across the whole tenant — so the row is too.
+    ...rowsIf(session.isTenantAdmin() && invoices, [
+      {
+        id: 'invoices',
+        label: t('nav.invoices'),
+        icon: 'pi pi-file-edit',
+        description: t('nav.desc.invoices'),
+        routerLink: '/invoices',
+        module: null,
+      },
+    ]),
     // Near Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
     // screen answering "mağazada kaç gram altınım var" filed under a drawer heading reads as though
     // it were only about the çekmece.
@@ -571,15 +569,17 @@ export function getMenuItems(
           description: t('nav.desc.priceScreens'),
           routerLink: '/admin/price-screens',
         },
-        // How the tenant invoices — a counter's fiş and an online order alike, so on every plan.
-        {
-          id: 'admin-invoicing',
-          label: t('nav.invoicingSettings'),
-          icon: 'pi pi-file-edit',
-          description: t('nav.desc.invoicingSettings'),
-          routerLink: '/admin/invoicing',
-          module: null,
-        },
+        // How the tenant invoices — a counter's fiş and an online order alike, so on every plan that has either.
+        ...rowsIf(invoices, [
+          {
+            id: 'admin-invoicing',
+            label: t('nav.invoicingSettings'),
+            icon: 'pi pi-file-edit',
+            description: t('nav.desc.invoicingSettings'),
+            routerLink: '/admin/invoicing',
+            module: null,
+          },
+        ]),
         {
           id: 'admin-subscription',
           label: t('nav.subscriptionInfo'),
