@@ -5,17 +5,19 @@ paths:
 
 # Backend Rules (.NET 10 / Clean Architecture)
 
+A rule here is something a session gets wrong while build, lint and tests stay green. What the code beside
+it, a test's failure message or a doc already says stays out, and so does a feature's design and its
+measurements (→ `docs/`).
+
 ## Domain
 
-Base class by need: `BaseEntity<T>` (id) → `BaseAuditableEntity<T>` (+ audit stamps) →
-`FullAuditableEntity<T>` (+ soft delete). Tenant-owned entities also implement `ITenantEntity`
-(`TenantId`); `IMayBelongToTenant` is for optional ownership (the accounts).
+Tenant-owned entities implement `ITenantEntity` (`TenantId`); `IMayBelongToTenant` is for optional
+ownership (the accounts).
 
 **Adding a table that holds a tenant's rows:** it carries `TenantId` and is an `ITenantEntity`, a child table
 too. Every foreign key between two tenant tables is the pair `(TenantId, ParentId)` to the parent's `(TenantId, Id)`,
 a reference (a store, a drawer, a customer) as much as a child's key to its parent, and never deletes `SetNull`.
-`TenantOwnedTablesTests` derives the keys from the model and excuses only `KeysOutsideThePair`: the keys to an account,
-and one held through another key. A new child also adds its key to `OwningKeys`, with its delete behaviour. A
+A new child also adds its key to `OwningKeys` in `TenantOwnedTablesTests`, with its delete behaviour. A
 migration adding the column to existing rows backfills it from the parent and fails, dropping nothing, on a row
 with no parent.
 → [docs/platform/TENANT-ISOLATION.md](../../docs/platform/TENANT-ISOLATION.md)
@@ -29,16 +31,12 @@ narrow to a store, so **enforce store ownership in the handler**.
 ### Result & errors
 
 Never throw for business logic. Return `Result` / `Result<T>` and convert at the endpoint with
-`result.Match(Results.Ok, CustomResults.Problem)`.
+`result.Match(Results.Ok, CustomResults.Problem)`. A validator failure needs nothing at the endpoint.
 
 Errors are `static readonly` (a factory method when a value is interpolated) in `{Entity}Errors.cs`,
 coded `{Entity}.{Feature}.{ErrorType}`, and never created inline. **`DeveloperMessage` is always
 English**: it is the `ILocalizer` fallback. User-facing text lives in `AppTranslations.*.json`, keyed by
 `Error.Code`.
-
-**Validator failures need nothing at the endpoint.** `ValidationBehaviour` groups them per property
-under the C# name. `CustomResults` renames them to JSON paths (`Images[0].File` → `images[0].file`) at
-the boundary.
 
 **`Conflict` (409) vs `PaymentRequired` (402):** a state conflict (already exists, already processed,
 `AiStudioErrors.AlreadyUpscaled`) vs a balance shortfall the caller can top up
@@ -48,8 +46,7 @@ the boundary.
 
 ## Application
 
-**Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
-SortValidation → RateLock → Performance → Caching → CacheInvalidation.
+**Pipeline** (`Application/DependencyInjection.cs` holds the order):
 
 - Caching prefixes the key with the data scope's tenant, not the session's, and skips a scope with none
   (a SuperAdmin's), since there is no tenant to prefix it with.
@@ -58,23 +55,20 @@ SortValidation → RateLock → Performance → Caching → CacheInvalidation.
 - Module gating is not a behaviour. It happens per endpoint group (see **API**).
 
 **CQRS** — use the interfaces in `Application/Common/Interfaces/Messaging/`, **not** raw MediatR
-`IRequest`. Command/Query + Handler share a file; the Validator gets its own `{Command}Validator.cs`
-and may inject services (`localizer["Code"]`, `localizer.Format("Key", args)`).
+`IRequest`. A validator may inject services (`localizer["Code"]`, `localizer.Format("Key", args)`).
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request
 > type, so a marked handler compiles, runs, and silently skips tenant scoping.
 
-> **`ITenantScoped` is closed to anyone without a tenant, the SuperAdmin included.**
-> `TenantValidationBehaviour` answers `Tenant.Access.MissingContext` (403) before the handler runs.
-> A request a platform admin must reach without impersonating also declares `IOpenToSuperAdmin`. Its
-> handler then decides which tenant it acts on: the one named on the request, the row's, or the whole
-> platform on purpose. The SuperAdmin's request runs in the platform scope, where the tenant filter reads
-> no tenant's rows, so that branch reads `WithinScope()` or `AcrossTenants()`. Each such request is pinned
-> by name in `TenantValidationBehaviourTests`. Add one only by deliberate decision.
+> **`IOpenToSuperAdmin` only by deliberate decision.** `ITenantScoped` is closed to the SuperAdmin; a
+> request a platform admin must reach without impersonating also declares it, and its handler reads
+> `WithinScope()` or `AcrossTenants()`, since the platform scope reads no tenant's rows. Each such request
+> is pinned by name in `TenantValidationBehaviourTests`.
 
-**Caching** — `ICacheableQuery` (`CacheKey`, `Expiration`, `Tags`) · `ICacheInvalidating` · default
-TTL 30 min. `ITenantScoped` keys are auto-prefixed `t:{tenantId}:`. **Tags come from
-`Application/Common/CacheTags.cs`**, never an inline string. → [docs/platform/CACHE-SYSTEM.md](../../docs/platform/CACHE-SYSTEM.md)
+**Caching** — a cacheable query is `ICacheableQuery`; a command that changes what it cached is
+`ICacheInvalidating` with the same tags, or the cache serves stale rows. Tags come from
+`Application/Common/CacheTags.cs`, never an inline string.
+→ [docs/platform/CACHE-SYSTEM.md](../../docs/platform/CACHE-SYSTEM.md)
 
 **Queries use the fluent helpers** in `Application/Common/Extensions/QueryableExtensions.cs`. Optional
 filters go through `.WhereIf(...)`, never raw `if` blocks; it skips null or whitespace strings, null
@@ -99,31 +93,21 @@ index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix 
 column, a derived one included (`InvoiceNumberSearch`: an ending is a prefix of the reversed number,
 indexed beside `TenantId`), or a full-text index, and read the query plan. A Turkish name typed with or
 without its marks finds the same row: the row keeps the name folded in a key of its own, collated
-`Latin1_General_100_BIN2`, and the term goes through the same fold. Two folds exist, and they differ on
-separators: `TextFolding.FoldDiacritics` drops case and marks; order tracking's `OrderSearchText.Compact`
-drops them and every space and punctuation mark too, so "N, K, C" is "nkc". Seven lists are exempt: the
-ikas list, since ikas searches on its side (`docs/marketplace/IKAS-INTEGRATION.md`); the order-tracking
-list, a substring match on pre-folded columns of one tenant's orders, and its "Harflerle", a subsequence
-`LIKE '%e%i%m%r%'` over each piece's sorted `LetterKey`, read from the tenant's range of its narrow
-`(TenantId, LetterKey)` index; the order-tracking catalogue, one tenant's web-shop products, tens to a few
-hundred; the WhatsApp customers, one tenant's customer records, searched the order list's way (all three in
-`docs/order-tracking/ORDER-TRACKING.md`); the customer cards
-(list, picker and balances: `WhereMatchesSearch`), searched the same way over one tenant's cards by the
-pre-folded, binary-collated `Counterparty.NameSearchKey` the name index carries, where a term that
-matches nothing reads 259–380 pages at 20,000 cards; the sale search (`SaleFilters`), one tenant's
-fişler matched by their number as typed and by their customer's key; and the Kargolar list
-(`DhlParcelFilter`), a substring of the pre-folded, binary-collated `DhlParcel.SearchKey` (recipient and
-province) or a tracking number's end, both carried by the tab's index
-`IX_DhlParcels_TenantId_WaitReason_ShippedOn` (`INCLUDE (SearchKey, TrackingNumber)`): the page's ids and
-its count read the tenant's range of that tab there, then its rows by id. Measured on 1,023 parcels: 8–9
-pages for the ids and 8–9 for the count, whether the term matches or not, plus 2 a row for the page's 25;
-read as whole rows it scanned every tenant's parcels, 67 pages, even for a term that matched none.
+`Latin1_General_100_BIN2`, and the term goes through the same fold. Two folds exist:
+`TextFolding.FoldDiacritics` drops case and marks; order tracking's `OrderSearchText.Compact` also drops
+every space and punctuation mark. A list that deliberately breaks this says why, with its measured plan,
+in its feature doc (`docs/order-tracking/ORDER-TRACKING.md` holds
+the order panel's); a new one needs the same.
+
+**Subscriptions.** Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is **computed at runtime, never
+stored**. A plan has **no price**: the amount is typed per period (`RecordPaymentCommand.Amount`). Numeric
+limits go through `ISubscriptionLimitService`.
+→ [docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)
 
 ---
 
 ## Infrastructure
 
-Configurations are `IEntityTypeConfiguration<T>` in `Infrastructure/Data/Configurations/`.
 Interceptors already handle audit stamps and soft-delete cascades. A new tenant row takes `TenantId` from the data
 scope when it is added (`ApplicationDbContext`; none in the platform scope: a platform write of a tenant's row sets it).
 
@@ -137,11 +121,11 @@ scope when it is added (`ApplicationDbContext`; none in the platform scope: a pl
 
 **Background services:** each unit of work runs through `IDataScopeRunner`. Use `InPlatformAsync` +
 `AcrossTenants()` for a read across tenants and `InTenantAsync` for one tenant's work, never `.IgnoreQueryFilters()`.
-A file that opens a platform scope adds itself, with its reason, to `TenancyArchitectureTests.PlatformScopeOpeners`;
-a member that opens, sets or names a tenant's scope, or hands a tenant to a service that opens one, adds itself, with
-where its tenant comes from, to `TenantScopeOpeners`: a claim, a row the work holds, or a tenant a SuperAdmin's request
-names; never a tenant id a tenant user sends. The two anonymous ShortCode routes take the tenant a caller-supplied
-ShortCode decodes to, which is obfuscation, not a secret: no new path joins them.
+A file that opens a platform scope or names a tenant's scope adds itself, with its reason, to the registries in
+`TenancyArchitectureTests` (`PlatformScopeOpeners`, `TenantScopeOpeners`). A tenant comes from a claim, a row the
+work holds, or a tenant a SuperAdmin's request names; never a tenant id a tenant user sends. The two anonymous
+ShortCode routes take the tenant a caller-supplied ShortCode decodes to, which is obfuscation, not a secret: no new
+path joins them.
 Wrap each sweep in try/catch + `ILogger`. References: `QrScanAutoCancelService`, `OrderTrackingSyncJob`.
 
 **Hangfire jobs are enqueued and registered by their concrete type, never an interface.** On an
@@ -152,16 +136,12 @@ retries ten times and a sweep runs twice. Recurring jobs are registered by `Recu
 
 ## API
 
-Endpoint groups implement `IEndpointGroup` (`Api/Common/IEndpointGroup.cs`) and are auto-discovered.
-The class name is the URL prefix (`Products` → `/api/Products`); override with
-`static virtual string? RoutePrefix`. Handlers are **named methods, never lambdas**, because the
-method name is the client's operation name.
+Handlers are **named methods, never lambdas**, because the method name is the client's operation name.
 
 **OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator):
 
 - **operationId = method name.** Name it for the client (`GetExchangeRateStatus`, not `GetStatus`).
-- **Handlers are `internal static`.** The generator skips private members silently, and the `Map*`
-  overloads in `EndpointRouteBuilderExtensions` refuse them at startup.
+- **Handlers are `internal static`.** The generator skips private members silently.
 - `<summary>` (one line) → summary · `<remarks>` → description · `<returns>` → the 200's description.
 - `<remarks>` is published, so rationale goes in `//` comments inside the body.
 - Never `[EndpointSummary]` / `[EndpointDescription]` / `.WithSummary()` / `.WithDescription()` /
@@ -171,21 +151,17 @@ method name is the client's operation name.
 - **A query value with its own shape is an `IParsable<T>`** (`DayRange`: `?Periods=2026-09-29/2026-10-01`),
   published as a string via `OpenApiExtensions.DescribeParsableAsText`.
 
-**Every group belongs to a plan module** — `static virtual TenantModules RequiredModule`.
+**Every group belongs to a plan module** — `static virtual TenantModules RequiredModule`, `Core` by default,
+so a new group is gated without anyone remembering to. `ModuleGateEndpointFilter` does the gating (a
+SuperAdmin and `.AllowAnonymous()` endpoints pass). **Never check modules inside a handler.**
 
-- The default is `Core`, so a new group is gated without anyone remembering to.
-- `ModuleGateEndpointFilter` returns 403 when the tenant's plan lacks the module. A SuperAdmin (no
-  `TenantId`) and `.AllowAnonymous()` endpoints pass.
-- The filter and the menu's profile both ask `SubscriptionStatusDto.EffectiveModules()`. **A VIP gets
-  its plan's modules**: VIP lifts the access level, never what the plan includes.
 - `None` is only for the account itself (users, notifications, subscription, platform tooling) and the
-  invoicing settings every module shares. `Stores` is `None` for reads only; its writes sit in a
-  sub-group gated `Core`.
-- `Marketplace` is for the online orders, `OrderTracking` for the order panel, and both
-  (`Marketplace | OrderTracking`) for the ikas connection they share. A group naming several opens to a
-  plan with any of them.
-- A new module needs its error in `ModuleAccess.NotEnabled`; a test fails until it has one.
-- **Never check modules inside a handler.**
+  invoicing settings every module shares.
+- A group naming several modules (`Marketplace | OrderTracking`, the ikas connection they share) opens to
+  a plan with any of them.
+- **A VIP gets its plan's modules**: VIP lifts the access level, never what the plan includes.
+
+→ [docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)
 
 **Authorization** — named constants from `SecurityExtensions`, never inline role strings:
 
@@ -208,38 +184,10 @@ spends credit. Read `HttpContext.GetClientNetwork()` / `GetClientIp()`, never `R
 > **`[FromForm]` endpoints must call `.DisableAntiforgery()`**, or the app throws at startup.
 > KuyumSmart deliberately omits `UseAntiforgery()`; `SameSite=Lax` cookies handle CSRF.
 
-Angular builds to `src/backend/Api/wwwroot`, served via StaticFiles with an `index.html` fallback.
-
----
-
-## Security & subscriptions
-
-**Auth:** ASP.NET Core Identity with cookies (`.KuyumSmart.Auth`, 7-day sliding).
-
-- The SecurityStamp is revalidated every 3 min.
-- Cookies are `SameSite=None; Secure` in dev and `SameSite=Lax` in prod.
-- Impersonation rides a runtime claim that survives revalidation.
-
-→ [docs/auth/COOKIE-AUTH-MIGRATION.md](../../docs/auth/COOKIE-AUTH-MIGRATION.md),
-[docs/auth/IMPERSONATION.md](../../docs/auth/IMPERSONATION.md)
-
-**Subscriptions:** one `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan`.
-
-- A plan holds `TenantModules` flags: `Core` (the counter), `Marketplace` (the online orders) and
-  `OrderTracking` (the order panel). A plan is any of them.
-- A plan has **no price**. The amount is typed per period (`RecordPaymentCommand.Amount`).
-- Numeric limits go through `ISubscriptionLimitService`.
-- Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is **computed at runtime, never stored**, and
-  enforced by `SubscriptionStatusMiddleware`.
-
-→ [docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)
-
 ---
 
 ## Conventions
 
-- **Entities** PascalCase singular (`Product`); **DTOs** suffixed by purpose (`ProductDto`,
-  `CreateProductRequest`). **Strings:** init `= string.Empty;` or configure in EF.
 - **Decimal precision:**
   - Money: `HasPrecision(18, 2)`.
   - Weighed grams: `(9, 2)`. A scale reads 2 decimals, **never 3**.

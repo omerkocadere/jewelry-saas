@@ -220,6 +220,11 @@ rather than the tenant keeping a number it cannot dial.
 `CounterpartyPhoneNumber.ToSearchDigits` drops a leading zero because the stored form has none; left in,
 a counter typing the number the way they dictate it would match nothing.
 
+**The name search reads one tenant's cards, not an index prefix.** The list, the picker and the balances
+search through `WhereMatchesSearch`, the order list's way: a substring of the pre-folded, binary-collated
+`Counterparty.NameSearchKey`, which the name index carries. A term that matches nothing reads 259–380 pages
+at 20,000 cards. It is an exception to **Search boxes** in `.claude/rules/backend.md`.
+
 On screen the number is the international format with the country code taken off — `532 111 22 33`.
 `formatPhone` in `shared/phone/phone.ts` (the `phone` pipe beside it) renders a row and seeds the edit box, so the two cannot
 read differently. Taking the code off rather than editing the trunk zero out is deliberate:
