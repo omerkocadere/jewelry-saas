@@ -273,6 +273,19 @@ describe('getMenuItems', () => {
     expect(row('invoices')).toBeUndefined();
   });
 
+  // The order panel invoices nothing, so on a plan that is that module alone the owner's list would never fill (owner,
+  // 2026-11-05). Any plan that also has the counter or the online orders keeps it.
+  it('leaves the invoice list off a plan that is the order panel alone, and keeps it on any other', () => {
+    signIn(AppRoles.TenantAdmin, ['OrderTracking']);
+    expect(row('invoices')).toBeUndefined();
+
+    signIn(AppRoles.TenantAdmin, ['OrderTracking', 'Marketplace']);
+    expect(row('invoices')?.routerLink).toBe('/invoices');
+
+    signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking']);
+    expect(row('invoices')?.routerLink).toBe('/invoices');
+  });
+
   it('puts Yeni Satış right above Faturalar, and AI Studio right above Yönetim', () => {
     signIn(AppRoles.TenantAdmin, ['Core', 'Marketplace']);
 

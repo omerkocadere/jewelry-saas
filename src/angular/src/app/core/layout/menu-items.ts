@@ -326,17 +326,22 @@ export function getMenuItems(
       routerLink: '/pos',
     },
     // The owner's list of what the tenant invoiced: its endpoint is the owner's alone — a stock officer
-    // issues an invoice from the fiş and reads nothing across the whole tenant — so the row is too.
-    ...rowsIf(session.isTenantAdmin(), [
-      {
-        id: 'invoices',
-        label: t('nav.invoices'),
-        icon: 'pi pi-file-edit',
-        description: t('nav.desc.invoices'),
-        routerLink: '/invoices',
-        module: null,
-      },
-    ]),
+    // issues an invoice from the fiş and reads nothing across the whole tenant — so the row is too. Not on a plan that is
+    // the order panel alone (owner, 2026-11-05): the panel invoices nothing, so the list would be one it never fills.
+    ...rowsIf(
+      session.isTenantAdmin() &&
+        (session.canUseModule('Core') || session.canUseModule('Marketplace')),
+      [
+        {
+          id: 'invoices',
+          label: t('nav.invoices'),
+          icon: 'pi pi-file-edit',
+          description: t('nav.desc.invoices'),
+          routerLink: '/invoices',
+          module: null,
+        },
+      ],
+    ),
     // Near Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
     // screen answering "mağazada kaç gram altınım var" filed under a drawer heading reads as though
     // it were only about the çekmece.
