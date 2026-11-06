@@ -9,4 +9,6 @@
 export interface DhlTiedOrderDto {
   id: number;
   number: number;
+  /** @nullable */
+  expectedDoorAmount: number | null;
 }

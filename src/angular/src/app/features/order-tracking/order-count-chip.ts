@@ -2,10 +2,11 @@ import { Component, input, output } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 
 /**
- * One of the chips over the order list — "N arama günü geldi", "N olası mükerrer", "N sipariş çakışıyor": a
- * count over the whole tenant that opens those orders alone with one press.
+ * One of the chips over a list of the order panel — the orders': "N arama günü geldi", "N olası mükerrer", "N sipariş
+ * çakışıyor", "N iptal siparişte DHL kargosu var"; the Kargolar page's: "N kargoda tutar farkı": a count over the whole
+ * tenant that opens those rows alone with one press.
  *
- * <p><b>Alike by construction.</b> The three behave the same on purpose, and one component is how they stay that way.
+ * <p><b>Alike by construction.</b> They behave the same on purpose, and one component is how they stay that way.
  * Outlined while the list does not show those orders; filled, with a ✕, while it does — the chip stays, as the way to
  * let go of them, and pressed again it does. The number is always the whole tenant's, never what a filter narrowed, and the
  * chip is drawn while there is something to count <em>or</em> it is pressed.</p>

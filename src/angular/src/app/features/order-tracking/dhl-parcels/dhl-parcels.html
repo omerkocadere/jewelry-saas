@@ -36,13 +36,23 @@
     (change)="onFile($event)"
   />
 
-  <!-- What the last upload did, in one row of tags: when, who and the days its report covered, and its rows before the
-       cutoff. Information only — the tabs under it are the way to a list, with every upload's counts. -->
-  <div class="flex flex-wrap items-center gap-2" data-testid="dhl-chips">
-    @let chip = chips();
-    <!-- It wraps rather than cuts: who sent the file and the days it covered are what the tag is for. -->
-    <p-tag severity="secondary" icon="pi pi-history" [value]="chip.last" [pt]="carrierTagPt.wrap" />
-    @if (chip.skipped; as skipped) {
+  <!-- What the last upload did, on one row: each fact under its own name — when, who, and the days its report covered —
+       and its rows before the cutoff as a warning. Information only: the tabs under it are the way to a list, with every
+       upload's counts. A phone's width wraps the row between two facts, never inside one. -->
+  <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1" data-testid="dhl-last-upload">
+    @let line = uploadLine();
+    <dl class="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+      @for (fact of line.facts; track fact.label) {
+        <div class="flex items-baseline gap-1.5">
+          <dt class="text-muted-color">{{ fact.label }}</dt>
+          <dd class="font-medium">{{ fact.value }}</dd>
+        </div>
+      }
+    </dl>
+    @if (line.none) {
+      <span class="text-muted-color text-sm">{{ line.none }}</span>
+    }
+    @if (line.skipped; as skipped) {
       <p-tag
         severity="warn"
         icon="pi pi-exclamation-triangle"
@@ -52,7 +62,9 @@
     }
   </div>
 
-  <!-- Which list this is — not a filter, so clearing the filters keeps it. -->
+  <!-- Which list this is — not a filter, so clearing the filters keeps it. On a phone the four tabs share the width, none
+       narrower than its longest word (a bare equal share clipped "Yüklemeler"); a screen too narrow for that wraps them,
+       as every segment row does (`styles.css`). -->
   <p-selectbutton
     [ngModel]="tab()"
     (ngModelChange)="setTab($event)"
@@ -63,7 +75,7 @@
     [attr.aria-label]="t('orderTracking.dhl.parcels.title')"
     [pt]="{
       root: { class: 'flex w-full sm:w-auto' },
-      pcToggleButton: { root: { class: 'flex-1 sm:flex-none' } },
+      pcToggleButton: { root: { class: 'min-w-min flex-1 px-0.5 sm:flex-none sm:px-1' } },
     }"
   />
 
@@ -140,8 +152,10 @@
             </p-datepicker>
           }
         </div>
+        <!-- Several steps at once: "who do I call today" is not delivered and coming back. -->
         <p-select
-          [formField]="filterForm.step"
+          [multiple]="true"
+          [formField]="filterForm.steps"
           [options]="stepOptions()"
           optionLabel="label"
           optionValue="value"
@@ -149,7 +163,10 @@
           [ariaLabel]="t('orderTracking.dhl.stepFilter')"
           [showClear]="true"
           fluid
-        />
+        >
+          <!-- The default is every name joined, cut off by the box's edge: the count says more. -->
+          <ng-template #selectedItem>{{ stepsLabel(filterForm.steps().value()) }}</ng-template>
+        </p-select>
         @if (tab() === 'waiting') {
           <p-select
             [formField]="filterForm.waitReason"
@@ -185,12 +202,69 @@
           [showClear]="true"
           fluid
         />
+        <!-- Only the tied parcels whose orders expect another amount at the door than DHL collected: a waiting parcel
+             holds no order, so the question is the tied tab's alone. -->
+        @if (tab() === 'tied') {
+          <div class="flex items-center gap-2">
+            <p-toggleswitch
+              inputId="dhl-gap"
+              [ngModel]="filterForm.gap().value() === true"
+              (ngModelChange)="setGap($event)"
+            />
+            <label for="dhl-gap">{{ t('orderTracking.dhl.gapFilter') }}</label>
+          </div>
+        }
       </div>
     </app-filter-panel>
 
     @if (!failure()) {
-      <!-- The view's own control: "Sırala" on a phone, "Sütunlar" on a desk. -->
-      <div class="-mt-2 flex justify-end px-1">
+      <!-- The line under the panel — folded or not: on its left the quick filter of the Bağlı list (the Siparişler lines'
+           way: counted over the whole tenant, pressed it shows only those parcels and stays, as the way to let go of them),
+           on its right the view's own control, "Sırala" on a phone, "Sütunlar" on a desk. -->
+      <div class="-mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
+        <div class="flex flex-wrap items-center gap-2">
+          @if (tab() === 'tied') {
+            <app-order-count-chip
+              testId="door-gaps-line"
+              severity="warn"
+              icon="pi pi-exclamation-triangle"
+              [count]="doorGaps()"
+              [on]="gapOn()"
+              [label]="t('orderTracking.dhl.gap.count', { count: doorGaps() })"
+              (pressed)="toggleGap()"
+            />
+          }
+          <!-- "Hepsini yok say" / "Hepsini geri al": what the list shows, its count on the button, asked first. A tied
+               parcel is untied before it is set aside, so the tied tab has none. -->
+          @if (tab() === 'waiting' && parcels.totalCount() > 0) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [disabled]="changing() !== null"
+              (click)="dismissAll()"
+            >
+              <i class="pi pi-eye-slash" aria-hidden="true"></i>
+              {{ t('orderTracking.dhl.dismissAll', { count: parcels.totalCount() }) }}
+            </button>
+          }
+          @if (tab() === 'dismissed' && parcels.totalCount() > 0) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [disabled]="changing() !== null"
+              (click)="restoreAll()"
+            >
+              <i class="pi pi-undo" aria-hidden="true"></i>
+              {{ t('orderTracking.dhl.restoreAll', { count: parcels.totalCount() }) }}
+            </button>
+          }
+        </div>
         @if (nav.isMobile()) {
           <p-select
             [ngModel]="phoneSort()"
@@ -211,7 +285,7 @@
     <!-- DHL's own sentence, cut short in a desk cell with the whole of it on hover, wrapped on a phone. -->
     <ng-template #step let-parcel let-desk="desk">
       <p-tag
-        [value]="parcel.statusText"
+        [value]="carrierSentence(t, parcel.step, parcel.statusText)"
         [severity]="carrierStepSeverity(parcel.step)"
         [pt]="desk ? carrierTagPt.truncate : carrierTagPt.wrap"
         [attr.title]="desk ? parcel.statusText : null"
@@ -280,33 +354,88 @@
             {{ t('orderTracking.dhl.tie') }}
           </button>
         }
+        <!-- The sheet's button and "Yok say" share the second row on the desk (a third would make every row three lines
+             high); "Yok say" is an icon there, named for a screen reader and on hover. -->
+        <div [class]="desk ? 'row-start-2 flex gap-1' : 'contents'">
+          <button
+            pButton
+            type="button"
+            size="small"
+            class="whitespace-nowrap"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="tying() === row.parcel.id"
+            (click)="openSheet(row.parcel)"
+          >
+            @if (!row.best) {
+              <i class="pi pi-search" aria-hidden="true"></i>
+            }
+            {{ t(row.best ? 'orderTracking.dhl.other' : 'orderTracking.dhl.search') }}
+          </button>
+          <button
+            pButton
+            type="button"
+            size="small"
+            class="whitespace-nowrap"
+            severity="secondary"
+            [text]="true"
+            [iconOnly]="desk"
+            [attr.title]="t('orderTracking.dhl.dismiss')"
+            [disabled]="tying() === row.parcel.id || changing() !== null"
+            (click)="dismiss(row.parcel)"
+          >
+            <i class="pi pi-eye-slash" aria-hidden="true"></i>
+            <span [class.sr-only]="desk">{{ t('orderTracking.dhl.dismiss') }}</span>
+          </button>
+        </div>
+      </div>
+    </ng-template>
+
+    <!-- A set-aside parcel's actions: taken back, or tied by hand (which takes it back too). -->
+    <ng-template #dismissedActions let-row>
+      <div class="flex flex-wrap gap-2">
         <button
           pButton
           type="button"
           size="small"
           class="whitespace-nowrap"
-          [class.row-start-2]="desk"
           severity="secondary"
           [outlined]="true"
-          [disabled]="tying() === row.parcel.id"
+          [disabled]="changing() !== null"
+          (click)="restore(row.parcel)"
+        >
+          <i class="pi pi-undo" aria-hidden="true"></i>
+          {{ t('orderTracking.dhl.restore') }}
+        </button>
+        <button
+          pButton
+          type="button"
+          size="small"
+          class="whitespace-nowrap"
+          severity="secondary"
+          [text]="true"
           (click)="openSheet(row.parcel)"
         >
-          @if (!row.best) {
-            <i class="pi pi-search" aria-hidden="true"></i>
-          }
-          {{ t(row.best ? 'orderTracking.dhl.other' : 'orderTracking.dhl.search') }}
+          <i class="pi pi-search" aria-hidden="true"></i>
+          {{ t('orderTracking.dhl.search') }}
         </button>
       </div>
     </ng-template>
 
-    <!-- A tied parcel's orders, each opening over the page. -->
+    <!-- A tied parcel's orders, each opening over the page — and, while they expect another amount at the door than DHL
+         collected, the gap under them: the red amount tag of the waiting list is gone once the parcel is tied. -->
     <ng-template #tiedOrders let-row>
-      <span class="flex flex-wrap gap-x-2 gap-y-1">
-        @for (order of row.parcel.orders; track order.id) {
-          <ng-container
-            [ngTemplateOutlet]="orderLink"
-            [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
-          />
+      <span class="flex flex-col items-start gap-1">
+        <span class="flex flex-wrap gap-x-2 gap-y-1">
+          @for (order of row.parcel.orders; track order.id) {
+            <ng-container
+              [ngTemplateOutlet]="orderLink"
+              [ngTemplateOutletContext]="{ id: order.id, number: order.number }"
+            />
+          }
+        </span>
+        @if (row.parcel.doorGap; as gap) {
+          <app-dhl-door-gap [gap]="gap" />
         }
       </span>
     </ng-template>
@@ -363,6 +492,13 @@
                   />
                   <ng-container
                     [ngTemplateOutlet]="waitingActions"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                </div>
+              } @else if (tab() === 'dismissed') {
+                <div class="border-surface border-t border-dashed pt-2">
+                  <ng-container
+                    [ngTemplateOutlet]="dismissedActions"
                     [ngTemplateOutletContext]="{ $implicit: row }"
                   />
                 </div>
@@ -452,15 +588,17 @@
                   {{ t('orderTracking.dhl.column.waitReason') }}
                 </th>
               }
-              <th scope="col" class="whitespace-nowrap">
-                {{
-                  t(
-                    tab() === 'waiting'
-                      ? 'orderTracking.dhl.column.best'
-                      : 'orderTracking.dhl.column.orders'
-                  )
-                }}
-              </th>
+              @if (tab() !== 'dismissed') {
+                <th scope="col" class="whitespace-nowrap">
+                  {{
+                    t(
+                      tab() === 'waiting'
+                        ? 'orderTracking.dhl.column.best'
+                        : 'orderTracking.dhl.column.orders'
+                    )
+                  }}
+                </th>
+              }
               <th scope="col">
                 <span class="sr-only">{{ t('common.actions') }}</span>
               </th>
@@ -510,6 +648,13 @@
                   <ng-container
                     [ngTemplateOutlet]="waitingActions"
                     [ngTemplateOutletContext]="{ $implicit: row, desk: true }"
+                  />
+                </td>
+              } @else if (tab() === 'dismissed') {
+                <td class="align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="dismissedActions"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
                   />
                 </td>
               } @else {

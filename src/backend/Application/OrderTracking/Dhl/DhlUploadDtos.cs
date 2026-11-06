@@ -50,6 +50,7 @@ internal static class DhlUploadDtos
             upload.Tied,
             upload.Updated,
             upload.Waiting,
+            upload.Dismissed,
             upload.Skipped,
             upload.Unreadable,
             unread,

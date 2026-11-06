@@ -155,6 +155,7 @@ internal sealed class ImportDhlExportCommandHandler(
             Tied,
             Updated,
             Waiting,
+            Dismissed,
         }
 
         public async Task<Result<DhlUpload>> RunAsync(Sheet sheet, CancellationToken ct)
@@ -200,7 +201,8 @@ internal sealed class ImportDhlExportCommandHandler(
                 sheet.Skipped,
                 [.. sheet.Unread.Select(u => u.TrackingNumber)],
                 sheet.Cutoff,
-                sheet.Range
+                sheet.Range,
+                CountOf(Outcome.Dismissed)
             );
             context.DhlUploads.Add(upload);
             await context.SaveChangesAsync(ct);
@@ -298,6 +300,14 @@ internal sealed class ImportDhlExportCommandHandler(
             if (parcel.WaitReason == DhlWaitReason.UntiedByHand)
             {
                 Count(parcel, Outcome.Waiting);
+                return;
+            }
+
+            // A person set it aside ("Yok say"): every rule passes it by, as for an untie, and it stays set aside — its row
+            // only brought it up to date. It is counted apart: it no longer waits for anyone.
+            if (parcel.WaitReason == DhlWaitReason.Dismissed)
+            {
+                Count(parcel, Outcome.Dismissed);
                 return;
             }
 

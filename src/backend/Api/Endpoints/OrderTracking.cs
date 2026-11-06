@@ -16,8 +16,10 @@ using KuyumSmart.Application.OrderTracking.Dhl.GetDhlCounts;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlUploads;
+using KuyumSmart.Application.OrderTracking.Dhl.DismissDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.GetLastDhlUpload;
 using KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
+using KuyumSmart.Application.OrderTracking.Dhl.RestoreDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.TieDhlParcel;
 using KuyumSmart.Application.OrderTracking.Dhl.UntieDhlParcel;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
@@ -44,10 +46,14 @@ using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Application.OrderTracking.Places.GetPlaces;
 using KuyumSmart.Application.OrderTracking.Places.ParseAddress;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductGroup;
+using KuyumSmart.Application.OrderTracking.Setup.DeleteCancelReason;
+using KuyumSmart.Application.OrderTracking.Setup.DeletePaymentNote;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductKind;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductGroup;
+using KuyumSmart.Application.OrderTracking.Setup.SaveCancelReason;
+using KuyumSmart.Application.OrderTracking.Setup.SavePaymentNote;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductKind;
 using KuyumSmart.Application.OrderTracking.Setup.SetDhlExport;
@@ -304,6 +310,18 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        staff
+            .MapPost(DismissDhlParcels, "dhl/parcels/dismiss")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPost(RestoreDhlParcels, "dhl/parcels/restore")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         // ===== The owner: how the panel is set up =====
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
@@ -354,6 +372,32 @@ public class OrderTracking : IEndpointGroup
 
         owner
             .MapDelete(DeleteProductionStage, "stages/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapPost(SaveCancelReason, "choices/cancel-reasons")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapDelete(DeleteCancelReason, "choices/cancel-reasons/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapPost(SavePaymentNote, "choices/payment-notes")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapDelete(DeletePaymentNote, "choices/payment-notes/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -769,6 +813,38 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    /// <summary>Add or change a cancel reason</summary>
+    /// <remarks>A rename reaches every order that holds it. The last reason in use cannot be turned off.</remarks>
+    internal static async Task<IResult> SaveCancelReason(ISender sender, SaveCancelReasonCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a cancel reason no order holds</summary>
+    /// <remarks>One an order holds is refused: turn it off instead.</remarks>
+    internal static async Task<IResult> DeleteCancelReason(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteCancelReasonCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Add or change a payment note</summary>
+    /// <remarks>A rename reaches every order that holds it.</remarks>
+    internal static async Task<IResult> SavePaymentNote(ISender sender, SavePaymentNoteCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a payment note no order holds</summary>
+    /// <remarks>One an order holds is refused: turn it off instead.</remarks>
+    internal static async Task<IResult> DeletePaymentNote(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeletePaymentNoteCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
     /// <summary>File a variant type under a line column</summary>
     /// <remarks>The web orders already in the panel are read again and refiled.</remarks>
     internal static async Task<IResult> SetVariantMapping(ISender sender, int id, SetVariantMappingRequest request)
@@ -910,6 +986,41 @@ public class OrderTracking : IEndpointGroup
     {
         var result = await sender.Send(new UntieDhlParcelCommand(id), ct);
         return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Set DHL parcels aside</summary>
+    /// <remarks>
+    /// "Yok say": the waiting parcels a person picked, or everything the Bekleyen list's filter shows, leave the waiting
+    /// list for a list of their own. No upload ties them again; the table keeps them so the next upload does not bring them
+    /// back as waiting. A tied parcel is untied first. With ExpectedCount, a list that changed since it was shown is refused
+    /// whole. Answers how many were set aside.
+    /// </remarks>
+    /// <returns>How many parcels were set aside.</returns>
+    internal static async Task<IResult> DismissDhlParcels(
+        ISender sender,
+        DismissDhlParcelsCommand command,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(command, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Take set-aside DHL parcels back</summary>
+    /// <remarks>
+    /// "Geri al": the set-aside parcels a person picked, or everything the Yok sayılanlar list's filter shows, wait for an
+    /// order again; the next upload tries its rules on them. With ExpectedCount, a list that changed since it was shown is
+    /// refused whole. Answers how many were taken back.
+    /// </remarks>
+    /// <returns>How many parcels were taken back.</returns>
+    internal static async Task<IResult> RestoreDhlParcels(
+        ISender sender,
+        RestoreDhlParcelsCommand command,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(command, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     /// <summary>Set the tenant's ready-made choices</summary>

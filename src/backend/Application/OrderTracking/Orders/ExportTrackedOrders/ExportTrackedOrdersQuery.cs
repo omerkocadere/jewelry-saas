@@ -21,6 +21,7 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
     public string? PaymentNote { get; init; }
+    public string? OrderNote { get; init; }
     public string? CancelReason { get; init; }
     public OrderChannel? Channel { get; init; }
     public OrderKind? Kind { get; init; }
@@ -31,13 +32,15 @@ public sealed record ExportTrackedOrdersQuery : IQuery<byte[]>, ITenantScoped, I
     public string? ChainType { get; init; }
     public string? Size { get; init; }
     public string? Figure { get; init; }
+    public string? Plating { get; init; }
     public OrderSearchScope? SearchIn { get; init; }
-    public int? StageId { get; init; }
+    public int[]? StageIds { get; init; }
     public bool? WithoutStage { get; init; }
     public bool? UpdatedOnly { get; init; }
     public bool? UrgentOnly { get; init; }
     public bool? DuplicatesOnly { get; init; }
     public bool? ConflictsOnly { get; init; }
+    public bool? DhlConflictsOnly { get; init; }
     public CarrierStep[]? CarrierSteps { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }

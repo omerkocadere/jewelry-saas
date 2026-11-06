@@ -194,6 +194,69 @@ public class DhlParcelTests
         Assert.Null(parcel.WaitReason);
     }
 
+    /// <summary>
+    /// "Yok say": a person sets a waiting parcel aside. It waits for no one, beside no order — whatever it waited for — and only
+    /// a person's hand says so: a rule's wait never does.
+    /// </summary>
+    [Fact]
+    public void Dismissed_SetsAWaitingParcelAside_BesideNoOrder()
+    {
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+        parcel.Wait(DhlWaitReason.OrderHasParcel, 42);
+
+        Assert.True(parcel.Dismiss().IsSuccess);
+
+        Assert.Equal(((DhlWaitReason?)DhlWaitReason.Dismissed, (int?)null), (parcel.WaitReason, parcel.WaitOrderId));
+        Assert.Throws<ArgumentException>(() => parcel.Wait(DhlWaitReason.Dismissed, null));
+        Assert.Equal(DhlWaitReason.Dismissed, parcel.WaitReason);
+    }
+
+    /// <summary>A tied parcel holds orders: it is untied first ("Eşleşmeyi kaldır"), never set aside under them.</summary>
+    [Fact]
+    public void ATiedParcel_CannotBeDismissed()
+    {
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+        parcel.Tied();
+
+        Assert.Equal(OrderTrackingErrors.DhlParcelNotWaiting, parcel.Dismiss().Error);
+        Assert.Null(parcel.WaitReason);
+    }
+
+    /// <summary>Taking it back leaves it waiting for an order — the next upload tries its rules on it again.</summary>
+    [Fact]
+    public void Restored_LeavesTheParcelWaitingForAnOrder_AndOnlyADismissedOneCanBe()
+    {
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+        parcel.Wait(DhlWaitReason.NoOrder, null);
+        Assert.Equal(OrderTrackingErrors.DhlParcelNotDismissed, parcel.Restore().Error);
+        Assert.True(parcel.Dismiss().IsSuccess);
+
+        Assert.True(parcel.Restore().IsSuccess);
+
+        Assert.Equal(((DhlWaitReason?)DhlWaitReason.NoOrder, (int?)null), (parcel.WaitReason, parcel.WaitOrderId));
+        Assert.Equal(OrderTrackingErrors.DhlParcelNotDismissed, parcel.Restore().Error);
+    }
+
+    /// <summary>
+    /// A parcel set aside is still DHL's: a later row brings its news (delivered, back), and it stays set aside — a
+    /// person's tie, or taking it back, is what moves it.
+    /// </summary>
+    [Fact]
+    public void ADismissedParcel_StillTakesItsRows_AndStaysDismissed()
+    {
+        var parcel = DhlParcel.From(Row("Transfer Aşamasında", "Yolda"), Seen).Value;
+        parcel.Wait(DhlWaitReason.NoOrder, null);
+        parcel.Dismiss();
+
+        var changed = parcel.Update(Row("Teslim Edildi", "Teslim", deliveredOn: Shipped.AddDays(2)), Seen.AddHours(1));
+
+        Assert.True(changed.Value);
+        Assert.Equal((CarrierStep.Delivered, (DhlWaitReason?)DhlWaitReason.Dismissed), (parcel.Step, parcel.WaitReason));
+
+        parcel.Tied();
+        Assert.Null(parcel.WaitReason);
+    }
+
     /// <summary>A row without a tracking number is no parcel: it is neither kept nor read onto one already kept.</summary>
     [Theory]
     [InlineData("")]

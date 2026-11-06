@@ -17,6 +17,7 @@ const SECTIONS = [
   'sumIsSuggestion',
   'locked',
   'untied',
+  'dismissed',
   'trendyol',
 ] as const;
 

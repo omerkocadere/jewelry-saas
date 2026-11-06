@@ -4,10 +4,20 @@ import {
   choiceOf,
   choiceSlots,
   conflictIsUrgent,
+  dhlConflictIsUrgent,
+  kindSeverity,
   parcelHasLeft,
   setAttributes,
   type ChoiceSlot,
 } from './order-labels';
+
+// A resend after a return is the sale taken again: grey. A repair is work still owed: orange.
+describe('kindSeverity', () => {
+  it('is grey for a resend after a return and orange for a repair', () => {
+    expect(kindSeverity('ResendAfterReturn')).toBe('secondary');
+    expect(kindSeverity('Repair')).toBe('warn');
+  });
+});
 
 // What makes a conflict urgent: ikas's parcel has left. Open there is only the cancel to make; an unread status is no parcel.
 describe('parcelHasLeft', () => {
@@ -31,21 +41,27 @@ describe('conflictIsUrgent', () => {
       expect(conflictIsUrgent('Returned', ikas), `Returned / ${ikas}`).toBe(false);
   });
 
-  // A DHL parcel is on the road whatever ikas says: cancelled, its parcel is still to stop.
-  it('a cancelled order with a DHL step is urgent', () => {
-    expect(conflictIsUrgent('Cancelled', null, 'InTransit')).toBe(true);
-    expect(conflictIsUrgent('Cancelled', 'Open', 'Undelivered')).toBe(true);
-    expect(conflictIsUrgent('Cancelled', 'Open', null)).toBe(false);
-    expect(conflictIsUrgent('Returned', null, 'ComingBack')).toBe(false);
-    expect(conflictIsUrgent('Shipped', 'Shipped', 'InTransit')).toBe(false);
+  // ikas's conflict reads ikas's word alone: a DHL parcel is the other conflict, coloured by its own rule below.
+  it('reads ikas’s status alone, whatever DHL holds of the order', () => {
+    expect(conflictIsUrgent('Cancelled', 'Open')).toBe(false);
+    expect(conflictIsUrgent('Cancelled', null)).toBe(false);
+    expect(conflictIsUrgent('Cancelled', 'Shipped')).toBe(true);
+  });
+});
+
+// The DHL conflict is a cancelled order holding DHL's parcel. Red while the parcel is still out — on the road, with the
+// courier, undelivered, delivered or coming back: a parcel to stop — and amber once DHL has brought it back, when only the
+// match is left to take off.
+describe('dhlConflictIsUrgent', () => {
+  it('is red while DHL’s parcel is still out', () => {
+    for (const step of ['InTransit', 'Undelivered', 'Delivered', 'ComingBack'] as const)
+      expect(dhlConflictIsUrgent(step), step).toBe(true);
   });
 
-  // A parcel DHL has brought back is back: nothing is left to stop, only the match to take off — amber, whatever ikas shows.
-  it('a cancelled order whose DHL parcel is back is not urgent', () => {
-    expect(conflictIsUrgent('Cancelled', null, 'Returned')).toBe(false);
-    expect(conflictIsUrgent('Cancelled', 'Shipped', 'Returned')).toBe(false);
-    expect(conflictIsUrgent('Cancelled', null, 'Delivered')).toBe(true);
-    expect(conflictIsUrgent('Cancelled', null, 'ComingBack')).toBe(true);
+  it('is amber once DHL has brought the parcel back, and for an order holding none', () => {
+    expect(dhlConflictIsUrgent('Returned')).toBe(false);
+    expect(dhlConflictIsUrgent(null)).toBe(false);
+    expect(dhlConflictIsUrgent(undefined)).toBe(false);
   });
 });
 

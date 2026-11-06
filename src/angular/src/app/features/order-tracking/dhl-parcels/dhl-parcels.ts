@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import type {
+  CarrierStep,
   DhlParcelListItemDto,
   DhlSuggestionDto,
   DhlUnreadRowDto,
@@ -63,10 +64,19 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 import type { TagSeverity } from 'primeng/types/tag';
-import { lastValueFrom, map } from 'rxjs';
+import { lastValueFrom, map, type Observable } from 'rxjs';
 import { DatePresets } from '../date-presets';
-import { CARRIER_STEPS, CARRIER_TAG_PT, carrierStepSeverity } from '../dhl-labels';
+import { DhlDoorGap } from '../dhl-door-gap';
+import { OrderCountChip } from '../order-count-chip';
+import {
+  CARRIER_STEPS,
+  CARRIER_TAG_PT,
+  carrierSentence,
+  carrierStepSeverity,
+  carrierStepsLabel,
+} from '../dhl-labels';
 import { OrderDetail } from '../order-detail/order-detail';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
@@ -80,6 +90,7 @@ import {
   PARCEL_PERIODS,
   PARCEL_TABS,
   parcelQuery,
+  parcelSelection,
   parcelsFromAddress,
   parcelsToAddress,
   WAIT_REASONS,
@@ -116,6 +127,8 @@ const WAIT_SEVERITY = {
   UntiedByHand: 'warn',
   OrderHasOtherNumber: 'warn',
   OrderHasParcel: 'warn',
+  // A parcel set aside asks nothing: the person has decided.
+  Dismissed: 'secondary',
 } as const satisfies Record<NonNullable<DhlParcelListItemDto['waitReason']>, TagSeverity>;
 
 /**
@@ -152,6 +165,7 @@ export const tiesAtOnce = (best: DhlSuggestionDto | null): boolean =>
     DatePicker,
     DatePresets,
     DhlAgreement,
+    DhlDoorGap,
     DhlGuide,
     DhlMatchSheet,
     DhlUploadJournal,
@@ -165,6 +179,7 @@ export const tiesAtOnce = (best: DhlSuggestionDto | null): boolean =>
     InputText,
     LoadError,
     NgTemplateOutlet,
+    OrderCountChip,
     OrderDetail,
     PageHeader,
     SIGNAL_FORM,
@@ -173,6 +188,7 @@ export const tiesAtOnce = (best: DhlSuggestionDto | null): boolean =>
     TableModule,
     TableStateDirective,
     Tag,
+    ToggleSwitch,
     ViewportFit,
   ],
   providers: [TableState],
@@ -192,6 +208,7 @@ export class DhlParcels {
   protected readonly t = injectT();
   private readonly money = injectMoney();
   protected readonly carrierStepSeverity = carrierStepSeverity;
+  protected readonly carrierSentence = carrierSentence;
   protected readonly carrierTagPt = CARRIER_TAG_PT;
   /** A desk cell's short tag — "Sipariş bulunamadı" — on one line. */
   protected readonly nowrapTag = { root: { class: 'whitespace-nowrap' } } as const;
@@ -250,7 +267,12 @@ export class DhlParcels {
 
   protected readonly tabOptions = computed(() => {
     const counts = this.counts();
-    const count = { waiting: counts?.waiting, tied: counts?.tied, uploads: counts?.uploads };
+    const count = {
+      waiting: counts?.waiting,
+      tied: counts?.tied,
+      dismissed: counts?.dismissed,
+      uploads: counts?.uploads,
+    };
     return PARCEL_TABS.map((tab) => {
       const name = this.t(`orderTracking.dhl.tab.${tab}`);
       return { label: count[tab] === undefined ? name : `${name} ${count[tab]}`, value: tab };
@@ -262,6 +284,9 @@ export class DhlParcels {
   protected readonly stepOptions = computed(() =>
     labelledOptions(this.t, CARRIER_STEPS, 'orderTracking.carrierStep'),
   );
+  protected stepsLabel(steps: readonly CarrierStep[]): string {
+    return carrierStepsLabel(this.t, steps);
+  }
   protected readonly whyOptions = computed(() =>
     labelledOptions(this.t, WAIT_REASONS, 'orderTracking.dhl.why'),
   );
@@ -283,10 +308,18 @@ export class DhlParcels {
     }));
   }
 
+  /** An unset switch is null, not false: the panel's badge counts every value that is not empty. */
+  protected setGap(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, gap: on ? true : null }));
+  }
+
   /** The parcels the list shows, as the Excel — the tab and the filter, a row a parcel. */
   protected readonly exportFn = () => {
-    const tab = this.tab() === 'tied' ? 'tied' : 'waiting';
-    return this.api.exportDhlParcels({ ...parcelQuery(tab, this.draft()), Format: 'Excel' });
+    const tab = this.tab();
+    return this.api.exportDhlParcels({
+      ...parcelQuery(tab === 'uploads' ? 'waiting' : tab, this.draft()),
+      Format: 'Excel',
+    });
   };
   protected readonly exportFileName = () => `kargolar-${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
 
@@ -302,16 +335,29 @@ export class DhlParcels {
   });
   private readonly counts = heldValue(this.countsResource);
 
+  /** The tied parcels with a door gap, counted over the whole tenant — the line over the Bağlı list. */
+  protected readonly doorGaps = computed(() => this.counts()?.doorGaps ?? 0);
+
+  /** The list shows the door gaps: their line is pressed. */
+  protected readonly gapOn = computed(() => this.filterForm.gap().value() === true);
+
+  /** The line over the list: the parcels with a door gap, alone — what its number counted; pressed again, let go of. */
+  protected toggleGap(): void {
+    this.draft.set({ ...noParcelFilters(), gap: this.gapOn() ? null : true });
+  }
+
   /** The latest upload's summary; null before the first. An upload hands its own answer here. */
   private readonly lastUploadResource = rxResource({
     stream: () => this.api.getLastDhlUpload().pipe(map((upload) => upload || null)),
   });
   private readonly lastUpload = valueOr(this.lastUploadResource, null);
 
-  protected readonly chips = computed(() => {
+  /** The row over the tabs: the last upload's facts, or that there is none yet, and its rows left unprocessed. */
+  protected readonly uploadLine = computed(() => {
     const last = this.lastUpload();
     return {
-      last: last ? this.lastChip(last) : this.t('orderTracking.dhl.chip.none'),
+      facts: last ? this.lastFacts(last) : [],
+      none: last ? null : this.t('orderTracking.dhl.chip.none'),
       skipped:
         last && last.skipped > 0
           ? this.t('orderTracking.dhl.chip.skipped', {
@@ -322,16 +368,22 @@ export class DhlParcels {
     };
   });
 
-  /** "Son yükleme: 3 Kas 18:21 · Ünal · 1 Eki – 2 Kas aralığı" — what is not known is left out. */
-  private lastChip(upload: DhlUploadDto): string {
+  /**
+   * "Son yükleme 3 Kas 18:21   Yükleyen Ünal   Rapor aralığı 1 Eki – 2 Kas" — each fact under its own name, side by side;
+   * what is not known (who, the days the report covered) is left out.
+   */
+  private lastFacts(upload: DhlUploadDto): { label: string; value: string }[] {
     const range = reportRange(upload.rangeFrom, upload.rangeTo, this.locale);
     return [
-      this.t('orderTracking.dhl.chip.lastAt', { at: uploadedAt(upload.uploadedAt, this.locale) }),
-      upload.uploadedBy,
-      range ? this.t('orderTracking.dhl.chip.range', { range }) : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+      {
+        label: this.t('orderTracking.dhl.last.at'),
+        value: uploadedAt(upload.uploadedAt, this.locale),
+      },
+      upload.uploadedBy
+        ? { label: this.t('orderTracking.dhl.last.by'), value: upload.uploadedBy }
+        : null,
+      range ? { label: this.t('orderTracking.dhl.last.range'), value: range } : null,
+    ].filter((fact) => fact !== null);
   }
 
   // ── the upload ───────────────────────────────────────────────────────────
@@ -378,7 +430,7 @@ export class DhlParcels {
 
   /** "DHL Excel'i okundu: 264 satır · 100 güncellendi · 164 bekliyor" — the counts that are not nought. */
   private uploadedText(upload: DhlUploadDto): string {
-    const counts = (['tied', 'updated', 'waiting'] as const)
+    const counts = (['tied', 'updated', 'waiting', 'dismissed'] as const)
       .filter((key) => upload[key] > 0)
       .map((key) => this.t(`orderTracking.dhl.summary.${key}`, { count: upload[key] }));
     return [
@@ -419,9 +471,8 @@ export class DhlParcels {
    */
   protected readonly emptyMessage = computed(() => {
     if (this.neverUploaded()) return this.t('orderTracking.dhl.emptyNoUpload');
-    return this.t(
-      this.tab() === 'waiting' ? 'orderTracking.dhl.emptyWaiting' : 'orderTracking.dhl.emptyTied',
-    );
+    const empty = { waiting: 'Waiting', tied: 'Tied', dismissed: 'Dismissed', uploads: 'Tied' } as const;
+    return this.t(`orderTracking.dhl.empty${empty[this.tab()]}`);
   });
 
   private readonly columnOptions = computed(() =>
@@ -438,8 +489,12 @@ export class DhlParcels {
       this.columns.shown().has(column) && (column !== 'waitReason' || this.tab() === 'waiting')
     );
   }
+  // The set-aside tab has no offer or orders column: its parcels are decided, and only the actions are left.
   protected readonly colspan = computed(
-    () => FIXED_COLUMN_COUNT + OPTIONAL_COLUMNS.filter((column) => this.shows(column)).length,
+    () =>
+      FIXED_COLUMN_COUNT -
+      (this.tab() === 'dismissed' ? 1 : 0) +
+      OPTIONAL_COLUMNS.filter((column) => this.shows(column)).length,
   );
 
   protected readonly phoneSortOptions = computed(() =>
@@ -527,6 +582,87 @@ export class DhlParcels {
       successMessage: this.t('orderTracking.dhl.untied'),
       onSuccess: () => this.readAgain(),
     });
+  }
+
+  // ── setting parcels aside ────────────────────────────────────────────────
+
+  /** What is being set aside or taken back — a parcel's id, or "all" — so no second act starts beside it. */
+  protected readonly changing = signal<number | 'all' | null>(null);
+
+  /** "Yok say" on one row: at once, nothing asked — a parcel set aside is taken back from its own tab as easily. */
+  protected dismiss(parcel: DhlParcelListItemDto): Promise<void> {
+    return this.change(
+      parcel.id,
+      () => this.api.dismissDhlParcels({ parcelIds: [parcel.id] }),
+      'orderTracking.dhl.dismissedToast',
+    );
+  }
+
+  /** "Geri al" on one row of the set-aside tab. */
+  protected restore(parcel: DhlParcelListItemDto): Promise<void> {
+    return this.change(
+      parcel.id,
+      () => this.api.restoreDhlParcels({ parcelIds: [parcel.id] }),
+      'orderTracking.dhl.restoredToast',
+    );
+  }
+
+  /**
+   * "Hepsini yok say": everything the Bekleyen list shows, asked first with its count. What was confirmed is what happens:
+   * the count goes with the request, and a list that changed meanwhile — an upload landed — is refused whole by the server.
+   * The question is the list's applied one, never a box still being typed in.
+   */
+  protected async dismissAll(): Promise<void> {
+    const count = this.parcels.totalCount();
+    if (count === 0 || this.changing() !== null) return;
+    const sure = await this.confirm.ask({
+      header: this.t('orderTracking.dhl.dismissAllHeader'),
+      message: this.t('orderTracking.dhl.dismissAllMessage', { count }),
+      acceptLabel: this.t('orderTracking.dhl.dismissAllAccept', { count }),
+    });
+    if (!sure) return;
+    const selection = parcelSelection('waiting', this.parcels.appliedCriteria() as Criteria<ParcelFilters>);
+    await this.change(
+      'all',
+      () => this.api.dismissDhlParcels({ ...selection, expectedCount: count }),
+      'orderTracking.dhl.dismissedToast',
+    );
+  }
+
+  /** "Hepsini geri al": everything the set-aside list shows, asked first with its count, as {@link dismissAll}. */
+  protected async restoreAll(): Promise<void> {
+    const count = this.parcels.totalCount();
+    if (count === 0 || this.changing() !== null) return;
+    const sure = await this.confirm.ask({
+      header: this.t('orderTracking.dhl.restoreAllHeader'),
+      message: this.t('orderTracking.dhl.restoreAllMessage', { count }),
+      acceptLabel: this.t('orderTracking.dhl.restoreAllAccept', { count }),
+    });
+    if (!sure) return;
+    const selection = parcelSelection('dismissed', this.parcels.appliedCriteria() as Criteria<ParcelFilters>);
+    await this.change(
+      'all',
+      () => this.api.restoreDhlParcels({ ...selection, expectedCount: count }),
+      'orderTracking.dhl.restoredToast',
+    );
+  }
+
+  /** One act at a time; its answer is how many parcels it changed. The list is read again after a refusal too. */
+  private async change(
+    who: number | 'all',
+    send: () => Observable<number>,
+    toastKey: string,
+  ): Promise<void> {
+    if (this.changing() !== null) return;
+    this.changing.set(who);
+    try {
+      this.toast.success(this.t(toastKey, { count: await lastValueFrom(send()) }));
+    } catch {
+      // Toasted by the interceptor: the list changed while a person decided, or an upload still runs.
+    } finally {
+      this.changing.set(null);
+      this.readAgain();
+    }
   }
 
   protected readonly matching = signal<DhlParcelListItemDto | null>(null);

@@ -112,6 +112,27 @@ public class RemainingCollectionTests
         Assert.Null(Typed(null).ExpectedDoorAmount());
     }
 
+    /// <summary>
+    /// The Kargolar list asks the database what an order expects at the door (<c>HasDoorGap</c>), so the rule is written
+    /// twice: as <see cref="TrackedOrder.ExpectedDoorAmount"/> and as an expression a query can run. They must read every
+    /// payment method — one a new enum value adds included — alike.
+    /// </summary>
+    [Fact]
+    public void TheQueryFormOfTheDoorAmount_ReadsEveryPaymentMethodAsTheOrderDoes()
+    {
+        var inAQuery = TrackedOrder.ExpectedDoorAmountExpression.Compile();
+        TrackedOrder[] orders =
+        [
+            .. Enum.GetValues<OrderPaymentMethod>().Select(method => Typed(method)),
+            Typed(null),
+            Typed(OrderPaymentMethod.BankTransfer, 750m),
+            Web(OrderPaymentMethod.BankTransfer),
+            Web(OrderPaymentMethod.CashOnDelivery),
+        ];
+
+        Assert.All(orders, order => Assert.Equal(order.ExpectedDoorAmount(), inAQuery(order)));
+    }
+
     [Fact]
     public void LeavingBankTransfer_ClearsTheRemainder()
     {

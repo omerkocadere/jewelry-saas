@@ -32,7 +32,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         int TasmaKolye,
         int AileKolye,
         int Bracelet,
-        int Workshop
+        int Workshop,
+        int Polish
     );
 
     private static OrderCatalogProduct Product(string name, int kindId, int[] groupIds, CatalogFulfilment fulfilment)
@@ -80,7 +81,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         var bileklik = OrderProductKind.Create("Bileklik", 2);
         db.OrderProductKinds.AddRange(kolye, bileklik);
         var workshop = ProductionStage.Create("Atölyede", 1, StageColor.Orange, true);
-        db.ProductionStages.Add(workshop);
+        var polish = ProductionStage.Create("Cilada", 2, StageColor.Blue, true);
+        db.ProductionStages.AddRange(workshop, polish);
         await db.SaveChangesAsync();
 
         var tasma = OrderProductGroup.Create(kolye.Id, "Tasma", 1);
@@ -115,7 +117,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
             tasmaKolye.Id,
             aileKolye.Id,
             bracelet.Id,
-            workshop.Id
+            workshop.Id,
+            polish.Id
         );
     }
 
@@ -984,6 +987,117 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.Null(row["Export.OrderTracking.Plating"]);
     }
 
+    private static OrderLineDraft Plated(int productId, string size, LineChoice[] platings) =>
+        new(
+            productId,
+            null,
+            "Kolye",
+            null,
+            1,
+            1000m,
+            new LineAttributes(Choices: [new LineChoice(LineField.Size, "Zincir Uzunluğu", size), .. platings])
+        );
+
+    /// <summary>
+    /// A plating is one piece's too, and a piece may hold two — the chain's and the charm's. Sevgi's Aile Kolyesi is GOLD
+    /// on the chain and ROSE on the charm; Deniz's Aile Kolyesi is GÜMÜŞ beside a GOLD Tasma. Either of Sevgi's finds her,
+    /// and "GOLD in 50 cm" is nobody's: Deniz's GOLD is on the Tasma, which is 60 cm.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APlating_IsThePiecesOwn_AndEitherOfTwoFindsIt()
+    {
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
+        {
+            write.TrackedOrders.AddRange(
+                Order(
+                    3,
+                    "Sevgi Can",
+                    Plated(
+                        tenant.AileKolye,
+                        "60 cm",
+                        [
+                            new(LineField.Plating, "Zincir Kaplaması", "GOLD"),
+                            new(LineField.Plating, "Charm Kaplaması", "ROSE"),
+                        ]
+                    )
+                ),
+                Order(
+                    4,
+                    "Deniz Er",
+                    Plated(tenant.AileKolye, "50 cm", [new(LineField.Plating, "Kaplama", "GÜMÜŞ")]),
+                    Plated(tenant.TasmaKolye, "60 cm", [new(LineField.Plating, "Kaplama", "GOLD")])
+                )
+            );
+            await write.SaveChangesAsync();
+        }
+
+        Assert.Equal("3,4", await NumbersAsync(tenant, new() { Plating = "GOLD" }));
+        Assert.Equal("3", await NumbersAsync(tenant, new() { Plating = "ROSE" }));
+        Assert.Equal("4", await NumbersAsync(tenant, new() { Plating = "GÜMÜŞ" }));
+        Assert.Equal("", await NumbersAsync(tenant, new() { Plating = "RODYUM" }));
+        Assert.Equal("3,4", await NumbersAsync(tenant, new() { Plating = " gold " }));
+        Assert.Equal(
+            "3",
+            await NumbersAsync(
+                tenant,
+                new()
+                {
+                    Plating = "GOLD",
+                    Size = "60 cm",
+                    ProductId = tenant.AileKolye,
+                }
+            )
+        );
+        Assert.Equal("", await NumbersAsync(tenant, new() { Plating = "GOLD", Size = "50 cm" }));
+        Assert.Equal("1,2,3,4", await NumbersAsync(tenant, new() { Plating = " " }));
+
+        var deniz = (await ListAsync(tenant, new() { Plating = "GOLD" })).Single(o => o.Number == 4);
+        Assert.True(deniz.Lines.Single(l => l.CatalogProductId == tenant.TasmaKolye).IsMatch);
+        Assert.False(deniz.Lines.Single(l => l.CatalogProductId == tenant.AileKolye).IsMatch);
+    }
+
+    /// <summary>The sheet follows the plating filter as the list does, and prints each plating the piece holds.</summary>
+    [RequiresDockerFact]
+    public async Task TheExport_FollowsThePlatingFilter()
+    {
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
+        {
+            write.TrackedOrders.AddRange(
+                Order(
+                    3,
+                    "Sevgi Can",
+                    Plated(
+                        tenant.AileKolye,
+                        "60 cm",
+                        [
+                            new(LineField.Plating, "Zincir Kaplaması", "GOLD"),
+                            new(LineField.Plating, "Charm Kaplaması", "ROSE"),
+                        ]
+                    )
+                ),
+                Order(4, "Deniz Er", Plated(tenant.AileKolye, "50 cm", [new(LineField.Plating, "Kaplama", "GÜMÜŞ")]))
+            );
+            await write.SaveChangesAsync();
+        }
+        var sheet = new SheetCells();
+
+        await using var read = fixture.CreateContext(tenant.User);
+        var exported = await new ExportTrackedOrdersQueryHandler(
+            read,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now),
+            sheet,
+            sheet
+        ).Handle(new ExportTrackedOrdersQuery { Plating = "rose" }, CancellationToken.None);
+
+        Assert.True(exported.IsSuccess);
+        var row = Assert.Single(sheet.Rows);
+        Assert.Equal("GOLD, ROSE", row["Export.OrderTracking.Plating"]);
+        Assert.Equal("60 cm", row["Export.OrderTracking.Size"]);
+    }
+
     /// <summary>An export builder that keeps each row's cells under their headers, and builds nothing.</summary>
     private sealed class SheetCells : IExportBuilder
     {
@@ -1011,14 +1125,73 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
 
         Assert.Equal(
             "2",
-            await NumbersAsync(tenant, new() { StageId = tenant.Workshop, ProductKindId = tenant.Kolye })
+            await NumbersAsync(tenant, new() { StageIds = [tenant.Workshop], ProductKindId = tenant.Kolye })
         );
         Assert.Equal(
             "",
-            await NumbersAsync(tenant, new() { StageId = tenant.Workshop, ProductKindId = tenant.Bileklik })
+            await NumbersAsync(tenant, new() { StageIds = [tenant.Workshop], ProductKindId = tenant.Bileklik })
         );
         Assert.Equal("1", await NumbersAsync(tenant, new() { WithoutStage = true, ProductKindId = tenant.Kolye }));
         Assert.Equal("1,2", await NumbersAsync(tenant, new() { WithoutStage = true, ProductKindId = tenant.Bileklik }));
+    }
+
+    /// <summary>
+    /// Stages picked together are alternatives of one piece: a piece at any of them answers, and "no stage yet" is one
+    /// more alternative — so a kind narrows them as it narrows a single stage, and an empty list asks nothing.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task SeveralStages_AreAlternativesOfOnePiece()
+    {
+        var tenant = await TenantAsync();
+        await using (var write = fixture.CreateContext(tenant.User))
+        {
+            // Emel's bracelet is at the polish, Berfin's necklace at the workshop; Emel's necklace has none.
+            var emel = await write.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
+            var bracelet = emel.Lines.Single(l => l.CatalogProductId == tenant.Bracelet);
+            Assert.True(emel.SetLineStage(bracelet.Id, tenant.Polish, "Cilada", Now).IsSuccess);
+            var berfin = await write.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 2);
+            var necklace = berfin.Lines.Single(l => l.CatalogProductId == tenant.AileKolye);
+            Assert.True(berfin.SetLineStage(necklace.Id, tenant.Workshop, "Atölyede", Now).IsSuccess);
+            await write.SaveChangesAsync();
+        }
+
+        Assert.Equal("1,2", await NumbersAsync(tenant, new() { StageIds = [tenant.Workshop, tenant.Polish] }));
+        Assert.Equal("1", await NumbersAsync(tenant, new() { StageIds = [tenant.Polish] }));
+        // The necklace is the piece asked: Emel's bracelet at the polish is not a Kolye.
+        Assert.Equal(
+            "2",
+            await NumbersAsync(
+                tenant,
+                new() { StageIds = [tenant.Workshop, tenant.Polish], ProductKindId = tenant.Kolye }
+            )
+        );
+        // The polish or no stage yet, on the necklace: Emel's has none, Berfin's is at the workshop.
+        Assert.Equal(
+            "1",
+            await NumbersAsync(
+                tenant,
+                new() { StageIds = [tenant.Polish], WithoutStage = true, ProductKindId = tenant.Kolye }
+            )
+        );
+        Assert.Equal("1,2", await NumbersAsync(tenant, new() { StageIds = [] }));
+    }
+
+    /// <summary>
+    /// The list's statement is the hot path of the panel: a stage filter not set leaves the stage out of it, whether the
+    /// list is empty or absent, and a stage picked puts it in.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnUnsetStageFilter_LeavesTheStageOutOfTheStatement()
+    {
+        var tenant = await TenantAsync();
+        await using var read = fixture.CreateContext(tenant.User);
+        string Sql(GetTrackedOrdersQuery query) =>
+            read.TrackedOrders.Filter(query, read, DateOnly.FromDateTime(Now.UtcDateTime), null).ToQueryString();
+
+        Assert.DoesNotContain("ProductionStageId", Sql(new()));
+        Assert.DoesNotContain("ProductionStageId", Sql(new() { StageIds = [] }));
+        Assert.Contains("ProductionStageId", Sql(new() { StageIds = [tenant.Workshop] }));
+        Assert.Contains("ProductionStageId", Sql(new() { WithoutStage = true }));
     }
 
     /// <summary>The row leads with the piece it was found by, so the screen shows why it came.</summary>

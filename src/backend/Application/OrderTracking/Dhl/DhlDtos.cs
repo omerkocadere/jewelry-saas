@@ -17,6 +17,7 @@ public sealed record DhlUnreadRowDto(int? RowNumber, string TrackingNumber, DhlU
 /// <param name="Tied">Rows whose parcel tied itself to an order this time.</param>
 /// <param name="Updated">Rows whose parcel was tied already, its order(s) updated from the row.</param>
 /// <param name="Waiting">Rows whose parcel waits for a person.</param>
+/// <param name="Dismissed">Rows whose parcel a person had set aside: brought up to date, and left alone.</param>
 /// <param name="Skipped">Rows shipped on or before <paramref name="LastRefusedShipDay"/>, not processed.</param>
 /// <param name="Unreadable">Rows with a tracking number that could not be read as a parcel, each in <paramref name="UnreadRows"/>.</param>
 /// <param name="LastRefusedShipDay">The cutoff as it stood for this upload.</param>
@@ -31,6 +32,7 @@ public sealed record DhlUploadDto(
     int Tied,
     int Updated,
     int Waiting,
+    int Dismissed,
     int Skipped,
     int Unreadable,
     IReadOnlyList<DhlUnreadRowDto> UnreadRows,
@@ -79,13 +81,24 @@ public sealed record DhlSuggestionDto(
 );
 
 /// <summary>An order holding a DHL parcel, as the Kargolar list names it: "#2822", opening the order.</summary>
-public sealed record DhlTiedOrderDto(int Id, int Number);
+/// <param name="ExpectedDoorAmount">What DHL is to collect at the door for this order; null when the order does not say how it is paid.</param>
+public sealed record DhlTiedOrderDto(int Id, int Number, decimal? ExpectedDoorAmount);
+
+/// <summary>
+/// A tied parcel whose orders expect another amount at the door than DHL collected — "biz ₺1.259, DHL ₺0": either the
+/// customer paid some other way and the order still says otherwise, or nobody collected it. Present only while the two
+/// differ, so it clears itself when the order is put right.
+/// </summary>
+/// <param name="Dhl">What DHL collected at the door of the parcel (<c>KAPIDA TAHSILAT BEDELI</c>).</param>
+/// <param name="Orders">What the orders holding the parcel expect at the door, summed — the several of one box together.</param>
+public sealed record DhlDoorGapDto(decimal Dhl, decimal Orders);
 
 /// <summary>A parcel of DHL's export in the Kargolar list: as DHL last said it, and where it stands with the orders.</summary>
 /// <param name="Orders">The orders holding the parcel, lowest number first; none while it waits.</param>
-/// <param name="WaitReason">Why it waits for a person; null once it is tied.</param>
+/// <param name="WaitReason">Why it waits for a person — or <see cref="DhlWaitReason.Dismissed"/> when a person set it aside; null once it is tied.</param>
 /// <param name="WaitOrderNumber">The number of the order a wait is beside (<see cref="DhlParcel.WaitOrderId"/>) — null for a wait that names none, and for an order that is gone.</param>
 /// <param name="Best">The best order(s) to offer a waiting parcel; null when none is worth offering, and for a parcel that is tied.</param>
+/// <param name="DoorGap">What the tied orders expect at the door against what DHL collected, while the two differ; null while the parcel waits, when they agree, and when a tied order does not say how it is paid.</param>
 public sealed record DhlParcelListItemDto(
     int Id,
     string TrackingNumber,
@@ -98,11 +111,14 @@ public sealed record DhlParcelListItemDto(
     IReadOnlyList<DhlTiedOrderDto> Orders,
     DhlWaitReason? WaitReason,
     int? WaitOrderNumber,
-    DhlSuggestionDto? Best
+    DhlSuggestionDto? Best,
+    DhlDoorGapDto? DoorGap
 );
 
 /// <summary>Where the tenant's parcels stand, whatever a filter shows — the counts over the Kargolar list and on its tabs.</summary>
-/// <param name="Waiting">Parcels waiting for a person, from every upload.</param>
+/// <param name="Waiting">Parcels waiting for a person, from every upload — not the ones a person set aside.</param>
 /// <param name="Tied">Parcels tied to their orders.</param>
 /// <param name="Uploads">Uploads the journal holds.</param>
-public sealed record DhlCountsDto(int Waiting, int Tied, int Uploads);
+/// <param name="Dismissed">Parcels a person set aside ("Yok sayılanlar").</param>
+/// <param name="DoorGaps">Tied parcels with a door gap (<see cref="DhlDoorGapDto"/>) — the chip over the Bağlı list, counted by the rule of the list it opens.</param>
+public sealed record DhlCountsDto(int Waiting, int Tied, int Uploads, int DoorGaps, int Dismissed);

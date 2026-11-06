@@ -81,6 +81,19 @@ export const statusSeverity = (status: TrackedOrderStatus): TagSeverity =>
   )[status];
 
 /**
+ * The colour of the tag an order wears when it is not a plain sale: a repair is orange, work still owed; a resend after a
+ * return is grey, the sale taken again. A new sale wears no tag, so its entry is never drawn.
+ */
+export const kindSeverity = (kind: OrderKind): TagSeverity =>
+  (
+    ({
+      NewSale: 'secondary',
+      ResendAfterReturn: 'secondary',
+      Repair: 'warn',
+    }) satisfies Record<OrderKind, TagSeverity>
+  )[kind];
+
+/**
  * The tag colours of the two marks on an order that are not the parcel's state: "Güncellendi" (the order changed after
  * it was taken) and "2. sipariş" (the customer has ordered before).
  *
@@ -141,20 +154,24 @@ export const parcelHasLeft = (channelStatus: TrackedOrderStatus | null | undefin
   channelStatus === 'Shipped' || channelStatus === 'Delivered';
 
 /**
- * Whether a conflict is red: only a cancelled order with a parcel to stop. A parcel of DHL's export (`carrierStep`) is
- * read by DHL's own step, which is truer than ikas's: on the road, at a branch, out with the courier or delivered it is
- * still to be stopped (red); one DHL has brought back (`Returned`) is already back, so what is left is only the match to
- * take off (amber). With none, ikas's word decides: the parcel has left there (shipped or delivered). A returned order's
- * parcel is already back, so whatever ikas shows, what is left is only the return to be made there (amber) — the
- * server's rule is `TrackedOrder.InChannelConflict`; this only colours it.
+ * Whether ikas's conflict ("Çakışma") is red: only a cancelled order whose parcel has left in ikas (shipped or delivered
+ * there) — a parcel to stop. A returned order's parcel is already back, so whatever ikas shows, what is left is only the
+ * return to be made there (amber). Reads ikas's word alone: a parcel of DHL's export is the other conflict, coloured by
+ * {@link dhlConflictIsUrgent}. The server's rule is `TrackedOrder.InChannelConflict`; this only colours it.
  */
 export const conflictIsUrgent = (
   status: TrackedOrderStatus,
   channelStatus: TrackedOrderStatus | null | undefined,
-  carrierStep?: CarrierStep | null,
-): boolean =>
-  status === 'Cancelled' &&
-  (carrierStep != null ? carrierStep !== 'Returned' : parcelHasLeft(channelStatus));
+): boolean => status === 'Cancelled' && parcelHasLeft(channelStatus);
+
+/**
+ * Whether the DHL conflict ("DHL çakışma", a cancelled order holding DHL's parcel) is red, read by DHL's own step: on the
+ * road, at a branch, out with the courier, delivered or on its way back the parcel is still to be stopped (red); one DHL
+ * has brought back (`Returned`) is already back, so what is left is only the match to take off (amber). The server's rule
+ * is `TrackedOrder.InDhlConflict`; this only colours it.
+ */
+export const dhlConflictIsUrgent = (carrierStep: CarrierStep | null | undefined): boolean =>
+  carrierStep != null && carrierStep !== 'Returned';
 
 /**
  * The carriers the tenant ships with, offered in "Kargo bilgisi" — brand names, the same in every language. The box

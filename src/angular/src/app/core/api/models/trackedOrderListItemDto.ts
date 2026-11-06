@@ -38,6 +38,8 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   paymentNote: string | null;
   /** @nullable */
+  paymentNoteId: number | null;
+  /** @nullable */
   note: string | null;
   /** @nullable */
   giftNote: string | null;
@@ -67,6 +69,7 @@ export interface TrackedOrderListItemDto {
   createdBy: null | UserDisplay;
   lastActivity: OrderActivityDto;
   hasChannelConflict: boolean;
+  hasDhlConflict: boolean;
   channelStatus: null | TrackedOrderStatus;
   /** @nullable */
   cancelReason: string | null;

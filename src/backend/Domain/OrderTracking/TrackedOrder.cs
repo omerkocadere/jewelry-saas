@@ -11,8 +11,8 @@ public sealed record OrderCustomer(string Name, string Phone, string City, strin
 /// be and stays.
 /// </summary>
 /// <param name="SpecialShipDate">Not to be shipped before this day — the customer asked.</param>
-/// <param name="PaymentNote">"Görselden sonra havale bekleniyor" — how the payment may still change.</param>
-public sealed record OrderTerms(DateOnly? SpecialShipDate, bool IsUrgent, string? Note, string? PaymentNote);
+/// <param name="PaymentNoteId">One of the tenant's payment notes ("Görselden sonra havale bekleniyor") — how the payment may still change.</param>
+public sealed record OrderTerms(DateOnly? SpecialShipDate, bool IsUrgent, string? Note, int? PaymentNoteId);
 
 /// <summary>The parcel as the carrier knows it.</summary>
 /// <param name="ReturnedAt">The day the parcel came back to the tenant — a typed order's; a web order's return is the web shop's status.</param>
@@ -87,9 +87,6 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public const int AddressMaxLength = 1000;
     public const int NoteMaxLength = 1000;
 
-    /// <summary>A cancel's reason, as long as a ready-made one — the tenant picks it from its list, so it always fits.</summary>
-    public const int CancelReasonMaxLength = OrderTrackingSettings.ChoiceMaxLength;
-
     public const int CancelNoteMaxLength = NoteMaxLength;
 
     /// <summary>
@@ -98,17 +95,34 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public const int CallBackNoteMaxLength = 300;
 
-    /// <summary>
-    /// What a cancelled order says when ikas cancelled it: nobody picked a reason, and a cancelled order holds none
-    /// blank. Not on the tenant's list — the system writes it, so it cannot be picked.
-    /// </summary>
+    /// <summary>What a cancelled order says when ikas cancelled it (<see cref="SystemCancelReason.ChannelCancelled"/>).</summary>
     public const string ChannelCancelReason = "ikas'ta iptal edildi";
 
-    /// <summary>What an order cancelled before a reason was asked for says — the migration wrote it, nobody picks it.</summary>
+    /// <summary>What an order cancelled before a reason was asked for says (<see cref="SystemCancelReason.Unrecorded"/>).</summary>
     public const string UnrecordedCancelReason = "Neden kaydedilmemiş";
 
-    /// <summary>The reasons a cancelled order may hold that are not on the tenant's list: the system's own.</summary>
+    /// <summary>The reasons a cancelled order may hold that are not on the tenant's list: the system's own, nobody picks them.</summary>
     public static readonly IReadOnlyList<string> SystemCancelReasons = [ChannelCancelReason, UnrecordedCancelReason];
+
+    /// <summary>A system reason in the words the order list and the report show it by.</summary>
+    public static string NameOf(SystemCancelReason reason) =>
+        reason == SystemCancelReason.ChannelCancelled ? ChannelCancelReason : UnrecordedCancelReason;
+
+    /// <summary>
+    /// Whether a name is one of the system's own reasons' words, whatever its case — compared the Turkish way, as the
+    /// database compares a tenant's entries, so "İKAS'TA İPTAL EDİLDİ" is the same words.
+    /// </summary>
+    public static bool IsSystemReasonName(string? name) =>
+        name is not null
+        && SystemCancelReasons.Any(reason =>
+            string.Compare(reason, name.Trim(), new System.Globalization.CultureInfo("tr-TR"), System.Globalization.CompareOptions.IgnoreCase) == 0
+        );
+
+    /// <summary>The system reason a name stands for, or null when it is none of them — a tenant's own reason.</summary>
+    public static SystemCancelReason? SystemReasonNamed(string? name) =>
+        name == ChannelCancelReason ? SystemCancelReason.ChannelCancelled
+        : name == UnrecordedCancelReason ? SystemCancelReason.Unrecorded
+        : null;
 
     public const int ExternalIdMaxLength = 64;
     public const int CarrierMaxLength = 100;
@@ -186,7 +200,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     public OrderPaymentMethod? PaymentMethod { get; private set; }
 
-    public string? PaymentNote { get; private set; }
+    /// <summary>
+    /// The tenant's payment note on the order (<see cref="OrderPaymentNote"/>), by id: renamed in the list, it reads
+    /// renamed here. A note the list has since retired stays.
+    /// </summary>
+    public int? PaymentNoteId { get; private set; }
 
     /// <summary>Whether a WhatsApp order's money is in. Null on a web order, and on one nobody said it of.</summary>
     public OrderPaymentStatus? PaymentStatus { get; private set; }
@@ -261,11 +279,15 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? CancelledAt { get; private set; }
 
     /// <summary>
-    /// Why the order was cancelled — one of the tenant's own list ("Hazır seçenekler"), so the order list filters by it and
-    /// the report counts it exactly; <see cref="ChannelCancelReason"/> when ikas cancelled it. Held by every cancelled
-    /// order and by no other, and the table refuses anything else (<c>CK_TrackedOrders_CancelReason</c>).
+    /// Why the order was cancelled — one of the tenant's own reasons (<see cref="OrderCancelReason"/>), by id, so the
+    /// order list filters by it and the report counts it exactly, and a rename follows it. Beside
+    /// <see cref="CancelSystemReason"/>, never with it: every cancelled order holds one of the two and no other order
+    /// holds either, and the table refuses anything else (<c>CK_TrackedOrders_CancelReason</c>).
     /// </summary>
-    public string? CancelReason { get; private set; }
+    public int? CancelReasonId { get; private set; }
+
+    /// <summary>Why the order was cancelled when nobody picked a reason: ikas cancelled it, or it is older than the question.</summary>
+    public SystemCancelReason? CancelSystemReason { get; private set; }
 
     /// <summary>What the tenant wrote beside the reason — free text, optional, held only by a cancelled
     /// order.</summary>
@@ -417,28 +439,41 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// shipped order, it is refunded, which ikas reads as Returned. For a cancel whose parcel has left there is also a
     /// parcel to stop. Two answers are no conflict because nothing is left to do: ikas has it returned (a refund — and a
     /// returned order is not cancelled there, so the flag of a cancel could never go), and ikas cancelled it. Never a
-    /// typed order for that: it has no web shop. And, of either channel, a cancelled order holding a parcel of DHL's
-    /// export (<see cref="DhlParcelId"/>): the parcel left after all, and there is a parcel to stop or take back.
+    /// typed order for that: it has no web shop.
     /// </summary>
     /// <remarks>
     /// One rule, written once: the list's "Çakışmalar" filter reads it as the query, a row asks it of the order
     /// (<see cref="HasChannelConflict"/>) — computed, never stored, so a cancel, a reopen or a sync turn cannot leave it
     /// stale. A web order whose ikas status is not read yet (null) counts: the close there is not known to be made.
     /// An order still on its way (Open, Shipped, Delivered) is no conflict whatever ikas says: the panel is only further
-    /// along, and ikas catches up when its parcel does.
+    /// along, and ikas catches up when its parcel does. A parcel of DHL's export is the other conflict
+    /// (<see cref="InDhlConflict"/>): another question, asked in another place, so never folded into this one.
     /// </remarks>
     public static readonly Expression<Func<TrackedOrder, bool>> InChannelConflict = o =>
-        (
-            (o.Status == TrackedOrderStatus.Cancelled || o.Status == TrackedOrderStatus.Returned)
-            && o.Channel == OrderChannel.Web
-            && o.ChannelStatus != TrackedOrderStatus.Cancelled
-            && o.ChannelStatus != TrackedOrderStatus.Returned
-        ) || (o.Status == TrackedOrderStatus.Cancelled && o.DhlParcelId != null);
+        (o.Status == TrackedOrderStatus.Cancelled || o.Status == TrackedOrderStatus.Returned)
+        && o.Channel == OrderChannel.Web
+        && o.ChannelStatus != TrackedOrderStatus.Cancelled
+        && o.ChannelStatus != TrackedOrderStatus.Returned;
 
     private static readonly Func<TrackedOrder, bool> InChannelConflictNow = InChannelConflict.Compile();
 
     /// <summary>The order is in conflict with the web shop (<see cref="InChannelConflict"/>).</summary>
     public bool HasChannelConflict => InChannelConflictNow(this);
+
+    /// <summary>
+    /// "DHL çakışma": the panel has cancelled the order, of either channel, while it holds a parcel of DHL's export
+    /// (<see cref="DhlParcelId"/>) — the parcel left after all, and there is a parcel to stop, or one that came back to take
+    /// the match off. A different question from <see cref="InChannelConflict"/>: its answer is with DHL and the Kargolar
+    /// page, not in ikas, and a web order may be in both.
+    /// </summary>
+    /// <remarks>Computed, never stored, like the other: untying the parcel or reopening the order clears it.</remarks>
+    public static readonly Expression<Func<TrackedOrder, bool>> InDhlConflict = o =>
+        o.Status == TrackedOrderStatus.Cancelled && o.DhlParcelId != null;
+
+    private static readonly Func<TrackedOrder, bool> InDhlConflictNow = InDhlConflict.Compile();
+
+    /// <summary>The order is cancelled while it holds a parcel of DHL's export (<see cref="InDhlConflict"/>).</summary>
+    public bool HasDhlConflict => InDhlConflictNow(this);
 
     /// <summary>
     /// The order takes part in "Mükerrer olabilir": a new sale — a resend or a repair is a deliberate copy of its source —
@@ -501,7 +536,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
         Status = StatusWhenReopened();
         CancelledAt = null;
-        CancelReason = null;
+        CancelReasonId = null;
+        CancelSystemReason = null;
         CancelNote = null;
         Record(TrackedOrderEventKind.Reopened, detail: null, now);
         return Result.Success();
@@ -607,7 +643,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         var before = Parts();
         var statusBefore = Status;
         var cancelledAt = CancelledAt;
-        var cancelReason = CancelReason;
+        var (cancelReasonId, systemReason) = (CancelReasonId, CancelSystemReason);
         var cancelNote = CancelNote;
         var sameVersion = source.ChangedAt is not null && source.ChangedAt == ChannelChangedAt;
         if (IsMarkedUpdated)
@@ -619,10 +655,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             TakeChannel(source, now);
             // Cancelled in the panel, or by ikas before: ikas reopening it is not taken.
             if (statusBefore == TrackedOrderStatus.Cancelled)
-                (Status, CancelledAt, CancelReason, CancelNote) = (
+                (Status, CancelledAt, CancelReasonId, CancelSystemReason, CancelNote) = (
                     TrackedOrderStatus.Cancelled,
                     cancelledAt,
-                    cancelReason,
+                    cancelReasonId,
+                    systemReason,
                     cancelNote
                 );
         }
@@ -861,6 +898,22 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public decimal? ExpectedDoorAmount() => ExpectedDoorAmountOf(PaymentMethod, Total, RemainingCollection);
 
+    /// <summary>
+    /// <see cref="ExpectedDoorAmountOf"/> as an expression a database can run, for a question asked of many orders at once
+    /// (the Kargolar list's "tutarı uyuşmayan"). The rule is written twice; <c>RemainingCollectionTests</c> reads every
+    /// payment method through both, so a change to one that misses the other fails there.
+    /// </summary>
+    public static Expression<Func<TrackedOrder, decimal?>> ExpectedDoorAmountExpression { get; } =
+        order =>
+            order.PaymentMethod == OrderPaymentMethod.CashOnDelivery
+            || order.PaymentMethod == OrderPaymentMethod.CardOnDelivery
+                ? order.Total
+                : order.PaymentMethod == OrderPaymentMethod.BankTransfer
+                    ? order.RemainingCollection
+                    : order.PaymentMethod == OrderPaymentMethod.CreditCard
+                        ? 0m
+                        : null;
+
     /// <summary><see cref="ExpectedDoorAmount"/> from the three columns it reads, for a read that has not loaded the order.</summary>
     public static decimal? ExpectedDoorAmountOf(
         OrderPaymentMethod? paymentMethod,
@@ -1041,7 +1094,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// The parcel DHL's export tied to this order, as its latest row has it: the parcel fields become DHL's — its
     /// number, its days, no link — beside DHL's step and sentence, and the order stands where the parcel's days say. A
-    /// cancelled order stays cancelled, the parcel written all the same (<see cref="InChannelConflict"/>). Each change of
+    /// cancelled order stays cancelled, the parcel written all the same (<see cref="InDhlConflict"/>). Each change of
     /// DHL's step, of its sentence or of the order's status is a step of the order's history; the same row again changes
     /// nothing. Never a hand edit: a web order is not marked.
     /// </summary>
@@ -1135,21 +1188,20 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Cancels an order of either channel. A web order needs no mark for it: the sync never reopens a cancelled order —
     /// it is still to be cancelled in ikas (<see cref="ChannelStatus"/>), and the tenant reopens it here with
-    /// <see cref="Reopen"/>. A cancel says why: the reason is kept on the order and repeated on its step, and a blank
-    /// one is refused. That it is one of the tenant's list is the handler's to ask — the list is not this order's.
+    /// <see cref="Reopen"/>. A cancel says why: the reason is held by its id and its words are repeated on the order's
+    /// step, as they were that day. That it is one still in use is the handler's to ask — the list is not this order's.
     /// </summary>
-    public Result Cancel(DateTimeOffset now, string? reason, string? note = null)
+    public Result Cancel(DateTimeOffset now, OrderCancelReason reason, string? note = null)
     {
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
-        if (OrderText.Clean(reason, CancelReasonMaxLength) is not { } why)
-            return Result.Failure(OrderTrackingErrors.CancelReasonRequired);
 
         Status = TrackedOrderStatus.Cancelled;
         CancelledAt = now;
-        CancelReason = why;
+        CancelReasonId = reason.Id;
+        CancelSystemReason = null;
         CancelNote = OrderText.Clean(note, CancelNoteMaxLength);
-        Record(TrackedOrderEventKind.Cancelled, why, now);
+        Record(TrackedOrderEventKind.Cancelled, reason.Name, now);
         return Result.Success();
     }
 
@@ -1210,7 +1262,8 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
     {
         Status = TrackedOrderStatus.Cancelled;
         CancelledAt = at;
-        CancelReason = ChannelCancelReason;
+        CancelReasonId = null;
+        CancelSystemReason = SystemCancelReason.ChannelCancelled;
     }
 
     /// <summary>The one of two statuses a parcel has gone further to (<see cref="Rank"/>); the first on a tie.</summary>
@@ -1249,7 +1302,11 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             SetShipment(source.Shipment);
             Status = source.Status;
             CancelledAt = source.CancelledAt;
-            CancelReason = source.Status == TrackedOrderStatus.Cancelled ? ChannelCancelReason : null;
+            CancelReasonId = null;
+            CancelSystemReason =
+                source.Status == TrackedOrderStatus.Cancelled
+                    ? SystemCancelReason.ChannelCancelled
+                    : null;
         }
         else if (source.Status == TrackedOrderStatus.Cancelled && Status != TrackedOrderStatus.Returned)
         {
@@ -1312,7 +1369,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             ),
             ("Urgent", IsUrgent ? "1" : "0"),
             ("Note", Note ?? string.Empty),
-            ("PaymentNote", PaymentNote ?? string.Empty),
+            ("PaymentNote", PaymentNoteId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty),
             // Nothing left and none are the same here: an order made a transfer starts at 0, which is no step of its own —
             // the method's change says it.
             (
@@ -1404,7 +1461,7 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
         SpecialShipDate = terms.SpecialShipDate;
         IsUrgent = terms.IsUrgent;
         Note = OrderText.Clean(terms.Note, NoteMaxLength);
-        PaymentNote = OrderText.Clean(terms.PaymentNote, NoteMaxLength);
+        PaymentNoteId = terms.PaymentNoteId;
     }
 
     private void SetPayment(OrderPaymentMethod? paymentMethod, decimal shippingFee, string? giftNote)

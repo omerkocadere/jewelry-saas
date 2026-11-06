@@ -9,10 +9,10 @@ public sealed class DhlExportOptions
 
     /// <summary>
     /// The last day whose DHL rows are refused: a parcel shipped on or before it is not taken, because its order was
-    /// handled before the panel read DHL's export. Production uses this default; the test sites move it back so their
-    /// sample exports are readable.
+    /// handled before the panel read DHL's export. Production uses this default (nothing shipped before 5 Nov is read);
+    /// the test sites move it back so their sample exports are readable.
     /// </summary>
-    public DateOnly LastRefusedShipDay { get; init; } = new(2026, 11, 3);
+    public DateOnly LastRefusedShipDay { get; init; } = new(2026, 11, 4);
 
     /// <summary>How many days apart a parcel's shipping day and its order's day can be and still be tied.</summary>
     [Range(1, 365)]

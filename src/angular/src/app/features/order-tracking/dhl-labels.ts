@@ -32,58 +32,52 @@ export const carrierStepSeverity = (step: CarrierStep): TagSeverity =>
   )[step];
 
 /**
- * What marks a status-filter value as DHL's steps rather than an order status: the one filter box carries both, so the
- * value, the address and the options all say which it is.
+ * What a parcel's tag says of where it is: DHL's own sentence, except for a returned parcel, which is named by its step.
+ * DHL writes "Geri Geliyor" both for a parcel still on its way back and for one that has reached the sender — only the
+ * day the return arrived tells them apart, and the step carries it (`Returned`, read from that day) — so the sentence
+ * alone makes a parcel at home read as one on the road. Every other sentence stands: it is the step's own name in DHL's
+ * language, or one nothing else says. Where the room allows, the tag's hover keeps DHL's own words.
  */
-export const DHL_STATUS_PREFIX = 'dhl:';
-
-/** A status-filter value naming DHL's steps — `dhl:InTransit,AtBranch` — as the template string says. */
-export type DhlStatusValue = `${typeof DHL_STATUS_PREFIX}${string}`;
-
-/**
- * The steps DHL's part of the status filter offers — "Kargoda" cut finer, the way the tenant asks "who do I call
- * today": on its way or at a branch (one choice, nothing to do yet), with the courier, not delivered, coming back. The
- * two ends — delivered and returned — are the order's own statuses and stay there.
- */
-export function dhlStatusOptions(t: TranslateFn): { label: string; value: DhlStatusValue }[] {
-  const name = (step: CarrierStep) => t(`orderTracking.carrierStep.${step}`);
-  return [
-    {
-      label: `${name('InTransit')} / ${name('AtBranch')}`,
-      value: `${DHL_STATUS_PREFIX}InTransit,AtBranch`,
-    },
-    { label: name('OutForDelivery'), value: `${DHL_STATUS_PREFIX}OutForDelivery` },
-    { label: name('Undelivered'), value: `${DHL_STATUS_PREFIX}Undelivered` },
-    { label: name('ComingBack'), value: `${DHL_STATUS_PREFIX}ComingBack` },
-  ];
-}
+export const carrierSentence = (
+  t: TranslateFn,
+  step: CarrierStep | null | undefined,
+  sentence: string,
+): string => (step === 'Returned' ? t('orderTracking.carrierStep.Returned') : sentence);
 
 /**
- * The steps a status-filter value asks for, or null when it is not DHL's — an order status, or an address that holds a
- * step DHL has not got (a stale link).
+ * The steps in an address — `dhl=Undelivered,ComingBack` — as the steps DHL has: a part that is none (a step DHL has no
+ * more, a typo) is let go of, and a step named twice counts once, as the stages in the address do.
  */
-export function carrierStepsOf(value: string): CarrierStep[] | null {
-  if (!value.startsWith(DHL_STATUS_PREFIX)) return null;
-  const names = value.slice(DHL_STATUS_PREFIX.length).split(',');
+export function carrierStepsFromAddress(value: string | null): CarrierStep[] {
   const known = (name: string): name is CarrierStep =>
     (CARRIER_STEPS as readonly string[]).includes(name);
-  return names.every(known) ? names : null;
+  return [...new Set((value ?? '').split(',').filter(known))];
 }
+
+/**
+ * What a closed DHL box says of the steps picked: the one's name, else how many — the names joined would be cut off by the
+ * box's edge, and say less than the count does.
+ */
+export function carrierStepsLabel(t: TranslateFn, steps: readonly CarrierStep[]): string {
+  return steps.length === 1
+    ? t(`orderTracking.carrierStep.${steps[0]}`)
+    : t('orderTracking.dhl.stepsPicked', { count: steps.length });
+}
+
+/**
+ * What a parcel's line in an order's history says: the step's name, then DHL's own sentence as it came — once when both
+ * are the same words, as they are wherever the step is named in DHL's own language ("Teslim Edilemedi").
+ */
+export const carrierSaid = (named: string, sentence: string): string =>
+  named.toLocaleLowerCase('tr') === sentence.trim().toLocaleLowerCase('tr')
+    ? named
+    : [named, sentence].filter(Boolean).join(' · ');
 
 /**
  * The tenant's calendar day an instant DHL's state was read falls on, as a date to draw with the `date` pipe: never the
  * reader's own clock, which west of Istanbul is still the day before.
  */
 export const carrierDay = (at: string): Date => parseDay(tenantDayOf(at));
-
-/**
- * The status the list asks and its box shows: a DHL step rests (is no status) while the tenant's DHL switch is off, since
- * the box has no such option then and the list would otherwise be filtered by what nobody can see or clear. An order's own
- * status never rests. The caller says `dhlOff` only when it knows — a setup not read yet is not "off", so a link keeps
- * what it says.
- */
-export const restingDhlStatus = <T extends string>(status: T | null, dhlOff: boolean): T | null =>
-  dhlOff && status !== null && carrierStepsOf(status) ? null : status;
 
 /**
  * How the tag with DHL's sentence sits where it is drawn. DHL writes the sentence, so its length is not ours: it must never

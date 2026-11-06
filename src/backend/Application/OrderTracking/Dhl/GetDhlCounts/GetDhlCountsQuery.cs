@@ -21,17 +21,22 @@ internal sealed class GetDhlCountsQueryHandler(IApplicationDbContext context)
         if (!await DhlSwitch.IsOnAsync(context, cancellationToken))
             return Result.Failure<DhlCountsDto>(OrderTrackingErrors.DhlOff);
 
-        // Read from the waiting list's index (TenantId, WaitReason, ShippedOn): one pass, both counts.
+        // Read from the tabs' index (TenantId, WaitReason, ShippedOn): one pass, a count per reason — the waiting parcels are
+        // the reasons that wait, the tied ones none, the set-aside ones their own.
         var parcels = await context
-            .DhlParcels.GroupBy(p => p.WaitReason != null)
-            .Select(g => new { Waiting = g.Key, Count = g.Count() })
+            .DhlParcels.GroupBy(p => p.WaitReason)
+            .Select(g => new { Reason = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
         var uploads = await context.DhlUploads.CountAsync(cancellationToken);
+        // By the rule of the list the chip opens (HasDoorGap), so the number and the list cannot disagree.
+        var doorGaps = await context.DhlParcels.WithAGap(context.TrackedOrders).CountAsync(cancellationToken);
 
         return new DhlCountsDto(
-            parcels.Where(g => g.Waiting).Sum(g => g.Count),
-            parcels.Where(g => !g.Waiting).Sum(g => g.Count),
-            uploads
+            parcels.Where(g => g.Reason is not null and not DhlWaitReason.Dismissed).Sum(g => g.Count),
+            parcels.Where(g => g.Reason is null).Sum(g => g.Count),
+            uploads,
+            doorGaps,
+            parcels.Where(g => g.Reason is DhlWaitReason.Dismissed).Sum(g => g.Count)
         );
     }
 }

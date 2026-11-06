@@ -35,6 +35,7 @@ const upload = (over: Partial<DhlUploadDto> = {}): DhlUploadDto => ({
   tied: 3,
   updated: 100,
   waiting: 161,
+  dismissed: 0,
   skipped: 0,
   unreadable: 0,
   unreadRows: [],
@@ -95,6 +96,19 @@ describe('DhlUploadJournal', () => {
     // An upload made before the journal kept the report's days says none.
     expect(rows[1]).toContain('—');
     expect(rows[1]).toContain('777');
+  });
+
+  // The parcels a person had set aside are a count of their own, beside those that wait — on a desk and on a phone.
+  it('counts the parcels set aside apart from those that wait', async () => {
+    const desk = await render(false, [upload({ waiting: 161, dismissed: 37 })]);
+    expect(desk.host.querySelector('tbody tr')?.textContent).toContain('37');
+    expect(desk.host.querySelector('thead')?.textContent).toContain('orderTracking.dhl.journal.dismissed');
+
+    TestBed.resetTestingModule();
+    const phone = await render(true, [upload({ dismissed: 37 })]);
+    expect(phone.host.querySelector('li')?.textContent).toContain(
+      'orderTracking.dhl.journal.dismissed 37',
+    );
   });
 
   it('asks a page of the journal, newest first being the server’s', async () => {

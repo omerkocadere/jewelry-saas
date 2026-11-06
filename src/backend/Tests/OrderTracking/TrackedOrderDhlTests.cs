@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
@@ -251,19 +252,38 @@ public class TrackedOrderDhlTests
     }
 
     [Fact]
-    public void AParcelOnACancelledOrder_KeepsItCancelled_AndRaisesTheConflict()
+    public void AParcelOnACancelledOrder_KeepsItCancelled_AndRaisesTheDhlConflict()
     {
         var order = Typed();
-        order.Cancel(Now.AddDays(-1), "Müşteri vazgeçti");
-        Assert.False(order.HasChannelConflict);
+        var reason = TestChoices.Reason();
+        order.Cancel(Now.AddDays(-1), reason);
+        Assert.False(order.HasDhlConflict);
 
         Assert.True(order.TakeDhlParcel(5, Delivered(), Now).IsSuccess);
 
         Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
-        Assert.Equal("Müşteri vazgeçti", order.CancelReason);
+        Assert.Equal((int?)reason.Id, order.CancelReasonId);
         Assert.Equal(CarrierStep.Delivered, order.CarrierStep);
         Assert.Equal(Number, order.TrackingNumber);
+        Assert.True(order.HasDhlConflict);
+        // A typed order has no web shop to be out of step with: the parcel is the DHL conflict alone.
+        Assert.False(order.HasChannelConflict);
+    }
+
+    /// <summary>
+    /// The two conflicts are two questions with two answers — "close it in ikas" and "stop the parcel" — so one order may be
+    /// in both: cancelled here while ikas has it shipped, and DHL holds a parcel of it too.
+    /// </summary>
+    [Fact]
+    public void AWebOrderCancelledHere_CanBeInTheIkasConflictAndTheDhlOneAtOnce()
+    {
+        var order = Web(status: TrackedOrderStatus.Shipped, tracking: "999");
+        order.TakeDhlParcel(5, Delivered(), Now);
+
+        Assert.True(order.Cancel(Now.AddHours(1), TestChoices.Reason()).IsSuccess);
+
         Assert.True(order.HasChannelConflict);
+        Assert.True(order.HasDhlConflict);
     }
 
     [Fact]
@@ -366,11 +386,14 @@ public class TrackedOrderDhlTests
         );
 
         Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
-        Assert.Equal(TrackedOrder.ChannelCancelReason, order.CancelReason);
+        Assert.Null(order.CancelReasonId);
+        Assert.Equal(SystemCancelReason.ChannelCancelled, order.CancelSystemReason);
         Assert.Equal(Now.AddHours(1), order.CancelledAt);
         Assert.Equal((5, Number), (order.DhlParcelId!.Value, order.TrackingNumber));
         Assert.Equal(step, order.CarrierStep);
-        Assert.True(order.HasChannelConflict);
+        // ikas cancelled it too, so nothing is left to close there; the parcel is the DHL conflict, alone.
+        Assert.False(order.HasChannelConflict);
+        Assert.True(order.HasDhlConflict);
     }
 
     /// <summary>
@@ -395,10 +418,12 @@ public class TrackedOrderDhlTests
         );
 
         Assert.Equal(TrackedOrderStatus.Returned, order.Status);
-        Assert.Null(order.CancelReason);
+        Assert.Null(order.CancelReasonId);
+        Assert.Null(order.CancelSystemReason);
         Assert.Null(order.CancelledAt);
         Assert.Equal(TrackedOrderStatus.Cancelled, order.ChannelStatus);
         Assert.False(order.HasChannelConflict);
+        Assert.False(order.HasDhlConflict);
     }
 
     /// <summary>A cancel taken back puts the order where DHL's parcel stands, not where ikas's status would.</summary>
@@ -407,7 +432,7 @@ public class TrackedOrderDhlTests
     {
         var order = Web(status: TrackedOrderStatus.Shipped, tracking: "999");
         order.TakeDhlParcel(5, Delivered(), Now);
-        order.Cancel(Now.AddHours(1), "Müşteri vazgeçti");
+        order.Cancel(Now.AddHours(1), TestChoices.Reason());
 
         Assert.True(order.Reopen(Now.AddHours(2)).IsSuccess);
 
@@ -458,13 +483,15 @@ public class TrackedOrderDhlTests
     public void DroppingTheParcel_KeepsACancelledOrderCancelled()
     {
         var order = Typed();
-        order.Cancel(Now.AddDays(-1), "Müşteri vazgeçti");
+        var reason = TestChoices.Reason();
+        order.Cancel(Now.AddDays(-1), reason);
         order.TakeDhlParcel(5, Delivered(), Now);
 
         order.DropDhlParcel(Now.AddHours(1));
 
-        Assert.Equal((TrackedOrderStatus.Cancelled, "Müşteri vazgeçti"), (order.Status, order.CancelReason));
+        Assert.Equal((TrackedOrderStatus.Cancelled, (int?)reason.Id), (order.Status, order.CancelReasonId));
         Assert.False(order.HasChannelConflict);
+        Assert.False(order.HasDhlConflict);
     }
 
     /// <summary>
@@ -488,7 +515,8 @@ public class TrackedOrderDhlTests
         order.DropDhlParcel(Now.AddHours(2));
 
         Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
-        Assert.Equal(TrackedOrder.ChannelCancelReason, order.CancelReason);
+        Assert.Null(order.CancelReasonId);
+        Assert.Equal(SystemCancelReason.ChannelCancelled, order.CancelSystemReason);
         Assert.Equal(Now.AddHours(2), order.CancelledAt);
     }
 

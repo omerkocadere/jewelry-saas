@@ -25,6 +25,9 @@ public sealed record GetDhlParcelsQuery
     public bool? Waiting { get; init; }
 
     /// <inheritdoc />
+    public bool? Dismissed { get; init; }
+
+    /// <inheritdoc />
     public CarrierStep[]? Steps { get; init; }
 
     /// <inheritdoc />
@@ -41,6 +44,9 @@ public sealed record GetDhlParcelsQuery
 
     /// <inheritdoc />
     public bool? HasDoorAmount { get; init; }
+
+    /// <inheritdoc />
+    public bool? HasDoorGap { get; init; }
 }
 
 internal sealed class GetDhlParcelsQueryHandler(IApplicationDbContext context)
@@ -54,7 +60,10 @@ internal sealed class GetDhlParcelsQueryHandler(IApplicationDbContext context)
         if (!await DhlSwitch.IsOnAsync(context, cancellationToken))
             return Result.Failure<PaginatedList<DhlParcelListItemDto>>(OrderTrackingErrors.DhlOff);
 
-        var filtered = await context.DhlParcels.AsNoTracking().FilterAsync(request, context, cancellationToken);
+        var filtered = await context
+            .DhlParcels.AsNoTracking()
+            .InTab(request)
+            .FilterAsync(request, context, cancellationToken);
         // The page by its ids first, then its rows: the ids, the count and a search come from the tenant's range of the
         // tab's index, which carries what the search reads (IX_DhlParcels_TenantId_WaitReason_ShippedOn), and only the
         // page's rows are read from the table. Asked for whole rows at once, SQL Server scanned the whole table — every
@@ -90,7 +99,8 @@ internal sealed class GetDhlParcelsQueryHandler(IApplicationDbContext context)
             cancellationToken
         );
 
-        var waiting = page.Items.Where(p => p.WaitReason is not null).ToList();
+        // Offers are for parcels a person is to decide: one set aside has been decided.
+        var waiting = page.Items.Where(p => p.WaitReason is not null and not DhlWaitReason.Dismissed).ToList();
         var best = await DhlSuggestions.ForAsync(context, waiting, take: 1, cancellationToken);
 
         return page.Map(p => new DhlParcelListItemDto(
@@ -105,7 +115,8 @@ internal sealed class GetDhlParcelsQueryHandler(IApplicationDbContext context)
             [.. holders[p.Id]],
             p.WaitReason,
             p.WaitOrderId is { } waitId && numbers.TryGetValue(waitId, out var number) ? number : null,
-            best.TryGetValue(p.Id, out var offers) ? offers.FirstOrDefault() : null
+            best.TryGetValue(p.Id, out var offers) ? offers.FirstOrDefault() : null,
+            DhlDoorGaps.Of(p.DoorAmount, holders[p.Id].Select(o => o.ExpectedDoorAmount))
         ));
     }
 }

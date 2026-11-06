@@ -5,9 +5,9 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 
 /// <summary>What the order list is narrowed by — the list's and the Excel's, the same filter.</summary>
 /// <remarks>
-/// The kind, group, stock-or-drawing, product, chain, size, figure and stage all describe one piece: an order is shown
-/// when one of its pieces answers all of them at once — "a Kolye from stock" is not a Kolye beside a stock Bileklik, and
-/// "Aile Kolyesi in 60 cm" is not an Aile Kolyesi beside another necklace in 60 cm.
+/// The kind, group, stock-or-drawing, product, chain, size, figure, plating and stage all describe one piece: an order is
+/// shown when one of its pieces answers all of them at once — "a Kolye from stock" is not a Kolye beside a stock
+/// Bileklik, and "Aile Kolyesi in 60 cm" is not an Aile Kolyesi beside another necklace in 60 cm.
 /// </remarks>
 public interface ITrackedOrderFilter
 {
@@ -44,10 +44,20 @@ public interface ITrackedOrderFilter
     /// </summary>
     string? Figure { get; }
 
-    /// <summary>Orders with a piece at this production stage.</summary>
-    int? StageId { get; }
+    /// <summary>
+    /// Orders with a piece of this plating — a web-shop value, or one of the tenant's own list for a product the web shop
+    /// sells in none — matched whatever its spacing and case. A piece's chain and its charm may each hold one, so either
+    /// finds it.
+    /// </summary>
+    string? Plating { get; }
 
-    /// <summary>Orders with a piece no stage has been given yet.</summary>
+    /// <summary>Orders with a piece at any one of these production stages; none means every stage.</summary>
+    int[]? StageIds { get; }
+
+    /// <summary>
+    /// Orders with a piece no stage has been given yet — alone, or beside <see cref="StageIds"/>: "P18 or no stage yet" is
+    /// one question, which a piece answers by being at one of them or at none.
+    /// </summary>
     bool? WithoutStage { get; }
 
     /// <summary>"Güncellenenler": orders the tenant marked "Güncellendi" — a mark of the order, not of a
@@ -60,10 +70,17 @@ public interface ITrackedOrderFilter
     bool? DuplicatesOnly { get; }
 
     /// <summary>
-    /// "Çakışmalar": web orders cancelled or returned here that ikas has closed neither way, and cancelled orders of either
-    /// channel that hold a parcel of DHL's export (<see cref="TrackedOrder.InChannelConflict"/>).
+    /// "Çakışmalar": web orders cancelled or returned here that ikas has closed neither way
+    /// (<see cref="TrackedOrder.InChannelConflict"/>).
     /// </summary>
     bool? ConflictsOnly { get; }
+
+    /// <summary>
+    /// "DHL çakışmaları": cancelled orders of either channel that hold a parcel of DHL's export
+    /// (<see cref="TrackedOrder.InDhlConflict"/>) — another list than <see cref="ConflictsOnly"/>, asked together they
+    /// are the orders in both.
+    /// </summary>
+    bool? DhlConflictsOnly { get; }
 
     /// <summary>
     /// "DHL durumu": orders whose parcel of DHL's export is at one of these steps ("Teslim edilemedi": the customers to
@@ -87,6 +104,14 @@ public interface ITrackedOrderFilter
 
     /// <summary>Orders with this payment note — one of the tenant's own list, so matched exactly.</summary>
     string? PaymentNote { get; }
+
+    /// <summary>
+    /// Orders whose note holds this one of the tenant's ready-made order notes as a line of its own — what the note box's
+    /// one-tap button adds (<see cref="TrackedOrder.Note"/>). The note is free text and the list only a shortcut, so the
+    /// order holds the words, not a link to the list: a note since renamed or dropped from the list is found by its old
+    /// words only.
+    /// </summary>
+    string? OrderNote { get; }
 
     /// <summary>
     /// Cancelled orders with this reason — one of the tenant's own list, or a system one (<see cref="TrackedOrder.SystemCancelReasons"/>),
@@ -165,6 +190,11 @@ internal static class TrackedOrderFilterExtensions
         var inCustomer = scope is OrderSearchScope.Everywhere or OrderSearchScope.Customer;
         var inPhone = scope is OrderSearchScope.Phone;
         var inNumber = scope is OrderSearchScope.Everywhere or OrderSearchScope.Number;
+        // The note between its line breaks, so "A" finds the line "A" and never the "A" inside "BAŞKA": a line of its own is
+        // how the note box adds a ready-made note. Searched for with Contains, which sends no LIKE wildcard of its own.
+        // A system reason ("ikas'ta iptal edildi") is a column of its own; the tenant's are entries looked up by their words.
+        var systemReason = TrackedOrder.SystemReasonNamed(filter.CancelReason);
+        var noteLine = OrderText.Clean(filter.OrderNote, TrackedOrder.NoteMaxLength) is { } note ? $"\n{note}\n" : null;
 
         return orders
             .WhereIf(filter.Statuses, o => filter.Statuses!.Contains(o.Status))
@@ -176,6 +206,7 @@ internal static class TrackedOrderFilterExtensions
             // Not the collection overload: it reads an empty set as no filter, and a tenant with no duplicates shows none.
             .WhereIf(duplicateIds is not null, o => duplicateIds!.Contains(o.Id))
             .WhereIf(filter.ConflictsOnly == true, TrackedOrder.InChannelConflict)
+            .WhereIf(filter.DhlConflictsOnly == true, TrackedOrder.InDhlConflict)
             .WhereIf(
                 filter.CarrierSteps,
                 o => o.CarrierStep != null && filter.CarrierSteps!.Contains(o.CarrierStep.Value)
@@ -183,8 +214,18 @@ internal static class TrackedOrderFilterExtensions
             .WhereIf(filter.CustomerKey, o => o.CustomerKey == filter.CustomerKey)
             .WhereIf(filter.PaymentMethod, o => o.PaymentMethod == filter.PaymentMethod)
             .WhereIf(filter.PaymentStatus, o => o.PaymentStatus == filter.PaymentStatus)
-            .WhereIf(filter.PaymentNote, o => o.PaymentNote == filter.PaymentNote)
-            .WhereIf(filter.CancelReason, o => o.CancelReason == filter.CancelReason)
+            .WhereIf(
+                filter.PaymentNote,
+                o => context.OrderPaymentNotes.Any(n => n.Id == o.PaymentNoteId && n.Name == filter.PaymentNote)
+            )
+            .WhereIf(noteLine, o => ("\n" + o.Note!.Replace("\r", "") + "\n").Contains(noteLine!))
+            .WhereIf(
+                filter.CancelReason,
+                o =>
+                    systemReason != null
+                        ? o.CancelSystemReason == systemReason
+                        : context.OrderCancelReasons.Any(r => r.Id == o.CancelReasonId && r.Name == filter.CancelReason)
+            )
             .WithCall(filter.Call, today)
             .WhereIf(filter.City, o => o.City == filter.City)
             .WhereIf(filter.District, o => o.District == filter.District)
@@ -335,11 +376,25 @@ internal static class TrackedOrderFilterExtensions
         || ChoiceValue(filter.ChainType) is not null
         || ChoiceValue(filter.Size) is not null
         || ChoiceValue(filter.Figure) is not null
-        || filter.StageId is not null
-        || filter.WithoutStage == true;
+        || ChoiceValue(filter.Plating) is not null
+        || filter.NarrowsTheStage();
+
+    /// <summary>A stage or more is picked, or "no stage yet": an empty list is no filter, as a blank box is everywhere else.</summary>
+    private static bool NarrowsTheStage(this ITrackedOrderFilter filter) =>
+        filter.StageIds is { Length: > 0 } || filter.WithoutStage == true;
 
     /// <summary>
-    /// A value the tenant typed for a chain, size or figure in the one spelling a piece stores it in
+    /// The stages a piece may stand at, "no stage yet" as a null among them: EF reads a null in the list as
+    /// <c>IS NULL</c> beside the <c>IN</c>, so the stages and "no stage yet" are alternatives of one test.
+    /// </summary>
+    private static int?[] StagesAsked(this ITrackedOrderFilter filter)
+    {
+        int?[] stages = [.. filter.StageIds ?? []];
+        return filter.WithoutStage == true ? [.. stages, null] : stages;
+    }
+
+    /// <summary>
+    /// A value the tenant typed for a chain, size, figure or plating in the one spelling a piece stores it in
     /// (<see cref="OrderText.Choice"/>): "60  cm" finds the pieces holding "60 cm". Its case is left alone, since the
     /// column's collation ignores it: "kalp" finds "KALP". A blank one is no choice, as a blank box is everywhere else.
     /// </summary>
@@ -362,8 +417,9 @@ internal static class TrackedOrderFilterExtensions
         var chainType = ChoiceValue(filter.ChainType);
         var size = ChoiceValue(filter.Size);
         var figure = ChoiceValue(filter.Figure);
-        var stageId = filter.StageId;
-        var withoutStage = filter.WithoutStage == true;
+        var plating = ChoiceValue(filter.Plating);
+        var narrowsStage = filter.NarrowsTheStage();
+        var stages = filter.StagesAsked();
 
         return l =>
             (kindId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == kindId))
@@ -376,8 +432,8 @@ internal static class TrackedOrderFilterExtensions
             && (chainType == null || l.Choices.Any(c => c.Field == LineField.ChainType && c.Value == chainType))
             && (size == null || l.Choices.Any(c => c.Field == LineField.Size && c.Value == size))
             && (figure == null || l.Choices.Any(c => c.Field == LineField.Figure && c.Value == figure))
-            && (stageId == null || l.ProductionStageId == stageId)
-            && (!withoutStage || l.ProductionStageId == null);
+            && (plating == null || l.Choices.Any(c => c.Field == LineField.Plating && c.Value == plating))
+            && (!narrowsStage || stages.Contains(l.ProductionStageId));
     }
 }
 

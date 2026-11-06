@@ -10,12 +10,14 @@ import type { DhlWaitReason } from './dhlWaitReason';
 
 export type GetDhlParcelsParams = {
   Waiting?: boolean;
+  Dismissed?: boolean;
   Steps?: CarrierStep[];
   WaitReasons?: DhlWaitReason[];
   From?: string;
   To?: string;
   City?: string;
   HasDoorAmount?: boolean;
+  HasDoorGap?: boolean;
   PageNumber?: number;
   PageSize?: number;
   OrderBy?: string;

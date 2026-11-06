@@ -33,11 +33,27 @@ import { DrawerModule } from 'primeng/drawer';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
+import { DhlDoorGap } from '../dhl-door-gap';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
-import { CARRIER_STEPS, CARRIER_TAG_PT, carrierDay, carrierStepSeverity } from '../dhl-labels';
-import { conflictIsUrgent, lineAttributes, ORDER_MARK_PT, statusSeverity } from '../order-labels';
+import {
+  CARRIER_STEPS,
+  CARRIER_TAG_PT,
+  carrierDay,
+  carrierSaid,
+  carrierSentence,
+  carrierStepSeverity,
+} from '../dhl-labels';
+import {
+  conflictIsUrgent,
+  dhlConflictIsUrgent,
+  kindSeverity,
+  lineAttributes,
+  ORDER_MARK_PT,
+  statusSeverity,
+} from '../order-labels';
 import { CallBackDay } from '../call-back-day';
+import { activeNames } from '../note-choices';
 import { OrderCancelDialog } from './order-cancel-dialog';
 import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
 import { OrderCompareDialog } from './order-compare-dialog';
@@ -83,6 +99,7 @@ import { OrderTermsPanel } from './order-terms-panel';
     CallBackDay,
     CurrencyPipe,
     DatePipe,
+    DhlDoorGap,
     DrawerModule,
     DrawerEscape,
     DrawerScrollBlocker,
@@ -119,11 +136,14 @@ export class OrderDetail {
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
+  protected readonly kindSeverity = kindSeverity;
   protected readonly carrierStepSeverity = carrierStepSeverity;
+  protected readonly carrierSentence = carrierSentence;
   protected readonly carrierDay = carrierDay;
   protected readonly carrierTagPt = CARRIER_TAG_PT;
   protected readonly markPt = ORDER_MARK_PT;
   protected readonly conflictIsUrgent = conflictIsUrgent;
+  protected readonly dhlConflictIsUrgent = dhlConflictIsUrgent;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
 
   /** The order on screen; null closes the drawer. */
@@ -185,15 +205,6 @@ export class OrderDetail {
    */
   protected readonly conflictMessage = computed(() => {
     const order = this.detail()?.order;
-    // A cancelled order holding a DHL parcel is a conflict by the parcel, whichever channel it came by — and a typed
-    // order has no ikas status to name.
-    if (order?.status === 'Cancelled' && order.carrierStep) {
-      // The parcel DHL brought back is no parcel to stop: only its match is left to take off.
-      if (order.carrierStep === 'Returned') return this.t('orderTracking.conflict.messageDhlReturned');
-      return this.t('orderTracking.conflict.messageDhl', {
-        step: this.t(`orderTracking.carrierStep.${order.carrierStep}`),
-      });
-    }
     const returned = order?.status === 'Returned';
     const status = order?.channelStatus;
     if (!status)
@@ -206,8 +217,43 @@ export class OrderDetail {
       : this.t('orderTracking.conflict.message', named);
   });
 
+  /**
+   * What the DHL conflict says: the order is cancelled here but DHL's parcel is still tied to it, at DHL's own step — a
+   * parcel to stop — or, once DHL has brought it back, only the match left to take off. Worded by the parcel, whichever
+   * channel the order came by: a typed order has no ikas status to name. The server's rule is
+   * `TrackedOrder.InDhlConflict`; the drawer only words it.
+   */
+  protected readonly dhlConflictMessage = computed(() => {
+    const step = this.detail()?.order.carrierStep;
+    if (!step || step === 'Returned') return this.t('orderTracking.dhlConflict.messageReturned');
+    return this.t('orderTracking.dhlConflict.message', {
+      step: this.t(`orderTracking.carrierStep.${step}`),
+    });
+  });
+
   /** The stages a piece can be moved to: the active ones. */
   protected readonly stageOptions = computed(() => this.stages().filter((stage) => stage.isActive));
+
+  /** The cancel reasons the dialog offers: the tenant's, the ones in use. */
+  protected readonly cancelReasonNames = computed(() => activeNames(this.noteChoices()?.cancelReasons));
+
+  /**
+   * Each stage no longer in use with the list in use beside it — the choices of a piece still standing on it, so its
+   * box names where the piece is instead of reading empty. One array per such stage, held, so the box is not handed a
+   * new list on every pass.
+   */
+  private readonly choicesWithRetired = computed(
+    () =>
+      new Map(
+        this.stages()
+          .filter((stage) => !stage.isActive)
+          .map((stage): [number, ProductionStageDto[]] => [stage.id, [...this.stageOptions(), stage]]),
+      ),
+  );
+
+  protected stagesFor(stageId: number | null | undefined): ProductionStageDto[] {
+    return (stageId == null ? undefined : this.choicesWithRetired().get(stageId)) ?? this.stageOptions();
+  }
 
   protected readonly callOpen = signal(false);
   protected readonly dayOpen = signal(false);
@@ -384,7 +430,7 @@ export class OrderDetail {
       const named = (CARRIER_STEPS as readonly string[]).includes(step)
         ? this.t(`orderTracking.carrierStep.${step}`)
         : '';
-      const said = [named, sentence].filter(Boolean).join(' · ');
+      const said = carrierSaid(named, sentence);
       return said ? `${what}: ${said}` : what;
     }
     if (event.kind === 'ShipmentUpdated')

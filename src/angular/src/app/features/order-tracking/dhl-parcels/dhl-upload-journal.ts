@@ -17,7 +17,7 @@ import { TableModule } from 'primeng/table';
 import { reportRange, uploadedAt } from './dhl-upload-text';
 
 /** What became of an upload's rows, in the journal's order: the counts beside the file's rows. */
-const COUNTS = ['tied', 'updated', 'waiting', 'skipped', 'unreadable'] as const;
+const COUNTS = ['tied', 'updated', 'waiting', 'dismissed', 'skipped', 'unreadable'] as const;
 
 /**
  * "Yüklemeler" — every upload of DHL's report, newest first: when and by whom, the days the report covered (its title's,

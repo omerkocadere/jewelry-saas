@@ -136,7 +136,10 @@
             />
             <p-tag [value]="t('orderTracking.channel.' + o.channel)" severity="secondary" />
             @if (o.kind !== 'NewSale') {
-              <p-tag [value]="t('orderTracking.kind.' + o.kind)" severity="warn" />
+              <p-tag
+                [value]="t('orderTracking.kind.' + o.kind)"
+                [severity]="kindSeverity(o.kind)"
+              />
             }
             @if (o.isUrgent) {
               <p-tag
@@ -227,7 +230,7 @@
                cancel in ikas still to be made; a return is amber, its parcel is back. The panel never writes there. The
                button (a cancel's only; the server says whether) sits here, not at the foot of a long drawer. -->
           @if (o.hasChannelConflict) {
-            @let left = conflictIsUrgent(o.status, o.channelStatus, o.carrierStep);
+            @let left = conflictIsUrgent(o.status, o.channelStatus);
             <div class="flex flex-wrap items-start gap-2" data-testid="channel-conflict">
               <p-message [severity]="left ? 'error' : 'warn'" class="min-w-0 flex-1">
                 <span>{{ conflictMessage() }}</span>
@@ -238,6 +241,31 @@
                   pButton
                   type="button"
                   [severity]="left ? 'danger' : 'warn'"
+                  [outlined]="true"
+                  (click)="reopen(!d.isManual)"
+                >
+                  <i class="pi pi-replay" aria-hidden="true"></i>
+                  {{ t('orderTracking.detail.reopen') }}
+                </button>
+              }
+            </div>
+          }
+
+          <!-- "DHL çakışma": cancelled here while DHL's parcel is still tied to the order — another question than ikas's, so a
+               block of its own: red while the parcel is out (stop it), amber once it is back (take the match off). An order in
+               both has one reopen button, in the first block. -->
+          @if (o.hasDhlConflict) {
+            @let out = dhlConflictIsUrgent(o.carrierStep);
+            <div class="flex flex-wrap items-start gap-2" data-testid="dhl-conflict">
+              <p-message [severity]="out ? 'error' : 'warn'" class="min-w-0 flex-1">
+                <span>{{ dhlConflictMessage() }}</span>
+                <app-explain key="orderTracking.dhlConflict.explain" />
+              </p-message>
+              @if (d.canReopen && !o.hasChannelConflict) {
+                <button
+                  pButton
+                  type="button"
+                  [severity]="out ? 'danger' : 'warn'"
                   [outlined]="true"
                   (click)="reopen(!d.isManual)"
                 >
@@ -380,7 +408,7 @@
                     <p-tag
                       [value]="
                         t('orderTracking.dhl.line', {
-                          text,
+                          text: carrierSentence(t, o.carrierStep, text),
                           day: o.carrierStatusAt
                             ? (carrierDay(o.carrierStatusAt) | date: 'd MMM')
                             : '',
@@ -390,6 +418,10 @@
                       [pt]="carrierTagPt.wrap"
                     />
                   </span>
+                }
+                <!-- What this order's box expected at the door against what DHL collected — drawn only while they differ. -->
+                @if (d.dhlDoorGap; as gap) {
+                  <span class="mt-1 block"><app-dhl-door-gap [gap]="gap" /></span>
                 }
                 <!-- The day the parcel went to the carrier, with the tracking number it belongs to. -->
                 @if (o.shippedAt) {
@@ -504,9 +536,13 @@
                     <p-select
                       [ngModel]="line.stageId"
                       (ngModelChange)="setStage(line, $event)"
-                      [options]="stageOptions()"
+                      [options]="stagesFor(line.stageId)"
                       optionLabel="name"
                       optionValue="id"
+                      [filter]="true"
+                      filterLocale="en"
+                      [filterPlaceholder]="t('orderTracking.list.stageSearch')"
+                      [emptyFilterMessage]="t('orderTracking.list.stageNone')"
                       [placeholder]="t('orderTracking.field.stage')"
                       [ariaLabel]="t('orderTracking.field.stage')"
                       [showClear]="true"
@@ -551,7 +587,7 @@
         } @else {
           <div class="flex flex-wrap items-center justify-end gap-2">
             <!-- A cancel taken back. A conflict carries its own button above; here, every other cancelled order. -->
-            @if (d.canReopen && !o.hasChannelConflict) {
+            @if (d.canReopen && !o.hasChannelConflict && !o.hasDhlConflict) {
               <button
                 pButton
                 type="button"
@@ -727,7 +763,7 @@
     <app-order-cancel-dialog
       [(visible)]="cancelOpen"
       [orderId]="o.id"
-      [reasons]="noteChoices()?.cancelReasonChoices ?? []"
+      [reasons]="cancelReasonNames()"
       [web]="!d.isManual"
       (saved)="saved()"
     />

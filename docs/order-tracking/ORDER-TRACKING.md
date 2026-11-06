@@ -121,17 +121,18 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   until ikas reads Cancelled. Every web order holds it: the migration that added the column filled it from the status
   then stored (only the sync had set it), so null is a WhatsApp order's. The tenant cancels there by hand, as nothing is
   written to ikas.
-- **A cancelled order always says why** (`TrackedOrder.CancelReason`), and the reason is **the list's rule, like the
-  payment note**: one of the tenant's own list (`CancelReasonChoices`), never typed, so the order list filters by it and
-  the report counts it. What the tenant wants to add goes in the optional `CancelNote`. One rule at every layer: the
-  cancel dialog requires a picked reason, the validator and `TrackedOrder.Cancel` refuse a blank one, `CancelReasons`
-  refuses one off the list, and `CK_TrackedOrders_CancelReason` holds the table to it — a cancelled status needs a
-  reason, any other holds neither reason nor note. The column is nullable on purpose: `NOT NULL` would put a blank on
-  every open order. Where ikas cancels (`TakeChannel`, `TakeOverMark`) nobody picks one, so the order says
-  `ChannelCancelReason`; a cancel made in the panel keeps the tenant's reason whatever ikas says after, and a reopen takes
-  reason and note off (the `Cancelled` step keeps the reason). The system's own reasons are not on the list and cannot
-  be picked; the list's filter offers them (`SystemCancelReasons`). The Excel carries reason and note, and the report
-  counts the window's cancelled sales by reason (`CancelReasons`, always the cancelled figure's own sum).
+- **A cancelled order always says why**, and the reason is **a row of the tenant's own list, held by id**
+  (`OrderCancelReason`, `TrackedOrder.CancelReasonId`) — never typed, so the order list filters by it and the report
+  counts it, and a rename follows every order. What the tenant wants to add goes in the optional `CancelNote`. Where ikas
+  cancels (`TakeChannel`, `TakeOverMark`), or the order is older than the question, nobody picked a reason: the order holds
+  `CancelSystemReason` instead, never both. One rule at every layer: the cancel dialog requires a picked reason,
+  `CancelReasons.ResolveAsync` refuses one off the list or turned off, and `CK_TrackedOrders_CancelReason` holds the table
+  to it — a cancelled status needs exactly one of the two, any other holds neither nor a note. The columns are nullable on
+  purpose: `NOT NULL` would put a blank on every open order. A cancel made in the panel keeps the tenant's reason whatever
+  ikas says after, and a reopen takes reason and note off (the `Cancelled` step keeps the words as they were that day).
+  The system's reasons cannot be picked; the list's filter offers them (`SystemCancelReasons`). The Excel carries reason
+  and note, and the report counts the window's cancelled sales by reason (`CancelReasons`, always the cancelled figure's
+  own sum).
 - **A cancel is taken back** (`TrackedOrder.Reopen`, any tenant role, as the cancel): the order stands where it would
   have stood never cancelled — a typed one where its parcel says, its customer's purchases counted again and its door
   offered back; a web one where ikas says (`ChannelStatus`; a marked one the further of that and its parcel, as
@@ -147,7 +148,8 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   still has open and for every return (its parcel is back). Two answers are no conflict because nothing is left to do:
   ikas has it returned (a refund; for a cancel the flag could never go otherwise), and ikas cancelled it (a returned
   order stays returned: `TakeOverMark`). An order still on its way (Open, Shipped, Delivered) is never a conflict: a
-  "Güncellendi" order whose parcel the tenant typed is the panel's. **Trap, unverified:** ikas says an amount-based refund
+  "Güncellendi" order whose parcel the tenant typed is the panel's. A parcel of DHL's export is the other conflict
+  (`InDhlConflict`, below), never this one. **Trap, unverified:** ikas says an amount-based refund
   leaves the order's status as it was and the sync reads no payment status, so such a refund may not clear a conflict.
 - **What marks a web order by itself**, in the domain and in the same step as the change, so no path can skip it: a
   form save that changes what ikas owns (customer, address, pieces, amount, payment method, the gift note, the order
@@ -260,12 +262,14 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   "Adana" sit inside names; the kind, group, product, province and district filters find those. Province
   and district match the place list exactly (`turkey-places.json`), which both channels store by.
 - **The piece filters describe one piece** (`TrackedOrderFilterExtensions.Filter`): kind, group,
-  stock-or-drawing, product, chain type, size, figure and stage must all hold on the same line, and the letters are
-  looked for on that line — with "Bileklik" picked, "NKC" written on the order's Kolye does not bring it. Chain type,
-  size and figure match the value whatever its spacing and case (values are stored normalised, the column's collation
-  ignores case) and offer the web shop's own values (`GetOrderLineChoicesQuery`, every product's or the picked
-  product's), so a value left only on old orders is found by the search box, not by these filters; a figure matches as
-  a first charm or a second. Each is one test on the choice rows, `l.Choices.Any(c => c.Field == F && c.Value == v)`,
+  stock-or-drawing, product, chain type, size, figure, plating and stage must all hold on the same line, and the letters
+  are looked for on that line — with "Bileklik" picked, "NKC" written on the order's Kolye does not bring it. Chain
+  type, size, figure and plating match the value whatever its spacing and case (values are stored normalised, the
+  column's collation ignores case) and offer the web shop's own values (`GetOrderLineChoicesQuery`, every product's or
+  the picked product's), so a value left only on old orders is found by the search box, not by these filters; a figure
+  matches as a first charm or a second, a plating on the chain or on the charm. A plating is offered as the entry form
+  picks it: a product's own web-shop values, else the tenant's "Hazır seçenekler" list — so one dropped from that list
+  stays on its old pieces and is no longer offered. Each is one test on the choice rows, `l.Choices.Any(c => c.Field == F && c.Value == v)`,
   answered by `IX_TrackedOrderLineChoices_Field_Value_TenantId (Field, Value, TenantId) INCLUDE (TrackedOrderLineId)`.
   Over 1M orders in 100 tenants, one tenant's "60 cm" filter reads 3,082 pages with the tenant filter as EF writes it
   (`@p = 1 OR TenantId = @t`, which hides the tenant from the seek) and 2,835 (count) or 1,027 (page) once it is
@@ -329,7 +333,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   `rowGroupMode="rowspan"`. Its sort puts the group field in front of the column clicked (and sorts by the group
   alone when its input settles), which the server would refuse: `sortOfOrders` passes on only the column. It pages
   with a standalone `p-paginator` (`DESIGN-SYSTEM.md`). A piece the filters or the letters chose is marked (`TrackedOrderLineDto.IsMatch`). The parcel
-  state ("Kargo durumu", the order's) and the production stage (the piece's, with the day it entered it,
+  state ("Sipariş durumu", the order's) and the production stage (the piece's, with the day it entered it,
   `TrackedOrderLine.StageSetAt`) are separate columns, and both always show on a phone.
 - **Ticked pieces move to a stage together** (`SetTrackedOrderLinesStageCommand`, `PUT lines/stage`, at most 200):
   the line ids the screen ticked, one history step per order; only an open order's pieces move — a cancelled order's,
@@ -363,7 +367,7 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   is mostly ahead. An order with no special day is in no period read by it.
 - **The list's other filters**: the period (Tümü / Bugün / Bu hafta / Bu ay / Aralık — a filter like the others,
   in the tenant's days), read on the day the tenant picks beside it (`OrderDate`: the order day, the ship day, the
-  special day, "Oluşturulma" or "Son işlem"; the list and its Excel alike), "Kargo durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —
+  special day, "Oluşturulma" or "Son işlem"; the list and its Excel alike), "Sipariş durumu", "Ödeme yöntemi", "Ödeme durumu" and "Ödeme notu", "Arama" (a dropdown, one choice at a time —
   `CallFilter`: `Planned` "Aranacaklar", every order holding a call-back day; `Due` "Günü gelmiş", the ones whose day has
   come, today or gone, on the tenant's day; `Called` "Aranmışlar", at least one call on record — a deleted call leaves
   no mark. Two choices were refused: "never called", since most orders never get a call and it would list nearly all of
@@ -494,8 +498,10 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   field of its own, never a colour. A piece with no stage has a tag only on an open order ("Aşama verilmemiş"); a closed
   order's shows nothing.
 - **Deleting a production stage**: only one no piece stands on (`DeleteProductionStageCommand`); otherwise refused with
-  the count (`StageInUse`) — the owner turns "Kullanımda" off, and the pieces on it still read. The ready-made choices
-  are not references: a piece's plating is stored as its own text, so an entry deleted from the list only stops being offered.
+  the count (`StageInUse`) — the owner turns "Kullanımda" off, and the pieces on it still read and are still found: the
+  settings list keeps the stages turned off in a tab of their own, the list's stage filter leaves them out until its
+  "Eski aşamaları da göster" switch (or a picked one) brings them back under their own heading — a tenant that adds a
+  stage a day soon has hundreds, so every stage picker is searchable.
 - **Deleting**: a customer record only with no order at all (a mistaken duplicate with orders goes by merging); an
   order only by the owner (`TenantAdmin`), only a cancelled WhatsApp one, and only when no resend or repair was made
   from it (`TrackedOrder.CanDelete`, `HasCopies`). Its number is not given out again.
@@ -509,15 +515,24 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   alone, a new order is stamped by the server when saved and an edit keeps its moment to the second. A moment set
   right is a history step ("Order") and counts the customer's orders again (`CustomerHistory.Recount`), "N. sipariş"
   being by day.
-- **Ready-made choices** (`OrderTrackingSettings.PlatingChoices`, `PaymentNoteChoices`, `OrderNoteChoices`,
-  `CancelReasonChoices` — JSON columns on the settings row, the owner's "Hazır seçenekler" tab). **The payment note and the plating are the list's
-  rule**: one value picked from it, alphabetical, never typed — the server refuses any other (`PaymentNotes`;
-  `TrackedOrderLineDrafts` for a plating the web shop does not sell — a product's own ikas plating values win over the
-  list), so the list filters by them exactly. A value an order or a piece already holds stays though the list has since
-  dropped it. The order note takes its list as a shortcut only: one-tap buttons that add the note on a line of its own
-  (`withNote`, never twice), the box still free text. **The cancel reasons are the list's rule too**: picked in the
-  cancel dialog and refused off the list, and the list is never empty (the validator, `SetChoices` and
-  `CK_OrderTrackingSettings_CancelReasons`) — a tenant starts with `DefaultCancelReasons`.
+- **Ready-made choices** — one tab ("Hazır seçenekler"), two kinds. **The cancel reasons and the payment notes are rows
+  of their own and an order holds them by id** (`OrderChoice`: `OrderCancelReason`, `OrderPaymentNote`; one name once per
+  tenant, turned-off entries included): a rename reaches every order; an entry an order holds is turned off
+  (`IsActive`), never deleted (`ChoiceInUse`); the list filters offer the ones turned off under a heading; and one cancel
+  reason always stays in use (`LastCancelReason` — a CHECK cannot see other rows; a tenant with none gets
+  `OrderCancelReason.Defaults` on its first read, `OrderChoiceStore.EnsureCancelReasonsAsync`). The wire still names an
+  entry by its words, which are unique — and for a cancel reason never a system reason's (`SystemReasonName`), since the
+  filter and the report read those words as the system's — and the handler resolves them (`PaymentNotes`,
+  `CancelReasons`): one turned off is taken only from the order that holds it. **The platings and the order notes are shortcuts**
+  (`OrderTrackingSettings.PlatingChoices`, `OrderNoteChoices`, JSON columns on the settings row). A plating is the list's
+  rule: one value picked from it, alphabetical, never typed — the server refuses any other (`TrackedOrderLineDrafts` for a
+  plating the web shop does not sell — a product's own ikas plating values win over the list), so the list filters by it
+  exactly; it is stored as the piece's own text, so one dropped from the list only stops being offered. The order note
+  takes its list as a shortcut only: one-tap buttons that add the note on a line of its own (`withNote`, never twice), the
+  box still free text. **The list's "Sipariş notu" filter is picked from that list but matches the words**
+  (`ITrackedOrderFilter.OrderNote`): an order is found when its note holds the picked one as a line of its own. An order
+  holds no id of a ready-made note — linking them would keep one fact in two places — so a note since renamed or dropped
+  no longer finds the orders holding its old words.
 - **A new order starts on "Kapıda nakit" and each piece on GOLD** (Ünal Bey) — GOLD as the list it is picked from
   writes it, or none when that list has no GOLD (`defaultPlating`); both stay changeable.
 - **Access**: every tenant role reads and enters orders, adds, edits, merges and deletes customer records, sets
@@ -549,7 +564,8 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   in the summary, never dropped unseen.
 - **The cutoff** — a row whose `GONDERI TARIHI` is on or before `DhlExport:LastRefusedShipDay` touches nothing, not even
   its parcel; it is counted ("777 satır 15 Eki ve öncesi gönderilmiş — işlenmedi"). The day is the server's
-  configuration, never the client's: Production takes the code's default, **2026-11-03**; `appsettings.Development.json`
+  configuration, never the client's: Production takes the code's default, **2026-11-04** (nothing shipped before 5 Nov is
+  read there; the real exports start 6 Nov); `appsettings.Development.json`
   and `appsettings.Staging.json` set **2026-10-15** so the October exports are readable on the test database. Each upload
   keeps the cutoff it ran under.
 - **The parcel** (`DhlParcel`, table `DhlParcels`) is the tenant's, keyed by its tracking number (`GONDERI NO`, unique
@@ -557,10 +573,14 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   exports several times a day are the normal case. Its **step** (`CarrierStep`) is read from DHL's sentence, else its
   short word; Geri Geliyor is İade only with `IADE TESLIM TARIHI`. An older export uploaded after a newer one never
   moves a parcel back from delivered or returned, nor from coming back to on its way out (`DhlParcel.Reach`).
+  **DHL's sentence stays "Geri Geliyor" for a parcel that has reached the sender**, so wherever a tag shows it, a
+  returned parcel is named by its step instead (`carrierSentence`: "Geri döndü"), DHL's own words kept on hover.
 - **Tying, first hit wins** (`ImportDhlExportCommand`):
   1. **Already tied** — every order holding it takes the new row ("güncellendi" in the summary).
-  2. **Untied by hand** (`DhlWaitReason.UntiedByHand`) — no rule below ties it again, its tracking number on an order
-     included (ikas writes the number back onto a web order it was untied from); it waits until a person ties it.
+  2. **Untied by hand** (`DhlWaitReason.UntiedByHand`) or **set aside** (`Dismissed`) — no rule below ties it again, its
+     tracking number on an order included (ikas writes the number back onto a web order it was untied from); it waits
+     until a person ties it. A set-aside parcel only takes DHL's news and is counted apart (`DhlUpload.Dismissed`), never
+     as waiting.
   3. **Its tracking number already on an order** (typed in Kargo bilgisi, or written by ikas) — those orders.
   4. **An ikas parcel** (`REFERANS NO` = `IK-<store>-<n>-<k>`) — the web order whose ikas number is `<n>`, no name, city
      or amount asked. That order holding another DHL parcel → waits (`OrderHasParcel`, "#2822'nin zaten bir kargosu
@@ -578,9 +598,15 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   6. Otherwise it waits (`NoOrder`).
 - **One DHL parcel per order; a parcel may hold several orders** (one customer's two orders in one box, tied by hand).
   A cancelled or returned order is never tied by name, city and amount (rule 5) — but the same tracking number (rule 3)
-  and the ikas order number (rule 4) tie it too: the parcel did leave, and the red **Çakışma** tells the tenant to stop
-  it. Tied by hand, or cancelled by ikas after its tie, it likewise stays İptal, takes DHL's fields and raises
-  **Çakışma** (`TrackedOrder.InChannelConflict` gained "cancelled and holds a DHL parcel", both channels).
+  and the ikas order number (rule 4) tie it too: the parcel did leave, and the **DHL çakışma** tells the tenant to stop
+  it. Tied by hand, or cancelled by ikas after its tie, it likewise stays İptal, takes DHL's fields and raises it.
+- **"DHL çakışma"** (`TrackedOrder.InDhlConflict`): a cancelled order of either channel that holds a DHL parcel — a parcel
+  to stop, or one that came back, its match left to take off. **Its own question beside ikas's "Çakışma"**, never folded
+  into it: the answer is with DHL and the Kargolar page, so it has its own row chip, filter, count line over the list and
+  drawer block (`HasDhlConflict`, `DhlConflictsOnly`, `OrderConflictAlerts.dhlCount`), and one order may be in both.
+  Computed, never stored: untying the parcel or reopening the order clears it. **Urgency** (`dhlConflictIsUrgent`) by
+  DHL's own step: red while the parcel is out (on the road, undelivered, delivered, coming back), amber once it is
+  `Returned`.
 - **What a tie writes on the order** (`TrackedOrder.TakeDhlParcel`): carrier "DHL eCommerce", the tracking number, the
   ship day; delivered → Teslim edildi with `TESLIM TARIHI`; returned → İade with `IADE TESLIM TARIHI`; every other step
   → Kargoda. DHL's sentence and when it changed (`CarrierStatusText`, `CarrierStatusAt`) and the step (`CarrierStep`)
@@ -604,8 +630,8 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
 - **The per-tenant DHL write lock** (`IDhlWriteLock`, `SqlDhlWriteLock`): `sp_getapplock` on `dhl-tenant:{tenantId}`,
   exclusive, owned by the transaction, released by its commit or rollback; a write waits up to 20 s, then answers
   `OrderTracking.Dhl.Busy` (409). **Every command that writes `DhlParcelId` or a parcel's wait must take it inside
-  `ExecuteInTransactionAsync`, before it reads anything it decides on** — today the upload, the tie, the untie,
-  deleting an order (`DeleteTrackedOrderCommand`, which puts a deleted order's parcel back to waiting) and the "Kargo
+  `ExecuteInTransactionAsync`, before it reads anything it decides on** — today the upload, the tie, the untie, setting
+  aside and taking back (`DhlParcelBulk.ChangeAsync`), deleting an order (`DeleteTrackedOrderCommand`, which puts a deleted order's parcel back to waiting) and the "Kargo
   bilgisi" save (`RecordTrackedOrderShipmentCommand`: an upload tying the order at that moment is never written over,
   and a "Kargo bilgisini kaldır" never meets `CK_TrackedOrders_DhlParcel`; it answers `DhlParcelLocked` once the tie
   has committed). The ikas sync does not take the lock: in the millisecond window it can drift only the status and the
@@ -625,8 +651,9 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
     owner 2026-11-04): the last upload — its day, who sent it and the days its report covered; and, amber, the last
     upload's rows on or before the cutoff. "DHL Excel yükle" is the header's button; rows the file could not read open in
     a dialog.
-  - **Three tabs** in the address (`?tab=tied`, `?tab=uploads`): Bekleyen, Bağlı, Yüklemeler, each with its count from
-    every upload (`GET /dhl/counts`, its own read because a tie or an untie moves them without an upload).
+  - **Four tabs** in the address (`?tab=tied`, `?tab=dismissed`, `?tab=uploads`): Bekleyen, Bağlı, Yok sayılanlar,
+    Yüklemeler, each with its count from every upload (`GET /dhl/counts`, its own read because a tie or an untie moves
+    them without an upload).
   - **The tracking number is written whole** in the table, the phone rows and the match sheet; the search box still takes
     its end, or all of it.
   - **Filters** (`DhlParcelFilter`, the list's and its Excel's, `GET /dhl/parcels/export`): one search box — the
@@ -648,9 +675,33 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
     tooltip; an amount that differs names DHL's ("₺1.259 · DHL ₺0"). A phone and the sheet draw the same tags
     (`DhlAgreement`). A name that does not agree shows as an amber or red tag; there is no one-tap Eşleştir then.
     **The buttons stand one under the other, in the same place in every row**: Eşleştir in the first row, "Başka
-    sipariş" in the second; where there is no Eşleştir the first row stays empty.
+    sipariş" and "Yok say" (an icon on the desk) side by side in the second; where there is no Eşleştir the first row
+    stays empty.
     The Bağlı tab lists each parcel's orders (`DhlTiedOrderDto`), each opening the order drawer over the page, and
     **Eşleşmeyi kaldır**.
+  - **Yok say** (`POST /dhl/parcels/dismiss` and `/restore`, owner 2026-11-05): a waiting parcel the tenant does not want
+    in Bekleyen is **set aside**, never deleted, and taken back from the Yok sayılanlar tab.
+    - **It is a wait reason, not a flag** (`DhlWaitReason.Dismissed`): `WaitReason` already picks the tab, so the tab's
+      index serves it and `CK_DhlParcels_Wait` (no `WaitOrderId`) needs no second column. So **a query that means
+      "waiting" goes through `DhlParcelFilter.InTab` / `IsWaiting`, never `WaitReason != null`**, which would count it.
+    - Only a waiting parcel is set aside (a tied one is untied first, `DhlParcelNotWaiting`); only a set-aside one is
+      restored, back to `NoOrder` (`DhlParcelNotDismissed`). Tying it by hand takes it back like any waiting parcel.
+    - An upload still brings its news (step, sentence, door amount) but never ties it or makes it wait
+      (`ImportDhlExportCommand.Place`); the journal counts it in a column of its own.
+    - **The bulk acts on the question, not on rows** (`IDhlParcelSelection`: the list's applied criteria, or up to
+      `DhlParcelBulk.MaxParcelIds` ids) and **on the count a person confirmed**: `ExpectedCount` is the number on the
+      button, and a list that changed meanwhile is refused whole (`DhlSelectionChanged`, 409). One row asks nothing; the
+      bulk asks first, with its count.
+  - **The door gap** (`DhlDoorGapDto`, `DhlDoorGaps`): the waiting list's red amount tag is gone once a parcel is tied, so
+    a tied parcel whose orders expect another amount at the door than DHL collected says so — on the Bağlı tab and in the
+    order drawer's DHL line — and the count line over the Bağlı list (`DhlCountsDto.DoorGaps`, read by `HasDoorGap`'s own
+    rule so number and list agree) or "Tutarı uyuşmayan" narrows the list to them (`HasDoorGap`, the Excel's too).
+    **Derived, never stored**: the tied orders' `ExpectedDoorAmount`, a box's summed, against `DhlParcel.DoorAmount`, sent
+    only while they differ, so it clears when the order is put right (Kalan tahsilat on a havale order, the payment
+    method on any other). An order that does not say how it is paid has no door to compare: no gap. Amber, not red — the
+    customer may have paid another way. **One rule, two forms**: `TrackedOrder.ExpectedDoorAmountExpression` is what the
+    filter runs in SQL and mirrors `ExpectedDoorAmountOf`; `RemainingCollectionTests` reads every payment method through
+    both, so a change to one that misses the other fails there.
   - **The upload journal** (`GET /dhl/uploads`, newest first): when, who, the file, its counts, and the days the report
     covered (`DhlUpload.RangeFrom` / `RangeTo`) — its title's ("1.10.2026 ile 2.11.2026 Arası Gönderi Takip Raporu"),
     else the first and last ship day of its rows, those before the cutoff included. Both or neither
@@ -666,8 +717,18 @@ Design: [the spec](../superpowers/specs/2026-11-03-order-tracking-dhl-export-des
   - **The guide** ("Eşleştirme nasıl çalışır?", `dhl-guide`) states every rule of this section with its numbers; the
     cutoff and the window come from the server (`DhlExportSetupDto`), never a second copy. A rule added or changed
     changes the guide in the same commit.
-- **The order list's status filter** splits Kargoda into DHL's steps (Yolda / Şubede, Kuryede, Teslim Edilemedi, Geri
-  Geliyor; `?status=dhl:Undelivered`) for both channels while the switch is on — "who do I call today" is one filter.
+- **The order list has two boxes, two questions** (2026-11-04). "Sipariş durumu" is the order's own state (Hazırlanıyor,
+  Kargoda, Teslim edildi, İptal, İade; `?status=Shipped`). "DHL durumu" is where DHL says the parcel is — all seven
+  `CarrierStep`s, several at once (`?dhl=Undelivered,ComingBack`), drawn only while the DHL switch is on — and the two are
+  asked together: both must hold. They mostly agree, because a tied parcel moves the order's state (every step but the
+  two ends is Kargoda; Teslim Edildi is Teslim edildi; a return that reached the sender is İade), but not always: a
+  cancelled order keeps İptal while its parcel is still on the road (the conflict), and an order with no DHL parcel has no
+  step at all. "Who do I call today" is Teslim Edilemedi + Geri Geliyor in the DHL box. The Turkish names are DHL's own
+  sentences (`GONDERI DURUM ACIKLAMA`), the words the DHL column shows, never a short word of ours: the person picks what
+  they read ("aynı dili kullanalım", the meeting with the tenant's owner). Only "İade" (a return that has reached the
+  sender, `Returned`) has no DHL sentence of its own: DHL still says "Geri Geliyor" there. A link from before the split
+  (`?status=dhl:…`) opens on no filter. The Kargolar page's own "DHL durumu" is the same box, several at once
+  (`?step=Undelivered,ComingBack`; a link with one step still opens).
 - **DHL is the only authority** (2026-11-03). On Eli Star's test copy most waiting WhatsApp parcels belonged to orders
   marked Kargoda or Teslim edildi by hand with no number (174 orders; once an Open-only rule skipped them), so such an
   order now ties itself like an open one. The tie writes DHL's carrier, number and days over the typed ones and the

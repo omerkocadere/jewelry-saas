@@ -750,6 +750,37 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// "Yok say" is a person's decision too: the next upload of the same parcel brings its news (delivered) but neither ties it
+    /// — an order that fits it by name, city and amount now exists — nor makes it wait again; the summary counts it apart.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AParcelAPersonSetAside_IsNotTiedNorMadeToWaitAgain_ButStillTakesItsRow()
+    {
+        var tenant = await ATenantWithDhlAsync();
+        var first = await ImportedAsync(tenant, new Row("100000000061", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m));
+        Assert.Equal((1, 0, 0, 1, 0, 0), Counts(first));
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            Assert.True((await db.DhlParcels.SingleAsync()).Dismiss().IsSuccess);
+            await db.SaveChangesAsync();
+        }
+        var order = (
+            await SeedAsync(tenant, WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3)))
+        )[0];
+
+        var again = await ImportedAsync(
+            tenant,
+            new Row("100000000061", ShipDay, "RF1", "ZEYNEP ARSLAN", "AFYON", 1500m, "Teslim Edildi", "Teslim", ShipDay.AddDays(2))
+        );
+
+        Assert.Equal((1, 0, 0, 0, 0, 0), Counts(again));
+        Assert.Equal((1, 1), (again.Dismissed, again.Rows));
+        var parcel = Assert.Single(await ParcelsAsync(tenant));
+        Assert.Equal(((DhlWaitReason?)DhlWaitReason.Dismissed, CarrierStep.Delivered), (parcel.WaitReason, parcel.Step));
+        Assert.Null((await OrderAsync(tenant, order)).DhlParcelId);
+    }
+
+    /// <summary>
     /// A web order that carries DHL's tracking number is tied to its parcel by that number. A person untying it takes the
     /// number off the order, and ikas writes it back on its next read: the same number is on an order again, and the
     /// import must not read that as the tie a person undid — only a person ties it back.
@@ -1026,7 +1057,8 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
 
     /// <summary>
     /// Production reads the cutoff from no file: <c>appsettings.json</c> and <c>appsettings.Production.json</c> leave it at
-    /// its default, the day the export starts counting (2026-11-03). A section added to either would move it silently.
+    /// its default, the day before the export starts counting (2026-11-04: nothing shipped before 5 Nov is read). A section
+    /// added to either would move it silently.
     /// </summary>
     [Fact]
     public void Production_KeepsTheCutoffAtItsDefault()
@@ -1040,6 +1072,6 @@ public class ImportDhlExportTests(SqlServerFixture fixture)
         var options =
             configuration.GetSection(DhlExportOptions.SectionName).Get<DhlExportOptions>() ?? new DhlExportOptions();
 
-        Assert.Equal(new DateOnly(2026, 11, 3), options.LastRefusedShipDay);
+        Assert.Equal(new DateOnly(2026, 11, 4), options.LastRefusedShipDay);
     }
 }

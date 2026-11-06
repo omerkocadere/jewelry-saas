@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Common;
@@ -45,7 +46,8 @@ public sealed record TrackedOrderLineDto(
 /// <param name="Created">When the order came into the panel — typed, or brought in by the sync.</param>
 /// <param name="CreatedBy">Who typed it in; null for the sync's.</param>
 /// <param name="LastActivity">The latest step of its timeline — the list's "Son işlem".</param>
-/// <param name="HasChannelConflict">"Çakışma": a web order cancelled or returned here while ikas has closed it neither way — still open there, or its parcel has left — or a cancelled order of either channel that holds a parcel of DHL's export (<see cref="TrackedOrder.InChannelConflict"/>).</param>
+/// <param name="HasChannelConflict">"Çakışma": a web order cancelled or returned here while ikas has closed it neither way — still open there, or its parcel has left (<see cref="TrackedOrder.InChannelConflict"/>).</param>
+/// <param name="HasDhlConflict">"DHL çakışma": a cancelled order of either channel that holds a parcel of DHL's export — a parcel to stop, or one that came back to take the match off (<see cref="TrackedOrder.InDhlConflict"/>). Apart from <paramref name="HasChannelConflict"/>: its answer is with DHL, and an order may be in both.</param>
 /// <param name="ChannelStatus">The web shop's own status of a web order, as of the latest sync — whatever status the panel holds. The conflict's urgency reads off it: a cancel's parcel has left when it is Shipped or Delivered. Null for a typed order.</param>
 /// <param name="CancelReason">Why a cancelled order was cancelled — one of the tenant's list, or "ikas'ta iptal edildi"; null for an order that is not cancelled.</param>
 /// <param name="CancelNote">What the tenant wrote beside the reason; null when it wrote none.</param>
@@ -71,6 +73,7 @@ public sealed record TrackedOrderListItemDto(
     decimal Total,
     OrderPaymentMethod? PaymentMethod,
     string? PaymentNote,
+    int? PaymentNoteId,
     string? Note,
     string? GiftNote,
     string? TrackingNumber,
@@ -90,6 +93,7 @@ public sealed record TrackedOrderListItemDto(
     UserDisplay? CreatedBy,
     OrderActivityDto LastActivity,
     bool HasChannelConflict,
+    bool HasDhlConflict,
     TrackedOrderStatus? ChannelStatus,
     string? CancelReason,
     string? CancelNote,
@@ -162,7 +166,8 @@ public sealed record TrackedOrderDetailDto(
     bool CanResend,
     bool CanRepair,
     bool CanDelete,
-    bool CanReopen
+    bool CanReopen,
+    DhlDoorGapDto? DhlDoorGap
 );
 
 /// <summary>A product of the catalogue: the web shop's half and the tenant's half.</summary>
@@ -219,12 +224,19 @@ public sealed record OrderTrackingSetupDto(
     DhlExportSetupDto Dhl
 );
 
-/// <summary>The tenant's ready-made choices the order forms offer — each one a shortcut, the boxes still take any text.</summary>
+/// <summary>One entry of a list the tenant keeps and an order is picked from — a cancel reason, a payment note.</summary>
+/// <param name="IsActive">Offered to pick; off, it stays on the orders that hold it.</param>
+public sealed record OrderChoiceDto(int Id, string Name, bool IsActive);
+
+/// <summary>
+/// The tenant's ready-made choices the order forms offer. The platings and the order notes are shortcuts — the boxes
+/// still take any text. The cancel reasons and the payment notes are lists an order is picked from, one entry each.
+/// </summary>
 /// <param name="DuplicateWindowDays">How many days apart two orders of one customer can be and still be offered as a possible duplicate.</param>
 public sealed record OrderChoicesDto(
     IReadOnlyList<string> PlatingChoices,
-    IReadOnlyList<string> PaymentNoteChoices,
     IReadOnlyList<string> OrderNoteChoices,
-    IReadOnlyList<string> CancelReasonChoices,
+    IReadOnlyList<OrderChoiceDto> CancelReasons,
+    IReadOnlyList<OrderChoiceDto> PaymentNotes,
     int DuplicateWindowDays
 );

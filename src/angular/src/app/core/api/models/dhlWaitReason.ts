@@ -13,4 +13,5 @@ export const DhlWaitReason = {
   OrderHasOtherNumber: 'OrderHasOtherNumber',
   OrderHasParcel: 'OrderHasParcel',
   UntiedByHand: 'UntiedByHand',
+  Dismissed: 'Dismissed',
 } as const;

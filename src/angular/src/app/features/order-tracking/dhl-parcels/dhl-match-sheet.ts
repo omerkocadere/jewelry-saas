@@ -40,9 +40,12 @@ import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
 import { Tag } from 'primeng/tag';
 import { debounceTime, distinctUntilChanged, lastValueFrom, map } from 'rxjs';
-import { CARRIER_TAG_PT, carrierStepSeverity } from '../dhl-labels';
+import { CARRIER_TAG_PT, carrierSentence, carrierStepSeverity } from '../dhl-labels';
 import { DhlAgreement } from './dhl-agreement';
+import { DhlMatchTable, type MatchRow } from './dhl-match-table';
+import { offerCells } from './dhl-offer-cells';
 import {
+  customerNamesOf,
   doorOf,
   expectedDoorAmountOf,
   injectMoney,
@@ -59,14 +62,20 @@ const SEARCH_PAGE_SIZE = 10;
  */
 export const searchable = (term: string): boolean => term.length >= 2 || /^\d+$/.test(term);
 
+/** A table row, with the one line of it a phone's card draws instead of the columns: "21 Eki · Havale / EFT". */
+interface SheetRow<T> extends MatchRow<T> {
+  meta: string;
+}
+
 /**
  * "Başka sipariş" — a waiting parcel tied by hand: the orders the server ranks for it, a search over all the tenant's
  * orders for one it did not rank, and any number of them ticked, since one box may carry a customer's two orders. Under
  * them the ticked orders' sum against what DHL collected; and when the one ticked order is a bank-transfer WhatsApp order
  * whose remainder is not DHL's figure, the offer to take DHL's figure as its remainder (off until ticked).
  *
- * <p>A bottom sheet on a phone — the thumb is at the bottom, and the parcel stays in sight above it — a side drawer on a
- * desk.</p>
+ * <p>A bottom sheet of cards on a phone — the thumb is at the bottom, and the parcel stays in sight above it — and on a
+ * desk a wide side drawer whose offers and search results are tables ({@link DhlMatchTable}), so the whole choice is in
+ * view at once.</p>
  */
 @Component({
   selector: 'app-dhl-match-sheet',
@@ -74,6 +83,7 @@ export const searchable = (term: string): boolean => term.length >= 2 || /^\d+$/
     ButtonDirective,
     Checkbox,
     DhlAgreement,
+    DhlMatchTable,
     DrawerModule,
     DrawerScrollBlocker,
     FormsModule,
@@ -94,6 +104,7 @@ export class DhlMatchSheet {
   private readonly locale = inject(LOCALE_ID);
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
   protected readonly carrierStepSeverity = carrierStepSeverity;
+  protected readonly carrierSentence = carrierSentence;
   protected readonly carrierTagPt = CARRIER_TAG_PT.wrap;
 
   readonly visible = model(false);
@@ -163,46 +174,72 @@ export class DhlMatchSheet {
   protected readonly reading = signal<number | null>(null);
   protected readonly saving = signal(false);
 
-  protected readonly suggestionRows = computed(() => {
+  /** The offers, one row each: a desk's table takes the columns, a phone's card the `meta` line. */
+  protected readonly suggestionRows = computed((): SheetRow<DhlSuggestionDto>[] => {
     const picked = this.picked();
-    return this.suggestions().map((suggestion) => ({
-      suggestion,
-      key: suggestion.orders.map((o) => o.id).join('-'),
-      checked: suggestion.orders.every((o) => picked.has(o.id)),
-      numbers: numbersOf(suggestion.orders),
+    const saving = this.saving();
+    const doorAmount = this.parcel()?.doorAmount ?? 0;
+    return this.suggestions().map((suggestion) => {
       // When each was ordered, and how it is paid: "21 Eki · Havale / EFT".
-      meta: [
-        suggestion.orders.map((o) => this.day(parseDay(o.orderedOn))).join(' + '),
-        this.paymentsOf(suggestion.orders),
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    }));
+      const date = suggestion.orders.map((o) => this.day(parseDay(o.orderedOn))).join(' + ');
+      const payment = this.paymentsOf(suggestion.orders);
+      return {
+        source: suggestion,
+        key: suggestion.orders.map((o) => o.id).join('-'),
+        checked: suggestion.orders.every((o) => picked.has(o.id)),
+        disabled: saving,
+        muted: false,
+        numbers: numbersOf(suggestion.orders),
+        notes: suggestion.orders.some((o) => o.shippedByHand)
+          ? [{ text: this.t('orderTracking.dhl.shippedByHand'), warn: false }]
+          : [],
+        ...offerCells(suggestion, doorAmount, this.t, this.money),
+        date,
+        payment,
+        meta: [date, payment].filter(Boolean).join(' · '),
+      };
+    });
   });
 
-  protected readonly foundRows = computed(() => {
+  protected readonly foundRows = computed((): SheetRow<TrackedOrderListItemDto>[] | null => {
     const page = this.found();
     if (!page) return null;
     const picked = this.picked();
     const parcelId = this.parcel()?.id;
-    return page.items.map((order) => ({
-      order,
-      checked: picked.has(order.id),
-      // The figure a ticked order stands for beside DHL's; until it is ticked (a bank-transfer order's remainder is read
-      // then), its total.
-      amount: this.foundAmount(picked.get(order.id), order),
+    const saving = this.saving();
+    const reading = this.reading();
+    return page.items.map((order) => {
       // An order may hold one DHL parcel: one that holds another is shown, and cannot be ticked.
-      heldElsewhere: order.dhlParcelId !== null && order.dhlParcelId !== parcelId,
-      // Where, when, how it is paid and where it stands: a cancelled order may be picked by hand, and says so.
-      meta: [
-        order.city,
-        this.day(parseDay(tenantDayOf(order.orderedAt))),
-        order.paymentMethod ? this.t(`orderTracking.payment.${order.paymentMethod}`) : null,
-        this.t(`orderTracking.status.${order.status}`),
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    }));
+      const heldElsewhere = order.dhlParcelId !== null && order.dhlParcelId !== parcelId;
+      const date = this.day(parseDay(tenantDayOf(order.orderedAt)));
+      const payment = order.paymentMethod
+        ? this.t(`orderTracking.payment.${order.paymentMethod}`)
+        : '';
+      // Where it stands: a cancelled order may be picked by hand, and says so.
+      const status = this.t(`orderTracking.status.${order.status}`);
+      return {
+        source: order,
+        key: String(order.id),
+        checked: picked.has(order.id),
+        disabled: heldElsewhere || saving || reading === order.id,
+        muted: heldElsewhere,
+        numbers: `#${order.number}`,
+        notes: [
+          { text: status, warn: false },
+          ...(heldElsewhere
+            ? [{ text: this.t('orderTracking.dhl.sheet.otherParcel'), warn: true }]
+            : []),
+        ],
+        name: { text: order.customerName },
+        city: { text: order.city },
+        date,
+        payment,
+        // The figure a ticked order stands for beside DHL's; until it is ticked (a bank-transfer order's remainder is read
+        // then), its total.
+        amount: { text: this.foundAmount(picked.get(order.id), order) },
+        meta: [order.city, date, payment, status].filter(Boolean).join(' · '),
+      };
+    });
   });
 
   private foundAmount(ticked: DhlSuggestedOrderDto | undefined, order: TrackedOrderListItemDto) {
@@ -223,6 +260,29 @@ export class DhlMatchSheet {
   protected readonly selectedLine = computed(() =>
     this.t('orderTracking.dhl.sheet.selected', { count: this.picked().size }),
   );
+
+  /** Which parcel "Eşleştir" ties the ticked orders to — all of them, to this one: "MEHMET KAYA · 123456788619". */
+  protected readonly tieLine = computed(() => {
+    const parcel = this.parcel();
+    return parcel
+      ? this.t('orderTracking.dhl.sheet.tieLine', {
+          recipient: parcel.recipientName,
+          tracking: parcel.trackingNumber,
+        })
+      : '';
+  });
+
+  /**
+   * The ticked orders' customers when they are more than one: a box usually carries one customer's orders, so a mix is
+   * asked about. Only a warning — the server ties any of the tenant's free orders, and a name spelled another way may
+   * still be one person.
+   */
+  protected readonly mixedCustomers = computed(() => {
+    const names = customerNamesOf(this.selection());
+    return names.length > 1
+      ? this.t('orderTracking.dhl.sheet.mixedCustomers', { names: names.join(', ') })
+      : null;
+  });
 
   /** The ticked orders' sum beside DHL's figure: "3.000 ₺ = DHL 3.000 ₺", or ≠. */
   protected readonly sumLine = computed(() => {

@@ -27,6 +27,8 @@ interface SheetSeams {
   pickedIds(): number[];
   sumLine(): string;
   offersTake(): boolean;
+  tieLine(): string;
+  mixedCustomers(): string | null;
   take: { set(on: boolean): void };
   tie(): Promise<void>;
   toggleFound(order: TrackedOrderListItemDto): Promise<void>;
@@ -80,6 +82,7 @@ const parcel = (doorAmount: number): DhlParcelListItemDto => ({
   waitReason: 'NoOrder',
   waitOrderNumber: null,
   best: null,
+  doorGap: null,
 });
 
 /** A WhatsApp bank-transfer order the search found: its remainder is read before it is ticked. */
@@ -117,6 +120,8 @@ async function render(
       provideTranslocoTesting({
         'orderTracking.dhl.sheet.sumEqual': '{{sum}} = DHL {{dhl}}',
         'orderTracking.dhl.sheet.sumDiffers': '{{sum}} ≠ DHL {{dhl}}',
+        'orderTracking.dhl.sheet.tieLine': 'Tied to {{recipient}} · {{tracking}}',
+        'orderTracking.dhl.sheet.mixedCustomers': 'Different customers: {{names}}',
       }),
       {
         provide: OrderTrackingService,
@@ -159,6 +164,38 @@ describe('DhlMatchSheet', () => {
     sheet.toggleSuggestion(offer([second]));
     expect(sheet.pickedIds()).toEqual([1, 2]);
     expect(sheet.sumLine()).toBe('₺3,000 = DHL ₺3,000');
+  });
+
+  it('says which parcel the ticked orders are tied to', async () => {
+    const { sheet } = await render(3000);
+
+    expect(sheet.tieLine()).toBe('Tied to MEHMET KAYA · 123456788619');
+  });
+
+  it('asks about ticked orders of different customers, naming them', async () => {
+    const { sheet } = await render(3000);
+    const other = order({ id: 5, number: 2900, customerName: 'Büşra Başaran' });
+
+    sheet.toggleSuggestion(offer([first]));
+    expect(sheet.mixedCustomers()).toBeNull();
+
+    sheet.toggleSuggestion(offer([other]));
+    expect(sheet.mixedCustomers()).toBe('Different customers: Aslı Yılmaz, Büşra Başaran');
+
+    sheet.toggleSuggestion(offer([other]));
+    expect(sheet.mixedCustomers()).toBeNull();
+  });
+
+  it('does not ask about one customer’s orders, however the name is spelled', async () => {
+    const { sheet } = await render(3000);
+
+    sheet.toggleSuggestion(offer([first]));
+    // The same words in another order, in capitals and without the Turkish letters.
+    sheet.toggleSuggestion(offer([order({ id: 6, number: 2860, customerName: 'YILMAZ ASLI' })]));
+    sheet.toggleSuggestion(offer([order({ id: 7, number: 2870, customerName: 'asli yilmaz' })]));
+
+    expect(sheet.pickedIds()).toEqual([1, 6, 7]);
+    expect(sheet.mixedCustomers()).toBeNull();
   });
 
   it('picks a pair offered together in one tap, and lets go of it in one', async () => {

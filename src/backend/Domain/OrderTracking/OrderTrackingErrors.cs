@@ -36,10 +36,13 @@ public static class OrderTrackingErrors
 
     public static readonly Error Cancelled = Error.Conflict("OrderTracking.Order.Cancelled", "The order is cancelled.");
 
-    /// <summary>A cancel says why: the order holds its reason, and the table refuses a cancelled order without one. That the reason is on the tenant's list is the form's check (<c>Validation.OrderTracking.CancelReason.NotListed</c>).</summary>
-    public static readonly Error CancelReasonRequired = Error.Validation(
-        "OrderTracking.Order.CancelReasonRequired",
-        "A cancelled order needs a reason."
+    /// <summary>
+    /// A cancel reason named like one of the system's own ("ikas'ta iptal edildi") would read as it: the list's filter and
+    /// the report name a reason by its words, and those words are the system's.
+    /// </summary>
+    public static readonly Error SystemReasonName = Error.Validation(
+        "OrderTracking.Choice.SystemReasonName",
+        "This name is one of the system's own cancel reasons."
     );
 
     /// <summary>What is left to collect at the door is part of the order's total: more than the total is more than was ever owed.</summary>
@@ -113,6 +116,27 @@ public static class OrderTrackingErrors
     public static readonly Error DhlBusy = Error.Conflict(
         "OrderTracking.Dhl.Busy",
         "Another DHL upload or match is still running for this business. Try again in a moment."
+    );
+
+    /// <summary>A parcel is set aside only while it waits: one tied to orders is untied first.</summary>
+    public static readonly Error DhlParcelNotWaiting = Error.Conflict(
+        "OrderTracking.Dhl.ParcelNotWaiting",
+        "Only a parcel that waits for a person can be set aside."
+    );
+
+    /// <summary>Only a parcel that was set aside can be taken back.</summary>
+    public static readonly Error DhlParcelNotDismissed = Error.Conflict(
+        "OrderTracking.Dhl.ParcelNotDismissed",
+        "This parcel was not set aside."
+    );
+
+    /// <summary>
+    /// The list a person confirmed is not the list now: an upload landed, or a colleague acted, while the dialog was open.
+    /// Nothing was changed; the list is read again.
+    /// </summary>
+    public static readonly Error DhlSelectionChanged = Error.Conflict(
+        "OrderTracking.Dhl.SelectionChanged",
+        "The list changed while you were deciding. Nothing was changed; look at it again."
     );
 
     // ─── Calls ────────────────────────────────────────────────────────────────
@@ -240,6 +264,25 @@ public static class OrderTrackingErrors
     public static readonly Error StageNotFound = Error.NotFound(
         "OrderTracking.Stage.NotFound",
         "The production stage was not found."
+    );
+
+    public static readonly Error ChoiceNotFound = Error.NotFound(
+        "OrderTracking.Choice.NotFound",
+        "The entry of the list was not found."
+    );
+
+    /// <summary>A cancel reason or payment note an order holds is turned off, never deleted: the order still reads it.</summary>
+    public static Error ChoiceInUse(int orders) =>
+        Error.Conflict(
+            "OrderTracking.Choice.InUse",
+            "{0} order(s) hold this entry; turn it off instead of deleting it.",
+            orders
+        );
+
+    /// <summary>A cancel is picked from the list of reasons, so one stays in use: the last cannot be turned off or deleted.</summary>
+    public static readonly Error LastCancelReason = Error.Conflict(
+        "OrderTracking.Choice.LastCancelReason",
+        "At least one cancel reason must stay in use: a cancel is picked from the list."
     );
 
     /// <summary>A stage a piece stands on is turned off ("Kullanımda"), never deleted: the piece still reads where it is.</summary>

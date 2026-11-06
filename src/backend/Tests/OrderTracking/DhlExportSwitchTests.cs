@@ -75,6 +75,6 @@ public class DhlExportSwitchTests(SqlServerFixture fixture)
     [Fact]
     public void WithoutConfiguration_ProductionsCutoffIsTheDefault()
     {
-        Assert.Equal(new DateOnly(2026, 11, 3), new DhlExportOptions().LastRefusedShipDay);
+        Assert.Equal(new DateOnly(2026, 11, 4), new DhlExportOptions().LastRefusedShipDay);
     }
 }

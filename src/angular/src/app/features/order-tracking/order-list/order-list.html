@@ -202,15 +202,10 @@
           </p-datepicker>
         }
       </div>
-      <!-- Where the parcel is, one state at a time — delivered, returned and cancelled each on its own. With the DHL
-           switch on, DHL's steps are a second group beside the states, so "who do I call today" is this same box. -->
+      <!-- The order's own state, one at a time — delivered, returned and cancelled each on its own. -->
       <p-select
-        [ngModel]="shownStatus()"
-        (ngModelChange)="onStatusChange($event)"
+        [formField]="filterForm.status"
         [options]="statusOptions()"
-        [group]="statusGrouped()"
-        optionGroupLabel="label"
-        optionGroupChildren="items"
         optionLabel="label"
         optionValue="value"
         [placeholder]="t('orderTracking.field.status')"
@@ -218,6 +213,27 @@
         [showClear]="true"
         fluid
       />
+      @if (dhlOn()) {
+        <!-- Where DHL says the parcel is, a box of its own: DHL's step and the order's state are two questions (a cancelled
+             order's parcel may still be on the road). Several at once — "who do I call today" is not delivered and coming
+             back. -->
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.carrierSteps"
+          [options]="stepOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('orderTracking.dhl.stepFilter')"
+          [ariaLabel]="t('orderTracking.dhl.stepFilter')"
+          [showClear]="true"
+          fluid
+        >
+          <!-- The default is every name joined, cut off by the box's edge: the count says more. -->
+          <ng-template #selectedItem>{{
+            stepsLabel(filterForm.carrierSteps().value())
+          }}</ng-template>
+        </p-select>
+      }
       <p-select
         [ngModel]="filterForm.productKindId().value()"
         (ngModelChange)="onKindChange($event)"
@@ -293,18 +309,42 @@
         [showClear]="true"
         fluid
       />
+      <!-- Several stages at once: a batch's "punta" days are one stage each, and what is in the workshop is all of them.
+           The stages no longer in use are listed too, under a heading — pieces still stand on them. -->
       <p-select
-        [formField]="filterForm.stageId"
-        [options]="stageOptions()"
+        [multiple]="true"
+        [formField]="filterForm.stageIds"
+        [options]="stageFilterOptions()"
+        [group]="stagesGrouped()"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
         optionLabel="name"
         optionValue="id"
+        [filter]="true"
+        filterLocale="en"
+        [filterPlaceholder]="t('orderTracking.list.stageSearch')"
+        [emptyFilterMessage]="t('orderTracking.list.stageNone')"
         [placeholder]="t('orderTracking.field.stage')"
         [ariaLabel]="t('orderTracking.field.stage')"
         [showClear]="true"
         fluid
       >
-        <!-- "No stage yet" is always there to pick; with no stage set up it is the only one, and says why. -->
+        <!-- The default is every name joined, cut off by the box's edge: the count says more. -->
+        <ng-template #selectedItem>{{ stagesLabel(filterForm.stageIds().value()) }}</ng-template>
+        <!-- "No stage yet" is always there to pick; with no stage set up it is the only one, and says why. The stages
+             no longer in use stay out of the list until asked for here. -->
         <ng-template #footer>
+          @if (hasRetiredStages()) {
+            <div class="flex items-center gap-2 px-3 py-2 text-sm">
+              <p-toggleswitch
+                inputId="ot-show-retired-stages"
+                [ngModel]="stagesGrouped()"
+                (ngModelChange)="retiredStagesAsked.set($event)"
+                [disabled]="holdsRetiredStage()"
+              />
+              <label for="ot-show-retired-stages">{{ t('orderTracking.list.stageShowRetired') }}</label>
+            </div>
+          }
           @if (!anyStage()) {
             <div class="px-3 pb-2">
               <ng-container
@@ -359,6 +399,9 @@
       <p-select
         [formField]="filterForm.paymentNote"
         [options]="paymentNoteOptions()"
+        [group]="paymentNoteGrouped()"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
         optionLabel="name"
         optionValue="name"
         [placeholder]="t('orderTracking.field.paymentNote')"
@@ -367,8 +410,21 @@
         fluid
       />
       <p-select
+        [formField]="filterForm.orderNote"
+        [options]="orderNoteOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.orderNote')"
+        [ariaLabel]="t('orderTracking.field.orderNote')"
+        [showClear]="true"
+        fluid
+      />
+      <p-select
         [formField]="filterForm.cancelReason"
         [options]="cancelReasonOptions()"
+        [group]="cancelReasonGrouped()"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
         optionLabel="name"
         optionValue="name"
         [placeholder]="t('orderTracking.field.cancelReason')"
@@ -457,6 +513,19 @@
         <label for="ot-conflicts">{{ t('orderTracking.conflict.filter') }}</label>
         <app-explain key="orderTracking.conflict.explain" />
       </div>
+      <!-- "DHL çakışmaları": cancelled here while DHL's parcel is still tied to the order — another question than ikas's, so
+           another switch. Its "?" says what the tenant does about one. -->
+      @if (dhlOn()) {
+        <div class="flex items-center gap-2">
+          <p-toggleswitch
+            [ngModel]="filterForm.dhlConflictsOnly().value() === true"
+            (ngModelChange)="setDhlConflictsOnly($event)"
+            inputId="ot-dhl-conflicts"
+          />
+          <label for="ot-dhl-conflicts">{{ t('orderTracking.dhlConflict.filter') }}</label>
+          <app-explain key="orderTracking.dhlConflict.explain" />
+        </div>
+      }
     </div>
   </app-filter-panel>
 
@@ -465,7 +534,13 @@
        filters narrow the list), and one customer's orders, let go of with one tap. On its right, the view's own
        control — "Seç" on a phone, "Sütunlar" on a desk — which would otherwise take a row of its own. A failed list
        has no view to control. -->
-  @if (duplicateCount() || conflictCount() || filterForm.customerKey().value() || !listFailure()) {
+  @if (
+    duplicateCount() ||
+    conflictCount() ||
+    dhlConflictCount() ||
+    filterForm.customerKey().value() ||
+    !listFailure()
+  ) {
     <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
       <!-- Three chips, one behaviour (`OrderCountChip`): each counts over the whole tenant, so the number stays while
            other filters narrow the list; pressed, it shows only those orders and stays, filled with a ✕, as the way to
@@ -498,6 +573,17 @@
         [on]="conflictsOn()"
         [label]="t('orderTracking.conflict.count', { count: conflictCount() })"
         (pressed)="toggleConflicts()"
+      />
+      <!-- Cancelled here while DHL's parcel is still tied to the order — a parcel to stop, its own line apart from ikas's:
+           another place to settle it, so its own number. -->
+      <app-order-count-chip
+        testId="dhl-conflicts-line"
+        severity="danger"
+        icon="pi pi-truck"
+        [count]="dhlConflictCount()"
+        [on]="dhlConflictsOn()"
+        [label]="t('orderTracking.dhlConflict.count', { count: dhlConflictCount() })"
+        (pressed)="toggleDhlConflicts()"
       />
       <!-- The orders of one customer — reached from their drawer or the customers page — let go of with one tap. -->
       @if (filterForm.customerKey().value()) {
@@ -668,7 +754,7 @@
     @if (order.carrierStatusText; as text) {
       @let line =
         t('orderTracking.dhl.line', {
-          text,
+          text: carrierSentence(t, order.carrierStep, text),
           day: order.carrierStatusAt ? (carrierDay(order.carrierStatusAt) | date: 'd MMM') : '',
         });
       <!-- DHL writes the sentence, so it never stretches its place: it wraps in the phone's head, and is cut short on the
@@ -715,22 +801,29 @@
         [ngTemplateOutletContext]="{ $implicit: order }"
       />
       @if (order.hasChannelConflict) {
-        <!-- Red when a cancel's parcel has left in ikas or DHL holds it, amber while it is only the cancel or the return in ikas still to be made. -->
+        <!-- Red when a cancel's parcel has left in ikas, amber while it is only the cancel or the return in ikas still to be made. -->
         <p-tag
           [value]="t('orderTracking.conflict.chip')"
-          [severity]="
-            conflictIsUrgent(order.status, order.channelStatus, order.carrierStep)
-              ? 'danger'
-              : 'warn'
-          "
+          [severity]="conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'"
           icon="pi pi-exclamation-triangle"
+        />
+      }
+      @if (order.hasDhlConflict) {
+        <!-- A chip of its own, for another question: red while DHL's parcel is still out, amber once it is back. -->
+        <p-tag
+          [value]="t('orderTracking.dhlConflict.chip')"
+          [severity]="dhlConflictIsUrgent(order.carrierStep) ? 'danger' : 'warn'"
+          icon="pi pi-truck"
         />
       }
       @if (order.channel === 'Web') {
         <p-tag [value]="t('orderTracking.channel.Web')" severity="secondary" />
       }
       @if (order.kind !== 'NewSale') {
-        <p-tag [value]="t('orderTracking.kind.' + order.kind)" severity="warn" />
+        <p-tag
+          [value]="t('orderTracking.kind.' + order.kind)"
+          [severity]="kindSeverity(order.kind)"
+        />
       }
       @if (paymentTag(order); as payment) {
         <p-tag [value]="payment" severity="warn" />
@@ -807,7 +900,7 @@
             }}</span>
           }
         } @else {
-          <p-tag [value]="t('orderTracking.list.withoutStage')" severity="warn" />
+          <p-tag [value]="t('orderTracking.list.withoutStage')" severity="secondary" />
         }
       </span>
     }
@@ -1093,7 +1186,10 @@
                       }
                     </span>
                     @if (order.kind !== 'NewSale') {
-                      <p-tag [value]="t('orderTracking.kind.' + order.kind)" severity="warn" />
+                      <p-tag
+                        [value]="t('orderTracking.kind.' + order.kind)"
+                        [severity]="kindSeverity(order.kind)"
+                      />
                     }
                     @if (order.customerOrderCount > 1) {
                       <p-tag
@@ -1135,11 +1231,16 @@
                     <p-tag
                       [value]="t('orderTracking.conflict.chip')"
                       [severity]="
-                        conflictIsUrgent(order.status, order.channelStatus, order.carrierStep)
-                          ? 'danger'
-                          : 'warn'
+                        conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'
                       "
                       icon="pi pi-exclamation-triangle"
+                    />
+                  }
+                  @if (order.hasDhlConflict) {
+                    <p-tag
+                      [value]="t('orderTracking.dhlConflict.chip')"
+                      [severity]="dhlConflictIsUrgent(order.carrierStep) ? 'danger' : 'warn'"
+                      icon="pi pi-truck"
                     />
                   }
                   @if (paymentTag(order); as payment) {
@@ -1272,6 +1373,10 @@
         [options]="stageOptions()"
         optionLabel="name"
         optionValue="id"
+        [filter]="true"
+        filterLocale="en"
+        [filterPlaceholder]="t('orderTracking.list.stageSearch')"
+        [emptyFilterMessage]="t('orderTracking.list.stageNone')"
         [placeholder]="t('orderTracking.field.stage')"
         [ariaLabel]="t('orderTracking.field.stage')"
         class="min-w-44 flex-1 sm:flex-none"

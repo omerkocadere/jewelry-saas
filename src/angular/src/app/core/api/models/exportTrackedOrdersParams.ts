@@ -27,6 +27,7 @@ export type ExportTrackedOrdersParams = {
   PaymentMethod?: OrderPaymentMethod;
   PaymentStatus?: OrderPaymentStatus;
   PaymentNote?: string;
+  OrderNote?: string;
   CancelReason?: string;
   Channel?: OrderChannel;
   Kind?: OrderKind;
@@ -37,13 +38,15 @@ export type ExportTrackedOrdersParams = {
   ChainType?: string;
   Size?: string;
   Figure?: string;
+  Plating?: string;
   SearchIn?: OrderSearchScope;
-  StageId?: number;
+  StageIds?: number[];
   WithoutStage?: boolean;
   UpdatedOnly?: boolean;
   UrgentOnly?: boolean;
   DuplicatesOnly?: boolean;
   ConflictsOnly?: boolean;
+  DhlConflictsOnly?: boolean;
   CarrierSteps?: CarrierStep[];
   City?: string;
   District?: string;

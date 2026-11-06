@@ -17,6 +17,7 @@ export interface DhlUploadDto {
   tied: number;
   updated: number;
   waiting: number;
+  dismissed: number;
   skipped: number;
   unreadable: number;
   unreadRows: DhlUnreadRowDto[];

@@ -9,6 +9,7 @@ using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
 using KuyumSmart.Application.OrderTracking.Dhl.GetDhlUploads;
 using KuyumSmart.Application.OrderTracking.Dhl.GetLastDhlUpload;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -125,7 +126,10 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         var tied = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false });
 
         var parcel = Assert.Single(tied);
-        Assert.Equal([new DhlTiedOrderDto(orders[1], 41), new DhlTiedOrderDto(orders[0], 42)], parcel.Orders);
+        Assert.Equal(
+            [new DhlTiedOrderDto(orders[1], 41, 600m), new DhlTiedOrderDto(orders[0], 42, 900m)],
+            parcel.Orders
+        );
         Assert.Null(parcel.WaitReason);
         Assert.Null(parcel.Best);
         Assert.Empty(await ListedAsync(tenant));
@@ -319,6 +323,137 @@ public class DhlParcelListTests(SqlServerFixture fixture)
         Assert.Equal([ids[1]], nothing.Select(p => p.Id));
     }
 
+    // ─── The door gap of a tied parcel ─────────────────────────────────────
+
+    /// <summary>
+    /// Five tied parcels and a waiting one, each a case of what the orders expect at the door against what DHL collected:
+    /// cash on delivery with nothing collected (a gap), a card paid ahead with nothing collected (none), two orders of one
+    /// box that add up (none) and that do not (a gap), and an order that says nothing of its door (nothing to compare).
+    /// </summary>
+    private async Task<DoorGapCases> SeedDoorGapsAsync(FakeCurrentUser tenant)
+    {
+        var orders = await SeedOrdersAsync(
+            fixture,
+            tenant,
+            WhatsApp(1, "Merve İyitaşçılar", "Konya", 1259m, ShipDay.AddDays(-3)),
+            WhatsApp(2, "Elif Doğan", "Bursa", 900m, ShipDay.AddDays(-3), OrderPaymentMethod.CreditCard),
+            WhatsApp(3, "Ayla Su", "Van", 900m, ShipDay.AddDays(-3)),
+            WhatsApp(4, "Ayla Su", "Van", 600m, ShipDay.AddDays(-3)),
+            WhatsApp(5, "Burak Ay", "Rize", 800m, ShipDay.AddDays(-3)),
+            WhatsApp(6, "Burak Ay", "Rize", 400m, ShipDay.AddDays(-3)),
+            WhatsApp(7, "Zerrin Öz", "Sivas", 700m, ShipDay.AddDays(-3), OrderPaymentMethod.Other)
+        );
+        var ids = await SeedParcelsAsync(
+            fixture,
+            tenant,
+            Waiting("100000000200", ShipDay, "MERAL İYİGÜNLER", "KONYA", 0m),
+            Waiting("100000000201", ShipDay, "ELİF DOĞAN", "BURSA", 0m),
+            Waiting("100000000202", ShipDay, "AYLA SU", "VAN", 1500m),
+            Waiting("100000000203", ShipDay, "BURAK AY", "RİZE", 1000m),
+            Waiting("100000000204", ShipDay, "ZERRİN ÖZ", "SİVAS", 0m),
+            Waiting("100000000205", ShipDay, "KİMSE YOK", "VAN", 20m)
+        );
+        await SeedTieAsync(fixture, tenant, ids[0], orders[0]);
+        await SeedTieAsync(fixture, tenant, ids[1], orders[1]);
+        await SeedTieAsync(fixture, tenant, ids[2], orders[2], orders[3]);
+        await SeedTieAsync(fixture, tenant, ids[3], orders[4], orders[5]);
+        await SeedTieAsync(fixture, tenant, ids[4], orders[6]);
+        return new DoorGapCases(orders, ids);
+    }
+
+    private sealed record DoorGapCases(int[] Orders, int[] Parcels)
+    {
+        public int CashNothingCollected => Parcels[0];
+        public int CardPaidAhead => Parcels[1];
+        public int BoxThatAddsUp => Parcels[2];
+        public int BoxThatDoesNot => Parcels[3];
+        public int OrderThatSaysNothing => Parcels[4];
+        public int StillWaiting => Parcels[5];
+    }
+
+    /// <summary>
+    /// A tied parcel says what its orders expect at the door beside what DHL collected — only when the two differ, the
+    /// orders of one box summed, and never for an order that does not say how it is paid.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ATiedParcel_CarriesADoorGap_OnlyWhenItsOrdersExpectAnotherAmountThanDhlCollected()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var cases = await SeedDoorGapsAsync(tenant);
+
+        var tied = (await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false })).ToDictionary(p => p.Id);
+        var waiting = Assert.Single(await ListedAsync(tenant));
+
+        Assert.Equal(new DhlDoorGapDto(Dhl: 0m, Orders: 1259m), tied[cases.CashNothingCollected].DoorGap);
+        Assert.Null(tied[cases.CardPaidAhead].DoorGap);
+        Assert.Null(tied[cases.BoxThatAddsUp].DoorGap);
+        Assert.Equal(new DhlDoorGapDto(Dhl: 1000m, Orders: 1200m), tied[cases.BoxThatDoesNot].DoorGap);
+        Assert.Null(tied[cases.OrderThatSaysNothing].DoorGap);
+        Assert.Equal((cases.StillWaiting, (DhlDoorGapDto?)null), (waiting.Id, waiting.DoorGap));
+    }
+
+    [RequiresDockerFact]
+    public async Task TheTiedList_CanBeNarrowedToTheParcelsWithADoorGap()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var cases = await SeedDoorGapsAsync(tenant);
+
+        var gapped = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false, HasDoorGap = true });
+        var everyTied = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false, HasDoorGap = false });
+        var onTheWaitingTab = await ListedAsync(tenant, new GetDhlParcelsQuery { HasDoorGap = true });
+
+        Assert.Equal([cases.CashNothingCollected, cases.BoxThatDoesNot], gapped.Select(p => p.Id).Order());
+        Assert.Equal(5, everyTied.Count);
+        // A waiting parcel holds no order, so it has nothing to differ from.
+        Assert.Empty(onTheWaitingTab);
+    }
+
+    [RequiresDockerFact]
+    public async Task TheExcel_TakesTheDoorGapFilter_AsTheListDoes()
+    {
+        var tenant = await ATenantAsync(fixture);
+        await SeedDoorGapsAsync(tenant);
+
+        var sheet = await ExportedAsync(tenant, new ExportDhlParcelsQuery { Waiting = false, HasDoorGap = true });
+
+        Assert.Equal(3, sheet.LastRowUsed()?.RowNumber());
+        Assert.Equal(
+            ["#1", "#5, #6"],
+            sheet.Rows(2, 3).Select(r => r.Cell(Column(sheet, "Export.Dhl.Orders")).GetString()).Order()
+        );
+    }
+
+    /// <summary>
+    /// The order's drawer reads the gap of its parcel: the same figures as the list, the whole box's when the parcel holds
+    /// several orders, and none for an order that holds no parcel.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnOrdersDetail_CarriesTheDoorGapOfItsParcel()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var cases = await SeedDoorGapsAsync(tenant);
+        var free = (
+            await SeedOrdersAsync(fixture, tenant, WhatsApp(8, "Selin Kaya", "Van", 500m, ShipDay.AddDays(-3)))
+        )[0];
+
+        async Task<DhlDoorGapDto?> GapOfAsync(int orderId)
+        {
+            await using var db = fixture.CreateContext(tenant);
+            var detail = await new GetTrackedOrderQueryHandler(db, tenant, new FixedTimeProvider(Now)).Handle(
+                new GetTrackedOrderQuery(orderId),
+                CancellationToken.None
+            );
+            Assert.True(detail.IsSuccess);
+            return detail.Value.DhlDoorGap;
+        }
+
+        Assert.Equal(new DhlDoorGapDto(0m, 1259m), await GapOfAsync(cases.Orders[0]));
+        Assert.Null(await GapOfAsync(cases.Orders[1]));
+        Assert.Equal(new DhlDoorGapDto(1000m, 1200m), await GapOfAsync(cases.Orders[4]));
+        Assert.Equal(new DhlDoorGapDto(1000m, 1200m), await GapOfAsync(cases.Orders[5]));
+        Assert.Null(await GapOfAsync(free));
+    }
+
     /// <summary>
     /// An offer whose order a person marked shipped by hand says so — "elle Kargoda": the person tying it knows DHL's
     /// parcel will take the place of what was typed.
@@ -405,7 +540,7 @@ public class DhlParcelListTests(SqlServerFixture fixture)
     {
         var tenant = await ATenantAsync(fixture);
         var cancelled = WhatsApp(1, "Zeynep Arslan", "Afyonkarahisar", 1500m, ShipDay.AddDays(-3));
-        Assert.True(cancelled.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        Assert.True(cancelled.Cancel(Now, await fixture.CancelReasonAsync(tenant)).IsSuccess);
         var orders = await SeedOrdersAsync(
             fixture,
             tenant,
@@ -763,7 +898,8 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             tenant,
             Waiting("100000000080", ShipDay),
             Waiting("100000000081", ShipDay),
-            Waiting("100000000082", ShipDay)
+            // The tied one collects what its order expects, so this tenant has no door gap to count.
+            Waiting("100000000082", ShipDay, amount: 900m)
         );
         await SeedTieAsync(fixture, tenant, ids[2], order);
         await SeedParcelsAsync(fixture, other, Waiting("100000000083", ShipDay));
@@ -773,8 +909,27 @@ public class DhlParcelListTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal(new DhlCountsDto(2, 1, 2), await CountsAsync(tenant));
-        Assert.Equal(new DhlCountsDto(1, 0, 0), await CountsAsync(other));
+        Assert.Equal(new DhlCountsDto(2, 1, 2, 0, 0), await CountsAsync(tenant));
+        Assert.Equal(new DhlCountsDto(1, 0, 0, 0, 0), await CountsAsync(other));
+    }
+
+    /// <summary>
+    /// How many tied parcels have a door gap, whatever a filter shows — the Kargolar page's chip over the Bağlı list, counted
+    /// by the same rule as the list it opens (<c>HasDoorGap</c>), so the two cannot disagree.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheCounts_CountTheTiedParcelsWithADoorGap_ByTheListsOwnRule()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var other = await ATenantAsync(fixture);
+        await SeedDoorGapsAsync(tenant);
+        await SeedDoorGapsAsync(other);
+
+        var counts = await CountsAsync(tenant);
+        var listed = await ListedAsync(tenant, new GetDhlParcelsQuery { Waiting = false, HasDoorGap = true });
+
+        Assert.Equal((1, 5, 2), (counts.Waiting, counts.Tied, counts.DoorGaps));
+        Assert.Equal(listed.Count, counts.DoorGaps);
     }
 
     // ─── The Excel ─────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { DhlDoorGapDto } from './dhlDoorGapDto';
 import type { OrderLinkDto } from './orderLinkDto';
 import type { TrackedOrderCallDto } from './trackedOrderCallDto';
 import type { TrackedOrderEventDto } from './trackedOrderEventDto';
@@ -42,4 +43,5 @@ export interface TrackedOrderDetailDto {
   canRepair: boolean;
   canDelete: boolean;
   canReopen: boolean;
+  dhlDoorGap: null | DhlDoorGapDto;
 }

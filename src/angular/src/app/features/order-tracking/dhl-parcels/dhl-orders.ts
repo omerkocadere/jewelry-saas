@@ -54,6 +54,31 @@ export function orderAmountText(
     : money(doorOf(order));
 }
 
+/**
+ * A customer's name as the automatic match reads it (the server's `DhlMatching.NameKey`): marks dropped (ş → s, İ → I),
+ * ı → i, lower case, and the words in any order — so "Aslı Yılmaz" and "YILMAZ ASLI" are one customer.
+ */
+const nameKey = (name: string): string =>
+  name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/ı/g, 'i')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .sort()
+    .join(' ');
+
+/** The customers the orders are for, each once, by the name as the first of their orders spells it. */
+export function customerNamesOf(orders: readonly DhlSuggestedOrderDto[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const order of orders) {
+    const key = nameKey(order.customerName);
+    if (!byKey.has(key)) byKey.set(key, order.customerName);
+  }
+  return [...byKey.values()];
+}
+
 /** An offer of one order, or of one customer's several sent in one box, by its numbers: "#2841 + #2856". */
 export const numbersOf = (orders: readonly DhlSuggestedOrderDto[]): string =>
   orders.map((o) => `#${o.number}`).join(' + ');

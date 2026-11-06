@@ -15,11 +15,9 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
         builder.Property(o => o.City).HasMaxLength(TrackedOrder.PlaceMaxLength);
         builder.Property(o => o.District).HasMaxLength(TrackedOrder.PlaceMaxLength);
         builder.Property(o => o.AddressLine).HasMaxLength(TrackedOrder.AddressMaxLength);
-        builder.Property(o => o.PaymentNote).HasMaxLength(TrackedOrder.NoteMaxLength);
         builder.Property(o => o.GiftNote).HasMaxLength(TrackedOrder.NoteMaxLength);
         builder.Property(o => o.CustomerNote).HasMaxLength(TrackedOrder.NoteMaxLength);
         builder.Property(o => o.Note).HasMaxLength(TrackedOrder.NoteMaxLength);
-        builder.Property(o => o.CancelReason).HasMaxLength(TrackedOrder.CancelReasonMaxLength);
         builder.Property(o => o.CancelNote).HasMaxLength(TrackedOrder.CancelNoteMaxLength);
         builder.Property(o => o.CallBackNote).HasMaxLength(TrackedOrder.CallBackNoteMaxLength);
         builder.Property(o => o.Carrier).HasMaxLength(TrackedOrder.CarrierMaxLength);
@@ -156,15 +154,31 @@ public sealed class TrackedOrderConfiguration : IEntityTypeConfiguration<Tracked
             .IsUnique()
             .HasDatabaseName("IX_TrackedOrders_SourceOrderId_Resend");
 
-        // A cancelled order always says why, and no other holds a reason or a note: the dialog, the domain and the
-        // validator all ask for it, and the table holds the line against a script or a sync that forgets
-        // (WhatsAppCustomers' phone). IS NOT NULL is spelled out: a CHECK passes on UNKNOWN, and NULL <> N'' is UNKNOWN.
+        // An order holds its payment note and its cancel reason by the pair (tenant, id), as a piece holds its stage: an
+        // entry an order holds is retired, never deleted, and the table refuses the delete.
+        builder
+            .HasOne<OrderPaymentNote>()
+            .WithMany()
+            .HasForeignKey(o => new { o.TenantId, o.PaymentNoteId })
+            .HasPrincipalKey(n => new { n.TenantId, n.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<OrderCancelReason>()
+            .WithMany()
+            .HasForeignKey(o => new { o.TenantId, o.CancelReasonId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // A cancelled order always says why — a reason of the tenant's list or one of the system's, never both — and no
+        // other holds a reason or a note: the dialog, the domain and the validator all ask for it, and the table holds
+        // the line against a script or a sync that forgets (WhatsAppCustomers' phone). IS NOT NULL is spelled out: a
+        // CHECK passes on UNKNOWN.
         builder.ToTable(table =>
         {
             table.HasCheckConstraint(
                 "CK_TrackedOrders_CancelReason",
-                $"([{nameof(TrackedOrder.Status)}] = {(int)TrackedOrderStatus.Cancelled} AND [{nameof(TrackedOrder.CancelReason)}] IS NOT NULL AND [{nameof(TrackedOrder.CancelReason)}] <> N'') "
-                    + $"OR ([{nameof(TrackedOrder.Status)}] <> {(int)TrackedOrderStatus.Cancelled} AND [{nameof(TrackedOrder.CancelReason)}] IS NULL AND [{nameof(TrackedOrder.CancelNote)}] IS NULL)"
+                $"([{nameof(TrackedOrder.Status)}] = {(int)TrackedOrderStatus.Cancelled} AND (([{nameof(TrackedOrder.CancelReasonId)}] IS NOT NULL AND [{nameof(TrackedOrder.CancelSystemReason)}] IS NULL) OR ([{nameof(TrackedOrder.CancelReasonId)}] IS NULL AND [{nameof(TrackedOrder.CancelSystemReason)}] IS NOT NULL))) "
+                    + $"OR ([{nameof(TrackedOrder.Status)}] <> {(int)TrackedOrderStatus.Cancelled} AND [{nameof(TrackedOrder.CancelReasonId)}] IS NULL AND [{nameof(TrackedOrder.CancelSystemReason)}] IS NULL AND [{nameof(TrackedOrder.CancelNote)}] IS NULL)"
             );
             // "Kalan tahsilat" is held by a WhatsApp order paid by bank transfer, and by no other: a web order never, whatever
             // its method. A null method is no transfer: ISNULL keeps both branches from reading UNKNOWN, which a CHECK lets pass.

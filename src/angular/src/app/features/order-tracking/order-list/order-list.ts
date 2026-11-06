@@ -15,6 +15,7 @@ import { disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   CallFilter,
+  CarrierStep,
   CatalogFulfilment,
   ExportTrackedOrdersParams,
   GetTrackedOrdersParams,
@@ -85,14 +86,16 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
 import { CustomerDrawer } from '../customer-drawer/customer-drawer';
 import { CallBackDay } from '../call-back-day';
 import { DatePresets } from '../date-presets';
-import { OrderCountChip } from './order-count-chip';
+import { OrderCountChip } from '../order-count-chip';
 import { DuplicateIcon, fromDuplicateIcon } from '../duplicate-icon';
-import { filterOptions, listedOptions } from '../note-choices';
+import { filterOptions, groupedChoices, listedOptions } from '../note-choices';
 import { OrderDetail } from '../order-detail/order-detail';
 import {
   CALL_FILTERS,
   conflictIsUrgent,
+  dhlConflictIsUrgent,
   FULFILMENTS,
+  kindSeverity,
   ORDER_CHANNELS,
   ORDER_KINDS,
   ORDER_MARK_PT,
@@ -104,13 +107,13 @@ import {
   statusSeverity,
 } from '../order-labels';
 import {
+  CARRIER_STEPS,
   CARRIER_TAG_PT,
   carrierDay,
+  carrierSentence,
   carrierStepSeverity,
-  carrierStepsOf,
-  dhlStatusOptions,
-  restingDhlStatus,
-  type DhlStatusValue,
+  carrierStepsFromAddress,
+  carrierStepsLabel,
 } from '../dhl-labels';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
@@ -162,11 +165,14 @@ const PHONE_SORT_KEYS = Object.keys(PHONE_SORTS) as PhoneSort[];
 /** What the filter panel holds — every one of it in the address, so a search opens in a second tab as it is. */
 interface Filters {
   search: string;
+  /** The order's own state — what the panel holds of it. None by default: the list opens on every order, so a name typed is always found. */
+  status: TrackedOrderStatus | null;
   /**
-   * Where the parcel is — an order status, or (the tenant's DHL switch on) one of DHL's steps under "Kargoda". None by
-   * default: the list opens on every order, so a name typed is always found.
+   * Where DHL says the parcel is, several at once ("who do I call today": not delivered and coming back). A box of its own
+   * beside the status, shown while the tenant's DHL switch is on: DHL's step and the order's status are two questions,
+   * asked together as both. Empty is no filter.
    */
-  status: TrackedOrderStatus | DhlStatusValue | null;
+  carrierSteps: CarrierStep[];
   /**
    * The order day: today, this week, this month or a range of days — a filter like the others (the list has no
    * tabs any more). Null is "Tümü", so the badge counts only a period actually chosen.
@@ -191,8 +197,13 @@ interface Filters {
   chainType: string | null;
   size: string | null;
   figure: string | null;
-  /** A stage's id, or 0 for "no stage given yet". */
-  stageId: number | null;
+  /** One of a piece's platings — a web-shop value, or one of the tenant's own list — in any spacing or case. */
+  plating: string | null;
+  /**
+   * The stages a piece may stand at — any one of them — by id, 0 among them for "no stage given yet". Empty is no filter,
+   * which is also what the box's own clear writes, so the badge does not count it.
+   */
+  stageIds: number[];
   /** True or nothing: an unset switch is no filter, and the badge must not count it. */
   urgentOnly: true | null;
   /** One customer's orders — "N. sipariş" or the drawer's return warning tapped. Not a box in the panel. */
@@ -202,6 +213,11 @@ interface Filters {
   paymentStatus: OrderPaymentStatus | null;
   /** One of the tenant's ready-made payment notes — picked, never typed, so matched exactly. */
   paymentNote: string | null;
+  /**
+   * One of the tenant's ready-made order notes — picked, never typed. The note is free text, so the server finds the
+   * words as a line of an order's note, not a link to the list.
+   */
+  orderNote: string | null;
   /** The reason cancelled orders were cancelled for — one of the tenant's list, or ikas's own; picked, so matched exactly. */
   cancelReason: string | null;
   /** "Güncellenenler": orders marked updated after they were taken. */
@@ -210,7 +226,10 @@ interface Filters {
   call: CallFilter | null;
   /** "Mükerrerler": orders that may be the same purchase taken twice. True or nothing, like the urgent switch. */
   duplicatesOnly: true | null;
+  /** "Çakışmalar": the web orders cancelled or returned here that ikas has not closed. True or nothing. */
   conflictsOnly: true | null;
+  /** "DHL çakışmaları": the cancelled orders that still hold a parcel of DHL's — another list than ikas's. True or nothing. */
+  dhlConflictsOnly: true | null;
   /** The parcel's province and district — the sheet's "ALICI İL" and "ALICI İLÇE". */
   city: string | null;
   district: string | null;
@@ -351,6 +370,14 @@ export class OrderList {
 
   /** The orders cancelled here whose parcel ikas has sent, counted over the whole tenant — the chip over the list. */
   protected readonly conflictCount = this.conflictAlerts.count;
+
+  /** The list shows the DHL conflicts: their chip is pressed. */
+  protected readonly dhlConflictsOn = computed(
+    () => this.filterForm.dhlConflictsOnly().value() === true,
+  );
+
+  /** The cancelled orders that still hold a parcel of DHL's, counted over the whole tenant — the chip over the list. */
+  protected readonly dhlConflictCount = this.conflictAlerts.dhlCount;
   private readonly toast = inject(ToastHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
@@ -358,12 +385,15 @@ export class OrderList {
 
   protected readonly lateAfterDays = LATE_AFTER_DAYS;
   protected readonly statusSeverity = statusSeverity;
+  protected readonly kindSeverity = kindSeverity;
   protected readonly carrierStepSeverity = carrierStepSeverity;
+  protected readonly carrierSentence = carrierSentence;
   protected readonly carrierDay = carrierDay;
   protected readonly carrierTagPt = CARRIER_TAG_PT;
   protected readonly markPt = ORDER_MARK_PT;
   protected readonly stageTag = stageTag;
   protected readonly conflictIsUrgent = conflictIsUrgent;
+  protected readonly dhlConflictIsUrgent = dhlConflictIsUrgent;
 
   // ── what the filters choose from ─────────────────────────────────────────
 
@@ -392,31 +422,50 @@ export class OrderList {
   protected readonly noteChoices = computed(() => this.setup()?.choices);
   /** How many days apart "Mükerrerler" looks — the tenant's own number, named in its "?". */
   protected readonly duplicateWindowDays = computed(() => this.noteChoices()?.duplicateWindowDays);
-  /** The payment-note filter's choices: the tenant's list, alphabetical — and the one in the address, kept. */
-  protected readonly paymentNoteOptions = computed(() =>
-    listedOptions(this.noteChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
-  );
-  /**
-   * The cancel-reason filter's choices: the tenant's list, alphabetical, and the system's own ("ikas'ta iptal edildi") —
-   * an order may hold those though nobody can pick them — and the one in the address, kept.
-   */
-  protected readonly cancelReasonOptions = computed(() =>
-    listedOptions(
-      [
-        ...(this.noteChoices()?.cancelReasonChoices ?? []),
-        ...(this.setup()?.systemCancelReasons ?? []),
-      ],
-      this.draft().cancelReason,
+  /** The headings the two filters over a list an order is picked from put the entries in use and the ones turned off under. */
+  private readonly choiceGroupLabels = computed(() => ({
+    open: this.t('orderTracking.list.choiceGroup.open'),
+    retired: this.t('orderTracking.list.choiceGroup.retired'),
+  }));
+  /** The payment-note filter's choices: the tenant's notes alphabetical, the ones turned off under a heading — and the one in the address, kept. */
+  private readonly paymentNoteChoices = computed(() =>
+    groupedChoices(
+      this.noteChoices()?.paymentNotes,
+      [],
+      this.draft().paymentNote,
+      this.choiceGroupLabels(),
     ),
   );
+  protected readonly paymentNoteOptions = computed(() => this.paymentNoteChoices().options);
+  protected readonly paymentNoteGrouped = computed(() => this.paymentNoteChoices().grouped);
+  /** The order-note filter's choices: the tenant's ready-made order notes, alphabetical — and the one in the address, kept. */
+  protected readonly orderNoteOptions = computed(() =>
+    listedOptions(this.noteChoices()?.orderNoteChoices ?? [], this.draft().orderNote),
+  );
+  /**
+   * The cancel-reason filter's choices: the tenant's reasons in use alphabetical beside the system's own ("ikas'ta iptal
+   * edildi") — an order may hold those though nobody can pick them — then the reasons turned off under a heading, and the
+   * one in the address, kept.
+   */
+  private readonly cancelReasonChoices = computed(() =>
+    groupedChoices(
+      this.noteChoices()?.cancelReasons,
+      this.setup()?.systemCancelReasons ?? [],
+      this.draft().cancelReason,
+      this.choiceGroupLabels(),
+    ),
+  );
+  protected readonly cancelReasonOptions = computed(() => this.cancelReasonChoices().options);
+  protected readonly cancelReasonGrouped = computed(() => this.cancelReasonChoices().grouped);
   /** The product the list is narrowed to — its own signal, so the rest of the draft changing does not change it. */
   private readonly pickedProductId = computed(() => this.draft().productId);
 
   /**
-   * The chain, size and figure filters' values: the web shop's own, the picked product's alone when one is picked.
-   * Asked again when the product changes, and only then: a resource asks again for every new params object, and a
-   * letter typed in the search box would otherwise empty the three boxes while the same lists came again.
-   * Suppressed: a list that did not come is three empty boxes, not a failure of the list.
+   * The chain, size, figure and plating filters' values: the web shop's own — the tenant's own list for a plating the
+   * web shop does not sell — the picked product's alone when one is picked. Asked again when the product changes, and
+   * only then: a resource asks again for every new params object, and a letter typed in the search box would
+   * otherwise empty the four boxes while the same lists came again.
+   * Suppressed: a list that did not come is four empty boxes, not a failure of the list.
    */
   private readonly lineChoicesResource = rxResource({
     params: () => ({ ProductId: this.pickedProductId() ?? undefined }),
@@ -432,16 +481,72 @@ export class OrderList {
   protected readonly figureOptions = computed(() =>
     filterOptions(this.lineChoices()?.figures ?? [], this.draft().figure),
   );
-  /** The three boxes, each read under its column's name. */
+  protected readonly platingOptions = computed(() =>
+    filterOptions(this.lineChoices()?.platings ?? [], this.draft().plating),
+  );
+  /** The four boxes, each read under its column's name. */
   protected readonly pieceFilters = [
     { key: 'chainType', field: 'ChainType', options: this.chainTypeOptions },
     { key: 'size', field: 'Size', options: this.sizeOptions },
     { key: 'figure', field: 'Figure', options: this.figureOptions },
+    { key: 'plating', field: 'Plating', options: this.platingOptions },
   ] as const satisfies readonly { key: keyof Filters; field: LineField; options: unknown }[];
+  /** The stages a piece can be moved to: "no stage yet" and the ones in use — the bar under the list reads these. */
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
   ]);
+  /** Whether any stage is out of use — the filter then has old ones to offer, and the switch that shows them. */
+  protected readonly hasRetiredStages = computed(() =>
+    (this.setup()?.stages ?? []).some((stage) => !stage.isActive),
+  );
+  /** The filter's own "Eski aşamaları da göster" switch: a way of looking, never part of the question asked. */
+  protected readonly retiredStagesAsked = signal(false);
+  /** The filter holds a stage out of use — from a link, or picked while the old ones were shown. */
+  protected readonly holdsRetiredStage = computed(() => {
+    const retired = new Set(
+      (this.setup()?.stages ?? []).filter((stage) => !stage.isActive).map((stage) => stage.id),
+    );
+    return this.draft().stageIds.some((id) => retired.has(id));
+  });
+  /**
+   * Whether the old stages are in the box: when asked for, and while the filter holds one — a pick must stay in sight,
+   * or the box would say a count it cannot show.
+   */
+  protected readonly stagesGrouped = computed(
+    () => this.hasRetiredStages() && (this.retiredStagesAsked() || this.holdsRetiredStage()),
+  );
+  /**
+   * The stage filter's choices: the ones in use, and — once asked for — the stages no longer in use under a heading of
+   * their own. Pieces still stand on those, so they stay findable; they are only out of the way until wanted, since a
+   * tenant adding stages every day soon has hundreds.
+   */
+  protected readonly stageFilterOptions = computed(() =>
+    this.stagesGrouped()
+      ? [
+          { label: this.t('orderTracking.list.stageGroup.open'), items: this.stageOptions() },
+          {
+            label: this.t('orderTracking.list.stageGroup.retired'),
+            items: (this.setup()?.stages ?? []).filter((stage) => !stage.isActive),
+          },
+        ]
+      : this.stageOptions(),
+  );
+
+  /**
+   * What the closed stage box says of the stages picked: the one's name, else how many — the names joined would be cut
+   * off by the box's edge on a phone, and say less than the count does.
+   */
+  protected stagesLabel(ids: readonly number[]): string {
+    if (ids.length === 1) {
+      const name =
+        ids[0] === 0
+          ? this.t('orderTracking.list.withoutStage')
+          : this.stages().find((stage) => stage.id === ids[0])?.name;
+      if (name) return name;
+    }
+    return this.t('orderTracking.list.stagesPicked', { count: ids.length });
+  }
   protected readonly channelOptions = computed(() =>
     labelledOptions(this.t, ORDER_CHANNELS, 'orderTracking.channel'),
   );
@@ -460,41 +565,27 @@ export class OrderList {
   protected readonly cityOptions = this.places.cities;
   protected readonly districtOptions = this.places.districts;
 
-  /**
-   * The status filter's choices. With the DHL switch on they sit in two groups, the order's own states and under
-   * "Kargoda" DHL's steps; off, the five states are a plain list (the template reads {@link statusGrouped}).
-   */
-  protected readonly statusGrouped = computed(() => !!this.setup()?.dhl.on);
-  /** The tenant reads DHL's export: the header leads to "Kargolar", where it is uploaded and its waiting parcels tied. */
-  protected readonly dhlOn = this.statusGrouped;
+  /** The tenant reads DHL's export: the header leads to "Kargolar", where it is uploaded and its waiting parcels tied, and the DHL box is drawn. */
+  protected readonly dhlOn = computed(() => !!this.setup()?.dhl.on);
   /** The tenant's DHL switch is known to be off — a setup not read yet is not "off", so a link keeps what it says. */
   private readonly dhlOff = computed(() => this.setup()?.dhl.on === false);
 
   /**
-   * The status the list asks and the box shows: a DHL step left in the address or the draft rests while the switch is off
-   * ({@link restingDhlStatus}), so the list is never filtered by what the box cannot show or clear.
+   * The steps the list asks: those left in the address or the draft rest while the switch is off, so the list is never
+   * filtered by a box that is not there to show or clear them.
    */
-  protected readonly shownStatus = computed(() =>
-    restingDhlStatus(this.draft().status, this.dhlOff()),
+  private readonly shownSteps = computed(() => (this.dhlOff() ? [] : this.draft().carrierSteps));
+
+  protected readonly statusOptions = computed(() =>
+    labelledOptions(this.t, ORDER_STATUSES, 'orderTracking.status'),
+  );
+  protected readonly stepOptions = computed(() =>
+    labelledOptions(this.t, CARRIER_STEPS, 'orderTracking.carrierStep'),
   );
 
-  protected onStatusChange(status: Filters['status']): void {
-    this.draft.update((draft) => ({ ...draft, status }));
+  protected stepsLabel(steps: readonly CarrierStep[]): string {
+    return carrierStepsLabel(this.t, steps);
   }
-
-  protected readonly statusOptions = computed(() => {
-    const statuses = labelledOptions<TrackedOrderStatus | DhlStatusValue>(
-      this.t,
-      ORDER_STATUSES,
-      'orderTracking.status',
-    );
-    return this.statusGrouped()
-      ? [
-          { label: this.t('orderTracking.field.status'), items: statuses },
-          { label: this.t('orderTracking.dhl.filterGroup'), items: dhlStatusOptions(this.t) },
-        ]
-      : statuses;
-  });
   protected readonly callOptions = computed(() =>
     labelledOptions(this.t, CALL_FILTERS, 'orderTracking.callFilter'),
   );
@@ -532,6 +623,7 @@ export class OrderList {
     return {
       search: '',
       status: null,
+      carrierSteps: [],
       period: null,
       from: null,
       to: null,
@@ -545,16 +637,19 @@ export class OrderList {
       chainType: null,
       size: null,
       figure: null,
-      stageId: null,
+      plating: null,
+      stageIds: [],
       urgentOnly: null,
       call: null,
       updatedOnly: null,
       duplicatesOnly: null,
       conflictsOnly: null,
+      dhlConflictsOnly: null,
       customerKey: null,
       paymentMethod: null,
       paymentStatus: null,
       paymentNote: null,
+      orderNote: null,
       cancelReason: null,
       city: null,
       district: null,
@@ -592,7 +687,7 @@ export class OrderList {
     const asked = this.askedSearch();
     return {
       ...this.draft(),
-      status: this.shownStatus(),
+      carrierSteps: this.shownSteps(),
       search: asked.term?.trim() ? asked : null,
     };
   });
@@ -767,6 +862,14 @@ export class OrderList {
     this.draft.set({ ...OrderList.noFilters(), conflictsOnly: this.conflictsOn() ? null : true });
   }
 
+  /** The chip over the list: the cancelled orders DHL still holds a parcel of, alone — what its number counted; pressed again, let go of. */
+  protected toggleDhlConflicts(): void {
+    this.draft.set({
+      ...OrderList.noFilters(),
+      dhlConflictsOnly: this.dhlConflictsOn() ? null : true,
+    });
+  }
+
   /**
    * The list asked again after this tab changed an order, and the call-backs and conflicts counted with it: a call, a
    * cancel or a reopen may take one off — or make one. Not the possible duplicates: the change comes back to this tab on
@@ -793,6 +896,10 @@ export class OrderList {
 
   protected setConflictsOnly(on: boolean): void {
     this.draft.update((draft) => ({ ...draft, conflictsOnly: on ? true : null }));
+  }
+
+  protected setDhlConflictsOnly(on: boolean): void {
+    this.draft.update((draft) => ({ ...draft, dhlConflictsOnly: on ? true : null }));
   }
 
   private readonly productFilter = viewChild.required(OrderProductFilter);
@@ -869,11 +976,12 @@ export class OrderList {
    * alike.
    */
   private question(f: Partial<Asked>): Omit<ExportTrackedOrdersParams, 'Format'> {
-    // One box holds both: DHL's steps are a finer cut of "Kargoda", asked as steps — never as a status.
-    const steps = f.status ? carrierStepsOf(f.status) : null;
+    // 0 is "no stage yet", a filter of its own on the server: it travels beside the ids, an alternative to them.
+    const stageIds = f.stageIds?.filter((id) => id !== 0);
     return {
-      Statuses: f.status && !steps ? [f.status as TrackedOrderStatus] : undefined,
-      CarrierSteps: steps ?? undefined,
+      // The order's state and DHL's step are two questions, asked together: both must hold.
+      Statuses: f.status ? [f.status] : undefined,
+      CarrierSteps: f.carrierSteps?.length ? f.carrierSteps : undefined,
       ...presetWindow(f.period ?? 'all', f.from, f.to),
       DateOf: f.period ? (f.dateOf ?? undefined) : undefined,
       SearchTerm: f.search?.term,
@@ -887,17 +995,20 @@ export class OrderList {
       ChainType: f.chainType ?? undefined,
       Size: f.size ?? undefined,
       Figure: f.figure ?? undefined,
-      StageId: f.stageId ? f.stageId : undefined,
-      WithoutStage: f.stageId === 0 ? true : undefined,
+      Plating: f.plating ?? undefined,
+      StageIds: stageIds?.length ? stageIds : undefined,
+      WithoutStage: f.stageIds?.includes(0) ? true : undefined,
       UrgentOnly: f.urgentOnly || undefined,
       Call: f.call ?? undefined,
       UpdatedOnly: f.updatedOnly || undefined,
       DuplicatesOnly: f.duplicatesOnly || undefined,
       ConflictsOnly: f.conflictsOnly || undefined,
+      DhlConflictsOnly: f.dhlConflictsOnly || undefined,
       CustomerKey: f.customerKey ?? undefined,
       PaymentMethod: f.paymentMethod ?? undefined,
       PaymentStatus: f.paymentStatus ?? undefined,
       PaymentNote: f.paymentNote ?? undefined,
+      OrderNote: f.orderNote ?? undefined,
       CancelReason: f.cancelReason ?? undefined,
       City: f.city ?? undefined,
       District: f.district ?? undefined,
@@ -936,10 +1047,7 @@ export class OrderList {
     const setup = this.setup();
     const kind = setup?.kinds.find((k) => k.id === f.productKindId);
     const group = setup?.kinds.flatMap((k) => k.groups).find((g) => g.id === f.productGroupId);
-    const stage =
-      f.stageId === 0
-        ? this.t('orderTracking.list.withoutStage')
-        : setup?.stages.find((s) => s.id === f.stageId)?.name;
+    const stage = f.stageIds.length ? this.stagesLabel(f.stageIds) : undefined;
     const pieces = [
       this.productFilter().picked()?.name ?? kind?.name,
       group?.name,
@@ -947,6 +1055,7 @@ export class OrderList {
       f.chainType,
       f.size,
       f.figure,
+      f.plating,
       stage,
     ].filter((part): part is string => !!part);
     const what = this.t(`orderTracking.list.searchNote.${scope}`);
@@ -1146,7 +1255,7 @@ export class OrderList {
   } {
     const query = this.route.snapshot.queryParamMap;
     const id = (key: string) => (isRecordId(query.get(key)) ? Number(query.get(key)) : null);
-    const status = query.get('status') as Filters['status'];
+    const status = query.get('status') as TrackedOrderStatus | null;
     const period = query.get('period') as Period | null;
     const dateOf = query.get('dateOf') as OrderDate | null;
     // A day in the address, as `formatDay` writes it; anything else is no day.
@@ -1157,11 +1266,8 @@ export class OrderList {
     return {
       filters: {
         search: query.get('q') ?? '',
-        status:
-          status &&
-          (ORDER_STATUSES.includes(status as TrackedOrderStatus) || carrierStepsOf(status))
-            ? status
-            : null,
+        status: status && ORDER_STATUSES.includes(status) ? status : null,
+        carrierSteps: carrierStepsFromAddress(query.get('dhl')),
         period: period && PERIODS.includes(period) ? period : null,
         from: period === 'custom' ? day('from') : null,
         to: period === 'custom' ? day('to') : null,
@@ -1178,17 +1284,19 @@ export class OrderList {
         chainType: query.get('chain'),
         size: query.get('size'),
         figure: query.get('figure'),
-        // 0 is "no stage given yet", not a record.
-        stageId: query.get('stage') === '0' ? 0 : id('stage'),
+        plating: query.get('plating'),
+        stageIds: stagesFromAddress(query.get('stage')),
         urgentOnly: query.get('urgent') === '1' ? true : null,
         call: callFromAddress(query.get('call')),
         updatedOnly: query.get('updated') === '1' ? true : null,
         duplicatesOnly: query.get('duplicates') === '1' ? true : null,
         conflictsOnly: query.get('conflicts') === '1' ? true : null,
+        dhlConflictsOnly: query.get('dhlconflicts') === '1' ? true : null,
         customerKey: query.get('customer'),
         paymentMethod: (query.get('payment') as OrderPaymentMethod | null) ?? null,
         paymentStatus: (query.get('paid') as OrderPaymentStatus | null) ?? null,
         paymentNote: query.get('note'),
+        orderNote: query.get('orderNote'),
         cancelReason: query.get('why'),
         city: query.get('city'),
         district: query.get('district'),
@@ -1204,6 +1312,7 @@ export class OrderList {
     return {
       q: f.search?.term?.trim() || null,
       status: f.status ?? null,
+      dhl: f.carrierSteps?.length ? f.carrierSteps.join(',') : null,
       period: f.period ?? null,
       from: f.period === 'custom' ? (formatDay(f.from) ?? null) : null,
       to: f.period === 'custom' ? (formatDay(f.to) ?? null) : null,
@@ -1217,22 +1326,38 @@ export class OrderList {
       chain: f.chainType ?? null,
       size: f.size ?? null,
       figure: f.figure ?? null,
-      stage: f.stageId ?? null,
+      plating: f.plating ?? null,
+      stage: f.stageIds?.length ? f.stageIds.join(',') : null,
       urgent: f.urgentOnly ? 1 : null,
       call: f.call ? CALL_IN_ADDRESS[f.call] : null,
       updated: f.updatedOnly ? 1 : null,
       duplicates: f.duplicatesOnly ? 1 : null,
       conflicts: f.conflictsOnly ? 1 : null,
+      dhlconflicts: f.dhlConflictsOnly ? 1 : null,
       customer: f.customerKey ?? null,
       payment: f.paymentMethod ?? null,
       paid: f.paymentStatus ?? null,
       note: f.paymentNote ?? null,
+      orderNote: f.orderNote ?? null,
       why: f.cancelReason ?? null,
       city: f.city ?? null,
       district: f.district ?? null,
       in: f.search?.scope ?? null,
     };
   }
+}
+
+/**
+ * The stages in the address: ids joined by commas, 0 among them for "no stage given yet" (`stage=3,5,0`). A link from
+ * before the box took several holds one (`stage=3`), and still opens on it. A part that is no id is let go of, as an id
+ * that is none is everywhere else in the address.
+ */
+function stagesFromAddress(value: string | null): number[] {
+  const ids = (value ?? '')
+    .split(',')
+    .filter((part) => part === '0' || isRecordId(part))
+    .map(Number);
+  return [...new Set(ids)];
 }
 
 /** The places that read what is written on a piece: the note under the box says how, and on which pieces. */

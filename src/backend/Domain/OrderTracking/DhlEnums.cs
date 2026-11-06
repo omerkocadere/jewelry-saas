@@ -45,4 +45,12 @@ public enum DhlWaitReason
     /// ikas number, not name, city and amount, not its tracking number on an order — only a person does.
     /// </summary>
     UntiedByHand = 4,
+
+    /// <summary>
+    /// A person set it aside ("Yok say", <see cref="DhlParcel.Dismiss"/>): it waits for no one — it is in no waiting list, no
+    /// rule ties it, an upload only brings its news — until a person ties it or takes it back
+    /// (<see cref="DhlParcel.Restore"/>). Kept, never deleted: the report carries the parcel again with every upload, and a
+    /// parcel the table did not remember would come back as waiting.
+    /// </summary>
+    Dismissed = 5,
 }

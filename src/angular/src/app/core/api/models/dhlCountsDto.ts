@@ -10,4 +10,6 @@ export interface DhlCountsDto {
   waiting: number;
   tied: number;
   uploads: number;
+  doorGaps: number;
+  dismissed: number;
 }

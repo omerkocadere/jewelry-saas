@@ -20,6 +20,8 @@ internal sealed class TrackedOrderReadModel
     private readonly IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> _duplicates;
     private readonly Dictionary<int, (TrackedOrderEventKind Kind, int? By)> _latestSteps;
     private readonly UserNameLookup _names;
+    private readonly Dictionary<int, string> _paymentNotes;
+    private readonly Dictionary<int, string> _cancelReasons;
 
     private TrackedOrderReadModel(
         Dictionary<int, ProductionStage> stages,
@@ -29,9 +31,13 @@ internal sealed class TrackedOrderReadModel
         Dictionary<string, int> customers,
         IReadOnlyDictionary<int, IReadOnlyList<DuplicateOrderDto>> duplicates,
         Dictionary<int, (TrackedOrderEventKind, int?)> latestSteps,
-        UserNameLookup names
+        UserNameLookup names,
+        Dictionary<int, string> paymentNotes,
+        Dictionary<int, string> cancelReasons
     )
     {
+        _paymentNotes = paymentNotes;
+        _cancelReasons = cancelReasons;
         _stages = stages;
         _catalog = catalog;
         _merchantId = merchantId;
@@ -89,6 +95,24 @@ internal sealed class TrackedOrderReadModel
             .OrderTrackingSettings.Select(s => s.MerchantId)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // The words of the notes and reasons these orders hold by id — renamed in the tenant's list, they read renamed here.
+        var noteIds = orders.Select(o => o.PaymentNoteId).OfType<int>().Distinct().ToList();
+        var paymentNotes =
+            noteIds.Count == 0
+                ? []
+                : await context
+                    .OrderPaymentNotes.Where(n => noteIds.Contains(n.Id))
+                    .Select(n => new { n.Id, n.Name })
+                    .ToDictionaryAsync(n => n.Id, n => n.Name, cancellationToken);
+        var reasonIds = orders.Select(o => o.CancelReasonId).OfType<int>().Distinct().ToList();
+        var cancelReasons =
+            reasonIds.Count == 0
+                ? []
+                : await context
+                    .OrderCancelReasons.Where(r => reasonIds.Contains(r.Id))
+                    .Select(r => new { r.Id, r.Name })
+                    .ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
+
         // A web order names the WhatsApp record of its phone and name, when there is one: the same person to open.
         var keys = orders
             .Where(o => o.CustomerId is null && o.CustomerKey != "")
@@ -144,9 +168,26 @@ internal sealed class TrackedOrderReadModel
             customers,
             duplicates,
             steps,
-            names
+            names,
+            paymentNotes,
+            cancelReasons
         );
     }
+
+    /// <summary>The order's payment note in the words the list has for it now; null with none.</summary>
+    public string? PaymentNoteOf(TrackedOrder order) =>
+        order.PaymentNoteId is { } id ? _paymentNotes.GetValueOrDefault(id) : null;
+
+    /// <summary>
+    /// The order's cancel reason: the tenant's entry in its words now, or the system's own; null for an order that is not
+    /// cancelled.
+    /// </summary>
+    public string? CancelReasonOf(TrackedOrder order) =>
+        order.CancelReasonId is { } id
+            ? _cancelReasons.GetValueOrDefault(id)
+            : order.CancelSystemReason is { } system
+                ? TrackedOrder.NameOf(system)
+                : null;
 
     /// <param name="matching">
     /// The pieces that brought the order, each with whether it holds the letters searched
@@ -171,7 +212,8 @@ internal sealed class TrackedOrderReadModel
             order.CustomerOrderCount,
             order.Total,
             order.PaymentMethod,
-            order.PaymentNote,
+            PaymentNoteOf(order),
+            order.PaymentNoteId,
             order.Note,
             order.GiftNote,
             order.TrackingNumber,
@@ -196,8 +238,9 @@ internal sealed class TrackedOrderReadModel
             _names.GetOrNull(order.CreatedBy),
             LastActivity(order),
             order.HasChannelConflict,
+            order.HasDhlConflict,
             order.ChannelStatus,
-            order.CancelReason,
+            CancelReasonOf(order),
             order.CancelNote,
             order.CarrierStep,
             order.CarrierStatusText,

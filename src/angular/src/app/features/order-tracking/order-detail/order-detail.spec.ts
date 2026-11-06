@@ -171,6 +171,7 @@ const cancelledOrder = (over: Record<string, unknown> = {}, order: Record<string
       status: 'Cancelled',
       channelStatus: 'Open',
       hasChannelConflict: false,
+      hasDhlConflict: false,
       ...order,
     },
   } as Partial<TrackedOrderDetailDto>);
@@ -187,8 +188,13 @@ describe('OrderDetail', () => {
   it("opens the cancel dialog from the cancel button, handing it the tenant's reasons and the order", async () => {
     const open = cancelledOrder({ isManual: false }, { status: 'Open' });
     const { fixture } = await render(open, true);
+    // A reason turned off is not offered for a new cancel: only the ones in use.
     fixture.componentRef.setInput('noteChoices', {
-      cancelReasonChoices: ['Müşteri vazgeçti', 'Ödeme gelmedi'],
+      cancelReasons: [
+        { id: 1, name: 'Müşteri vazgeçti', isActive: true },
+        { id: 2, name: 'Ödeme gelmedi', isActive: true },
+        { id: 3, name: 'Eski neden', isActive: false },
+      ],
     });
     fixture.detectChanges();
     const dialog = fixture.debugElement.query(By.directive(CancelDialogStub))
@@ -378,27 +384,33 @@ describe('OrderDetail', () => {
       expect(root.querySelector('app-explain[key="orderTracking.help.noDelete"]')).toBeNull();
     });
 
-    // A DHL parcel is the conflict, whichever channel the order came by: red, and worded by the parcel — not by an ikas status a
-    // typed order has none of.
-    it('says a cancelled order holding a DHL parcel is red, and names the parcel', async () => {
+    // A DHL parcel is a conflict of its own, whichever channel the order came by: a block of its own, red, worded by the
+    // parcel — a typed order has no ikas status to name — and never the ikas block.
+    it('says a cancelled order holding a DHL parcel is red in a block of its own, and names the parcel', async () => {
       const held = cancelledOrder(
         {},
         {
           channel: 'WhatsApp',
           channelStatus: null,
-          hasChannelConflict: true,
+          hasDhlConflict: true,
           carrierStep: 'Undelivered',
           dhlParcelId: 3,
         },
       );
       const { fixture } = await render(held, true);
-      const conflict = (fixture.nativeElement as HTMLElement).querySelector(
-        '[data-testid="channel-conflict"]',
-      );
+      const root: HTMLElement = fixture.nativeElement;
+      const conflict = root.querySelector('[data-testid="dhl-conflict"]');
 
-      expect(conflict?.textContent).toContain('orderTracking.conflict.messageDhl');
+      expect(conflict?.textContent).toContain('orderTracking.dhlConflict.message');
+      expect(
+        conflict?.querySelector('app-explain[key="orderTracking.dhlConflict.explain"]'),
+      ).not.toBeNull();
       // The message is a stand-in element here, so its severity is the property the template bound.
       expect((conflict?.querySelector('p-message') as unknown as { severity: string }).severity).toBe('error');
+      expect(root.querySelector('[data-testid="channel-conflict"]')).toBeNull();
+      // Its reopen sits beside it, and the foot offers no second one.
+      expect(reopenButtons(root)).toHaveLength(1);
+      expect(conflict!.contains(reopenButtons(root)[0]!)).toBe(true);
     });
 
     // The parcel DHL brought back is no parcel to stop: amber, and said so — the match is all that is left to take off.
@@ -407,20 +419,73 @@ describe('OrderDetail', () => {
         {},
         {
           channelStatus: null,
-          hasChannelConflict: true,
+          hasDhlConflict: true,
           carrierStep: 'Returned',
           dhlParcelId: 3,
         },
       );
       const { fixture } = await render(held, true);
       const conflict = (fixture.nativeElement as HTMLElement).querySelector(
-        '[data-testid="channel-conflict"]',
+        '[data-testid="dhl-conflict"]',
       );
 
-      expect(conflict?.textContent).toContain('orderTracking.conflict.messageDhlReturned');
+      expect(conflict?.textContent).toContain('orderTracking.dhlConflict.messageReturned');
       expect(
         (conflict?.querySelector('p-message') as unknown as { severity: string }).severity,
       ).toBe('warn');
+    });
+
+    // Two questions, two blocks: a web order cancelled here that ikas still has shipped, and whose DHL parcel is out too.
+    // Each says its own thing; the one reopen button is drawn once, in the first block.
+    it('draws the ikas block and the DHL block both when the order is in both, with one reopen button', async () => {
+      const held = cancelledOrder(
+        {},
+        {
+          channelStatus: 'Shipped',
+          hasChannelConflict: true,
+          hasDhlConflict: true,
+          carrierStep: 'Undelivered',
+          dhlParcelId: 3,
+        },
+      );
+      const { fixture } = await render(held, true);
+      const root: HTMLElement = fixture.nativeElement;
+      const ikas = root.querySelector('[data-testid="channel-conflict"]');
+      const dhl = root.querySelector('[data-testid="dhl-conflict"]');
+
+      expect(ikas?.textContent).toContain('orderTracking.conflict.message');
+      expect(ikas?.textContent).not.toContain('orderTracking.dhlConflict');
+      expect(dhl?.textContent).toContain('orderTracking.dhlConflict.message');
+      expect(reopenButtons(root)).toHaveLength(1);
+      expect(ikas!.contains(reopenButtons(root)[0]!)).toBe(true);
+    });
+
+    // The gap between what the order's box expected at the door and what DHL collected, with DHL's own sentence: the one
+    // place a tied order tells it once the Kargolar list's red tag is gone.
+    it('shows the door gap of the order’s DHL parcel, and nothing for a parcel without one', async () => {
+      const delivered = {
+        status: 'Delivered',
+        carrierStep: 'Delivered',
+        carrierStatusText: 'Teslim Edildi',
+        dhlParcelId: 3,
+      };
+      const withGap = cancelledOrder(
+        { canReopen: false, dhlDoorGap: { dhl: 0, orders: 1259 } },
+        delivered,
+      );
+      const { fixture } = await render(withGap, true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-dhl-door-gap'),
+      ).not.toBeNull();
+
+      TestBed.resetTestingModule();
+      const without = await render(
+        cancelledOrder({ canReopen: false, dhlDoorGap: null }, delivered),
+        true,
+      );
+      expect(
+        (without.fixture.nativeElement as HTMLElement).querySelector('app-dhl-door-gap'),
+      ).toBeNull();
     });
 
     // ikas cancelled it too: reopened here, the sync would cancel it again — so the drawer does not offer it.

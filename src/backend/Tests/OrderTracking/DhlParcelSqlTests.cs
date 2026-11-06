@@ -81,7 +81,7 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
 
         var order = Typed(number);
         if (cancelled)
-            order.Cancel(Now.AddDays(-1), "Müşteri vazgeçti");
+            order.Cancel(Now.AddDays(-1), await fixture.CancelReasonAsync(tenant));
         Assert.True(order.TakeDhlParcel(parcel.Id, StateOf(parcel), Now).IsSuccess);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
@@ -97,7 +97,7 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
     private static string Id(int id) => id.ToString(CultureInfo.InvariantCulture);
 
     [RequiresDockerFact]
-    public async Task AnOrderHoldsItsParcel_AndACancelledOneIsAConflict()
+    public async Task AnOrderHoldsItsParcel_AndACancelledOneIsADhlConflict()
     {
         var tenant = FakeCurrentUser.ATenant();
         var (open, parcel) = await TiedAsync(tenant, 1);
@@ -111,7 +111,7 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
         );
         Assert.Equal(
             [cancelled],
-            await read.TrackedOrders.Where(TrackedOrder.InChannelConflict).Select(o => o.Id).ToListAsync()
+            await read.TrackedOrders.Where(TrackedOrder.InDhlConflict).Select(o => o.Id).ToListAsync()
         );
     }
 
@@ -200,6 +200,8 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
                 "WaitReason = 2",
                 "WaitReason = 3",
                 "WaitReason = 4, WaitOrderId = 7",
+                // Set aside by a person (Dismissed): beside no order, like an untie.
+                "WaitReason = 5, WaitOrderId = 7",
                 "WaitOrderId = 7",
             }
         )
@@ -213,6 +215,7 @@ public class DhlParcelSqlTests(SqlServerFixture fixture)
                 "WaitReason = 1, WaitOrderId = NULL",
                 "WaitReason = 3, WaitOrderId = 7",
                 "WaitReason = 4, WaitOrderId = NULL",
+                "WaitReason = 5, WaitOrderId = NULL",
                 "WaitReason = NULL, WaitOrderId = NULL",
             }
         )

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
@@ -100,7 +101,10 @@ internal sealed class GetTrackedOrderQueryHandler(
             order.CanResend().IsSuccess && !resent,
             order.CanRepair().IsSuccess,
             order.CanDelete().IsSuccess && copies.Count == 0,
-            order.CanReopen().IsSuccess
+            order.CanReopen().IsSuccess,
+            order.DhlParcelId is { } parcelId
+                ? await DhlDoorGaps.OfParcelAsync(context, parcelId, cancellationToken)
+                : null
         );
     }
 }

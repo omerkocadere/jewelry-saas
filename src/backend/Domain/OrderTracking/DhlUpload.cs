@@ -27,6 +27,9 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Parcels that wait for a person.</summary>
     public int Waiting { get; private set; }
 
+    /// <summary>Parcels a person had set aside (<see cref="DhlWaitReason.Dismissed"/>): brought up to date, and left alone.</summary>
+    public int Dismissed { get; private set; }
+
     /// <summary>Rows shipped on or before the cutoff day, not processed.</summary>
     public int Skipped { get; private set; }
 
@@ -55,7 +58,7 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
     private DhlUpload() { }
 
     /// <summary>
-    /// The upload's summary. <see cref="Rows"/> is summed from its parts — tied, updated, waiting, skipped and unreadable —
+    /// The upload's summary. <see cref="Rows"/> is summed from its parts — tied, updated, waiting, dismissed, skipped and unreadable —
     /// so no row is left out of the count. <paramref name="range"/> is the days the report covered, or null when it named
     /// none.
     /// </summary>
@@ -67,15 +70,17 @@ public sealed class DhlUpload : BaseAuditableEntity<int>, ITenantEntity
         int skipped,
         IReadOnlyList<string> unreadTrackingNumbers,
         DateOnly lastRefusedShipDay,
-        DhlReportRange? range
+        DhlReportRange? range,
+        int dismissed = 0
     ) =>
         new()
         {
             FileName = OrderText.Clean(fileName, FileNameMaxLength) ?? string.Empty,
-            Rows = tied + updated + waiting + skipped + unreadTrackingNumbers.Count,
+            Rows = tied + updated + waiting + dismissed + skipped + unreadTrackingNumbers.Count,
             Tied = tied,
             Updated = updated,
             Waiting = waiting,
+            Dismissed = dismissed,
             Skipped = skipped,
             Unreadable = unreadTrackingNumbers.Count,
             UnreadTrackingNumbers = [.. unreadTrackingNumbers],

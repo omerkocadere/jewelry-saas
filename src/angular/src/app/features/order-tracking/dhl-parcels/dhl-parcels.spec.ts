@@ -6,9 +6,11 @@ import type {
   DhlParcelListItemDto,
   DhlSuggestionDto,
   DhlUploadDto,
+  DismissDhlParcelsCommand,
   GetDhlParcelsParams,
   PaginatedListOfDhlParcelListItemDto,
   PaginatedListOfDhlUploadDto,
+  RestoreDhlParcelsCommand,
 } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
@@ -72,6 +74,7 @@ const upload = (over: Partial<DhlUploadDto> = {}): DhlUploadDto => ({
   tied: 0,
   updated: 452,
   waiting: 571,
+  dismissed: 0,
   skipped: 0,
   unreadable: 0,
   unreadRows: [],
@@ -116,6 +119,7 @@ const parcel = (over: Partial<DhlParcelListItemDto> = {}): DhlParcelListItemDto 
   waitReason: 'NoOrder',
   waitOrderNumber: null,
   best: best('Same'),
+  doorGap: null,
   ...over,
 });
 
@@ -130,11 +134,14 @@ const page = <T>(items: T[]) => ({
 });
 
 const translations = {
+  'orderTracking.carrierStep.Returned': 'Back home',
   'orderTracking.dhl.tab.waiting': 'Waiting',
   'orderTracking.dhl.tab.tied': 'Tied',
+  'orderTracking.dhl.tab.dismissed': 'Set aside',
   'orderTracking.dhl.tab.uploads': 'Uploads',
-  'orderTracking.dhl.chip.lastAt': 'Last: {{at}}',
-  'orderTracking.dhl.chip.range': '{{range}}',
+  'orderTracking.dhl.last.at': 'Last upload',
+  'orderTracking.dhl.last.by': 'Uploaded by',
+  'orderTracking.dhl.last.range': 'Report range',
   'orderTracking.dhl.chip.skipped': '{{count}} rows {{day}} and before — not read',
 };
 
@@ -147,6 +154,8 @@ async function render({
   last = upload() as DhlUploadDto | null,
   url = '/order-tracking/parcels',
   importDhlExport = vi.fn<(body: { file: Blob }) => Observable<DhlUploadDto>>(() => of(upload())),
+  /** What the person answers when asked "are you sure". */
+  confirms = true,
 } = {}) {
   const getDhlParcels = vi.fn<
     (params: GetDhlParcelsParams) => Observable<PaginatedListOfDhlParcelListItemDto>
@@ -155,6 +164,14 @@ async function render({
   const getLastDhlUpload = vi.fn(() => of(last));
   const getDhlUploads = vi.fn(() => of(page([]) as PaginatedListOfDhlUploadDto));
   const tieDhlParcel = vi.fn(() => of(undefined));
+  // The count the server answers: what a bulk changed — the rows named, else what the list showed.
+  const dismissDhlParcels = vi.fn((body: DismissDhlParcelsCommand) =>
+    of(body.parcelIds?.length ?? items.length),
+  );
+  const restoreDhlParcels = vi.fn((body: RestoreDhlParcelsCommand) =>
+    of(body.parcelIds?.length ?? items.length),
+  );
+  const ask = vi.fn(() => Promise.resolve(confirms));
   const toast = { success: vi.fn(), warn: vi.fn() };
   TestBed.overrideComponent(DhlParcels, {
     remove: { imports: [DhlMatchSheet, DhlGuide, OrderDetail, DhlUploadJournal] },
@@ -177,12 +194,14 @@ async function render({
           getDhlUploads,
           importDhlExport,
           tieDhlParcel,
+          dismissDhlParcels,
+          restoreDhlParcels,
         },
       },
       { provide: OrderTrackingLookups, useValue: { setup: signal(undefined), places: signal([]) } },
       { provide: NavigationStore, useValue: { isMobile: signal(false) } },
       { provide: ToastHelper, useValue: toast },
-      { provide: ConfirmDialogHelper, useValue: { confirmRemove: vi.fn() } },
+      { provide: ConfirmDialogHelper, useValue: { confirmRemove: vi.fn(), ask } },
     ],
   });
   await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
@@ -202,10 +221,14 @@ async function render({
   });
 
   /** A button by the words it shows. */
-  const button = (words: string) =>
-    [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-      b.textContent?.includes(words),
+  // A label can open another ("…dismiss" and "…dismissAll"): the button that says exactly that comes first.
+  const button = (words: string) => {
+    const all = [...host.querySelectorAll<HTMLButtonElement>('button')];
+    return (
+      all.find((b) => b.textContent?.trim() === words) ??
+      all.find((b) => b.textContent?.includes(words))
     );
+  };
   /** Picks a file in the hidden input, as the browser does after "DHL Excel yükle". */
   const pick = (file: File) => {
     const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -224,6 +247,9 @@ async function render({
     getDhlParcels,
     getDhlCounts,
     tieDhlParcel,
+    dismissDhlParcels,
+    restoreDhlParcels,
+    ask,
   };
 }
 
@@ -235,10 +261,28 @@ describe('DhlParcels', () => {
 
     expect(host.textContent).toContain('Waiting 571');
     expect(host.textContent).toContain('Tied 452');
-    expect(host.querySelector('[data-testid="dhl-chips"] button')).toBeNull();
-    expect(host.textContent).toContain('Last: 3 Nov');
-    expect(host.textContent).toContain('· Ünal');
-    expect(host.textContent).toContain('1 Oct – 2 Nov');
+    expect(host.querySelector('[data-testid="dhl-last-upload"] button')).toBeNull();
+    // Each fact under its own name on one row, with nothing between them: when, who, and the days the report covered.
+    const row = host.querySelector('[data-testid="dhl-last-upload"]')!;
+    const facts = [...row.querySelectorAll('dl > div')].map((fact) => [
+      fact.querySelector('dt')!.textContent,
+      fact.querySelector('dd')!.textContent,
+    ]);
+    expect(facts).toEqual([
+      ['Last upload', '3 Nov 18:21'],
+      ['Uploaded by', 'Ünal'],
+      ['Report range', '1 Oct – 2 Nov'],
+    ]);
+    expect(row.textContent).not.toContain('·');
+  });
+
+  it('leaves out of the last upload’s line what it does not know', async () => {
+    const { host } = await render({ last: upload({ uploadedBy: '', rangeFrom: null, rangeTo: null }) });
+
+    const line = host.querySelector('[data-testid="dhl-last-upload"]')!.textContent!;
+    expect(line).toContain('Last upload');
+    expect(line).not.toContain('Uploaded by');
+    expect(line).not.toContain('Report range');
   });
 
   it('writes a parcel’s whole tracking number, not its end', async () => {
@@ -290,6 +334,222 @@ describe('DhlParcels', () => {
       WaitReasons: ['UntiedByHand'],
       City: 'Muğla',
     });
+  });
+
+  // The DHL box takes several steps at once ("who do I call today"): all of them reach the server, and a link written when
+  // it took one still opens.
+  it('asks the list for every DHL step the address names', async () => {
+    const several = await render({ url: '/order-tracking/parcels?step=Undelivered,ComingBack' });
+    expect(several.lastAsk()).toMatchObject({ Steps: ['Undelivered', 'ComingBack'] });
+    TestBed.resetTestingModule();
+
+    const one = await render({ url: '/order-tracking/parcels?step=Undelivered' });
+    expect(one.lastAsk()).toMatchObject({ Steps: ['Undelivered'] });
+  });
+
+  // DHL's sentence for a parcel at home is the one for a parcel still coming back — "Geri Geliyor" — so the tag names the
+  // returned one by its step, and keeps DHL's own words on hover.
+  it('names a returned parcel by its step, and one still coming back as DHL wrote it', async () => {
+    const tied = { waitReason: null, best: null, statusText: 'Geri Geliyor' } as const;
+    const { host } = await render({
+      url: '/order-tracking/parcels?tab=tied',
+      items: [
+        parcel({ ...tied, id: 1, step: 'Returned' }),
+        parcel({ ...tied, id: 2, trackingNumber: '100000007045', step: 'ComingBack' }),
+      ],
+    });
+
+    const tags = [...host.querySelectorAll('tbody p-tag[title]')];
+    expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['Back home', 'Geri Geliyor']);
+    expect(tags[0]!.getAttribute('title')).toBe('Geri Geliyor');
+  });
+
+  it('asks the tied list for the parcels with a door gap when the address says so', async () => {
+    const { lastAsk } = await render({ url: '/order-tracking/parcels?tab=tied&gap=1' });
+
+    expect(lastAsk()).toMatchObject({ Waiting: false, HasDoorGap: true });
+  });
+
+  // The quick filter over the Bağlı list — the Siparişler lines' way: the number is the whole tenant's (the counts' own
+  // read, whatever the filters show), pressed it shows only those parcels and stays, filled with a ✕, until pressed again.
+  // "Yok say": a waiting parcel a person does not want in the list is set aside — kept, in a tab of its own, and taken back
+  // from there. One row asks nothing (it is taken back as easily); the bulk names its count and asks first.
+  describe('setting parcels aside', () => {
+    it('counts the parcels set aside in a tab of their own', async () => {
+      const { host } = await render({
+        counts: { waiting: 571, tied: 452, uploads: 4, doorGaps: 0, dismissed: 37 },
+      });
+
+      expect(host.textContent).toContain('Set aside 37');
+    });
+
+    it('sets a waiting parcel aside from its row, asking nothing, and tells how many', async () => {
+      const { button, dismissDhlParcels, ask, toast } = await render({ items: [parcel()] });
+
+      button('orderTracking.dhl.dismiss')!.click();
+
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+      expect(dismissDhlParcels).toHaveBeenCalledWith({ parcelIds: [9] });
+      expect(ask).not.toHaveBeenCalled();
+    });
+
+    // What a person confirmed is what happens: the count on the button goes with the request, and the question is the
+    // list's own — never the rows picked.
+    it('asks first, naming the count, then sets aside what the list shows', async () => {
+      const { button, dismissDhlParcels, ask, toast } = await render({
+        url: '/order-tracking/parcels?q=mert&step=Delivered',
+        items: [parcel({ id: 1 }), parcel({ id: 2, trackingNumber: '100000007045' })],
+      });
+
+      expect(button('orderTracking.dhl.dismissAll')).toBeDefined();
+      button('orderTracking.dhl.dismissAll')!.click();
+
+      await vi.waitFor(() => expect(dismissDhlParcels).toHaveBeenCalledTimes(1));
+      expect(ask).toHaveBeenCalledTimes(1);
+      const body = dismissDhlParcels.mock.calls[0]![0];
+      expect(body).toMatchObject({ searchTerm: 'mert', steps: ['Delivered'], expectedCount: 2 });
+      expect(body.parcelIds).toBeUndefined();
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    });
+
+    it('sets nothing aside when the question is answered no', async () => {
+      const { button, dismissDhlParcels, ask } = await render({ confirms: false });
+
+      button('orderTracking.dhl.dismissAll')!.click();
+
+      await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+      expect(dismissDhlParcels).not.toHaveBeenCalled();
+    });
+
+    it('offers no bulk when the list shows nothing', async () => {
+      const { button } = await render({ items: [] });
+
+      expect(button('orderTracking.dhl.dismissAll')).toBeUndefined();
+    });
+
+    // A tied parcel is untied before it is set aside, so the tied tab offers no "Yok say" and no bulk.
+    it('offers "Yok say" on the waiting tab alone', async () => {
+      const tied = { waitReason: null, best: null } as const;
+      const { button } = await render({
+        url: '/order-tracking/parcels?tab=tied',
+        items: [parcel({ ...tied })],
+      });
+
+      expect(button('orderTracking.dhl.dismiss')).toBeUndefined();
+      expect(button('orderTracking.dhl.dismissAll')).toBeUndefined();
+    });
+
+    it('draws the set-aside tab with "Geri al" on each row, and takes a parcel back without asking', async () => {
+      const aside = { waitReason: 'Dismissed', best: null } as const;
+      const { button, lastAsk, restoreDhlParcels, ask } = await render({
+        url: '/order-tracking/parcels?tab=dismissed',
+        items: [parcel({ ...aside })],
+      });
+
+      expect(lastAsk()).toMatchObject({ Dismissed: true });
+      expect(button('orderTracking.dhl.dismiss')).toBeUndefined();
+      button('orderTracking.dhl.restore')!.click();
+
+      await vi.waitFor(() => expect(restoreDhlParcels).toHaveBeenCalledWith({ parcelIds: [9] }));
+      expect(ask).not.toHaveBeenCalled();
+    });
+
+    it('takes back everything the set-aside list shows, asking first with the count', async () => {
+      const aside = { waitReason: 'Dismissed', best: null } as const;
+      const { button, ask, restoreDhlParcels } = await render({
+        url: '/order-tracking/parcels?tab=dismissed&q=mert',
+        items: [parcel({ ...aside, id: 1 }), parcel({ ...aside, id: 2, trackingNumber: '100000007045' })],
+      });
+
+      button('orderTracking.dhl.restoreAll')!.click();
+
+      await vi.waitFor(() => expect(restoreDhlParcels).toHaveBeenCalledTimes(1));
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(restoreDhlParcels.mock.calls[0]![0]).toMatchObject({ searchTerm: 'mert', expectedCount: 2 });
+    });
+
+    // The upload's answer says how many parcels a person had set aside, apart from those that wait.
+    it('says in the upload’s summary how many parcels were set aside', async () => {
+      const { pick, toast } = await render({
+        importDhlExport: vi.fn(() => of(upload({ dismissed: 3 }))),
+      });
+
+      pick(new File(['x'], 'rapor.xls'));
+
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+      expect(String(toast.success.mock.calls.at(-1)![0])).toContain('orderTracking.dhl.summary.dismissed');
+    });
+  });
+
+  describe('the door-gap line', () => {
+    const line = (host: HTMLElement) =>
+      host.querySelector<HTMLButtonElement>('[data-testid="door-gaps-line"]');
+    const withGaps = { waiting: 571, tied: 452, uploads: 4, doorGaps: 3 } as DhlCountsDto;
+
+    it('says how many tied parcels have a door gap; pressed it shows them alone, pressed again lets them go', async () => {
+      const { host, settle, lastAsk, router } = await render({
+        url: '/order-tracking/parcels?tab=tied',
+        counts: withGaps,
+      });
+
+      expect(line(host)?.textContent).toContain('orderTracking.dhl.gap.count');
+      expect(line(host)?.querySelector('.pi-times')).toBeNull();
+
+      line(host)!.click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(lastAsk()).toMatchObject({ Waiting: false, HasDoorGap: true });
+        expect(router.url).toBe('/order-tracking/parcels?tab=tied&gap=1');
+      });
+      expect(line(host)?.querySelector('.pi-times')).not.toBeNull();
+
+      line(host)!.click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(lastAsk()?.HasDoorGap).toBeUndefined();
+      });
+      expect(line(host)?.querySelector('.pi-times')).toBeNull();
+    });
+
+    // A waiting parcel holds no order, so it has no gap: the line belongs to the Bağlı tab alone.
+    it('is drawn on the tied tab only, and only while there is a gap to count', async () => {
+      const waiting = await render({ counts: withGaps });
+      expect(line(waiting.host)).toBeNull();
+
+      TestBed.resetTestingModule();
+      const none = await render({
+        url: '/order-tracking/parcels?tab=tied',
+        counts: { ...withGaps, doorGaps: 0 },
+      });
+      expect(line(none.host)).toBeNull();
+    });
+  });
+
+  // After a tie the red amount tag of the waiting list is gone; the gap stays on the tied parcel until the order is put
+  // right — and only on the parcels that have one.
+  it('says on a tied parcel that its orders expect another amount than DHL collected', async () => {
+    const tied = { waitReason: null, best: null } as const;
+    const { host } = await render({
+      url: '/order-tracking/parcels?tab=tied',
+      items: [
+        parcel({
+          ...tied,
+          id: 1,
+          orders: [{ id: 77, number: 13, expectedDoorAmount: 1259 }],
+          doorGap: { dhl: 0, orders: 1259 },
+        }),
+        parcel({
+          ...tied,
+          id: 2,
+          trackingNumber: '100000007045',
+          orders: [{ id: 78, number: 14, expectedDoorAmount: 2000 }],
+        }),
+      ],
+    });
+
+    const gaps = host.querySelectorAll('app-dhl-door-gap');
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]!.closest('tr')?.textContent).toContain('#13');
   });
 
   // One tap ties a parcel only where the name agrees; otherwise the person picks in the sheet.
@@ -358,25 +618,31 @@ describe('DhlParcels', () => {
     expect(table.className).toContain('p-datatable-gridlines');
   });
 
-  // The buttons are one under the other in two rows of equal height: Eşleştir in the first, Başka sipariş in the second,
-  // in every row — so a button is never where the one above it is not.
+  // The buttons are one under the other in two rows of equal height: Eşleştir in the first; Başka sipariş and "Yok say"
+  // (an icon on the desk) side by side in the second — in every row, so a button is never where the one above it is not
+  // and a third line never makes the row taller.
   it.each([
     ['Same', true],
     ['Different', false],
   ] as const)(
-    'puts Eşleştir in the first row and Başka sipariş in the second, the name %s',
+    'puts Eşleştir in the first row, Başka sipariş and Yok say in the second, the name %s',
     async (name, ties) => {
       const { host } = await render({ items: [parcel({ best: best(name) })] });
 
       const actions = host.querySelector('tbody tr:first-child td:last-child > div')!;
-      const buttons = [...actions.querySelectorAll('button')];
-      const other = buttons.at(-1)!;
+      const second = actions.querySelector('.row-start-2')!;
+      const [other, dismiss] = [...second.querySelectorAll('button')];
 
       expect(actions.className).toContain('grid-rows-2');
-      expect(buttons).toHaveLength(ties ? 2 : 1);
-      expect(other.textContent).toContain('orderTracking.dhl.other');
-      expect(other.className).toContain('row-start-2');
-      if (ties) expect(buttons[0]!.className).toContain('row-start-1');
+      expect(actions.querySelectorAll('button')).toHaveLength(ties ? 3 : 2);
+      expect(second.querySelectorAll('button')).toHaveLength(2);
+      expect(other!.textContent).toContain('orderTracking.dhl.other');
+      expect(dismiss!.getAttribute('title')).toBe('orderTracking.dhl.dismiss');
+      if (ties) {
+        const [tie] = [...actions.querySelectorAll('button')];
+        expect(tie!.className).toContain('row-start-1');
+        expect(second.contains(tie!)).toBe(false);
+      }
     },
   );
 

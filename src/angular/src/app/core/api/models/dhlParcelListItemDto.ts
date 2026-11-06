@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { CarrierStep } from './carrierStep';
+import type { DhlDoorGapDto } from './dhlDoorGapDto';
 import type { DhlSuggestionDto } from './dhlSuggestionDto';
 import type { DhlTiedOrderDto } from './dhlTiedOrderDto';
 import type { DhlWaitReason } from './dhlWaitReason';
@@ -24,4 +25,5 @@ export interface DhlParcelListItemDto {
   /** @nullable */
   waitOrderNumber: number | null;
   best: null | DhlSuggestionDto;
+  doorGap: null | DhlDoorGapDto;
 }

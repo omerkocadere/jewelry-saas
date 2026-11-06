@@ -16,6 +16,9 @@ public sealed record ExportDhlParcelsQuery : IQuery<byte[]>, ITenantScoped, IDhl
     public bool? Waiting { get; init; }
 
     /// <inheritdoc />
+    public bool? Dismissed { get; init; }
+
+    /// <inheritdoc />
     public CarrierStep[]? Steps { get; init; }
 
     /// <inheritdoc />
@@ -32,6 +35,9 @@ public sealed record ExportDhlParcelsQuery : IQuery<byte[]>, ITenantScoped, IDhl
 
     /// <inheritdoc />
     public bool? HasDoorAmount { get; init; }
+
+    /// <inheritdoc />
+    public bool? HasDoorGap { get; init; }
 
     /// <inheritdoc />
     public string? SearchTerm { get; init; }
@@ -54,7 +60,10 @@ internal sealed class ExportDhlParcelsQueryHandler(
         if (!await DhlSwitch.IsOnAsync(context, cancellationToken))
             return Result.Failure<byte[]>(OrderTrackingErrors.DhlOff);
 
-        var filtered = await context.DhlParcels.AsNoTracking().FilterAsync(request, context, cancellationToken);
+        var filtered = await context
+            .DhlParcels.AsNoTracking()
+            .InTab(request)
+            .FilterAsync(request, context, cancellationToken);
         var parcels = await filtered
             .OrderBy(DhlParcelFilter.DefaultOrder, DhlParcelFilter.Sorts)
             .Take(ExportLimit)

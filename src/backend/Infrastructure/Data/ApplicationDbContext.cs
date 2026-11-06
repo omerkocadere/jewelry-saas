@@ -127,6 +127,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<OrderProductGroup> OrderProductGroups => Set<OrderProductGroup>();
     public DbSet<VariantFieldMapping> VariantFieldMappings => Set<VariantFieldMapping>();
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
+    public DbSet<OrderCancelReason> OrderCancelReasons => Set<OrderCancelReason>();
+    public DbSet<OrderPaymentNote> OrderPaymentNotes => Set<OrderPaymentNote>();
     public DbSet<OrderTrackingSettings> OrderTrackingSettings => Set<OrderTrackingSettings>();
     public DbSet<TrackedOrderCounter> TrackedOrderCounters => Set<TrackedOrderCounter>();
     public DbSet<DhlParcel> DhlParcels => Set<DhlParcel>();

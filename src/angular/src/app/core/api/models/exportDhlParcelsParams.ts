@@ -11,12 +11,14 @@ import type { ExportFormat } from './exportFormat';
 
 export type ExportDhlParcelsParams = {
   Waiting?: boolean;
+  Dismissed?: boolean;
   Steps?: CarrierStep[];
   WaitReasons?: DhlWaitReason[];
   From?: string;
   To?: string;
   City?: string;
   HasDoorAmount?: boolean;
+  HasDoorGap?: boolean;
   SearchTerm?: string;
   Format?: ExportFormat;
 };

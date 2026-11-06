@@ -99,6 +99,8 @@ public interface IApplicationDbContext
     DbSet<OrderProductGroup> OrderProductGroups { get; }
     DbSet<VariantFieldMapping> VariantFieldMappings { get; }
     DbSet<ProductionStage> ProductionStages { get; }
+    DbSet<OrderCancelReason> OrderCancelReasons { get; }
+    DbSet<OrderPaymentNote> OrderPaymentNotes { get; }
     DbSet<OrderTrackingSettings> OrderTrackingSettings { get; }
     DbSet<TrackedOrderCounter> TrackedOrderCounters { get; }
 

@@ -1,55 +1,80 @@
+import type { TranslateFn } from '@core/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   CARRIER_STEPS,
   carrierDay,
+  carrierSaid,
+  carrierSentence,
   carrierStepSeverity,
-  carrierStepsOf,
-  DHL_STATUS_PREFIX,
-  dhlStatusOptions,
-  restingDhlStatus,
+  carrierStepsFromAddress,
 } from './dhl-labels';
 
-// The key stands for itself, so what the filter offers is read off the options as they are.
-const t = (key: string) => key.split('.').at(-1)!;
-
-describe('carrierStepsOf', () => {
-  // "Yolda / Şubede" is one choice that asks for two of DHL's steps.
-  it('reads a dhl: value as the steps it names', () => {
-    expect(carrierStepsOf('dhl:InTransit,AtBranch')).toEqual(['InTransit', 'AtBranch']);
-    expect(carrierStepsOf('dhl:Undelivered')).toEqual(['Undelivered']);
-  });
-
-  // A plain status is the order's own state, not one of DHL's steps; an address that holds a step DHL has no more is no filter.
-  it('is null for an order status, and for a value holding a step DHL does not have', () => {
-    expect(carrierStepsOf('Shipped')).toBeNull();
-    expect(carrierStepsOf('dhl:')).toBeNull();
-    expect(carrierStepsOf('dhl:InTransit,Lost')).toBeNull();
-  });
-});
-
-describe('dhlStatusOptions', () => {
-  it('offers DHL’s steps as four choices, the first of them two steps', () => {
-    const options = dhlStatusOptions(t);
-
-    expect(options.map((o) => o.value)).toEqual([
-      'dhl:InTransit,AtBranch',
-      'dhl:OutForDelivery',
-      'dhl:Undelivered',
-      'dhl:ComingBack',
-    ]);
-    expect(options.map((o) => o.label)).toEqual([
-      'InTransit / AtBranch',
-      'OutForDelivery',
+// The DHL box writes its picks in the address as `dhl=Undelivered,ComingBack`.
+describe('carrierStepsFromAddress', () => {
+  it('reads the steps it names, in the order written', () => {
+    expect(carrierStepsFromAddress('Undelivered,ComingBack')).toEqual([
       'Undelivered',
       'ComingBack',
     ]);
-    expect(options.every((o) => o.value.startsWith(DHL_STATUS_PREFIX))).toBe(true);
+    expect(carrierStepsFromAddress('Delivered')).toEqual(['Delivered']);
   });
 
-  it('only offers steps the client knows', () =>
-    expect(dhlStatusOptions(t).flatMap((o) => carrierStepsOf(o.value) ?? [])).toSatisfy(
-      (steps: string[]) => steps.every((s) => (CARRIER_STEPS as readonly string[]).includes(s)),
+  // A step DHL has no more is let go of, not the whole question: the rest of the link still opens on what it says.
+  it('lets go of a part that is no step, and counts a step named twice once', () => {
+    expect(carrierStepsFromAddress('InTransit,Lost,InTransit')).toEqual(['InTransit']);
+    expect(carrierStepsFromAddress('dhl:Undelivered')).toEqual([]);
+  });
+
+  it('is no steps for an address without any', () => {
+    expect(carrierStepsFromAddress(null)).toEqual([]);
+    expect(carrierStepsFromAddress('')).toEqual([]);
+  });
+});
+
+// The history line names the step and quotes DHL; where the step's name is DHL's own sentence, it says it once.
+describe('carrierSaid', () => {
+  it('says the name and then what DHL wrote', () =>
+    expect(carrierSaid('Teslim Edilemedi', 'Alıcı adreste yoktu')).toBe(
+      'Teslim Edilemedi · Alıcı adreste yoktu',
     ));
+
+  it('says it once when the name is DHL’s sentence, in any case or padding', () => {
+    expect(carrierSaid('Teslim Edilemedi', 'Teslim Edilemedi')).toBe('Teslim Edilemedi');
+    expect(carrierSaid('Alıcı Adresine Yönlendirildi', ' ALICI ADRESİNE YÖNLENDİRİLDİ ')).toBe(
+      'Alıcı Adresine Yönlendirildi',
+    );
+  });
+
+  it('says the name alone when DHL wrote nothing, and nothing when neither is there', () => {
+    expect(carrierSaid('Transfer Aşamasında', '')).toBe('Transfer Aşamasında');
+    expect(carrierSaid('', '')).toBe('');
+  });
+
+  it('says DHL’s sentence alone for a step that has no name', () =>
+    expect(carrierSaid('', 'Gümrükte Bekliyor')).toBe('Gümrükte Bekliyor'));
+});
+
+// DHL writes "Geri Geliyor" for a parcel still on its way back and for one that has reached the sender; only the day the
+// return arrived tells them apart, and the step carries it. So a returned parcel is named by its step — read as it came, a
+// parcel at home reads as one still on the road — and every other sentence stands: it is the step's own name in DHL's
+// language, or a sentence nothing else says.
+describe('carrierSentence', () => {
+  const t = ((key: string) =>
+    key === 'orderTracking.carrierStep.Returned' ? 'Geri döndü' : key) as TranslateFn;
+
+  it('names a returned parcel by its step, not by DHL’s "Geri Geliyor"', () =>
+    expect(carrierSentence(t, 'Returned', 'Geri Geliyor')).toBe('Geri döndü'));
+
+  it('keeps DHL’s own sentence for a parcel still on its way back, and for every other step', () => {
+    expect(carrierSentence(t, 'ComingBack', 'Geri Geliyor')).toBe('Geri Geliyor');
+    expect(carrierSentence(t, 'Undelivered', 'Teslim Edilemedi')).toBe('Teslim Edilemedi');
+    expect(carrierSentence(t, 'InTransit', 'Gümrükte Bekliyor')).toBe('Gümrükte Bekliyor');
+  });
+
+  it('keeps DHL’s sentence for an order that holds no step', () => {
+    expect(carrierSentence(t, null, 'Geri Geliyor')).toBe('Geri Geliyor');
+    expect(carrierSentence(t, undefined, 'Geri Geliyor')).toBe('Geri Geliyor');
+  });
 });
 
 // Colour by what the step asks of the tenant: a parcel that came back wrong is amber, a returned one red, delivered green.
@@ -73,19 +98,5 @@ describe('carrierDay', () => {
     const day = carrierDay('2026-10-29T23:30:00Z');
 
     expect([day.getFullYear(), day.getMonth() + 1, day.getDate()]).toEqual([2026, 10, 30]);
-  });
-});
-
-// The tenant's DHL switch is off: the filter's DHL group is gone from the box, so a step left in the address or the draft
-// asks nothing — the box and the question read this one rule.
-describe('restingDhlStatus', () => {
-  it('reads a DHL step as no status while the switch is off, and keeps it otherwise', () => {
-    expect(restingDhlStatus('dhl:InTransit,AtBranch', true)).toBeNull();
-    expect(restingDhlStatus('dhl:InTransit,AtBranch', false)).toBe('dhl:InTransit,AtBranch');
-  });
-
-  it('never touches an order status or no status', () => {
-    expect(restingDhlStatus('Shipped', true)).toBe('Shipped');
-    expect(restingDhlStatus(null, true)).toBeNull();
   });
 });

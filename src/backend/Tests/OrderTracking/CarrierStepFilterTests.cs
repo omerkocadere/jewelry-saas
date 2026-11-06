@@ -105,6 +105,53 @@ public class CarrierStepFilterTests(SqlServerFixture fixture)
 
     private static int[] Ids(IReadOnlyList<TrackedOrderListItemDto> orders) => [.. orders.Select(o => o.Id).Order()];
 
+    /// <summary>
+    /// "Çakışmalar" and "DHL çakışmaları" are two lists with two answers — close it in ikas, stop the parcel. A web order
+    /// cancelled here that ikas has not closed is the first, a cancelled order of either channel that holds a parcel of
+    /// DHL's export is the second, one order may be in both, and each row says which it is in.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheTwoConflictFilters_AskTwoQuestions_AndEachRowSaysWhichItIsIn()
+    {
+        var tenant = await ATenantAsync(fixture);
+        var reason = await fixture.CancelReasonAsync(tenant);
+        var typed = WhatsApp(1, "Ayşe Yılmaz", "Van", 900m, ShipDay);
+        Assert.True(typed.Cancel(Now, reason).IsSuccess);
+        var webOnly = Web(2, "2822");
+        Assert.True(webOnly.Cancel(Now, reason).IsSuccess);
+        var webWithParcel = Web(3, "2823");
+        Assert.True(webWithParcel.Cancel(Now, reason).IsSuccess);
+        var dhlOnly = await TiedAsync(tenant, typed, "100000000811", UndeliveredSentence, "Devir");
+        var ikasOnly = (await SeedOrdersAsync(fixture, tenant, webOnly))[0];
+        var both = await TiedAsync(tenant, webWithParcel, "100000000812", UndeliveredSentence, "Devir");
+        var neither = await TiedAsync(tenant, 4, "100000000813", "Teslim Edildi", "Teslim");
+
+        async Task<IReadOnlyList<TrackedOrderListItemDto>> ConflictsAsync(bool? ikas, bool? dhl)
+        {
+            await using var db = fixture.CreateContext(tenant);
+            var page = await new GetTrackedOrdersQueryHandler(db, new FixedTimeProvider(Now)).Handle(
+                new GetTrackedOrdersQuery
+                {
+                    ConflictsOnly = ikas,
+                    DhlConflictsOnly = dhl,
+                    PageSize = 50,
+                },
+                CancellationToken.None
+            );
+            Assert.True(page.IsSuccess);
+            return [.. page.Value.Items];
+        }
+
+        Assert.Equal([ikasOnly, both], Ids(await ConflictsAsync(true, null)));
+        Assert.Equal([dhlOnly, both], Ids(await ConflictsAsync(null, true)));
+        Assert.Equal([both], Ids(await ConflictsAsync(true, true)));
+        var rows = (await ConflictsAsync(null, null)).ToDictionary(o => o.Id);
+        Assert.Equal((false, true), (rows[dhlOnly].HasChannelConflict, rows[dhlOnly].HasDhlConflict));
+        Assert.Equal((true, false), (rows[ikasOnly].HasChannelConflict, rows[ikasOnly].HasDhlConflict));
+        Assert.Equal((true, true), (rows[both].HasChannelConflict, rows[both].HasDhlConflict));
+        Assert.Equal((false, false), (rows[neither].HasChannelConflict, rows[neither].HasDhlConflict));
+    }
+
     [RequiresDockerFact]
     public async Task TheListItem_CarriesDhlsSentence()
     {

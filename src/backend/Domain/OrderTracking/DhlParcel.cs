@@ -109,8 +109,11 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>When an upload last carried the parcel — moved by every one, whether it changed anything or not.</summary>
     public DateTimeOffset SeenAt { get; private set; }
 
-    /// <summary>Why the parcel waits for a person; null once it is tied, or before it was tried.</summary>
-    /// <remarks><see cref="DhlWaitReason.UntiedByHand"/> is set by <see cref="Untied"/> alone, never by <see cref="Wait"/>.</remarks>
+    /// <summary>Why the parcel is not tied: waiting for a person, or set aside by one. Null once it is tied, or before it was tried.</summary>
+    /// <remarks>
+    /// <see cref="DhlWaitReason.UntiedByHand"/> is set by <see cref="Untied"/> alone and <see cref="DhlWaitReason.Dismissed"/>
+    /// by <see cref="Dismiss"/> alone, never by <see cref="Wait"/>.
+    /// </remarks>
     public DhlWaitReason? WaitReason { get; private set; }
 
     /// <summary>
@@ -172,13 +175,13 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     /// beside none for <see cref="DhlWaitReason.NoOrder"/> — the table holds the same rule (<c>CK_DhlParcels_Wait</c>).
     /// </summary>
     /// <exception cref="ArgumentException">The order is missing where the reason names one, or given where it names none;
-    /// or the reason is <see cref="DhlWaitReason.UntiedByHand"/>, which only <see cref="Untied"/> sets: the caller's
-    /// mistake, never the data's.</exception>
+    /// or the reason is <see cref="DhlWaitReason.UntiedByHand"/> or <see cref="DhlWaitReason.Dismissed"/>, which only
+    /// <see cref="Untied"/> and <see cref="Dismiss"/> set: the caller's mistake, never the data's.</exception>
     public void Wait(DhlWaitReason reason, int? orderId)
     {
-        if (reason == DhlWaitReason.UntiedByHand)
+        if (reason is DhlWaitReason.UntiedByHand or DhlWaitReason.Dismissed)
             throw new ArgumentException(
-                "A parcel is untied by hand through Untied(), never by a rule.",
+                "A parcel is untied or set aside by a person, through Untied() or Dismiss(), never by a rule.",
                 nameof(reason)
             );
         if ((reason == DhlWaitReason.NoOrder) != (orderId is null))
@@ -200,6 +203,35 @@ public sealed class DhlParcel : BaseAuditableEntity<int>, ITenantEntity
     {
         WaitReason = DhlWaitReason.UntiedByHand;
         WaitOrderId = null;
+    }
+
+    /// <summary>
+    /// A person sets the parcel aside — "Yok say": it waits for no one, beside no order, and every rule of the import passes
+    /// it by (as for <see cref="Untied"/>) while an upload only brings its news. Only a parcel that waits can be set aside:
+    /// one tied to orders is untied first.
+    /// </summary>
+    public Result Dismiss()
+    {
+        if (WaitReason is null)
+            return Result.Failure(OrderTrackingErrors.DhlParcelNotWaiting);
+
+        WaitReason = DhlWaitReason.Dismissed;
+        WaitOrderId = null;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// A person takes a parcel back — "Geri al": it waits for an order again, as a parcel seen for the first time does, so
+    /// the next upload tries the import's rules on it.
+    /// </summary>
+    public Result Restore()
+    {
+        if (WaitReason != DhlWaitReason.Dismissed)
+            return Result.Failure(OrderTrackingErrors.DhlParcelNotDismissed);
+
+        WaitReason = DhlWaitReason.NoOrder;
+        WaitOrderId = null;
+        return Result.Success();
     }
 
     /// <summary>The parcel is tied to its order(s): it waits no longer.</summary>
