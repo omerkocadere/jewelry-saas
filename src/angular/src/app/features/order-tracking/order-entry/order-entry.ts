@@ -55,7 +55,7 @@ import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../date-presets';
-import { keptOptions, listedOptions, NoteChoices, withNote } from '../note-choices';
+import { activeNames, keptOptions, listedOptions, NoteChoices, withNote } from '../note-choices';
 import {
   choiceOf,
   choiceSlots,
@@ -437,7 +437,7 @@ export class OrderEntry {
 
   /** The payment note's choices: the tenant's list, alphabetical — and the note an edited order holds, kept. */
   protected readonly paymentNoteOptions = computed(() =>
-    listedOptions(this.readyChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
+    listedOptions(activeNames(this.readyChoices()?.paymentNotes), this.draft().paymentNote),
   );
 
   protected readonly cityOptions = this.places.cities;

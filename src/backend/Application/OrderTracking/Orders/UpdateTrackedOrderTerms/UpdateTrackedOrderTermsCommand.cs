@@ -28,18 +28,18 @@ internal sealed class UpdateTrackedOrderTermsCommandHandler(
         var order = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == request.Id, cancellationToken);
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
-        var noted = await PaymentNotes.CheckAsync(
+        var noted = await PaymentNotes.ResolveAsync(
             context,
             localizer,
             request.PaymentNote,
-            order.PaymentNote,
+            order.PaymentNoteId,
             cancellationToken
         );
         if (noted.IsFailure)
-            return noted;
+            return Result.Failure(noted.Error);
 
         var edited = order.EditTerms(
-            new OrderTerms(request.SpecialShipDate, request.IsUrgent, request.Note, request.PaymentNote),
+            new OrderTerms(request.SpecialShipDate, request.IsUrgent, request.Note, noted.Value),
             request.GiftNote,
             timeProvider.GetUtcNow()
         );

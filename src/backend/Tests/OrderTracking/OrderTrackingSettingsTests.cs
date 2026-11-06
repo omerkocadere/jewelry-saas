@@ -12,7 +12,11 @@ using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
-/// <summary>The tenant's ready-made choices are kept as the owner typed them — only the blanks and the repeats go.</summary>
+/// <summary>
+/// The tenant's ready-made choices are kept as the owner typed them — only the blanks and the repeats go. The cancel
+/// reasons and the payment notes are no lists here: an order holds them by id, so they are rows of their own, saved one at
+/// a time (<c>CancelReasonTests</c>, <c>OrderNotesTests</c>).
+/// </summary>
 [Collection(SqlServerCollection.Name)]
 public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 {
@@ -27,15 +31,12 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 
         settings.SetChoices(
             ["  14K altın 0,10 mikron ", "", "Rodyum beyaz rodaj", "14K altın 0,10 mikron", "   "],
-            ["Görselden sonra havale bekleniyor"],
-            [],
-            [],
+            [" Kargo öncesi görsel atılacak", "Kargo öncesi görsel atılacak ", "", "Hediye paketi"],
             OrderTrackingSettings.DefaultDuplicateWindowDays
         );
 
         Assert.Equal(["14K altın 0,10 mikron", "Rodyum beyaz rodaj"], settings.PlatingChoices);
-        Assert.Equal(["Görselden sonra havale bekleniyor"], settings.PaymentNoteChoices);
-        Assert.Empty(settings.OrderNoteChoices);
+        Assert.Equal(["Kargo öncesi görsel atılacak", "Hediye paketi"], settings.OrderNoteChoices);
     }
 
     [Fact]
@@ -45,13 +46,36 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
 
         settings.SetChoices(
             [new string('a', OrderTrackingSettings.ChoiceMaxLength + 50)],
-            [],
-            [],
-            [],
+            [new string('b', OrderTrackingSettings.ChoiceMaxLength + 50)],
             OrderTrackingSettings.DefaultDuplicateWindowDays
         );
 
         Assert.Equal(OrderTrackingSettings.ChoiceMaxLength, Assert.Single(settings.PlatingChoices).Length);
+        Assert.Equal(OrderTrackingSettings.ChoiceMaxLength, Assert.Single(settings.OrderNoteChoices).Length);
+    }
+
+    /// <summary>Each list holds a handful of short lines — and may be empty: nothing is picked from the platings or the order notes.</summary>
+    [Fact]
+    public void ThePlatingAndOrderNoteLists_AreHeldToTheirLimits_AndMayBeEmpty()
+    {
+        string[] tooMany = [.. Enumerable.Repeat("x", OrderTrackingSettings.ChoicesMax + 1)];
+        string[] tooLong = [new string('a', OrderTrackingSettings.ChoiceMaxLength + 1)];
+
+        Validator
+            .TestValidate(new SetOrderChoicesCommand { PlatingChoices = tooMany })
+            .ShouldHaveValidationErrorFor(x => x.PlatingChoices);
+        Validator
+            .TestValidate(new SetOrderChoicesCommand { OrderNoteChoices = tooMany })
+            .ShouldHaveValidationErrorFor(x => x.OrderNoteChoices);
+        Validator
+            .TestValidate(new SetOrderChoicesCommand { PlatingChoices = tooLong })
+            .ShouldHaveValidationErrorFor("PlatingChoices[0]");
+        Validator
+            .TestValidate(new SetOrderChoicesCommand { OrderNoteChoices = tooLong })
+            .ShouldHaveValidationErrorFor("OrderNoteChoices[0]");
+        Validator
+            .TestValidate(new SetOrderChoicesCommand { PlatingChoices = [], OrderNoteChoices = [] })
+            .ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]
@@ -68,7 +92,7 @@ public class OrderTrackingSettingsTests(SqlServerFixture fixture)
     {
         var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
 
-        settings.SetChoices([], [], [], [], 21);
+        settings.SetChoices([], [], 21);
 
         Assert.Equal(21, settings.DuplicateWindowDays);
     }

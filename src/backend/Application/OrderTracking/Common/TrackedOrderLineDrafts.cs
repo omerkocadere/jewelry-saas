@@ -42,13 +42,7 @@ internal static class TrackedOrderLineDrafts
             .VariantFieldMappings.AsNoTracking()
             .ToDictionaryAsync(m => m.VariantTypeName, m => m.Field, StringComparer.Ordinal, cancellationToken);
         var kept = existing.ToDictionary(l => l.Id);
-        var platings = (
-            (await context.OrderTrackingSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken))?.PlatingChoices
-            ?? []
-        )
-            .Select(p => OrderText.Choice(p, TrackedOrderLine.AttributeMaxLength))
-            .OfType<string>()
-            .ToHashSet(StringComparer.Ordinal);
+        var platings = (await ListedPlatingsAsync(context, cancellationToken)).ToHashSet(StringComparer.Ordinal);
 
         var errors = new Dictionary<string, string[]>();
         var drafts = new List<OrderLineDraft>(lines.Count);
@@ -208,6 +202,22 @@ internal static class TrackedOrderLineDrafts
         IReadOnlyDictionary<string, LineField> fields,
         LineField field
     ) => [.. variants.Where(v => fields.GetValueOrDefault(v.Name, LineField.Ignored) == field)];
+
+    /// <summary>
+    /// The tenant's own plating list ("Hazır seçenekler"), each in the one spelling a piece stores it
+    /// (<see cref="OrderText.Choice"/>), in the list's order: what a product the web shop sells in no plating is picked
+    /// from.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> ListedPlatingsAsync(
+        IApplicationDbContext context,
+        CancellationToken cancellationToken
+    ) =>
+        [
+            .. (await context.OrderTrackingSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken))
+                ?.PlatingChoices.Select(p => OrderText.Choice(p, TrackedOrderLine.AttributeMaxLength))
+                .OfType<string>()
+                ?? [],
+        ];
 
     /// <summary>The values the product is sold in for one column, every option of it there together.</summary>
     public static IReadOnlyList<string> Offered(

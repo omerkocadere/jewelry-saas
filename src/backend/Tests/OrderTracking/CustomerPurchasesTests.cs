@@ -176,7 +176,7 @@ public class CustomerPurchasesTests(SqlServerFixture fixture)
                 AddressLine = order.AddressLine,
                 PaymentMethod = order.PaymentMethod,
                 PaymentStatus = order.PaymentStatus,
-                PaymentNote = order.PaymentNote,
+                PaymentNote = await write.PaymentNoteWordsAsync(order.PaymentNoteId),
                 ShippingFee = order.ShippingFee,
                 GiftNote = order.GiftNote,
                 Note = order.Note,

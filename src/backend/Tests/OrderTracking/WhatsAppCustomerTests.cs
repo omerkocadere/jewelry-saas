@@ -1,5 +1,6 @@
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
@@ -88,7 +89,7 @@ public class WhatsAppCustomerTests
         var open = Order(Now, "Kapı");
         Assert.Equal(OrderTrackingErrors.NotCancelled, open.CanDelete().Error);
 
-        open.Cancel(Now, "Müşteri vazgeçti");
+        open.Cancel(Now, TestChoices.Reason());
         Assert.True(open.CanDelete().IsSuccess);
 
         var web = TrackedOrder.Import(

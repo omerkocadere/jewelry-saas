@@ -153,8 +153,9 @@ public class OrderChangesTests(SqlServerFixture fixture)
     {
         var tenant = FakeCurrentUser.ATenant();
         var id = await SeededAsync(tenant);
+        var reason = await fixture.CancelReasonAsync(tenant);
 
-        var said = await SavedAsync(tenant, id, order => Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess));
+        var said = await SavedAsync(tenant, id, order => Assert.True(order.Cancel(Now, reason).IsSuccess));
 
         Assert.True(said.DuplicatesMayChange);
     }
@@ -164,7 +165,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
     public async Task A_reopen_publishes_a_duplicate_change()
     {
         var tenant = FakeCurrentUser.ATenant();
-        var id = await SeededAsync(tenant, Cancelled(Typed(1)));
+        var id = await SeededAsync(tenant, Cancelled(Typed(1), await fixture.CancelReasonAsync(tenant)));
 
         var said = await SavedAsync(tenant, id, order => Assert.True(order.Reopen(Now).IsSuccess));
 
@@ -198,7 +199,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
     public async Task A_customer_set_right_on_a_cancelled_order_publishes_no_duplicate_change()
     {
         var tenant = FakeCurrentUser.ATenant();
-        var id = await SeededAsync(tenant, Cancelled(Typed(1)));
+        var id = await SeededAsync(tenant, Cancelled(Typed(1), await fixture.CancelReasonAsync(tenant)));
 
         var said = await SavedAsync(
             tenant,
@@ -215,7 +216,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
     public async Task A_deletion_publishes_a_duplicate_change()
     {
         var tenant = FakeCurrentUser.ATenant();
-        var id = await SeededAsync(tenant, Cancelled(Typed(1)));
+        var id = await SeededAsync(tenant, Cancelled(Typed(1), await fixture.CancelReasonAsync(tenant)));
         var bus = new Bus();
 
         await using (var db = fixture.CreateContext(tenant, new OrderChangeInterceptor(bus)))
@@ -234,9 +235,9 @@ public class OrderChangesTests(SqlServerFixture fixture)
         Assert.True(said.DuplicatesMayChange);
     }
 
-    private static TrackedOrder Cancelled(TrackedOrder order)
+    private static TrackedOrder Cancelled(TrackedOrder order, OrderCancelReason reason)
     {
-        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        Assert.True(order.Cancel(Now, reason).IsSuccess);
         return order;
     }
 
@@ -284,7 +285,6 @@ public class OrderChangesTests(SqlServerFixture fixture)
             new SetOrderChoicesCommand
             {
                 PlatingChoices = [plating],
-                CancelReasonChoices = ["Müşteri vazgeçti"],
                 DuplicateWindowDays = windowDays,
             },
             CancellationToken.None

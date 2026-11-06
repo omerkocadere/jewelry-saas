@@ -49,7 +49,15 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture) : IAsyncLi
             return;
 
         var tenants = string.Join(", ", _tenants.Select((_, i) => $"@t{i}"));
-        string[] seeded = ["TrackedOrders", "WhatsAppCustomers", "OrderTrackingSettings", "TrackedOrderCounters"];
+        // The orders go first: they hold the reasons cancelled ones were cancelled with, and the table refuses their delete.
+        string[] seeded =
+        [
+            "TrackedOrders",
+            "OrderCancelReasons",
+            "WhatsAppCustomers",
+            "OrderTrackingSettings",
+            "TrackedOrderCounters",
+        ];
         List<string> owned;
         await using (var db = fixture.CreateContext())
             owned =
@@ -180,9 +188,9 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture) : IAsyncLi
 
     private static OrderShipment Returned(DateTimeOffset at) => new("DHL", "T-2", null, at, null, at.AddDays(1));
 
-    private static TrackedOrder Cancelled(TrackedOrder order)
+    private static TrackedOrder Cancelled(TrackedOrder order, OrderCancelReason reason)
     {
-        Assert.True(order.Cancel(order.OrderedAt, "Müşteri vazgeçti").IsSuccess);
+        Assert.True(order.Cancel(order.OrderedAt, reason).IsSuccess);
         return order;
     }
 
@@ -202,6 +210,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture) : IAsyncLi
     private async Task<FakeCurrentUser> TenantAAsync()
     {
         var tenant = Seeded(FakeCurrentUser.ATenant());
+        var reason = await fixture.CancelReasonAsync(tenant);
         var mehmet = Customer("Mehmet Öz", 20);
         await using (var db = fixture.CreateContext(tenant))
         {
@@ -240,7 +249,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture) : IAsyncLi
                 Web(12, Day(1), Customer("Elif Ak", 5)),
                 // Never taking part: cancelled, returned, dismissed.
                 Of(Typed(13, Day(0), Customer("Can Er", 6)), can),
-                Of(Cancelled(Typed(14, Day(2), Customer("Can Er", 6))), can),
+                Of(Cancelled(Typed(14, Day(2), Customer("Can Er", 6)), reason), can),
                 Typed(15, Day(0), Customer("Deniz Ay", 7)),
                 Shipped(Typed(16, Day(2), Customer("Deniz Ay", 7)), Returned(Day(3))),
                 Typed(17, Day(0), Customer("Ece Su", 8)),
@@ -252,7 +261,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture) : IAsyncLi
                 Shipped(Typed(22, Day(0), Customer("Gül Tan", 10)), Delivered(Day(1))),
                 // A cancelled order between two that pair.
                 Typed(24, Day(0), Customer("Hakan Uz", 11)),
-                Cancelled(Typed(25, Day(1), Customer("Hakan Uz", 11))),
+                Cancelled(Typed(25, Day(1), Customer("Hakan Uz", 11)), reason),
                 Typed(26, Day(2), Customer("Hakan Uz", 11)),
                 // Turkish case: İ/i and I/ı are pairs, ı/i is not, so INCI is not ınci but INCİ is.
                 Typed(27, Day(0), Customer("İlker Gök", 12), "İnci Kolye"),
@@ -328,7 +337,7 @@ public class DuplicateRuleDifferentialTests(SqlServerFixture fixture) : IAsyncLi
         var tenant = Seeded(FakeCurrentUser.ATenant());
         await using var db = fixture.CreateContext(tenant);
         var settings = OrderTrackingSettings.Start(Start);
-        settings.SetChoices([], [], [], [], 3);
+        settings.SetChoices([], [], 3);
         db.OrderTrackingSettings.Add(settings);
         var ayse = WhatsAppCustomer.Create(Ayse.Name, Ayse.Phone);
         var fatma = WhatsAppCustomer.Create(Fatma.Name, Fatma.Phone);

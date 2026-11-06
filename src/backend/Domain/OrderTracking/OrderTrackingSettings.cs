@@ -2,7 +2,7 @@ namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>
 /// The tenant's order-tracking settings: how far back web orders are taken, where the sync has read to, and the ready-made
-/// choices the order forms and the cancel offer.
+/// text choices the order forms offer.
 /// </summary>
 public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEntity
 {
@@ -61,29 +61,8 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// </summary>
     public List<string> PlatingChoices { get; private set; } = [];
 
-    /// <summary>Payment notes the tenant writes again and again — "Görselden sonra havale bekleniyor".</summary>
-    public List<string> PaymentNoteChoices { get; private set; } = [];
-
     /// <summary>Order notes the tenant writes again and again — "Kargo öncesi görsel atılacak".</summary>
     public List<string> OrderNoteChoices { get; private set; } = [];
-
-    /// <summary>
-    /// What a tenant that has set none starts with: a cancel needs a reason from the list, so the list is never empty.
-    /// </summary>
-    public static readonly IReadOnlyList<string> DefaultCancelReasons =
-    [
-        "Müşteri vazgeçti",
-        "Ödeme gelmedi",
-        "Stokta yok",
-        "Mükerrer sipariş",
-    ];
-
-    /// <summary>
-    /// The reasons a cancel is picked from — the list's rule, as the payment note's: one value, so the order list
-    /// filters by it and the report counts it exactly. Never empty: <see cref="SetChoices"/> keeps the list it has when
-    /// handed none, and the table refuses an empty one (<c>CK_OrderTrackingSettings_CancelReasons</c>).
-    /// </summary>
-    public List<string> CancelReasonChoices { get; private set; } = [.. DefaultCancelReasons];
 
     /// <summary>
     /// How many days apart two orders of one customer can be and still be offered as a possible duplicate, between
@@ -103,24 +82,14 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     public void SetDhlExport(bool on) => DhlExportOn = on;
 
     /// <summary>
-    /// The tenant's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and the
-    /// duplicate window, kept as given (the command's validator holds it to its range).
+    /// The tenant's ready-made text choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and
+    /// the duplicate window, kept as given (the command's validator holds it to its range). The cancel reasons and the
+    /// payment notes are not here: an order holds them by id, so they are rows of their own (<see cref="OrderChoice"/>).
     /// </summary>
-    public void SetChoices(
-        IEnumerable<string> plating,
-        IEnumerable<string> paymentNotes,
-        IEnumerable<string> orderNotes,
-        IEnumerable<string> cancelReasons,
-        int duplicateWindowDays
-    )
+    public void SetChoices(IEnumerable<string> plating, IEnumerable<string> orderNotes, int duplicateWindowDays)
     {
         PlatingChoices = Tidy(plating);
-        PaymentNoteChoices = Tidy(paymentNotes);
         OrderNoteChoices = Tidy(orderNotes);
-        // A tenant always has a reason to cancel with: an emptied list leaves the one it has (the validator refuses it
-        // first, with a message).
-        if (Tidy(cancelReasons) is { Count: > 0 } reasons)
-            CancelReasonChoices = reasons;
         DuplicateWindowDays = duplicateWindowDays;
     }
 

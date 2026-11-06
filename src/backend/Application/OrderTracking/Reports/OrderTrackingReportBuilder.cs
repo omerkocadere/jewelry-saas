@@ -394,7 +394,10 @@ public static class OrderTrackingReportBuilder
     private static List<ReportReasonDto> CancelReasons(IReadOnlyList<Dated> placed) =>
         placed
             .Where(o => o.IsSale && o.Order.Status == TrackedOrderStatus.Cancelled)
-            .GroupBy(o => o.Order.CancelReason ?? TrackedOrder.UnrecordedCancelReason)
+            .GroupBy(o =>
+                o.Order.CancelReason
+                ?? TrackedOrder.NameOf(o.Order.CancelSystemReason ?? SystemCancelReason.Unrecorded)
+            )
             .Select(g => new ReportReasonDto(g.Key, g.Count()))
             .OrderByDescending(r => r.Orders)
             .ThenBy(r => r.Reason, TurkishOrder)

@@ -9,8 +9,9 @@ using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Reports;
 using KuyumSmart.Application.OrderTracking.Reports.GetOrderTrackingReport;
+using KuyumSmart.Application.OrderTracking.Setup.DeleteCancelReason;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
-using KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
+using KuyumSmart.Application.OrderTracking.Setup.SaveCancelReason;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -20,9 +21,11 @@ using Microsoft.Extensions.Options;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// A cancelled order always says why — one of the tenant's own list, so the order list filters by it and the report counts
-/// it exactly — and the same rule holds at every layer: the dialog, the domain and the table. A free-text note sits
-/// beside the reason, never in place of it.
+/// A cancelled order always says why — one entry of the tenant's own list, held by its id, so the order list filters by it
+/// and the report counts it exactly, and a rename of the entry follows every order — and the same rule holds at every
+/// layer: the dialog, the domain and the table. The system's own two reasons (ikas cancelled it; cancelled before a reason
+/// was asked for) are no entry of the list and nobody picks them. A free-text note sits beside the reason, never in place
+/// of it.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class CancelReasonTests(SqlServerFixture fixture)
@@ -30,11 +33,16 @@ public class CancelReasonTests(SqlServerFixture fixture)
     private static readonly DateTimeOffset Now = new(2026, 10, 30, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>The first of the reasons a new tenant starts with.</summary>
-    private static readonly string Reason = OrderTrackingSettings.DefaultCancelReasons[0];
+    private static readonly string Reason = OrderCancelReason.Defaults[0];
 
-    private static readonly string OtherReason = OrderTrackingSettings.DefaultCancelReasons[1];
+    private static readonly string OtherReason = OrderCancelReason.Defaults[1];
 
     private const string Note = "Telefonda söyledi, kargo bekliyordu";
+
+    /// <summary>Two entries as a database would have numbered them, for the tests that have none.</summary>
+    private static readonly OrderCancelReason Picked = TestChoices.Reason(Reason, 11);
+
+    private static readonly OrderCancelReason Another = TestChoices.Reason(OtherReason, 12);
 
     private static ChannelOrder Channel(int number, TrackedOrderStatus status, DateTimeOffset? changedAt = null) =>
         new(
@@ -88,33 +96,16 @@ public class CancelReasonTests(SqlServerFixture fixture)
     // ─── The domain ──────────────────────────────────────────────────────────
 
     [Fact]
-    public void ACancel_KeepsReasonAndNoteTrimmed_AndRepeatsTheReasonOnItsStep()
+    public void ACancel_HoldsTheReasonById_KeepsTheNoteTrimmed_AndRepeatsTheReasonsWordsOnItsStep()
     {
         var order = Typed();
 
-        Assert.True(order.Cancel(Now, $"  {Reason} ", $" {Note}  ").IsSuccess);
+        Assert.True(order.Cancel(Now, Picked, $" {Note}  ").IsSuccess);
 
-        Assert.Equal(Reason, order.CancelReason);
+        Assert.Equal((int?)Picked.Id, order.CancelReasonId);
+        Assert.Null(order.CancelSystemReason);
         Assert.Equal(Note, order.CancelNote);
         Assert.Equal((TrackedOrderEventKind.Cancelled, Reason), (order.Events.Last().Kind, order.Events.Last().Detail));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void ACancelWithNoReason_IsRefused_AndChangesNothing(string? reason)
-    {
-        var order = Typed();
-        var steps = order.Events.Count;
-
-        Assert.Equal(OrderTrackingErrors.CancelReasonRequired, order.Cancel(Now, reason, Note).Error);
-
-        Assert.Equal(TrackedOrderStatus.Open, order.Status);
-        Assert.Null(order.CancelledAt);
-        Assert.Null(order.CancelReason);
-        Assert.Null(order.CancelNote);
-        Assert.Equal(steps, order.Events.Count);
     }
 
     [Theory]
@@ -125,23 +116,19 @@ public class CancelReasonTests(SqlServerFixture fixture)
     {
         var order = Typed();
 
-        Assert.True(order.Cancel(Now, Reason, note).IsSuccess);
+        Assert.True(order.Cancel(Now, Picked, note).IsSuccess);
 
         Assert.Null(order.CancelNote);
+        Assert.Equal((int?)Picked.Id, order.CancelReasonId);
     }
 
     [Fact]
-    public void AReasonAndANote_AreCutToTheirColumns()
+    public void ANote_IsCutToItsColumn()
     {
         var order = Typed();
 
-        order.Cancel(
-            Now,
-            new string('a', TrackedOrder.CancelReasonMaxLength + 50),
-            new string('b', TrackedOrder.CancelNoteMaxLength + 50)
-        );
+        order.Cancel(Now, Picked, new string('b', TrackedOrder.CancelNoteMaxLength + 50));
 
-        Assert.Equal(TrackedOrder.CancelReasonMaxLength, order.CancelReason!.Length);
         Assert.Equal(TrackedOrder.CancelNoteMaxLength, order.CancelNote!.Length);
     }
 
@@ -149,23 +136,24 @@ public class CancelReasonTests(SqlServerFixture fixture)
     public void AnOrderThatIsCancelledAlready_KeepsItsFirstReasonAndNote()
     {
         var order = Typed();
-        order.Cancel(Now, Reason, Note);
+        order.Cancel(Now, Picked, Note);
 
-        Assert.Equal(OrderTrackingErrors.Cancelled, order.Cancel(Now.AddHours(1), OtherReason, "Başka not").Error);
+        Assert.Equal(OrderTrackingErrors.Cancelled, order.Cancel(Now.AddHours(1), Another, "Başka not").Error);
 
-        Assert.Equal(Reason, order.CancelReason);
+        Assert.Equal((int?)Picked.Id, order.CancelReasonId);
         Assert.Equal(Note, order.CancelNote);
     }
 
     [Fact]
-    public void ReopeningAnOrder_TakesReasonAndNoteOff_ButTheStepKeepsTheReason()
+    public void ReopeningAnOrder_TakesReasonAndNoteOff_ButTheStepKeepsTheReasonsWords()
     {
         var order = Typed();
-        order.Cancel(Now, Reason, Note);
+        order.Cancel(Now, Picked, Note);
 
         Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
 
-        Assert.Null(order.CancelReason);
+        Assert.Null(order.CancelReasonId);
+        Assert.Null(order.CancelSystemReason);
         Assert.Null(order.CancelNote);
         Assert.Contains(order.Events, e => e.Kind == TrackedOrderEventKind.Cancelled && e.Detail == Reason);
     }
@@ -178,10 +166,12 @@ public class CancelReasonTests(SqlServerFixture fixture)
         var later = Now.AddDays(1);
         web.ApplyChannel(Channel(1, TrackedOrderStatus.Shipped, changedAt: later), later);
 
-        Assert.Null(web.CancelReason);
-        Assert.Null(web.CancelNote);
-        Assert.Null(typed.CancelReason);
-        Assert.Null(typed.CancelNote);
+        foreach (var order in new[] { web, typed })
+        {
+            Assert.Null(order.CancelReasonId);
+            Assert.Null(order.CancelSystemReason);
+            Assert.Null(order.CancelNote);
+        }
     }
 
     /// <summary>ikas's own cancel is nobody's to pick a reason for: the order says ikas did, rather than hold a blank.</summary>
@@ -201,7 +191,8 @@ public class CancelReasonTests(SqlServerFixture fixture)
         foreach (var order in new[] { first, later, marked })
         {
             Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
-            Assert.Equal(TrackedOrder.ChannelCancelReason, order.CancelReason);
+            Assert.Equal(SystemCancelReason.ChannelCancelled, order.CancelSystemReason);
+            Assert.Null(order.CancelReasonId);
             Assert.Null(order.CancelNote);
         }
     }
@@ -211,10 +202,10 @@ public class CancelReasonTests(SqlServerFixture fixture)
     public void TheSync_LeavesTheTenantsReasonAndNoteAlone()
     {
         var unmarked = Web(1);
-        unmarked.Cancel(Now, Reason, Note);
+        unmarked.Cancel(Now, Picked, Note);
         var marked = Web(2);
         marked.SetMarkedUpdated(true, Now);
-        marked.Cancel(Now, Reason, Note);
+        marked.Cancel(Now, Picked, Note);
 
         var later = Now.AddDays(1);
         unmarked.ApplyChannel(Channel(1, TrackedOrderStatus.Open, changedAt: later), later);
@@ -227,7 +218,8 @@ public class CancelReasonTests(SqlServerFixture fixture)
 
         foreach (var order in new[] { unmarked, marked })
         {
-            Assert.Equal(Reason, order.CancelReason);
+            Assert.Equal((int?)Picked.Id, order.CancelReasonId);
+            Assert.Null(order.CancelSystemReason);
             Assert.Equal(Note, order.CancelNote);
         }
     }
@@ -236,14 +228,31 @@ public class CancelReasonTests(SqlServerFixture fixture)
     public void AReopenedWebOrder_IkasCancelsLater_SaysIkasDid_WithNoNote()
     {
         var order = Web();
-        order.Cancel(Now, Reason, Note);
+        order.Cancel(Now, Picked, Note);
         Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
 
         var later = Now.AddDays(1);
         order.ApplyChannel(Channel(1, TrackedOrderStatus.Cancelled, changedAt: later), later);
 
-        Assert.Equal(TrackedOrder.ChannelCancelReason, order.CancelReason);
+        Assert.Equal(SystemCancelReason.ChannelCancelled, order.CancelSystemReason);
+        Assert.Null(order.CancelReasonId);
         Assert.Null(order.CancelNote);
+    }
+
+    /// <summary>The words of a system reason are the order list's and the report's own, and each reads back to its kind.</summary>
+    [Fact]
+    public void TheSystemsReasons_HaveTheirOwnWords_AndEachWordsNamesItsKind()
+    {
+        Assert.Equal(TrackedOrder.ChannelCancelReason, TrackedOrder.NameOf(SystemCancelReason.ChannelCancelled));
+        Assert.Equal(TrackedOrder.UnrecordedCancelReason, TrackedOrder.NameOf(SystemCancelReason.Unrecorded));
+        Assert.Equal(SystemCancelReason.ChannelCancelled, TrackedOrder.SystemReasonNamed(TrackedOrder.ChannelCancelReason));
+        Assert.Equal(SystemCancelReason.Unrecorded, TrackedOrder.SystemReasonNamed(TrackedOrder.UnrecordedCancelReason));
+        Assert.Null(TrackedOrder.SystemReasonNamed(Reason));
+        Assert.Null(TrackedOrder.SystemReasonNamed(null));
+        Assert.Equal(
+            [TrackedOrder.ChannelCancelReason, TrackedOrder.UnrecordedCancelReason],
+            TrackedOrder.SystemCancelReasons
+        );
     }
 
     // ─── The command ─────────────────────────────────────────────────────────
@@ -263,12 +272,10 @@ public class CancelReasonTests(SqlServerFixture fixture)
     public void TheCommand_HoldsReasonAndNoteToTheirColumns()
     {
         Validator
-            .TestValidate(new CancelTrackedOrderCommand(1, new string('a', TrackedOrder.CancelReasonMaxLength), null))
+            .TestValidate(new CancelTrackedOrderCommand(1, new string('a', OrderChoice.NameMaxLength), null))
             .ShouldNotHaveValidationErrorFor(x => x.Reason);
         Validator
-            .TestValidate(
-                new CancelTrackedOrderCommand(1, new string('a', TrackedOrder.CancelReasonMaxLength + 1), null)
-            )
+            .TestValidate(new CancelTrackedOrderCommand(1, new string('a', OrderChoice.NameMaxLength + 1), null))
             .ShouldHaveValidationErrorFor(x => x.Reason);
         Validator
             .TestValidate(new CancelTrackedOrderCommand(1, Reason, new string('b', TrackedOrder.CancelNoteMaxLength)))
@@ -308,14 +315,48 @@ public class CancelReasonTests(SqlServerFixture fixture)
         return detail.Value;
     }
 
-    private async Task SetReasonsAsync(FakeCurrentUser tenant, params string[] reasons)
+    /// <summary>Adds an entry to the tenant's list, or renames and switches one — what the settings screen does.</summary>
+    private async Task<Result<int>> SaveReasonAsync(FakeCurrentUser tenant, int? id, string name, bool isActive = true)
     {
         await using var write = fixture.CreateContext(tenant);
-        var saved = await new SetOrderChoicesCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-            new SetOrderChoicesCommand { CancelReasonChoices = reasons },
+        return await new SaveCancelReasonCommandHandler(write).Handle(
+            new SaveCancelReasonCommand(id, name, isActive),
             CancellationToken.None
         );
-        Assert.True(saved.IsSuccess);
+    }
+
+    private async Task<Result> DeleteReasonAsync(FakeCurrentUser tenant, int id)
+    {
+        await using var write = fixture.CreateContext(tenant);
+        return await new DeleteCancelReasonCommandHandler(write).Handle(
+            new DeleteCancelReasonCommand(id),
+            CancellationToken.None
+        );
+    }
+
+    /// <summary>The entry of this name in the tenant's list, retired or not.</summary>
+    private async Task<int> ReasonIdAsync(FakeCurrentUser tenant, string name)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        return (await read.OrderCancelReasons.SingleAsync(r => r.Name == name)).Id;
+    }
+
+    private async Task<List<(string Name, bool IsActive)>> ReasonsAsync(FakeCurrentUser tenant)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        return [.. (await read.OrderCancelReasons.AsNoTracking().ToListAsync()).Select(r => (r.Name, r.IsActive))];
+    }
+
+    private async Task<OrderTrackingSetupDto> SetupAsync(FakeCurrentUser tenant)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        var setup = await new GetOrderTrackingSetupQueryHandler(
+            read,
+            new FixedTimeProvider(Now),
+            Options.Create(new DhlExportOptions())
+        ).Handle(new GetOrderTrackingSetupQuery(), CancellationToken.None);
+        Assert.True(setup.IsSuccess);
+        return setup.Value;
     }
 
     [RequiresDockerFact]
@@ -330,6 +371,10 @@ public class CancelReasonTests(SqlServerFixture fixture)
         Assert.Equal(Reason, detail.Order.CancelReason);
         Assert.Equal(Note, detail.Order.CancelNote);
         Assert.Equal(Reason, detail.Events[0].Detail);
+        await using var read = fixture.CreateContext(tenant);
+        var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
+        Assert.Equal((int?)await ReasonIdAsync(tenant, Reason), order.CancelReasonId);
+        Assert.Null(order.CancelSystemReason);
     }
 
     [RequiresDockerFact]
@@ -351,7 +396,16 @@ public class CancelReasonTests(SqlServerFixture fixture)
         var tenant = FakeCurrentUser.ATenant();
         var id = await SaveAsync(tenant, Typed());
 
-        foreach (var typed in new[] { "Canım istemedi", TrackedOrder.ChannelCancelReason, Reason.ToUpperInvariant() })
+        foreach (
+            var typed in new[]
+            {
+                "Canım istemedi",
+                TrackedOrder.ChannelCancelReason,
+                TrackedOrder.UnrecordedCancelReason,
+                "",
+                "   ",
+            }
+        )
         {
             var refused = await CancelAsync(tenant, id, typed);
 
@@ -364,35 +418,120 @@ public class CancelReasonTests(SqlServerFixture fixture)
         await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
         Assert.Equal(TrackedOrderStatus.Open, order.Status);
-        Assert.Null(order.CancelReason);
+        Assert.Null(order.CancelReasonId);
+        Assert.Null(order.CancelSystemReason);
     }
 
-    /// <summary>A tenant that never opened the settings has no row: the one a cancel makes starts with the default list.</summary>
+    /// <summary>The list is one entry per name as the database compares text: another case of the words is the same entry.</summary>
     [RequiresDockerFact]
-    public async Task ATenantWithNoSettingsRow_CancelsWithTheDefaultReasons()
+    public async Task AReasonInAnotherCase_IsTheSameEntry()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SaveAsync(tenant, Typed());
+
+        Assert.True((await CancelAsync(tenant, id, Reason.ToUpper(new CultureInfo("tr-TR")))).IsSuccess);
+
+        await using var read = fixture.CreateContext(tenant);
+        Assert.Equal(
+            (int?)await ReasonIdAsync(tenant, Reason),
+            (await read.TrackedOrders.SingleAsync(o => o.Id == id)).CancelReasonId
+        );
+        Assert.Equal(OrderCancelReason.Defaults.Count, (await ReasonsAsync(tenant)).Count);
+    }
+
+    /// <summary>A tenant that never chose a reason has no entry: the first cancel makes it the defaults, all in use.</summary>
+    [RequiresDockerFact]
+    public async Task ATenantWithNoReasons_CancelsWithTheDefaultReasons()
     {
         var tenant = FakeCurrentUser.ATenant();
         var id = await SaveAsync(tenant, Typed());
 
         Assert.True((await CancelAsync(tenant, id, OtherReason)).IsSuccess);
 
-        await using var read = fixture.CreateContext(tenant);
-        Assert.Equal(
-            OrderTrackingSettings.DefaultCancelReasons,
-            (await read.OrderTrackingSettings.SingleAsync()).CancelReasonChoices
+        var expected = OrderCancelReason.Defaults.Select(name => (name, true)).Order().ToList();
+        Assert.Equal(expected, (await ReasonsAsync(tenant)).Order().ToList());
+    }
+
+    /// <summary>
+    /// A tenant whose every entry is turned off (the migration retires the reasons old orders hold) starts with the
+    /// defaults too, but never makes a name twice or brings a retired one back.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ATenantWhoseReasonsAreAllRetired_GetsTheDefaultsItLacks_AndTheRetiredOneStaysRetired()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        await fixture.CancelReasonAsync(tenant, Reason, isActive: false);
+        var id = await SaveAsync(tenant, Typed());
+
+        Assert.True((await CancelAsync(tenant, id, OtherReason)).IsSuccess);
+
+        var reasons = await ReasonsAsync(tenant);
+        Assert.Equal(OrderCancelReason.Defaults.Count, reasons.Count);
+        var expected = OrderCancelReason.Defaults.Select(name => (name, name != Reason)).Order().ToList();
+        Assert.Equal(expected, reasons.Order().ToList());
+        // The retired one is no longer picked, as before.
+        var other = await SaveAsync(tenant, Typed(2));
+        Assert.NotNull((await CancelAsync(tenant, other, Reason)).Error.ValidationErrors);
+    }
+
+    /// <summary>Two first calls at the same moment make the defaults once between them: the second reads what the first wrote.</summary>
+    [RequiresDockerFact]
+    public async Task TwoFirstCallsAtTheSameMoment_MakeTheDefaultsOnce()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, 2)
+                .Select(async _ =>
+                {
+                    await using var db = fixture.CreateContext(tenant);
+                    await OrderChoiceStore.EnsureCancelReasonsAsync(db, CancellationToken.None);
+                })
         );
+
+        Assert.Equal(OrderCancelReason.Defaults.Count, (await ReasonsAsync(tenant)).Count);
     }
 
     [RequiresDockerFact]
-    public async Task TheOwnersList_IsTheRule_ARenamedReasonIsAcceptedAndTheDroppedOneIsNot()
+    public async Task TheOwnersList_IsTheRule_ARenamedReasonIsPickedByItsNewWordsOnly()
     {
         var tenant = FakeCurrentUser.ATenant();
         var first = await SaveAsync(tenant, Typed(1));
         var second = await SaveAsync(tenant, Typed(2));
-        await SetReasonsAsync(tenant, "Kuyumcu kapalı");
+        Assert.True((await CancelAsync(tenant, first, OtherReason)).IsSuccess);
+        var entry = await ReasonIdAsync(tenant, Reason);
 
-        Assert.True((await CancelAsync(tenant, first, "Kuyumcu kapalı")).IsSuccess);
-        Assert.NotNull((await CancelAsync(tenant, second, Reason)).Error.ValidationErrors);
+        Assert.True((await SaveReasonAsync(tenant, entry, "Kuyumcu kapalı")).IsSuccess);
+
+        Assert.True((await CancelAsync(tenant, second, "Kuyumcu kapalı")).IsSuccess);
+        Assert.Equal((int?)entry, (await ReadOrderAsync(tenant, second)).CancelReasonId);
+        var third = await SaveAsync(tenant, Typed(3));
+        Assert.NotNull((await CancelAsync(tenant, third, Reason)).Error.ValidationErrors);
+    }
+
+    private async Task<TrackedOrder> ReadOrderAsync(FakeCurrentUser tenant, int id)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        return await read.TrackedOrders.AsNoTracking().SingleAsync(o => o.Id == id);
+    }
+
+    /// <summary>An entry the owner turned off is picked no more — and is the same words if it is turned on again.</summary>
+    [RequiresDockerFact]
+    public async Task ARetiredReason_IsRefused_UntilItIsTurnedOnAgain()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SaveAsync(tenant, Typed());
+        var entry = (await SetupAsync(tenant)).Choices.CancelReasons.Single(r => r.Name == OtherReason).Id;
+
+        Assert.True((await SaveReasonAsync(tenant, entry, OtherReason, isActive: false)).IsSuccess);
+        Assert.Equal(
+            ["Validation.OrderTracking.CancelReason.NotListed"],
+            (await CancelAsync(tenant, id, OtherReason)).Error.ValidationErrors!["Reason"]
+        );
+
+        Assert.True((await SaveReasonAsync(tenant, entry, OtherReason, isActive: true)).IsSuccess);
+        Assert.True((await CancelAsync(tenant, id, OtherReason)).IsSuccess);
     }
 
     [RequiresDockerFact]
@@ -401,39 +540,49 @@ public class CancelReasonTests(SqlServerFixture fixture)
         var tenant = FakeCurrentUser.ATenant();
         var other = FakeCurrentUser.ATenant();
         var id = await SaveAsync(tenant, Typed());
-        await SetReasonsAsync(other, "Başka dükkânın nedeni");
+        Assert.True((await SaveReasonAsync(other, null, "Başka dükkânın nedeni")).IsSuccess);
+        var theirs = await ReasonIdAsync(other, "Başka dükkânın nedeni");
 
         Assert.NotNull((await CancelAsync(tenant, id, "Başka dükkânın nedeni")).Error.ValidationErrors);
         Assert.True((await CancelAsync(tenant, id, Reason)).IsSuccess);
+        // Nor can this tenant rename, turn off or delete an entry of the other's.
+        Assert.Equal(OrderTrackingErrors.ChoiceNotFound, (await SaveReasonAsync(tenant, theirs, "Ele geçirildi")).Error);
+        Assert.Equal(OrderTrackingErrors.ChoiceNotFound, (await DeleteReasonAsync(tenant, theirs)).Error);
+        Assert.Contains(("Başka dükkânın nedeni", true), await ReasonsAsync(other));
     }
 
     // ─── The table ───────────────────────────────────────────────────────────
 
     private static string Cancelled => ((int)TrackedOrderStatus.Cancelled).ToString(CultureInfo.InvariantCulture);
 
-    private async Task<Exception?> RefusedAsync(FakeCurrentUser tenant, string update)
+    private static string Digits(int number) => number.ToString(CultureInfo.InvariantCulture);
+
+    private async Task<Exception?> RefusedAsync(FakeCurrentUser tenant, string statement)
     {
         await using var db = fixture.CreateContext(tenant);
-        return await Record.ExceptionAsync(() => db.Database.ExecuteSqlRawAsync(update));
+        return await Record.ExceptionAsync(() => db.Database.ExecuteSqlRawAsync(statement));
     }
 
-    private static string Order(int id, string set) =>
-        "UPDATE TrackedOrders SET " + set + " WHERE Id = " + id.ToString(CultureInfo.InvariantCulture);
+    private static string Order(int id, string set) => "UPDATE TrackedOrders SET " + set + " WHERE Id = " + Digits(id);
 
     /// <summary>The domain and the validator can be skipped by a script; the table cannot.</summary>
     [RequiresDockerFact]
-    public async Task TheTable_RefusesACancelledOrder_WithNoReason()
+    public async Task TheTable_RefusesACancelledOrder_WithNoReason_OrWithBothKinds()
     {
         var tenant = FakeCurrentUser.ATenant();
         var id = await SaveAsync(tenant, Typed());
+        var entry = (await fixture.CancelReasonAsync(tenant)).Id;
 
         var noReason = await RefusedAsync(tenant, Order(id, $"Status = {Cancelled}"));
-        var emptyReason = await RefusedAsync(tenant, Order(id, $"Status = {Cancelled}, CancelReason = N''"));
         var onlyANote = await RefusedAsync(tenant, Order(id, $"Status = {Cancelled}, CancelNote = N'not'"));
+        var bothKinds = await RefusedAsync(
+            tenant,
+            Order(id, $"Status = {Cancelled}, CancelReasonId = {Digits(entry)}, CancelSystemReason = 1")
+        );
 
         Assert.Contains("CK_TrackedOrders_CancelReason", noReason?.Message);
-        Assert.Contains("CK_TrackedOrders_CancelReason", emptyReason?.Message);
         Assert.Contains("CK_TrackedOrders_CancelReason", onlyANote?.Message);
+        Assert.Contains("CK_TrackedOrders_CancelReason", bothKinds?.Message);
     }
 
     [RequiresDockerFact]
@@ -441,151 +590,290 @@ public class CancelReasonTests(SqlServerFixture fixture)
     {
         var tenant = FakeCurrentUser.ATenant();
         var id = await SaveAsync(tenant, Typed());
+        var entry = (await fixture.CancelReasonAsync(tenant)).Id;
 
-        var reason = await RefusedAsync(tenant, Order(id, "CancelReason = N'Müşteri vazgeçti'"));
+        var reason = await RefusedAsync(tenant, Order(id, $"CancelReasonId = {Digits(entry)}"));
+        var system = await RefusedAsync(tenant, Order(id, "CancelSystemReason = 1"));
         var note = await RefusedAsync(tenant, Order(id, "CancelNote = N'not'"));
 
         Assert.Contains("CK_TrackedOrders_CancelReason", reason?.Message);
+        Assert.Contains("CK_TrackedOrders_CancelReason", system?.Message);
         Assert.Contains("CK_TrackedOrders_CancelReason", note?.Message);
     }
 
     [RequiresDockerFact]
-    public async Task TheTable_TakesACancelWithItsReason_WithOrWithoutANote()
+    public async Task TheTable_TakesACancelWithItsReason_OrTheSystemsOwn_WithOrWithoutANote()
     {
         var tenant = FakeCurrentUser.ATenant();
         var first = await SaveAsync(tenant, Typed(1));
         var second = await SaveAsync(tenant, Typed(2));
+        var ikas = await SaveAsync(tenant, Typed(3));
+        var unrecorded = await SaveAsync(tenant, Typed(4));
+        var entry = Digits((await fixture.CancelReasonAsync(tenant)).Id);
 
-        Assert.Null(
-            await RefusedAsync(tenant, Order(first, $"Status = {Cancelled}, CancelReason = N'Müşteri vazgeçti'"))
-        );
+        Assert.Null(await RefusedAsync(tenant, Order(first, $"Status = {Cancelled}, CancelReasonId = {entry}")));
         Assert.Null(
             await RefusedAsync(
                 tenant,
-                Order(second, $"Status = {Cancelled}, CancelReason = N'Müşteri vazgeçti', CancelNote = N'not'")
+                Order(second, $"Status = {Cancelled}, CancelReasonId = {entry}, CancelNote = N'not'")
             )
         );
+        Assert.Null(await RefusedAsync(tenant, Order(ikas, $"Status = {Cancelled}, CancelSystemReason = 1")));
+        Assert.Null(await RefusedAsync(tenant, Order(unrecorded, $"Status = {Cancelled}, CancelSystemReason = 2")));
     }
 
+    /// <summary>The order holds its reason by the pair (tenant, id): another tenant's entry is no entry of this one.</summary>
     [RequiresDockerFact]
-    public async Task TheTable_RefusesAnEmptyListOfReasons()
+    public async Task TheTable_RefusesAnotherTenantsReason()
     {
         var tenant = FakeCurrentUser.ATenant();
-        await SetReasonsAsync(tenant, "Müşteri vazgeçti");
+        var id = await SaveAsync(tenant, Typed());
+        var theirs = (await fixture.CancelReasonAsync(FakeCurrentUser.ATenant())).Id;
 
         var refused = await RefusedAsync(
             tenant,
-            "UPDATE OrderTrackingSettings SET CancelReasonChoices = N'[]' WHERE TenantId = "
-                + tenant.TenantId!.Value.ToString(CultureInfo.InvariantCulture)
+            Order(id, $"Status = {Cancelled}, CancelReasonId = {Digits(theirs)}")
         );
 
-        Assert.Contains("CK_OrderTrackingSettings_CancelReasons", refused?.Message);
+        Assert.Contains("FOREIGN KEY", refused?.Message);
     }
 
-    // ─── The tenant's ready-made reasons ───────────────────────────────────────
-
-    [Fact]
-    public void ANewTenant_StartsWithTheDefaultReasons()
+    /// <summary>An entry an order holds is turned off, never deleted: the table refuses the delete for a script too.</summary>
+    [RequiresDockerFact]
+    public async Task TheTable_RefusesToDeleteAReasonAnOrderHolds()
     {
-        var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
+        var tenant = FakeCurrentUser.ATenant();
+        var id = await SaveAsync(tenant, Typed());
+        Assert.True((await CancelAsync(tenant, id, Reason)).IsSuccess);
+        var entry = await ReasonIdAsync(tenant, Reason);
 
-        Assert.Equal(OrderTrackingSettings.DefaultCancelReasons, settings.CancelReasonChoices);
-        Assert.NotEmpty(settings.CancelReasonChoices);
+        var refused = await RefusedAsync(tenant, "DELETE FROM OrderCancelReasons WHERE Id = " + Digits(entry));
+
+        Assert.Contains("REFERENCE constraint", refused?.Message);
+        Assert.Contains((Reason, true), await ReasonsAsync(tenant));
     }
 
-    [Fact]
-    public void ReadyReasons_AreKeptTrimmed_WithoutBlanksOrRepeats_InTheirOrder()
+    /// <summary>One name once in a tenant's list, whatever its case, and once in each tenant's own.</summary>
+    [RequiresDockerFact]
+    public async Task TheTable_RefusesTheSameNameTwiceInOneTenant_ButNotInTwo()
     {
-        var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
+        var tenant = FakeCurrentUser.ATenant();
+        await fixture.CancelReasonAsync(tenant, Reason);
 
-        settings.SetChoices([], [], [], ["  Müşteri vazgeçti ", "", "Ödeme gelmedi", "Müşteri vazgeçti"], 10);
-
-        Assert.Equal(["Müşteri vazgeçti", "Ödeme gelmedi"], settings.CancelReasonChoices);
-    }
-
-    /// <summary>The list is never empty: handed none, the tenant keeps the one it has.</summary>
-    [Fact]
-    public void AnEmptiedList_LeavesTheTenantTheOneItHas()
-    {
-        var settings = OrderTrackingSettings.Start(DateTimeOffset.UnixEpoch);
-        settings.SetChoices([], [], [], ["Kuyumcu kapalı"], 10);
-
-        foreach (var none in new[] { Array.Empty<string>(), ["", "   "] })
+        await using (var db = fixture.CreateContext(tenant))
         {
-            settings.SetChoices([], [], [], none, 10);
+            db.OrderCancelReasons.Add(OrderCancelReason.Create(Reason.ToUpper(new CultureInfo("tr-TR"))));
+            var again = await Record.ExceptionAsync(() => db.SaveChangesAsync());
 
-            Assert.Equal(["Kuyumcu kapalı"], settings.CancelReasonChoices);
+            Assert.Contains("IX_OrderCancelReasons_TenantId_Name", again?.InnerException?.Message);
         }
+        Assert.Equal(Reason, (await fixture.CancelReasonAsync(FakeCurrentUser.ATenant(), Reason)).Name);
+    }
+
+    // ─── The tenant's list of reasons ────────────────────────────────────────
+
+    [Fact]
+    public void TheDefaultReasons_AreSeveralShortLines_EachOnceAsTheDatabaseComparesText()
+    {
+        Assert.NotEmpty(OrderCancelReason.Defaults);
+        Assert.All(OrderCancelReason.Defaults, name => Assert.InRange(name.Length, 1, OrderChoice.NameMaxLength));
+        Assert.Equal(
+            OrderCancelReason.Defaults.Count,
+            OrderCancelReason.Defaults.Distinct(StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true)).Count()
+        );
+        // None is the words of a system reason: one the tenant could never tell from ikas's.
+        Assert.DoesNotContain(TrackedOrder.ChannelCancelReason, OrderCancelReason.Defaults);
+        Assert.DoesNotContain(TrackedOrder.UnrecordedCancelReason, OrderCancelReason.Defaults);
     }
 
     [Fact]
-    public void ReadyReasons_AreHeldToTheSameLimitsAsTheOtherLists_AndMayNotBeNone()
+    public void AReasonsName_IsKeptTrimmed()
     {
-        var validator = new SetOrderChoicesCommandValidator(new FakeLocalizer());
+        var reason = OrderCancelReason.Create("  Kuyumcu kapalı ");
+        Assert.Equal("Kuyumcu kapalı", reason.Name);
+        Assert.True(reason.IsActive);
 
+        reason.Update(" Dükkân kapalı  ", isActive: false);
+
+        Assert.Equal("Dükkân kapalı", reason.Name);
+        Assert.False(reason.IsActive);
+    }
+
+    [Fact]
+    public void AReasonsName_IsRequired_AndHeldToItsColumn()
+    {
+        var validator = new SaveCancelReasonCommandValidator(new FakeLocalizer());
+
+        validator.TestValidate(new SaveCancelReasonCommand(null, "  ", true)).ShouldHaveValidationErrorFor(x => x.Name);
+        validator.TestValidate(new SaveCancelReasonCommand(null, "", true)).ShouldHaveValidationErrorFor(x => x.Name);
         validator
-            .TestValidate(
-                new SetOrderChoicesCommand
-                {
-                    CancelReasonChoices = [.. Enumerable.Repeat("x", OrderTrackingSettings.ChoicesMax + 1)],
-                }
-            )
-            .ShouldHaveValidationErrorFor(x => x.CancelReasonChoices);
+            .TestValidate(new SaveCancelReasonCommand(null, new string('a', OrderChoice.NameMaxLength + 1), true))
+            .ShouldHaveValidationErrorFor(x => x.Name);
         validator
-            .TestValidate(
-                new SetOrderChoicesCommand
-                {
-                    CancelReasonChoices = [new string('a', OrderTrackingSettings.ChoiceMaxLength + 1)],
-                }
-            )
-            .ShouldHaveValidationErrorFor("CancelReasonChoices[0]");
-        validator
-            .TestValidate(new SetOrderChoicesCommand { CancelReasonChoices = [] })
-            .ShouldHaveValidationErrorFor(x => x.CancelReasonChoices);
-        validator
-            .TestValidate(new SetOrderChoicesCommand { CancelReasonChoices = [Reason] })
-            .ShouldNotHaveValidationErrorFor(x => x.CancelReasonChoices);
+            .TestValidate(new SaveCancelReasonCommand(null, new string('a', OrderChoice.NameMaxLength), true))
+            .ShouldNotHaveValidationErrorFor(x => x.Name);
     }
 
     [RequiresDockerFact]
-    public async Task TheSetup_ReadsTheDefaultsForATenantWithNoRow_AndTheSystemsOwnReasons()
+    public async Task TheSetup_ReadsTheDefaultsForABrandNewTenant_AndTheSystemsOwnReasons()
     {
         var tenant = FakeCurrentUser.ATenant();
 
-        await using var read = fixture.CreateContext(tenant);
-        var setup = await new GetOrderTrackingSetupQueryHandler(
-                read,
-                new FixedTimeProvider(Now),
-                Options.Create(new DhlExportOptions())
-            ).Handle(
-            new GetOrderTrackingSetupQuery(),
-            CancellationToken.None
-        );
+        var setup = await SetupAsync(tenant);
 
-        Assert.Equal(OrderTrackingSettings.DefaultCancelReasons, setup.Value.Choices.CancelReasonChoices);
+        Assert.Equal(
+            OrderCancelReason.Defaults.Order(StringComparer.Ordinal).ToList(),
+            setup.Choices.CancelReasons.Select(r => r.Name).Order(StringComparer.Ordinal).ToList()
+        );
+        Assert.All(setup.Choices.CancelReasons, r => Assert.True(r.IsActive));
+        Assert.Empty(setup.Choices.PaymentNotes);
         Assert.Equal(
             [TrackedOrder.ChannelCancelReason, TrackedOrder.UnrecordedCancelReason],
-            setup.Value.SystemCancelReasons
+            setup.SystemCancelReasons
         );
     }
 
+    /// <summary>An added entry comes back with the setup beside the others: its words trimmed, its id the order will hold.</summary>
     [RequiresDockerFact]
-    public async Task ReadyReasons_AreSavedAndComeBackWithTheSetup()
+    public async Task AnAddedReason_IsKeptTrimmed_AndComesBackWithTheSetup()
     {
         var tenant = FakeCurrentUser.ATenant();
 
-        await SetReasonsAsync(tenant, "Müşteri vazgeçti", "Kuyumcu kapalı");
+        var added = await SaveReasonAsync(tenant, null, "  Kuyumcu kapalı ");
 
-        await using var read = fixture.CreateContext(tenant);
-        var setup = await new GetOrderTrackingSetupQueryHandler(
-                read,
-                new FixedTimeProvider(Now),
-                Options.Create(new DhlExportOptions())
-            ).Handle(
-            new GetOrderTrackingSetupQuery(),
-            CancellationToken.None
+        Assert.True(added.IsSuccess);
+        var setup = await SetupAsync(tenant);
+        Assert.Contains(new OrderChoiceDto(added.Value, "Kuyumcu kapalı", true), setup.Choices.CancelReasons);
+        // Beside the defaults the first save made for a tenant that had none: its list is never empty.
+        Assert.Equal(OrderCancelReason.Defaults.Count + 1, setup.Choices.CancelReasons.Count);
+        var names = setup.Choices.CancelReasons.Select(r => r.Name).ToList();
+        Assert.Equal(names.Order(StringComparer.Create(new CultureInfo("tr-TR"), true)).ToList(), names);
+    }
+
+    [RequiresDockerFact]
+    public async Task ARenamedAndSwitchedReason_KeepsItsId_AndComesBackWithTheSetup()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var id = (await SaveReasonAsync(tenant, null, "Kuyumcu kapalı")).Value;
+
+        var saved = await SaveReasonAsync(tenant, id, " Dükkân kapalı ", isActive: false);
+
+        Assert.Equal(id, saved.Value);
+        Assert.Contains(
+            new OrderChoiceDto(id, "Dükkân kapalı", false),
+            (await SetupAsync(tenant)).Choices.CancelReasons
         );
-        Assert.Equal(["Müşteri vazgeçti", "Kuyumcu kapalı"], setup.Value.Choices.CancelReasonChoices);
+    }
+
+    /// <summary>A name is once in the list as the database compares text, a retired entry included.</summary>
+    [RequiresDockerFact]
+    public async Task AReasonName_IsOnceInTheList_RetiredOnesAndOtherCaseIncluded()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        Assert.True((await SaveReasonAsync(tenant, null, "Kuyumcu kapalı")).IsSuccess);
+        var retired = (await SaveReasonAsync(tenant, null, "Dükkân kapalı")).Value;
+        Assert.True((await SaveReasonAsync(tenant, retired, "Dükkân kapalı", isActive: false)).IsSuccess);
+        var theOther = await ReasonIdAsync(tenant, "Kuyumcu kapalı");
+
+        var again = await SaveReasonAsync(tenant, null, "Kuyumcu kapalı");
+        var otherCase = await SaveReasonAsync(tenant, null, "KUYUMCU KAPALI");
+        var retiredOne = await SaveReasonAsync(tenant, null, "Dükkân kapalı");
+        var renamedOnto = await SaveReasonAsync(tenant, theOther, "Dükkân kapalı");
+
+        Assert.Equal(OrderTrackingErrors.DuplicateName, again.Error);
+        Assert.Equal(OrderTrackingErrors.DuplicateName, otherCase.Error);
+        Assert.Equal(OrderTrackingErrors.DuplicateName, retiredOne.Error);
+        Assert.Equal(OrderTrackingErrors.DuplicateName, renamedOnto.Error);
+        // An entry saved under its own name is no duplicate of itself.
+        Assert.True((await SaveReasonAsync(tenant, theOther, "Kuyumcu kapalı")).IsSuccess);
+    }
+
+    /// <summary>
+    /// "ikas'ta iptal edildi" is the system's own: an entry of the tenant's under those words would be filtered and counted
+    /// as the system's, whatever its case.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AReasonNamedLikeASystemOne_IsRefused_WhateverItsCase()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+
+        foreach (
+            var name in new[]
+            {
+                TrackedOrder.ChannelCancelReason,
+                $"  {TrackedOrder.UnrecordedCancelReason}  ",
+                "İKAS'TA İPTAL EDİLDİ",
+            }
+        )
+            Assert.Equal(OrderTrackingErrors.SystemReasonName, (await SaveReasonAsync(tenant, null, name)).Error);
+
+        Assert.DoesNotContain(await ReasonsAsync(tenant), r => TrackedOrder.IsSystemReasonName(r.Name));
+    }
+
+    [RequiresDockerFact]
+    public async Task AReasonMissingFromTheList_IsNotFound_WhenSavedOrDeleted()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+
+        Assert.Equal(OrderTrackingErrors.ChoiceNotFound, (await SaveReasonAsync(tenant, 123456789, "Hayalet")).Error);
+        Assert.Equal(OrderTrackingErrors.ChoiceNotFound, (await DeleteReasonAsync(tenant, 123456789)).Error);
+    }
+
+    /// <summary>The list is never emptied of what a cancel can be picked from: the last entry in use is neither turned off nor deleted.</summary>
+    [RequiresDockerFact]
+    public async Task TheLastReasonInUse_IsNeitherTurnedOffNorDeleted_UntilAnotherIsInUse()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        var all = (await SetupAsync(tenant)).Choices.CancelReasons;
+        var last = all[0];
+        foreach (var other in all.Skip(1))
+            Assert.True((await SaveReasonAsync(tenant, other.Id, other.Name, isActive: false)).IsSuccess);
+
+        var turnedOff = await SaveReasonAsync(tenant, last.Id, last.Name, isActive: false);
+        var deleted = await DeleteReasonAsync(tenant, last.Id);
+
+        Assert.Equal(OrderTrackingErrors.LastCancelReason, turnedOff.Error);
+        Assert.Equal(OrderTrackingErrors.LastCancelReason, deleted.Error);
+        Assert.Contains((last.Name, true), await ReasonsAsync(tenant));
+        // Renaming it, or saving it as it is, is no way out of the list: it stays in use.
+        Assert.True((await SaveReasonAsync(tenant, last.Id, "Kuyumcu kapalı", isActive: true)).IsSuccess);
+        // A retired one is not the last: it goes freely, no order holding it.
+        Assert.True((await DeleteReasonAsync(tenant, all[1].Id)).IsSuccess);
+        // Another turned on again, the first may go off.
+        Assert.True((await SaveReasonAsync(tenant, all[2].Id, all[2].Name, isActive: true)).IsSuccess);
+        Assert.True((await SaveReasonAsync(tenant, last.Id, "Kuyumcu kapalı", isActive: false)).IsSuccess);
+    }
+
+    /// <summary>An entry an order holds is turned off, never deleted: the order still reads it, so the delete is refused with the count.</summary>
+    [RequiresDockerFact]
+    public async Task AReasonAnOrderHolds_IsNotDeleted_ButOneNoOrderHoldsIs()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        Assert.True((await CancelAsync(tenant, await SaveAsync(tenant, Typed(1)), Reason)).IsSuccess);
+        Assert.True((await CancelAsync(tenant, await SaveAsync(tenant, Typed(2)), Reason)).IsSuccess);
+        var held = await ReasonIdAsync(tenant, Reason);
+        var free = await ReasonIdAsync(tenant, OtherReason);
+
+        var refused = await DeleteReasonAsync(tenant, held);
+        var deleted = await DeleteReasonAsync(tenant, free);
+
+        Assert.Equal(OrderTrackingErrors.ChoiceInUse(2).Code, refused.Error.Code);
+        Assert.Equal(2, Assert.Single(refused.Error.MessageArgs!));
+        Assert.True(deleted.IsSuccess);
+        var left = await ReasonsAsync(tenant);
+        Assert.Contains((Reason, true), left);
+        Assert.DoesNotContain(left, r => r.Name == OtherReason);
+    }
+
+    /// <summary>A cancelled order of a web shop that holds only ikas's reason holds no entry, so it never keeps one from being deleted.</summary>
+    [RequiresDockerFact]
+    public async Task AnOrderIkasCancelled_HoldsNoEntry_SoItNeverBlocksADelete()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        await SaveAsync(tenant, Web(1, TrackedOrderStatus.Cancelled));
+        var entry = (await SaveReasonAsync(tenant, null, "Kuyumcu kapalı")).Value;
+
+        Assert.True((await DeleteReasonAsync(tenant, entry)).IsSuccess);
     }
 
     // ─── The list, the sheet and the report ──────────────────────────────────
@@ -615,6 +903,28 @@ public class CancelReasonTests(SqlServerFixture fixture)
         return string.Join(',', page.Value.Items.Select(o => o.Number).Order());
     }
 
+    private async Task<TrackedOrderListItemDto> ListedAsync(FakeCurrentUser tenant, int number)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            new GetTrackedOrdersQuery { PageSize = 50 },
+            CancellationToken.None
+        );
+        return page.Value.Items.Single(o => o.Number == number);
+    }
+
+    private async Task<IReadOnlyList<ReportReasonDto>> ReportedAsync(FakeCurrentUser tenant)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        var result = await new GetOrderTrackingReportQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            new GetOrderTrackingReportQuery(ReportPeriod.Last30Days),
+            CancellationToken.None
+        );
+        Assert.True(result.IsSuccess);
+        Assert.Equal(result.Value.Current.Cancelled, result.Value.CancelReasons.Sum(r => r.Orders));
+        return result.Value.CancelReasons;
+    }
+
     /// <summary>One value of the list, matched as the database compares text — the same filter as the payment note.</summary>
     [RequiresDockerFact]
     public async Task TheList_FiltersByReason_ExactlyAndForTheSystemsOwnToo()
@@ -624,8 +934,58 @@ public class CancelReasonTests(SqlServerFixture fixture)
         Assert.Equal("1", await NumbersAsync(tenant, Reason));
         Assert.Equal("2,3", await NumbersAsync(tenant, OtherReason));
         Assert.Equal("4", await NumbersAsync(tenant, TrackedOrder.ChannelCancelReason));
+        Assert.Equal("", await NumbersAsync(tenant, TrackedOrder.UnrecordedCancelReason));
         Assert.Equal("", await NumbersAsync(tenant, "Canım istemedi"));
         Assert.Equal("1,2,3,4,5", await NumbersAsync(tenant, null));
+    }
+
+    /// <summary>
+    /// What the migration wrote for an order cancelled before reasons were asked for: the system's "Neden kaydedilmemiş",
+    /// no entry of the list — read and filtered by its words, and never taken for a tenant's entry of the same words.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnUnrecordedCancel_ReadsItsWords_AndTheFilterFindsIt()
+    {
+        var (tenant, _, _, _, open) = await TenantWithCancelsAsync();
+        Assert.Null(await RefusedAsync(tenant, Order(open, $"Status = {Cancelled}, CancelSystemReason = 2")));
+
+        Assert.Equal("5", await NumbersAsync(tenant, TrackedOrder.UnrecordedCancelReason));
+        Assert.Equal(TrackedOrder.UnrecordedCancelReason, (await ListedAsync(tenant, 5)).CancelReason);
+        Assert.Equal(TrackedOrder.UnrecordedCancelReason, (await DetailAsync(tenant, open)).Order.CancelReason);
+        Assert.Equal(TrackedOrder.ChannelCancelReason, (await ListedAsync(tenant, 4)).CancelReason);
+    }
+
+    /// <summary>The order holds its entry by id, so renaming it renames it on the list, the filter, the drawer and the sheet.</summary>
+    [RequiresDockerFact]
+    public async Task ARenamedReason_ReadsRenamedOnEveryOrderThatHoldsIt()
+    {
+        var (tenant, vazgecti, _, _, _) = await TenantWithCancelsAsync();
+        var entry = await ReasonIdAsync(tenant, Reason);
+
+        Assert.Equal(entry, (await SaveReasonAsync(tenant, entry, "Kuyumcu kapalı")).Value);
+
+        Assert.Equal("Kuyumcu kapalı", (await ListedAsync(tenant, 1)).CancelReason);
+        Assert.Equal("Kuyumcu kapalı", (await DetailAsync(tenant, vazgecti)).Order.CancelReason);
+        Assert.Equal("1", await NumbersAsync(tenant, "Kuyumcu kapalı"));
+        Assert.Equal("", await NumbersAsync(tenant, Reason));
+        // The step the cancel made says what it said that day.
+        Assert.Contains((await DetailAsync(tenant, vazgecti)).Events, e => e.Detail == Reason);
+    }
+
+    /// <summary>Turned off, an entry stays on the orders that hold it and the list's filter still finds them.</summary>
+    [RequiresDockerFact]
+    public async Task ARetiredReason_StillReadsOnItsOrders_AndTheFilterStillFindsThem()
+    {
+        var (tenant, vazgecti, _, _, _) = await TenantWithCancelsAsync();
+
+        Assert.True(
+            (await SaveReasonAsync(tenant, await ReasonIdAsync(tenant, Reason), Reason, isActive: false)).IsSuccess
+        );
+
+        Assert.Equal(Reason, (await ListedAsync(tenant, 1)).CancelReason);
+        Assert.Equal(Reason, (await DetailAsync(tenant, vazgecti)).Order.CancelReason);
+        Assert.Equal("1", await NumbersAsync(tenant, Reason));
+        Assert.Equal("2,3", await NumbersAsync(tenant, OtherReason));
     }
 
     private sealed class SheetCells : IExportBuilder
@@ -660,27 +1020,60 @@ public class CancelReasonTests(SqlServerFixture fixture)
         Assert.Equal(Note, row["Export.OrderTracking.CancelNote"]);
     }
 
+    /// <summary>The sheet names the entry in its words now, as the list does: a rename reaches the file too.</summary>
+    [RequiresDockerFact]
+    public async Task TheSheet_ReadsARenamedReasonInItsNewWords()
+    {
+        var (tenant, _, _, _, _) = await TenantWithCancelsAsync();
+        await SaveReasonAsync(tenant, await ReasonIdAsync(tenant, Reason), "Kuyumcu kapalı");
+        var sheet = new SheetCells();
+
+        await using var read = fixture.CreateContext(tenant);
+        var exported = await new ExportTrackedOrdersQueryHandler(
+            read,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now),
+            sheet,
+            sheet
+        ).Handle(new ExportTrackedOrdersQuery { CancelReason = "Kuyumcu kapalı" }, CancellationToken.None);
+
+        Assert.True(exported.IsSuccess);
+        Assert.Equal("Kuyumcu kapalı", Assert.Single(sheet.Rows)["Export.OrderTracking.CancelReason"]);
+    }
+
     /// <summary>The report counts the window's cancelled sales by reason — the same sales its cancelled figure adds up.</summary>
     [RequiresDockerFact]
     public async Task TheReport_CountsTheCancelledSalesByReason_MostFirst_AndAgreesWithItsCancelledFigure()
     {
         var (tenant, _, _, _, _) = await TenantWithCancelsAsync();
 
-        await using var read = fixture.CreateContext(tenant);
-        var result = await new GetOrderTrackingReportQueryHandler(read, new FixedTimeProvider(Now)).Handle(
-            new GetOrderTrackingReportQuery(ReportPeriod.Last30Days),
-            CancellationToken.None
-        );
-
-        Assert.True(result.IsSuccess);
         Assert.Equal(
             [
                 new ReportReasonDto(OtherReason, 2),
                 new ReportReasonDto(TrackedOrder.ChannelCancelReason, 1),
                 new ReportReasonDto(Reason, 1),
             ],
-            result.Value.CancelReasons
+            await ReportedAsync(tenant)
         );
-        Assert.Equal(result.Value.Current.Cancelled, result.Value.CancelReasons.Sum(r => r.Orders));
+    }
+
+    /// <summary>The report reads the reasons' words now: renaming an entry renames it for every order, and turning it off changes nothing.</summary>
+    [RequiresDockerFact]
+    public async Task TheReport_CountsByTheReasonsWordsNow_ARenameFollows_AndARetireDoesNot()
+    {
+        var (tenant, _, _, _, open) = await TenantWithCancelsAsync();
+        await SaveReasonAsync(tenant, await ReasonIdAsync(tenant, Reason), "Kuyumcu kapalı");
+        await SaveReasonAsync(tenant, await ReasonIdAsync(tenant, OtherReason), OtherReason, isActive: false);
+        Assert.Null(await RefusedAsync(tenant, Order(open, $"Status = {Cancelled}, CancelSystemReason = 2")));
+
+        Assert.Equal(
+            [
+                new ReportReasonDto(OtherReason, 2),
+                new ReportReasonDto(TrackedOrder.ChannelCancelReason, 1),
+                new ReportReasonDto("Kuyumcu kapalı", 1),
+                new ReportReasonDto(TrackedOrder.UnrecordedCancelReason, 1),
+            ],
+            await ReportedAsync(tenant)
+        );
     }
 }

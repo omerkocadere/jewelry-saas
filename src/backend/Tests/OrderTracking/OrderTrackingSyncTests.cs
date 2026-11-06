@@ -963,6 +963,57 @@ public class OrderTrackingSyncTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// The plating filter offers what a piece can hold: a product's own web-shop colours, and for a product the web shop
+    /// sells in none the tenant's own list — in the one spelling a piece stores it, "Rodyum  beyaz rodaj" as "Rodyum beyaz
+    /// rodaj". Narrowed to a product, the list is that product's alone.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ThePlatingChoices_AreTheProductsColours_OrTheTenantsListWhereItHasNone()
+    {
+        var (tenant, _) = await CharmTenantAsync(
+            CharmNecklace(),
+            new IkasCatalogProduct(
+                "p-5",
+                "Renkli Kolye",
+                "img-5",
+                1299m,
+                true,
+                [new IkasVariantType("Kaplama Rengi", ["GOLD", "ROSE", "GÜMÜŞ"])],
+                null
+            )
+        );
+        await using (var owner = fixture.CreateContext(tenant))
+        {
+            // The sync filed the option as it met it, under no column; the owner maps it to Kaplama.
+            (await owner.VariantFieldMappings.SingleAsync(m => m.VariantTypeName == "Kaplama Rengi")).MapTo(
+                LineField.Plating
+            );
+            (await owner.OrderTrackingSettings.SingleAsync()).SetChoices(
+                ["Rodyum  beyaz rodaj", "14K altın 0,10 mikron"],
+                [],
+                OrderTrackingSettings.DefaultDuplicateWindowDays
+            );
+            await owner.SaveChangesAsync();
+        }
+        await using var read = fixture.CreateContext(tenant);
+        var charm = (await read.OrderCatalogProducts.SingleAsync(p => p.ExternalProductId == "p-2")).Id;
+        var coloured = (await read.OrderCatalogProducts.SingleAsync(p => p.ExternalProductId == "p-5")).Id;
+        var handler = new GetOrderLineChoicesQueryHandler(read);
+
+        var all = (await handler.Handle(new GetOrderLineChoicesQuery(), CancellationToken.None)).Value;
+        var ofCharm = (
+            await handler.Handle(new GetOrderLineChoicesQuery { ProductId = charm }, CancellationToken.None)
+        ).Value;
+        var ofColoured = (
+            await handler.Handle(new GetOrderLineChoicesQuery { ProductId = coloured }, CancellationToken.None)
+        ).Value;
+
+        Assert.Equal(["14K altın 0,10 mikron", "GOLD", "GÜMÜŞ", "Rodyum beyaz rodaj", "ROSE"], all.Platings);
+        Assert.Equal(["14K altın 0,10 mikron", "Rodyum beyaz rodaj"], ofCharm.Platings);
+        Assert.Equal(["GOLD", "GÜMÜŞ", "ROSE"], ofColoured.Platings);
+    }
+
+    /// <summary>
     /// The web shop stops selling the 50 cm chain after the order was taken: the order can still be changed — its
     /// address fixed — with the piece as the customer ordered it, but no piece can be moved onto the retired length.
     /// </summary>

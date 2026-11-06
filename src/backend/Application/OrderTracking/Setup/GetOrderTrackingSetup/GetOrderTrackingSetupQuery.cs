@@ -48,6 +48,21 @@ internal sealed class GetOrderTrackingSetupQueryHandler(
             .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.Color, s.IsActive))
             .ToListAsync(cancellationToken);
 
+        // A tenant that never chose a cancel reason starts with the defaults — a cancel is picked from the list.
+        await OrderChoiceStore.EnsureCancelReasonsAsync(context, cancellationToken);
+        var cancelReasons = await context
+            .OrderCancelReasons.AsNoTracking()
+            .OrderBy(r => r.Name)
+            .ThenBy(r => r.Id)
+            .Select(r => new OrderChoiceDto(r.Id, r.Name, r.IsActive))
+            .ToListAsync(cancellationToken);
+        var paymentNotes = await context
+            .OrderPaymentNotes.AsNoTracking()
+            .OrderBy(n => n.Name)
+            .ThenBy(n => n.Id)
+            .Select(n => new OrderChoiceDto(n.Id, n.Name, n.IsActive))
+            .ToListAsync(cancellationToken);
+
         // How many products carry each variant type — read off the catalogue's variants, a few hundred rows at most.
         var variantNames = await context
             .OrderCatalogProducts.AsNoTracking()
@@ -99,11 +114,9 @@ internal sealed class GetOrderTrackingSetupQueryHandler(
             ),
             new OrderChoicesDto(
                 settings?.PlatingChoices ?? [],
-                settings?.PaymentNoteChoices ?? [],
                 settings?.OrderNoteChoices ?? [],
-                // Before the first sync there is no row: the lists a new row starts with.
-                settings?.CancelReasonChoices
-                    ?? [.. OrderTrackingSettings.DefaultCancelReasons],
+                cancelReasons,
+                paymentNotes,
                 settings?.DuplicateWindowDays ?? OrderTrackingSettings.DefaultDuplicateWindowDays
             ),
             TrackedOrder.SystemCancelReasons,

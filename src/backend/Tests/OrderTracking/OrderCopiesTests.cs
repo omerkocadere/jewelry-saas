@@ -198,10 +198,11 @@ public class OrderCopiesTests(SqlServerFixture fixture)
             ).Value;
         }
         Assert.False(await OffersResendAsync(tenant, orderId));
+        var reason = await fixture.CancelReasonAsync(tenant);
         await using (var db = fixture.CreateContext(tenant))
         {
             var resend = await db.TrackedOrders.SingleAsync(o => o.Id == first);
-            Assert.True(resend.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+            Assert.True(resend.Cancel(Now, reason).IsSuccess);
             await db.SaveChangesAsync();
         }
         Assert.True(await OffersResendAsync(tenant, orderId));

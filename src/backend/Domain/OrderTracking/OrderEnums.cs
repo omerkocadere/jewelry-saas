@@ -56,6 +56,19 @@ public enum OrderPaymentStatus
 }
 
 /// <summary>
+/// Why a cancelled order was cancelled when nobody picked a reason from the tenant's list — the system's own two. Held
+/// instead of <see cref="TrackedOrder.CancelReasonId"/>, never beside it.
+/// </summary>
+public enum SystemCancelReason
+{
+    /// <summary>ikas cancelled the order: no reason anyone picked, and a cancelled order holds none blank.</summary>
+    ChannelCancelled = 1,
+
+    /// <summary>An order cancelled before a reason was asked for — the migration wrote it, nobody picks it.</summary>
+    Unrecorded = 2,
+}
+
+/// <summary>
 /// Another name or phone typed on a WhatsApp order whose customer has other orders: the tenant says which it is.
 /// </summary>
 public enum CustomerChange

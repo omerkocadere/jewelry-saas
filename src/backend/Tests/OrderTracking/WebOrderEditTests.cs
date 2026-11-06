@@ -41,7 +41,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
         if (platings is not null)
         {
             var settings = OrderTrackingSettings.Start(Now);
-            settings.SetChoices(platings, [], [], [], OrderTrackingSettings.DefaultDuplicateWindowDays);
+            settings.SetChoices(platings, [], OrderTrackingSettings.DefaultDuplicateWindowDays);
             db.OrderTrackingSettings.Add(settings);
         }
         await db.SaveChangesAsync();
@@ -129,7 +129,7 @@ public class WebOrderEditTests(SqlServerFixture fixture)
             AddressLine = order.AddressLine,
             PaymentMethod = order.PaymentMethod,
             PaymentStatus = order.PaymentStatus,
-            PaymentNote = order.PaymentNote,
+            PaymentNote = await read.PaymentNoteWordsAsync(order.PaymentNoteId),
             ShippingFee = order.ShippingFee,
             GiftNote = order.GiftNote,
             Note = order.Note,

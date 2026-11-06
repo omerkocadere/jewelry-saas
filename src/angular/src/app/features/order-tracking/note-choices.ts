@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import type { OrderChoiceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
 
@@ -53,6 +54,42 @@ export const withNote = (current: string, note: string): string => {
 
 /** Turkish alphabetical order — the tenant's lists, sorted as it reads them. */
 export const turkishOrder = new Intl.Collator('tr');
+
+/**
+ * The words of a list's entries that are in use — what a box offers to pick. An entry turned off is offered only where
+ * an order holds it (`listedOptions`), so an edit keeps it.
+ */
+export const activeNames = (entries: readonly OrderChoiceDto[] | undefined): string[] =>
+  (entries ?? []).filter((entry) => entry.isActive).map((entry) => entry.name);
+
+/**
+ * A filter's choices over a list an order is picked from (cancel reasons, payment notes): the entries in use — and
+ * `inUseExtra`, the system's own — then the ones turned off under a heading of their own. Orders still hold those, and a
+ * filter that could not name them would leave them unfindable. The value the address holds is kept though the list lacks
+ * it. `grouped` says whether the box draws the headings: only when there is an old entry to put under one.
+ */
+export const groupedChoices = (
+  entries: readonly OrderChoiceDto[] | undefined,
+  inUseExtra: readonly string[],
+  held: string | null,
+  labels: { open: string; retired: string },
+): { grouped: boolean; options: unknown[] } => {
+  const retired = (entries ?? [])
+    .filter((entry) => !entry.isActive)
+    .map((entry) => entry.name)
+    .sort(turkishOrder.compare);
+  const active = [...activeNames(entries), ...inUseExtra];
+  const unknown = held !== null && !active.includes(held) && !retired.includes(held);
+  const open = listedOptions(active, unknown ? held : null);
+  if (retired.length === 0) return { grouped: false, options: open };
+  return {
+    grouped: true,
+    options: [
+      { label: labels.open, items: open },
+      { label: labels.retired, items: retired.map((name) => ({ name })) },
+    ],
+  };
+};
 
 /**
  * A pick-only box's choices — the payment note, a plating the web shop does not sell: the tenant's list in Turkish

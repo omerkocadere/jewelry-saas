@@ -20,7 +20,7 @@ import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { listedOptions, NoteChoices, withNote } from '../note-choices';
+import { activeNames, listedOptions, NoteChoices, withNote } from '../note-choices';
 import { termsBody } from './order-terms-body';
 
 const NOTE_MAX_LENGTH = 1000;
@@ -203,10 +203,7 @@ export class OrderNotesPanel {
 
   /** The payment note's choices: the tenant's list, alphabetical — and the note the order holds, kept. */
   protected readonly paymentNoteOptions = computed(() =>
-    listedOptions(
-      this.choices()?.paymentNoteChoices ?? [],
-      this.detail().order.paymentNote ?? null,
-    ),
+    listedOptions(activeNames(this.choices()?.paymentNotes), this.detail().order.paymentNote ?? null),
   );
 
   /** Every note that holds something, the tenant's own first. */

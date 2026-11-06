@@ -77,15 +77,15 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         );
         if (drafts.IsFailure)
             return Result.Failure(drafts.Error);
-        var noted = await PaymentNotes.CheckAsync(
+        var noted = await PaymentNotes.ResolveAsync(
             context,
             localizer,
             request.PaymentNote,
-            order.PaymentNote,
+            order.PaymentNoteId,
             cancellationToken
         );
         if (noted.IsFailure)
-            return noted;
+            return Result.Failure(noted.Error);
 
         var customer = TrackedOrderFormRules.CustomerOf(request, order.Recipient());
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
@@ -110,7 +110,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         var placed = order.OrderedAt;
         var edited = order.Edit(
             customer,
-            TrackedOrderFormRules.TermsOf(request),
+            TrackedOrderFormRules.TermsOf(request, noted.Value),
             request.PaymentMethod,
             request.ShippingFee,
             request.GiftNote,

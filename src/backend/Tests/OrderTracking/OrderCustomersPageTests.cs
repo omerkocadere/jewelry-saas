@@ -146,9 +146,10 @@ public class OrderCustomersPageTests(SqlServerFixture fixture)
         );
         await RecordAsync(tenant, "Kemal Aksoy", "+905376565840", Now.AddDays(-4));
 
+        var reason = await fixture.CancelReasonAsync(tenant);
         await using var db = fixture.CreateContext(tenant);
         var cancelled = await db.TrackedOrders.SingleAsync(o => o.Number == 3);
-        Assert.True(cancelled.Cancel(Now.AddDays(-2), "Müşteri vazgeçti").IsSuccess);
+        Assert.True(cancelled.Cancel(Now.AddDays(-2), reason).IsSuccess);
         var source = await db.TrackedOrders.SingleAsync(o => o.Number == 4);
         var resend = TrackedOrder.ResendOf(source, 8, 1, Now.AddDays(-5)).Value;
         resend.BelongTo(await db.WhatsAppCustomers.SingleAsync(c => c.Id == source.CustomerId));

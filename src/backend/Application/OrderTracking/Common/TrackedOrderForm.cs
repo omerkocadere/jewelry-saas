@@ -285,6 +285,7 @@ internal static class TrackedOrderFormRules
         return international.Length is >= 8 and <= 15 ? "+" + international : null;
     }
 
-    public static OrderTerms TermsOf(ITrackedOrderForm form) =>
-        new(form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);
+    /// <param name="paymentNoteId">The entry the form's payment note names, resolved by the handler (<see cref="PaymentNotes"/>).</param>
+    public static OrderTerms TermsOf(ITrackedOrderForm form, int? paymentNoteId) =>
+        new(form.SpecialShipDate, form.IsUrgent, form.Note, paymentNoteId);
 }

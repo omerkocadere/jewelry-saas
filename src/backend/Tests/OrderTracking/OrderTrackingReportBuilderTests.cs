@@ -44,6 +44,7 @@ public class OrderTrackingReportBuilderTests
         int customerOrderCount = 1,
         DateOnly? callBackOn = null,
         string? cancelReason = null,
+        SystemCancelReason? cancelSystemReason = null,
         IReadOnlyList<ReportLine>? lines = null
     ) =>
         new(
@@ -66,6 +67,7 @@ public class OrderTrackingReportBuilderTests
             customerOrderCount,
             callBackOn,
             cancelReason,
+            cancelSystemReason,
             lines ?? [Line(total)]
         );
 
@@ -202,7 +204,7 @@ public class OrderTrackingReportBuilderTests
             Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Ödeme gelmedi"),
             Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Ödeme gelmedi"),
             Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Müşteri vazgeçti"),
-            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "ikas'ta iptal edildi"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.ChannelCancelled),
             Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Stokta yok", kind: OrderKind.ResendAfterReturn),
             Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Stokta yok", orderedAt: before),
             Order()
@@ -217,6 +219,30 @@ public class OrderTrackingReportBuilderTests
             report.CancelReasons
         );
         Assert.Equal(report.Current.Cancelled, report.CancelReasons.Sum(r => r.Orders));
+    }
+
+    /// <summary>
+    /// A system reason carries no words of the tenant's: the report names it by the system's own, and an order cancelled
+    /// before reasons were asked for — or one the read model gave neither — reads "Neden kaydedilmemiş".
+    /// </summary>
+    [Fact]
+    public void CancelReasons_NameTheSystemsOwnByTheirWords()
+    {
+        var report = Build(
+            Last30(),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.ChannelCancelled),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.Unrecorded),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.Unrecorded),
+            Order(status: TrackedOrderStatus.Cancelled)
+        );
+
+        Assert.Equal(
+            [
+                new ReportReasonDto(TrackedOrder.UnrecordedCancelReason, 3),
+                new ReportReasonDto(TrackedOrder.ChannelCancelReason, 1),
+            ],
+            report.CancelReasons
+        );
     }
 
     [Fact]

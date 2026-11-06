@@ -13,6 +13,7 @@ import { ButtonDirective } from 'primeng/button';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
+import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { ToggleSwitch } from 'primeng/toggleswitch';
@@ -21,6 +22,23 @@ import { STAGE_COLORS, stageTag } from '../../order-labels';
 
 /** The longest name a stage takes — `ProductionStage.NameMaxLength`. */
 const NAME_MAX = 100;
+
+/** A name as the search reads it: case and Turkish marks set aside, so "punta" finds "PUNTA" and "cila" finds "Çila". */
+const fold = (text: string): string =>
+  text
+    .toLocaleLowerCase('tr')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replaceAll('ı', 'i');
+
+/** Which of the two lists the tab shows: the stages in use, or the ones turned off. */
+type StageView = 'active' | 'retired';
+
+/** How many stages a page of the table holds. */
+const PAGE_SIZE = 25;
+
+/** The first row of the last page a list of `count` rows has. */
+const lastPageStart = (count: number): number => Math.max(0, Math.floor((count - 1) / PAGE_SIZE) * PAGE_SIZE);
 
 /**
  * The steps a piece goes through before it ships, named as the tenant names them — "Hazırlanıyor", the
@@ -45,6 +63,7 @@ const NAME_MAX = 100;
     InputText,
     NgTemplateOutlet,
     Select,
+    SelectButton,
     SIGNAL_FORM,
     TableModule,
     Tag,
@@ -55,7 +74,43 @@ const NAME_MAX = 100;
          heading that names it instead of a label repeated on every row. -->
     <div class="@container flex max-w-3xl flex-col gap-3">
       <p class="text-muted-color text-sm">{{ t('orderTracking.stages.help') }}</p>
-      <p-table [value]="shown()" dataKey="id" size="small" [rowHover]="true" [rowTrackBy]="byId">
+      <!-- A tenant turns stages on and off all the time and soon holds hundreds: the ones in use are the short list, the
+           ones turned off wait in the other, and the box finds one by name in either. -->
+      <div class="flex flex-wrap items-center gap-2">
+        <p-selectbutton
+          [options]="viewOptions()"
+          optionLabel="label"
+          optionValue="value"
+          size="small"
+          [ngModel]="view()"
+          (ngModelChange)="view.set($event)"
+          [allowEmpty]="false"
+        />
+        <input
+          pInputText
+          type="search"
+          autocomplete="off"
+          class="min-w-40 flex-1 sm:max-w-64 sm:flex-none"
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+          [placeholder]="t('orderTracking.stages.search')"
+          [attr.aria-label]="t('orderTracking.stages.search')"
+        />
+      </div>
+      <!-- Paged in the browser: every stage is already here, and hundreds in one page are a long scroll on a phone. The
+           bar is drawn only once the list is longer than a page. -->
+      <p-table
+        [value]="shown()"
+        dataKey="id"
+        size="small"
+        [rowHover]="true"
+        [rowTrackBy]="byId"
+        [paginator]="true"
+        [alwaysShowPaginator]="false"
+        [rows]="pageSize"
+        [(first)]="first"
+        [pageLinks]="3"
+      >
         <ng-template #header>
           <tr>
             <th scope="col">{{ t('orderTracking.field.stage') }}</th>
@@ -149,6 +204,11 @@ const NAME_MAX = 100;
             </td>
           </tr>
         </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="4" class="text-muted-color">{{ emptyMessage() }}</td>
+          </tr>
+        </ng-template>
       </p-table>
       <!-- A stage's colour, drawn twice — under the name on a phone, in a column of its own where the row has the
            room — and shown worn, as the order list will draw it, not named in plain text. -->
@@ -226,10 +286,58 @@ export class StagesTab {
    */
   readonly changed = output();
 
-  /** The rows in Turkish alphabetical order, as every list of stages reads — an added or renamed one takes its place. */
-  protected readonly shown = computed(() =>
-    [...this.rows()].sort((a, b) => turkishOrder.compare(a.name, b.name)),
-  );
+  /** The list on show, and what is typed in the search box — neither is stored, both start over with the tab. */
+  protected readonly view = signal<StageView>('active');
+  protected readonly search = signal('');
+
+  /** The two lists, each with how many it holds, so the one that is empty is seen to be. */
+  protected readonly viewOptions = computed(() => {
+    const retired = this.rows().filter((stage) => !stage.isActive).length;
+    return [
+      {
+        value: 'active' as const,
+        label: this.t('orderTracking.stages.viewActive', { count: this.rows().length - retired }),
+      },
+      {
+        value: 'retired' as const,
+        label: this.t('orderTracking.stages.viewRetired', { count: retired }),
+      },
+    ];
+  });
+
+  /**
+   * The rows of the list on show that the search finds, in Turkish alphabetical order, as every list of stages reads —
+   * an added or renamed one takes its place, and one turned off moves to the other list.
+   */
+  protected readonly shown = computed(() => {
+    const retired = this.view() === 'retired';
+    const term = fold(this.search().trim());
+    return this.rows()
+      .filter((stage) => stage.isActive !== retired && fold(stage.name).includes(term))
+      .sort((a, b) => turkishOrder.compare(a.name, b.name));
+  });
+
+  /** Stages to a page. */
+  protected readonly pageSize = PAGE_SIZE;
+
+  /**
+   * The first row of the page on show. Another list or another search starts over on the first page; a list that shrinks
+   * (a stage turned off or deleted) keeps the page it was on, or the last one there still is.
+   */
+  protected readonly first = linkedSignal<{ view: StageView; search: string; count: number }, number>({
+    source: () => ({ view: this.view(), search: this.search(), count: this.shown().length }),
+    computation: (now, previous) =>
+      previous && previous.source.view === now.view && previous.source.search === now.search
+        ? Math.min(previous.value, lastPageStart(now.count))
+        : 0,
+  });
+
+  protected readonly emptyMessage = computed(() => {
+    if (this.search().trim()) return this.t('orderTracking.stages.noneFound');
+    return this.t(
+      this.view() === 'retired' ? 'orderTracking.stages.noneRetired' : 'orderTracking.stages.noneActive',
+    );
+  });
 
   /** A row keeps its box — and the focus in it — when its stage changes. */
   protected readonly byId = (_: number, stage: ProductionStageDto): number => stage.id;
@@ -313,6 +421,9 @@ export class StagesTab {
     );
     if (sent.failure) return sent.failure;
 
+    // The new stage is in use: show it, whichever list or search the owner was on.
+    this.view.set('active');
+    this.search.set('');
     this.rows.update((rows) => [...rows, { id: sent.body, ...stage }]);
     this.changed.emit();
     this.newStage.set({ name: '' });

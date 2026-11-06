@@ -1,9 +1,14 @@
+using System.Globalization;
 using System.Threading.Channels;
+using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
+using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
+using KuyumSmart.Application.OrderTracking.Setup.DeletePaymentNote;
+using KuyumSmart.Application.OrderTracking.Setup.SavePaymentNote;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
@@ -13,8 +18,9 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// The notes the drawer edits in place. The payment note is picked from the tenant's own list, never typed — so the
-/// order list filters by it exactly; a note an order already holds stays when the list drops it. The gift note is the
-/// tenant's on a WhatsApp order and the web shop's on a web one.
+/// order list filters by it exactly; the order holds the entry by its id, so a rename follows to every order, and a note
+/// an order already holds stays when the list retires it. The gift note is the tenant's on a WhatsApp order and the web
+/// shop's on a web one.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class OrderNotesTests(SqlServerFixture fixture)
@@ -41,8 +47,9 @@ public class OrderNotesTests(SqlServerFixture fixture)
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
         var settings = OrderTrackingSettings.Start(Now);
-        settings.SetChoices(platings, paymentNotes, [], [], OrderTrackingSettings.DefaultDuplicateWindowDays);
+        settings.SetChoices(platings, [], OrderTrackingSettings.DefaultDuplicateWindowDays);
         db.OrderTrackingSettings.Add(settings);
+        db.OrderPaymentNotes.AddRange(paymentNotes.Select(name => OrderPaymentNote.Create(name)));
         await db.SaveChangesAsync();
         return tenant;
     }
@@ -121,22 +128,15 @@ public class OrderNotesTests(SqlServerFixture fixture)
         Assert.Contains("PaymentNote", typed.Error.ValidationErrors!.Keys);
     }
 
+    /// <summary>The note the owner turned off: the order that holds it keeps it, and no other is given it.</summary>
     [RequiresDockerFact]
-    public async Task ANoteTheListDropped_StaysOnItsOrder_ButIsPickedNoMore()
+    public async Task ANoteTheListRetired_StaysOnItsOrder_ButIsPickedNoMore()
     {
         var tenant = await TenantAsync(Havale);
         var orderId = (await EnterAsync(tenant, Havale)).Value;
-        await using (var db = fixture.CreateContext(tenant))
-        {
-            (await db.OrderTrackingSettings.SingleAsync()).SetChoices(
-                [],
-                ["Kapıda nakit alınacak"],
-                [],
-                [],
-                OrderTrackingSettings.DefaultDuplicateWindowDays
-            );
-            await db.SaveChangesAsync();
-        }
+        // The owner turns it off and keeps another: what the settings screen does.
+        Assert.True((await SaveNoteAsync(tenant, null, "Kapıda nakit alınacak", true)).IsSuccess);
+        Assert.True((await SaveNoteAsync(tenant, await NoteIdAsync(tenant, Havale), Havale, false)).IsSuccess);
 
         Assert.True((await SetNoteAsync(tenant, orderId, Havale)).IsSuccess);
         var other = await EnterAsync(tenant, Havale);
@@ -230,7 +230,7 @@ public class OrderNotesTests(SqlServerFixture fixture)
 
         await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == orderId);
-        Assert.Equal(Havale, order.PaymentNote);
+        Assert.Equal(await NoteIdAsync(tenant, Havale), order.PaymentNoteId);
         Assert.Equal("İyi ki doğdun", order.GiftNote);
         Assert.Null(order.MarkedUpdatedAt);
     }
@@ -297,5 +297,167 @@ public class OrderNotesTests(SqlServerFixture fixture)
             fromTheList.Error.ValidationErrors["Lines[0].Choices[0].Value"]
         );
         Assert.True(fromTheOption.IsSuccess);
+    }
+
+    // ─── The tenant's list of payment notes ──────────────────────────────────
+
+    private async Task<Result<int>> SaveNoteAsync(FakeCurrentUser tenant, int? id, string name, bool isActive)
+    {
+        await using var write = fixture.CreateContext(tenant);
+        return await new SavePaymentNoteCommandHandler(write).Handle(
+            new SavePaymentNoteCommand(id, name, isActive),
+            CancellationToken.None
+        );
+    }
+
+    private async Task<Result> DeleteNoteAsync(FakeCurrentUser tenant, int id)
+    {
+        await using var write = fixture.CreateContext(tenant);
+        return await new DeletePaymentNoteCommandHandler(write).Handle(
+            new DeletePaymentNoteCommand(id),
+            CancellationToken.None
+        );
+    }
+
+    private async Task<int> NoteIdAsync(FakeCurrentUser tenant, string name)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        return (await read.OrderPaymentNotes.SingleAsync(n => n.Name == name)).Id;
+    }
+
+    private async Task<TrackedOrderListItemDto> ListedAsync(FakeCurrentUser tenant, int id)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            new GetTrackedOrdersQuery { PageSize = 50 },
+            CancellationToken.None
+        );
+        return page.Value.Items.Single(o => o.Id == id);
+    }
+
+    private async Task<int[]> FilteredByNoteAsync(FakeCurrentUser tenant, string note)
+    {
+        await using var read = fixture.CreateContext(tenant);
+        var page = await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            new GetTrackedOrdersQuery { PaymentNote = note, PageSize = 50 },
+            CancellationToken.None
+        );
+        return [.. page.Value.Items.Select(o => o.Id).Order()];
+    }
+
+    /// <summary>The order holds its note by id, so renaming the entry renames it on the list, the filter and the drawer.</summary>
+    [RequiresDockerFact]
+    public async Task ARenamedNote_ReadsRenamedOnItsOrders_ListFilterAndDrawer()
+    {
+        var tenant = await TenantAsync(Havale);
+        var orderId = (await EnterAsync(tenant, Havale)).Value;
+        var id = await NoteIdAsync(tenant, Havale);
+
+        Assert.Equal(id, (await SaveNoteAsync(tenant, id, "Havale bekleniyor", true)).Value);
+
+        var listed = await ListedAsync(tenant, orderId);
+        Assert.Equal(("Havale bekleniyor", (int?)id), (listed.PaymentNote, listed.PaymentNoteId));
+        Assert.Equal([orderId], await FilteredByNoteAsync(tenant, "Havale bekleniyor"));
+        Assert.Empty(await FilteredByNoteAsync(tenant, Havale));
+        await using var read = fixture.CreateContext(tenant);
+        var detail = await new GetTrackedOrderQueryHandler(read, tenant, new FixedTimeProvider(Now)).Handle(
+            new GetTrackedOrderQuery(orderId),
+            CancellationToken.None
+        );
+        Assert.Equal("Havale bekleniyor", detail.Value.Order.PaymentNote);
+        // The words are the entry's now: the old ones are refused, as a note the list does not hold.
+        Assert.Contains("PaymentNote", (await EnterAsync(tenant, Havale)).Error.ValidationErrors!.Keys);
+    }
+
+    /// <summary>Turned off, the entry is no longer offered, yet its orders still read it and the filter still finds them.</summary>
+    [RequiresDockerFact]
+    public async Task ARetiredNote_StillReadsOnItsOrders_AndTheFilterStillFindsThem()
+    {
+        var tenant = await TenantAsync(Havale, "Kapıda nakit alınacak");
+        var orderId = (await EnterAsync(tenant, Havale)).Value;
+        await EnterAsync(tenant, "Kapıda nakit alınacak");
+
+        Assert.True((await SaveNoteAsync(tenant, await NoteIdAsync(tenant, Havale), Havale, false)).IsSuccess);
+
+        Assert.Equal(Havale, (await ListedAsync(tenant, orderId)).PaymentNote);
+        Assert.Equal([orderId], await FilteredByNoteAsync(tenant, Havale));
+    }
+
+    [RequiresDockerFact]
+    public async Task ANoteAnOrderHolds_IsNotDeleted_ButOneNoOrderHoldsIs()
+    {
+        var tenant = await TenantAsync(Havale, "Kapıda nakit alınacak");
+        await EnterAsync(tenant, Havale);
+        await EnterAsync(tenant, Havale);
+
+        var held = await DeleteNoteAsync(tenant, await NoteIdAsync(tenant, Havale));
+        var free = await DeleteNoteAsync(tenant, await NoteIdAsync(tenant, "Kapıda nakit alınacak"));
+
+        Assert.Equal(OrderTrackingErrors.ChoiceInUse(2).Code, held.Error.Code);
+        Assert.True(free.IsSuccess);
+        await using var read = fixture.CreateContext(tenant);
+        Assert.Equal([Havale], await read.OrderPaymentNotes.Select(n => n.Name).ToListAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task ANoteMissingFromTheList_IsNotFound_WhenSavedOrDeleted()
+    {
+        var tenant = await TenantAsync(Havale);
+
+        Assert.Equal(
+            OrderTrackingErrors.ChoiceNotFound,
+            (await SaveNoteAsync(tenant, 123456789, "Hayalet", true)).Error
+        );
+        Assert.Equal(OrderTrackingErrors.ChoiceNotFound, (await DeleteNoteAsync(tenant, 123456789)).Error);
+    }
+
+    /// <summary>A name is once in a tenant's list as the database compares text, a retired entry included.</summary>
+    [RequiresDockerFact]
+    public async Task ANoteName_IsOnceInTheList_RetiredOnesAndOtherCaseIncluded()
+    {
+        var tenant = await TenantAsync(Havale, "Kapıda nakit alınacak");
+        Assert.True((await SaveNoteAsync(tenant, await NoteIdAsync(tenant, Havale), Havale, false)).IsSuccess);
+
+        var again = await SaveNoteAsync(tenant, null, Havale, true);
+        // Upper-cased as Turkish writes it, which is how the database reads the same words: "bekleniyor" is "BEKLENİYOR".
+        var otherCase = await SaveNoteAsync(tenant, null, Havale.ToUpper(new CultureInfo("tr-TR")), true);
+        var renamedOnto = await SaveNoteAsync(tenant, await NoteIdAsync(tenant, "Kapıda nakit alınacak"), Havale, true);
+
+        Assert.Equal(OrderTrackingErrors.DuplicateName, again.Error);
+        Assert.Equal(OrderTrackingErrors.DuplicateName, otherCase.Error);
+        Assert.Equal(OrderTrackingErrors.DuplicateName, renamedOnto.Error);
+        // A save that keeps its own name is no duplicate of itself.
+        Assert.True((await SaveNoteAsync(tenant, await NoteIdAsync(tenant, Havale), Havale, true)).IsSuccess);
+    }
+
+    /// <summary>The list is the tenant's: another tenant's note is neither picked from, nor saved over, nor deleted.</summary>
+    [RequiresDockerFact]
+    public async Task AnotherTenantsNote_IsNotThisTenants()
+    {
+        var tenant = await TenantAsync(Havale);
+        var other = await TenantAsync("Başka dükkânın notu");
+        var theirs = await NoteIdAsync(other, "Başka dükkânın notu");
+
+        Assert.Contains("PaymentNote", (await EnterAsync(tenant, "Başka dükkânın notu")).Error.ValidationErrors!.Keys);
+        Assert.Equal(
+            OrderTrackingErrors.ChoiceNotFound,
+            (await SaveNoteAsync(tenant, theirs, "Ele geçirildi", true)).Error
+        );
+        Assert.Equal(OrderTrackingErrors.ChoiceNotFound, (await DeleteNoteAsync(tenant, theirs)).Error);
+        Assert.Equal(theirs, await NoteIdAsync(other, "Başka dükkânın notu"));
+    }
+
+    [Fact]
+    public void ANoteName_IsRequired_AndHeldToItsColumn()
+    {
+        var validator = new SavePaymentNoteCommandValidator(new FakeLocalizer());
+
+        validator.TestValidate(new SavePaymentNoteCommand(null, "  ", true)).ShouldHaveValidationErrorFor(x => x.Name);
+        validator
+            .TestValidate(new SavePaymentNoteCommand(null, new string('a', OrderChoice.NameMaxLength + 1), true))
+            .ShouldHaveValidationErrorFor(x => x.Name);
+        validator
+            .TestValidate(new SavePaymentNoteCommand(null, new string('a', OrderChoice.NameMaxLength), true))
+            .ShouldNotHaveValidationErrorFor(x => x.Name);
     }
 }

@@ -8,7 +8,7 @@ public sealed class CancelTrackedOrderCommandValidator : AbstractValidator<Cance
     {
         RuleFor(x => x.Reason)
             .NotEmpty()
-            .MaximumLength(TrackedOrder.CancelReasonMaxLength)
+            .MaximumLength(OrderChoice.NameMaxLength)
             .WithName(localizer["PropertyName.CancelReason"]);
 
         RuleFor(x => x.Note)

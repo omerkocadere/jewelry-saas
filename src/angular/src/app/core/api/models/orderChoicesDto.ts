@@ -5,11 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { OrderChoiceDto } from './orderChoiceDto';
 
 export interface OrderChoicesDto {
   platingChoices: string[];
-  paymentNoteChoices: string[];
   orderNoteChoices: string[];
-  cancelReasonChoices: string[];
+  cancelReasons: OrderChoiceDto[];
+  paymentNotes: OrderChoiceDto[];
   duplicateWindowDays: number;
 }

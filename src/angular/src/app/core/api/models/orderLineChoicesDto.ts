@@ -10,4 +10,5 @@ export interface OrderLineChoicesDto {
   chainTypes: string[];
   sizes: string[];
   figures: string[];
+  platings: string[];
 }

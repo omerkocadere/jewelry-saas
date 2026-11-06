@@ -32,14 +32,18 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             )
             .Value;
 
-    private async Task<(FakeCurrentUser Tenant, int Id, int CustomerId)> SavedAsync(Action<TrackedOrder> state)
+    /// <summary>An order of a tenant of its own, in the state <paramref name="state"/> puts it in — the tenant's reason at hand to cancel it with.</summary>
+    private async Task<(FakeCurrentUser Tenant, int Id, int CustomerId)> SavedAsync(
+        Action<TrackedOrder, OrderCancelReason> state
+    )
     {
         var tenant = FakeCurrentUser.ATenant();
+        var reason = await fixture.CancelReasonAsync(tenant);
         await using var db = fixture.CreateContext(tenant);
         var customer = WhatsAppCustomer.Create("omer", "+905321234567");
         var order = Order(900);
         order.BelongTo(customer);
-        state(order);
+        state(order, reason);
         db.TrackedOrders.Add(order);
         await db.SaveChangesAsync();
         return (tenant, order.Id, customer.Id);
@@ -58,7 +62,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACancelledWhatsAppOrder_IsDeleted_WithItsPieces_AndTheCustomerStays()
     {
-        var (tenant, id, customerId) = await SavedAsync(o => o.Cancel(Now, "Müşteri vazgeçti"));
+        var (tenant, id, customerId) = await SavedAsync((o, reason) => o.Cancel(Now, reason));
 
         Assert.True((await DeleteAsync(tenant, id)).IsSuccess);
 
@@ -83,7 +87,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             1500m,
             DhlParcelTestData.ShipDay.AddDays(-3)
         );
-        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        Assert.True(order.Cancel(Now, await fixture.CancelReasonAsync(tenant)).IsSuccess);
         var orderId = (await DhlParcelTestData.SeedOrdersAsync(fixture, tenant, order))[0];
         var parcelId = (
             await DhlParcelTestData.SeedParcelsAsync(
@@ -115,7 +119,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             1000m,
             DhlParcelTestData.ShipDay.AddDays(-3)
         );
-        Assert.True(first.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        Assert.True(first.Cancel(Now, await fixture.CancelReasonAsync(tenant)).IsSuccess);
         var second = DhlParcelTestData.WhatsApp(
             2,
             "Zeynep Arslan",
@@ -154,7 +158,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             1500m,
             DhlParcelTestData.ShipDay.AddDays(-3)
         );
-        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        Assert.True(order.Cancel(Now, await fixture.CancelReasonAsync(tenant)).IsSuccess);
         var orderId = (await DhlParcelTestData.SeedOrdersAsync(fixture, tenant, order))[0];
         var parcelId = (
             await DhlParcelTestData.SeedParcelsAsync(
@@ -195,7 +199,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
             1500m,
             DhlParcelTestData.ShipDay.AddDays(-3)
         );
-        Assert.True(order.Cancel(Now, "Müşteri vazgeçti").IsSuccess);
+        Assert.True(order.Cancel(Now, await fixture.CancelReasonAsync(tenant)).IsSuccess);
         var orderId = (await DhlParcelTestData.SeedOrdersAsync(fixture, tenant, order))[0];
         var parcelId = (
             await DhlParcelTestData.SeedParcelsAsync(
@@ -219,7 +223,7 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnOpenOrder_IsRefused()
     {
-        var (tenant, id, _) = await SavedAsync(_ => { });
+        var (tenant, id, _) = await SavedAsync((_, _) => { });
 
         Assert.Equal(OrderTrackingErrors.NotCancelled, (await DeleteAsync(tenant, id)).Error);
     }
@@ -227,14 +231,15 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnOrderAResendWasMadeFrom_IsRefused()
     {
-        var (tenant, id, _) = await SavedAsync(o =>
+        var (tenant, id, _) = await SavedAsync((o, _) =>
             o.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now)
         );
+        var reason = await fixture.CancelReasonAsync(tenant);
         await using (var db = fixture.CreateContext(tenant))
         {
             var source = await db.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Id == id);
             db.TrackedOrders.Add(TrackedOrder.ResendOf(source, 901, 1, Now).Value);
-            source.Cancel(Now, "Müşteri vazgeçti");
+            source.Cancel(Now, reason);
             await db.SaveChangesAsync();
         }
 
@@ -253,8 +258,8 @@ public class DeleteTrackedOrderTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheDrawer_OffersDelete_OnlyForACancelledOrder()
     {
-        var (tenant, open, _) = await SavedAsync(_ => { });
-        var (other, cancelled, _) = await SavedAsync(o => o.Cancel(Now, "Müşteri vazgeçti"));
+        var (tenant, open, _) = await SavedAsync((_, _) => { });
+        var (other, cancelled, _) = await SavedAsync((o, reason) => o.Cancel(Now, reason));
 
         async Task<bool> OfferedAsync(FakeCurrentUser user, int id)
         {

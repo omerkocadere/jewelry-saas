@@ -287,9 +287,10 @@ public class CustomerCorrectionTests(SqlServerFixture fixture)
         var first = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
         var second = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
         await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", "Kapı");
+        var reason = await fixture.CancelReasonAsync(tenant);
         await using (var db = fixture.CreateContext(tenant))
         {
-            (await db.TrackedOrders.SingleAsync(o => o.Id == second)).Cancel(Now, "Müşteri vazgeçti");
+            (await db.TrackedOrders.SingleAsync(o => o.Id == second)).Cancel(Now, reason);
             await db.SaveChangesAsync();
         }
 

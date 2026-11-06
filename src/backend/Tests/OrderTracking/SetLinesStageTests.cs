@@ -37,13 +37,14 @@ public class SetLinesStageTests(SqlServerFixture fixture)
         int stageId;
         int openLine;
         int cancelledLine;
+        var reason = await fixture.CancelReasonAsync(user);
         await using (var db = fixture.CreateContext(user))
         {
             var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             var open = Order(1);
             var cancelled = Order(2);
-            cancelled.Cancel(Now, "Müşteri vazgeçti");
+            cancelled.Cancel(Now, reason);
             db.TrackedOrders.AddRange(open, cancelled);
             await db.SaveChangesAsync();
             (stageId, openLine, cancelledLine) = (stage.Id, open.Lines.Single().Id, cancelled.Lines.Single().Id);

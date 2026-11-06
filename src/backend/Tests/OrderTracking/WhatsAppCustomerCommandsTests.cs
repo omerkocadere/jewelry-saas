@@ -221,9 +221,10 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     {
         var tenant = await TenantAsync();
         var order = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", Now);
+        var reason = await fixture.CancelReasonAsync(tenant);
         await using (var db = fixture.CreateContext(tenant))
         {
-            (await db.TrackedOrders.SingleAsync()).Cancel(Now, "Müşteri vazgeçti");
+            (await db.TrackedOrders.SingleAsync()).Cancel(Now, reason);
             await db.SaveChangesAsync();
         }
         var id = await CustomerOfAsync(tenant, order);

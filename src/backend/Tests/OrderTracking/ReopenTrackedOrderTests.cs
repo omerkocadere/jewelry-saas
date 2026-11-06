@@ -54,12 +54,15 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
             changedAt
         );
 
-    /// <summary>A web order read as open, then ikas says <paramref name="ikas"/> of it.</summary>
-    private static TrackedOrder Web(int number, TrackedOrderStatus ikas, bool cancelledHere)
+    /// <summary>
+    /// A web order read as open, cancelled here with <paramref name="cancelledWith"/> when given, then ikas says
+    /// <paramref name="ikas"/> of it.
+    /// </summary>
+    private static TrackedOrder Web(int number, TrackedOrderStatus ikas, OrderCancelReason? cancelledWith)
     {
         var order = TrackedOrder.Import(number, Channel(number, TrackedOrderStatus.Open), Now);
-        if (cancelledHere)
-            order.Cancel(Now, "Müşteri vazgeçti");
+        if (cancelledWith is not null)
+            order.Cancel(Now, cancelledWith);
         order.ApplyChannel(Channel(number, ikas, Now.AddDays(1)), Now.AddDays(1));
         return order;
     }
@@ -143,7 +146,8 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     public async Task AWebOrderInConflict_IsReopened_WhereIkasSaysItStands()
     {
         var tenant = FakeCurrentUser.ATenant();
-        var id = await SaveAsync(tenant, Web(701, TrackedOrderStatus.Shipped, cancelledHere: true));
+        var reason = await fixture.CancelReasonAsync(tenant);
+        var id = await SaveAsync(tenant, Web(701, TrackedOrderStatus.Shipped, cancelledWith: reason));
 
         var before = await DetailAsync(tenant, id);
         Assert.True(before.Order.HasChannelConflict);
@@ -167,17 +171,18 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     public async Task TheListsConflictFilter_FindsOnlyTheOrdersTheRowsFlag()
     {
         var tenant = FakeCurrentUser.ATenant();
+        var reason = await fixture.CancelReasonAsync(tenant);
         await using (var db = fixture.CreateContext(tenant))
         {
             var typed = Typed(7, Now.AddDays(-1), "Kapı", 1);
-            typed.Cancel(Now, "Müşteri vazgeçti");
+            typed.Cancel(Now, reason);
             db.TrackedOrders.AddRange(
-                Web(1, TrackedOrderStatus.Shipped, cancelledHere: true),
-                Web(2, TrackedOrderStatus.Open, cancelledHere: true),
-                Web(3, TrackedOrderStatus.Delivered, cancelledHere: true),
-                Web(4, TrackedOrderStatus.Returned, cancelledHere: true),
-                Web(5, TrackedOrderStatus.Cancelled, cancelledHere: true),
-                Web(6, TrackedOrderStatus.Shipped, cancelledHere: false),
+                Web(1, TrackedOrderStatus.Shipped, cancelledWith: reason),
+                Web(2, TrackedOrderStatus.Open, cancelledWith: reason),
+                Web(3, TrackedOrderStatus.Delivered, cancelledWith: reason),
+                Web(4, TrackedOrderStatus.Returned, cancelledWith: reason),
+                Web(5, TrackedOrderStatus.Cancelled, cancelledWith: reason),
+                Web(6, TrackedOrderStatus.Shipped, cancelledWith: null),
                 typed,
                 ReturnedWeb(8, TrackedOrderStatus.Open),
                 ReturnedWeb(9, TrackedOrderStatus.Returned),
@@ -204,12 +209,13 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     public async Task TheDrawer_OffersReopen_OnlyForACancelledOrderIkasHasNotCancelled()
     {
         var tenant = FakeCurrentUser.ATenant();
+        var reason = await fixture.CancelReasonAsync(tenant);
         var open = await SaveAsync(tenant, Typed(1, Now, "Kapı", 1));
         var cancelledTyped = Typed(2, Now, "Kapı", 2);
-        cancelledTyped.Cancel(Now, "Müşteri vazgeçti");
+        cancelledTyped.Cancel(Now, reason);
         var cancelled = await SaveAsync(tenant, cancelledTyped);
-        var waiting = await SaveAsync(tenant, Web(3, TrackedOrderStatus.Open, cancelledHere: true));
-        var bothCancelled = await SaveAsync(tenant, Web(4, TrackedOrderStatus.Cancelled, cancelledHere: true));
+        var waiting = await SaveAsync(tenant, Web(3, TrackedOrderStatus.Open, cancelledWith: reason));
+        var bothCancelled = await SaveAsync(tenant, Web(4, TrackedOrderStatus.Cancelled, cancelledWith: reason));
 
         Assert.False((await DetailAsync(tenant, open)).CanReopen);
         Assert.True((await DetailAsync(tenant, cancelled)).CanReopen);
@@ -221,8 +227,9 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     public async Task AnOrderNotCancelled_OrCancelledAtIkasToo_IsRefused()
     {
         var tenant = FakeCurrentUser.ATenant();
+        var reason = await fixture.CancelReasonAsync(tenant);
         var open = await SaveAsync(tenant, Typed(1, Now, "Kapı", 1));
-        var bothCancelled = await SaveAsync(tenant, Web(2, TrackedOrderStatus.Cancelled, cancelledHere: true));
+        var bothCancelled = await SaveAsync(tenant, Web(2, TrackedOrderStatus.Cancelled, cancelledWith: reason));
 
         Assert.Equal(OrderTrackingErrors.NotCancelledToReopen, (await ReopenAsync(tenant, open)).Error);
         Assert.Equal(OrderTrackingErrors.ChannelCancelled, (await ReopenAsync(tenant, bothCancelled)).Error);
@@ -238,7 +245,8 @@ public class ReopenTrackedOrderTests(SqlServerFixture fixture)
     public async Task AnotherTenantsOrder_IsNotFound_AndStaysCancelled()
     {
         var tenant = FakeCurrentUser.ATenant();
-        var id = await SaveAsync(tenant, Web(1, TrackedOrderStatus.Shipped, cancelledHere: true));
+        var reason = await fixture.CancelReasonAsync(tenant);
+        var id = await SaveAsync(tenant, Web(1, TrackedOrderStatus.Shipped, cancelledWith: reason));
 
         Assert.Equal(OrderTrackingErrors.OrderNotFound, (await ReopenAsync(FakeCurrentUser.ATenant(), id)).Error);
         Assert.Equal(OrderTrackingErrors.OrderNotFound, (await ReopenAsync(tenant, 123456789)).Error);

@@ -13,9 +13,7 @@ namespace KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 public sealed record SetOrderChoicesCommand : ICommand, ITenantScoped
 {
     public IReadOnlyList<string> PlatingChoices { get; init; } = [];
-    public IReadOnlyList<string> PaymentNoteChoices { get; init; } = [];
     public IReadOnlyList<string> OrderNoteChoices { get; init; } = [];
-    public IReadOnlyList<string> CancelReasonChoices { get; init; } = [];
 
     /// <summary>How many days apart two orders of one customer can be and still be offered as a possible duplicate.</summary>
     public int DuplicateWindowDays { get; init; } = OrderTrackingSettings.DefaultDuplicateWindowDays;
@@ -31,13 +29,7 @@ internal sealed class SetOrderChoicesCommandHandler(IApplicationDbContext contex
             timeProvider.GetUtcNow(),
             cancellationToken
         );
-        settings.SetChoices(
-            request.PlatingChoices,
-            request.PaymentNoteChoices,
-            request.OrderNoteChoices,
-            request.CancelReasonChoices,
-            request.DuplicateWindowDays
-        );
+        settings.SetChoices(request.PlatingChoices, request.OrderNoteChoices, request.DuplicateWindowDays);
         await context.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

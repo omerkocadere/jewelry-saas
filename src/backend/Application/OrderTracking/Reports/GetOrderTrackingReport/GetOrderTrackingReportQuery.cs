@@ -46,7 +46,12 @@ internal sealed class GetOrderTrackingReportQueryHandler(IApplicationDbContext c
                 o.CustomerId,
                 o.CustomerOrderCount,
                 o.CallBackOn,
-                o.CancelReason,
+                // The tenant's reason in its words now — a rename follows — or none: the system's own is the next column.
+                context
+                    .OrderCancelReasons.Where(r => r.Id == o.CancelReasonId)
+                    .Select(r => r.Name)
+                    .FirstOrDefault(),
+                o.CancelSystemReason,
                 o.Lines.Select(l => new ReportLine(
                         l.CatalogProductId,
                         l.ProductName,

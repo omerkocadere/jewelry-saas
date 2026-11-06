@@ -23,11 +23,11 @@ internal sealed class CancelTrackedOrderCommandHandler(
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
 
         var now = timeProvider.GetUtcNow();
-        var listed = await CancelReasons.CheckAsync(context, localizer, request.Reason, now, cancellationToken);
+        var listed = await CancelReasons.ResolveAsync(context, localizer, request.Reason, cancellationToken);
         if (listed.IsFailure)
-            return listed;
+            return Result.Failure(listed.Error);
 
-        var cancelled = order.Cancel(now, request.Reason, request.Note);
+        var cancelled = order.Cancel(now, listed.Value, request.Note);
         if (cancelled.IsFailure)
             return cancelled;
 

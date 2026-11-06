@@ -89,14 +89,17 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         );
 
     /// <summary>A tenant holding the given orders — and the owner's duplicate window, when one is set.</summary>
-    private async Task<FakeCurrentUser> TenantAsync(int? window, params TrackedOrder[] orders)
+    private async Task<FakeCurrentUser> TenantAsync(int? window, params TrackedOrder[] orders) =>
+        await TenantOfAsync(FakeCurrentUser.ATenant(), window, orders);
+
+    /// <summary>The same for a tenant the test already holds — one whose cancel reason the orders were cancelled with.</summary>
+    private async Task<FakeCurrentUser> TenantOfAsync(FakeCurrentUser tenant, int? window, params TrackedOrder[] orders)
     {
-        var tenant = FakeCurrentUser.ATenant();
         await using var db = fixture.CreateContext(tenant);
         if (window is { } days)
         {
             var settings = OrderTrackingSettings.Start(Start);
-            settings.SetChoices([], [], [], [], days);
+            settings.SetChoices([], [], days);
             db.OrderTrackingSettings.Add(settings);
         }
         db.TrackedOrders.AddRange(orders);
@@ -224,9 +227,10 @@ public class OrderDuplicatesTests(SqlServerFixture fixture)
         {
             ["cancelled"] = async () =>
             {
+                var tenant = FakeCurrentUser.ATenant();
                 var cancelled = Typed(2, day: 3);
-                Assert.True(cancelled.Cancel(Start.AddDays(3), "Müşteri vazgeçti").IsSuccess);
-                return await TenantAsync(null, Typed(1, day: 0), cancelled);
+                Assert.True(cancelled.Cancel(Start.AddDays(3), await fixture.CancelReasonAsync(tenant)).IsSuccess);
+                return await TenantOfAsync(tenant, null, Typed(1, day: 0), cancelled);
             },
             ["returned"] = async () =>
             {

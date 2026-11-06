@@ -286,8 +286,9 @@ public partial class DuplicatePlanStabilityTests(SqlServerFixture fixture, ITest
                 ["Status"] = "j.[Status]",
                 ["DuplicateDismissedAt"] = "CASE WHEN j.[Dismissed] = 1 THEN j.[OrderedAt] END",
                 ["CancelledAt"] = $"CASE WHEN j.[Status] = {(int)TrackedOrderStatus.Cancelled} THEN j.[OrderedAt] END",
-                ["CancelReason"] =
-                    $"CASE WHEN j.[Status] = {(int)TrackedOrderStatus.Cancelled} THEN N'Müşteri vazgeçti' END",
+                // A cancelled order holds a reason (the table's CHECK): the system's, as no entry of a list is seeded here.
+                ["CancelSystemReason"] =
+                    $"CASE WHEN j.[Status] = {(int)TrackedOrderStatus.Cancelled} THEN {(int)SystemCancelReason.ChannelCancelled} END",
                 ["ReturnedAt"] = $"CASE WHEN j.[Status] = {(int)TrackedOrderStatus.Returned} THEN j.[OrderedAt] END",
             },
             """
