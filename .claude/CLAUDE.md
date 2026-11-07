@@ -58,6 +58,13 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 | Angular        | `angular-developer` skill (carries `#angular-cli` and `ng`)                  |
 | PrimeNG        | `#primeng` MCP · `primeng:*` skills — majors break, so check `version` first |
 
+The skills go stale: before each plan run `npx skills update` (they are pinned in `skills-lock.json`).
+**Angular work, every time (sessions and every subagent brief):** load the `angular-developer` skill and read
+the `references/` files that cover the task; ask the Angular CLI MCP (`get_best_practices` for this project's
+version, `search_documentation` for an exact API) before writing; a new app starts from `angular-new-app`.
+The skill is the guide, the MCP is the live check — use both. A review of Angular code checks it against
+the same references.
+
 ## Never do
 
 - **Never trust a client-supplied tenant ID** — read `ICurrentUser.TenantId` from the auth claims.

@@ -7,7 +7,8 @@ paths:
 
 A rule here is something a session gets wrong while build, lint and tests stay green. What the code beside
 it, a lint message, a test or a doc already says stays out, and so does a feature's design and its
-measurements (→ `docs/`). For framework behaviour check `#primeng` and the `angular-developer` skill.
+measurements (→ `docs/`). For framework behaviour check `#primeng`, the `angular-developer` skill (its
+`references/`) and the Angular CLI MCP — before writing, not after (CLAUDE.md).
 
 **Modernize on touch:** bring an edited file to current idiom with the official migration schematics,
 **scoped to that file** via `--path`. Don't sweep unrelated files.
