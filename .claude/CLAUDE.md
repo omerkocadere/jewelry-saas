@@ -64,6 +64,8 @@ the `references/` files that cover the task; ask the Angular CLI MCP (`get_best_
 version, `search_documentation` for an exact API) before writing; a new app starts from `angular-new-app`.
 The skill is the guide, the MCP is the live check — use both. A review of Angular code checks it against
 the same references.
+**PrimeNG work, every time:** ask the `#primeng` MCP (`version`, `get_component`, `search`) and load the matching
+`primeng:*` skill before writing PrimeNG code or a rule about PrimeNG; a rule names the version it was checked on.
 
 ## Never do
 
