@@ -3,167 +3,107 @@ paths:
   - "src/backend/**"
 ---
 
-# Backend Rules (.NET 10 / Clean Architecture)
-
-A rule here is something a session gets wrong while build, lint and tests stay green. What the code beside
-it, a test's failure message or a doc already says stays out, and so does a feature's design and its
-measurements (→ `docs/`).
+# Backend rules
 
 ## Domain
 
-Tenant-owned entities implement `ITenantEntity` (`TenantId`); `IMayBelongToTenant` is for optional
-ownership (the accounts).
-
-**Adding a table that holds a tenant's rows:** it carries `TenantId` and is an `ITenantEntity`, a child table
-too. Every foreign key between two tenant tables is the pair `(TenantId, ParentId)` to the parent's `(TenantId, Id)`,
-a reference (a store, a drawer, a customer) as much as a child's key to its parent, and never deletes `SetNull`.
-A new child also adds its key to `OwningKeys` in `TenantOwnedTablesTests`, with its delete behaviour. A
-migration adding the column to existing rows backfills it from the parent and fails, dropping nothing, on a row
-with no parent.
-→ [docs/platform/TENANT-ISOLATION.md](../../docs/platform/TENANT-ISOLATION.md)
-
-**`TenantSettings` is a dedicated 1:1 table.** Never add settings columns to `Tenant`.
-
-**Roles** live in `Domain/Common/Roles.cs`, mirrored in `src/angular/src/app/core/constants/app-roles.ts`.
-**Keep both in sync.** `StockOfficer` and `StoreStaff` are store-scoped, but the tenant filter does not
-narrow to a store, so **enforce store ownership in the handler**.
+- `IMayBelongToTenant` is only for optional ownership (the accounts); every other table holding a tenant's rows is an
+  `ITenantEntity`.
+- A new child table adds its key to `OwningKeys` in `TenantOwnedTablesTests`, with its delete behaviour. A migration
+  adding `TenantId` to existing rows backfills it from the parent and fails, dropping nothing, on a row with no
+  parent (`docs/platform/TENANT-ISOLATION.md`).
+- `TenantSettings` is a dedicated 1:1 table: never add settings columns to `Tenant`.
+- Roles live in `Domain/Common/Roles.cs`, mirrored in `src/angular/src/app/core/constants/app-roles.ts`: keep both in
+  sync. `StockOfficer` and `StoreStaff` are store-scoped but the tenant filter does not narrow to a store, so the
+  handler enforces store ownership.
 
 ### Result & errors
 
-Never throw for business logic. Return `Result` / `Result<T>` and convert at the endpoint with
-`result.Match(Results.Ok, CustomResults.Problem)`. A validator failure needs nothing at the endpoint.
-
-Errors are `static readonly` (a factory method when a value is interpolated) in `{Entity}Errors.cs`,
-coded `{Entity}.{Feature}.{ErrorType}`, and never created inline. **`DeveloperMessage` is always
-English**: it is the `ILocalizer` fallback. User-facing text lives in `AppTranslations.*.json`, keyed by
-`Error.Code`.
-
-**`Conflict` (409) vs `PaymentRequired` (402):** a state conflict (already exists, already processed,
-`AiStudioErrors.AlreadyUpscaled`) vs a balance shortfall the caller can top up
-(`CreditErrors.InsufficientBalance`).
+- Never throw for business logic: return `Result` / `Result<T>` and answer with
+  `result.Match(Results.Ok, CustomResults.Problem)`; a validator failure needs nothing at the endpoint.
+- Errors are `static readonly` (a factory method when a value is interpolated) in `{Entity}Errors.cs`, coded
+  `{Entity}.{Feature}.{ErrorType}`, never created inline. `DeveloperMessage` is always English (the `ILocalizer`
+  fallback).
+- `Conflict` (409) is a state conflict (already exists, already processed, `AiStudioErrors.AlreadyUpscaled`);
+  `PaymentRequired` (402) is a balance shortfall the caller can top up (`CreditErrors.InsufficientBalance`).
 
 ---
 
 ## Application
 
-**Pipeline** (`Application/DependencyInjection.cs` holds the order):
+- Use the request interfaces in `Application/Common/Interfaces/Messaging/`, not raw MediatR `IRequest`. A validator
+  may inject services (`localizer["Code"]`, `localizer.Format("Key", args)`).
+- **`ITenantScoped` goes on the command/query, never the handler**: behaviours inspect the request type, so a marked
+  handler silently skips tenant scoping.
+- **`IOpenToSuperAdmin` only by deliberate decision**; its handler reads `WithinScope()` or `AcrossTenants()`.
+- An `IRateLocked` request is never `ICacheableQuery` (RateLock pins its rate copy before any handler reads a rate).
+- Caching: a cacheable query is `ICacheableQuery`; a command that changes what it cached is `ICacheInvalidating` with
+  the same tags. Tags come from `Application/Common/CacheTags.cs`, never an inline string
+  (`docs/platform/CACHE-SYSTEM.md`).
 
-- Caching prefixes the key with the data scope's tenant, not the session's, and skips a scope with none
-  (a SuperAdmin's), since there is no tenant to prefix it with.
-- RateLock pins an `IRateLocked` request to its lock's rate copy before any handler reads a rate, so
-  such a request is never `ICacheableQuery`.
-- Module gating is not a behaviour. It happens per endpoint group (see **API**).
+**Queries** use the helpers in `Application/Common/Extensions/QueryableExtensions.cs`:
 
-**CQRS** — use the interfaces in `Application/Common/Interfaces/Messaging/`, **not** raw MediatR
-`IRequest`. A validator may inject services (`localizer["Code"]`, `localizer.Format("Key", args)`).
+- Optional filters go through `.WhereIf(...)`, never raw `if` blocks.
+- Paging ends with `ProjectToPagedAsync<TDto>(request)`, or `PageByAsync(request)` after a manual `.Select()`; never a
+  bare `.ToListAsync()`.
+- Soft delete lifts only through `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
 
-> **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request
-> type, so a marked handler compiles, runs, and silently skips tenant scoping.
+**A list sorts only by columns it declares**: a query that takes `OrderBy` overrides `QueryParamsBase.SortableBy`
+with its `SortColumns` (client name → path).
 
-> **`IOpenToSuperAdmin` only by deliberate decision.** `ITenantScoped` is closed to the SuperAdmin; a
-> request a platform admin must reach without impersonating also declares it, and its handler reads
-> `WithinScope()` or `AcrossTenants()`, since the platform scope reads no tenant's rows. Each such request
-> is pinned by name in `TenantValidationBehaviourTests`.
+- Never offer a role a column it may not read: an order would rank what the payload withheld.
+- `.OrderBy(request.OrderBy ?? "created desc", Sorts)` appends the row's `Id`; a projection without `Id` names its
+  unique column (`OrderBy(sort, Sorts, nameof(Dto.ProductId))`). A sort written in LINQ ends with its own
+  `ThenBy(x => x.Id)`.
 
-**Caching** — a cacheable query is `ICacheableQuery`; a command that changes what it cached is
-`ICacheInvalidating` with the same tags, or the cache serves stale rows. Tags come from
-`Application/Common/CacheTags.cs`, never an inline string.
-→ [docs/platform/CACHE-SYSTEM.md](../../docs/platform/CACHE-SYSTEM.md)
+**Search boxes** (`app-filter-panel`'s one term across several columns) must be answerable from an index: never
+`LIKE '%term%'`. Use a prefix match on an indexed column, a derived one included (`InvoiceNumberSearch`: an ending
+is a prefix of the reversed number, indexed beside `TenantId`), or a full-text index, and read the query plan. A
+Turkish name typed with or without its marks finds the same row: the row keeps the name folded in a key of its own,
+collated `Latin1_General_100_BIN2`, and the term goes through the same fold (`TextFolding.FoldDiacritics`; order
+tracking's `OrderSearchText.Compact` also drops spaces and punctuation). A list that deliberately breaks this says
+why, with its measured plan, in its feature doc (as `docs/order-tracking/ORDER-TRACKING.md` does).
 
-**Queries use the fluent helpers** in `Application/Common/Extensions/QueryableExtensions.cs`. Optional
-filters go through `.WhereIf(...)`, never raw `if` blocks; it skips null or whitespace strings, null
-structs and `false` bools.
-
-- **Paging:** end with `ProjectToPagedAsync<TDto>(request)` (Mapster projection), or
-  `PageByAsync(request)` after a manual `.Select()`. Never a bare `.ToListAsync()`.
-- **Soft-delete overrides:** `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
-
-**A list sorts only by columns it declares.** A query that takes `OrderBy` overrides
-`QueryParamsBase.SortableBy` with its `SortColumns` (client name → path), and `SortValidationBehaviour`
-rejects anything else with a 400.
-
-- **Never offer a role a column it may not read.** An order would rank what the payload withheld.
-- `.OrderBy(request.OrderBy ?? "created desc", Sorts)` appends the row's `Id`, so pages form a total
-  order. For a projection without `Id`, name its unique column
-  (`OrderBy(sort, Sorts, nameof(Dto.ProductId))`).
-- A sort written in LINQ ends with its own `ThenBy(x => x.Id)`.
-
-**Search boxes** (`app-filter-panel`'s one term across several columns) must be answerable from an
-index. `LIKE '%term%'` scans the tenant's rows on every keystroke; use a prefix match on an indexed
-column, a derived one included (`InvoiceNumberSearch`: an ending is a prefix of the reversed number,
-indexed beside `TenantId`), or a full-text index, and read the query plan. A Turkish name typed with or
-without its marks finds the same row: the row keeps the name folded in a key of its own, collated
-`Latin1_General_100_BIN2`, and the term goes through the same fold. Two folds exist:
-`TextFolding.FoldDiacritics` drops case and marks; order tracking's `OrderSearchText.Compact` also drops
-every space and punctuation mark. A list that deliberately breaks this says why, with its measured plan,
-in its feature doc (`docs/order-tracking/ORDER-TRACKING.md` holds
-the order panel's); a new one needs the same.
-
-**Subscriptions.** Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is **computed at runtime, never
-stored**. A plan has **no price**: the amount is typed per period (`RecordPaymentCommand.Amount`). Numeric
-limits go through `ISubscriptionLimitService`.
-→ [docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)
+**Subscriptions** → read `docs/SUBSCRIPTION-BILLING-SYSTEM.md` first: status is computed, never stored; a plan has no
+price (the amount is typed per period, `RecordPaymentCommand.Amount`); numeric limits go through
+`ISubscriptionLimitService`.
 
 ---
 
 ## Infrastructure
 
-Interceptors already handle audit stamps and soft-delete cascades. A new tenant row takes `TenantId` from the data
-scope when it is added (`ApplicationDbContext`; none in the platform scope: a platform write of a tenant's row sets it).
-
-> **Soft-delete and tenant filters are global.** The tenant filter is `TenantId =` the data scope's tenant,
-> never `ICurrentUser`'s, and a scope with no tenant reads no tenant's rows. Never hand-write
-> `WHERE IsDeleted = 0` or `WHERE TenantId = X`; the one exception is a platform read for a named tenant,
-> `AcrossTenants()` or `WithinScope()` plus its `Where`. Never `IgnoreQueryFilters()`: soft delete lifts
-> through `WithDeleted()` / `OnlyDeleted()`, the tenant filter through `AcrossTenants()` (platform scope
-> only), and `TenancyArchitectureTests` fails on any other lift.
-> → [docs/platform/TENANT-ISOLATION.md](../../docs/platform/TENANT-ISOLATION.md)
-
-**Background services:** each unit of work runs through `IDataScopeRunner`. Use `InPlatformAsync` +
-`AcrossTenants()` for a read across tenants and `InTenantAsync` for one tenant's work, never `.IgnoreQueryFilters()`.
-A file that opens a platform scope or names a tenant's scope adds itself, with its reason, to the registries in
-`TenancyArchitectureTests` (`PlatformScopeOpeners`, `TenantScopeOpeners`). A tenant comes from a claim, a row the
-work holds, or a tenant a SuperAdmin's request names; never a tenant id a tenant user sends. The two anonymous
-ShortCode routes take the tenant a caller-supplied ShortCode decodes to, which is obfuscation, not a secret: no new
-path joins them.
-Wrap each sweep in try/catch + `ILogger`. References: `QrScanAutoCancelService`, `OrderTrackingSyncJob`.
-
-**Hangfire jobs are enqueued and registered by their concrete type, never an interface.** On an
-interface, `[AutomaticRetry]` / `[DisableConcurrentExecution]` silently do nothing. A render then
-retries ten times and a sweep runs twice. Recurring jobs are registered by `RecurringJobsKeeper`.
+- Interceptors set audit stamps and cascade soft deletes, and a new tenant row takes `TenantId` from the data scope
+  (`ApplicationDbContext`); only a platform-scope write of a tenant's row sets it itself.
+- Soft-delete and tenant filters are global: never hand-write `WHERE IsDeleted = 0` or `WHERE TenantId = X`. The one
+  exception is a platform read for a named tenant: `AcrossTenants()` or `WithinScope()` plus its `Where`
+  (`docs/platform/TENANT-ISOLATION.md`).
+- Background work runs each unit through `IDataScopeRunner`: `InPlatformAsync` + `AcrossTenants()` for a read across
+  tenants, `InTenantAsync` for one tenant's work. Wrap each sweep in try/catch + `ILogger` (`QrScanAutoCancelService`,
+  `OrderTrackingSyncJob`).
+- The two anonymous ShortCode routes take the tenant a caller-supplied ShortCode decodes to (obfuscation, not a
+  secret): no new path joins them.
+- Hangfire jobs are enqueued and registered by their concrete type, never an interface: on an interface
+  `[AutomaticRetry]` / `[DisableConcurrentExecution]` silently do nothing. Recurring jobs are registered by
+  `RecurringJobsKeeper`.
 
 ---
 
 ## API
 
-Handlers are **named methods, never lambdas**, because the method name is the client's operation name.
+- Handlers are named `internal static` methods, never lambdas or private (the OpenAPI generator skips private ones
+  silently); the method name is the operationId, so name it for the client (`GetExchangeRateStatus`, not `GetStatus`).
+- OpenAPI text is the handler's XML doc comment. Never `[EndpointSummary]` / `[EndpointDescription]` /
+  `.WithSummary()` / `.WithDescription()` / `.WithName()`: the XML comment silently overwrites them.
+- `<remarks>` is published, so rationale goes in `//` comments; on request/response types only `<summary>` reaches the
+  schema; keep `&`, `<`, `>` out of published text (`&amp;` ships literally).
+- A query value with its own shape is an `IParsable<T>` (`DayRange`: `?Periods=2026-09-29/2026-10-01`), published as a
+  string via `OpenApiExtensions.DescribeParsableAsText`.
 
-**OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator):
+**Plan modules**: every group has `static virtual TenantModules RequiredModule` (`Core` by default), gated by
+`ModuleGateEndpointFilter`. Never check modules inside a handler. A group naming several modules
+(`Marketplace | OrderTracking`) opens to a plan with any of them (`docs/SUBSCRIPTION-BILLING-SYSTEM.md`).
 
-- **operationId = method name.** Name it for the client (`GetExchangeRateStatus`, not `GetStatus`).
-- **Handlers are `internal static`.** The generator skips private members silently.
-- `<summary>` (one line) → summary · `<remarks>` → description · `<returns>` → the 200's description.
-- `<remarks>` is published, so rationale goes in `//` comments inside the body.
-- Never `[EndpointSummary]` / `[EndpointDescription]` / `.WithSummary()` / `.WithDescription()` /
-  `.WithName()`. The XML comment silently overwrites them.
-- On request/response types only `<summary>` reaches the schema.
-- Keep `&`, `<`, `>` out of published text: the raw XML ships, so `&amp;` appears literally.
-- **A query value with its own shape is an `IParsable<T>`** (`DayRange`: `?Periods=2026-09-29/2026-10-01`),
-  published as a string via `OpenApiExtensions.DescribeParsableAsText`.
-
-**Every group belongs to a plan module** — `static virtual TenantModules RequiredModule`, `Core` by default,
-so a new group is gated without anyone remembering to. `ModuleGateEndpointFilter` does the gating (a
-SuperAdmin and `.AllowAnonymous()` endpoints pass). **Never check modules inside a handler.**
-
-- `None` is only for the account itself (users, notifications, subscription, platform tooling) and the
-  invoicing settings every module shares.
-- A group naming several modules (`Marketplace | OrderTracking`, the ikas connection they share) opens to
-  a plan with any of them.
-- **A VIP gets its plan's modules**: VIP lifts the access level, never what the plan includes.
-
-→ [docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)
-
-**Authorization** — named constants from `SecurityExtensions`, never inline role strings:
+**Authorization**: named constants from `SecurityExtensions`, never inline role strings.
 
 | Policy                             | Allowed                              | Use for                                            |
 | ---------------------------------- | ------------------------------------ | -------------------------------------------------- |
@@ -176,27 +116,21 @@ SuperAdmin and `.AllowAnonymous()` endpoints pass). **Never check modules inside
 | `SuperAdminPolicy`                 | `SuperAdmin`                         | platform admin ops                                 |
 | `.AllowAnonymous()`                | anyone                               | public endpoints (scan)                            |
 
-**Rate limiting** — a global token-bucket budget covers every endpoint. Add a named
-`RateLimitPolicies` policy to any endpoint that is anonymous, handles credentials, sends email, or
-spends credit. Read `HttpContext.GetClientNetwork()` / `GetClientIp()`, never `RemoteIpAddress`.
-→ [docs/platform/RATE-LIMITING.md](../../docs/platform/RATE-LIMITING.md)
+**Rate limiting**: an endpoint that is anonymous, handles credentials, sends email or spends credit takes a named
+`RateLimitPolicies` policy. Read `HttpContext.GetClientNetwork()` / `GetClientIp()`, never `RemoteIpAddress`
+(`docs/platform/RATE-LIMITING.md`).
 
-> **`[FromForm]` endpoints must call `.DisableAntiforgery()`**, or the app throws at startup.
-> KuyumSmart deliberately omits `UseAntiforgery()`; `SameSite=Lax` cookies handle CSRF.
+**`[FromForm]` endpoints call `.DisableAntiforgery()`**, or the app throws at startup. KuyumSmart deliberately omits
+`UseAntiforgery()` (`SameSite=Lax` cookies handle CSRF).
 
 ---
 
 ## Conventions
 
-- **Decimal precision:**
-  - Money: `HasPrecision(18, 2)`.
-  - Weighed grams: `(9, 2)`. A scale reads 2 decimals, **never 3**.
-  - Rates and a sale line's `UnitPrice`: `(18, 4)`. A lira on a dollar fiş is $0,0243.
-  - Computed fine-metal (has) grams: `(12, 3)`. Reference: `SaleDocument.PureGoldOut`.
-  - Screens still print has at 2 decimals (`formatGrams`, `gram` pipe), so a printed column can sit
-    0,01 off its printed total.
-- **Indexes:** never a standalone `HasIndex(e => e.TenantId)`: `EntityIndexConventions` adds one wherever no key
-  or unfiltered index already leads with `TenantId`. Nothing adds an `IsDeleted` index; declare one only for a
-  statement measured to read more without it, and name the statement. Do add explicit unique/composite ones, e.g.
-  `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`. Index reads on a database: `tools/index-usage/`.
-- **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)`.
+- Decimal precision: money `(18, 2)`; weighed grams `(9, 2)`, never 3 decimals; rates and a sale line's `UnitPrice`
+  `(18, 4)`; computed fine-metal (has) grams `(12, 3)`.
+  Screens print has at 2 decimals, so a printed column may sit 0,01 off its printed total — by design, not a bug.
+- Never a standalone `HasIndex(e => e.TenantId)`: `EntityIndexConventions` adds one wherever no key or unfiltered
+  index already leads with `TenantId`. Nothing adds an `IsDeleted` index; declare one only for a statement measured
+  to read more without it, and name the statement (index reads: `tools/index-usage/`).
+- With `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)` (otherwise only a log warning).
