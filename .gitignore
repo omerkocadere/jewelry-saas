@@ -32,3 +32,6 @@ obj/
 
 # Demo veri kopyalama aracinin geri-alma durumu (prod'daki Id araligini tasir)
 tools/demo-data/.clone-tenant1*-state.json
+
+# Claude Code local settings (test credentials, per machine)
+.claude/settings.local.json
