@@ -5,13 +5,22 @@
       "source": {
         "source": "github",
         "repo": "primefaces/primeui-plugins"
-      }
+      },
+      "autoUpdate": true
     },
     "gcx-marketplace": {
       "source": {
         "source": "github",
         "repo": "grafana/gcx"
-      }
+      },
+      "autoUpdate": true
+    },
+    "noktacode": {
+      "source": {
+        "source": "github",
+        "repo": "Noktacode/Noktacode.Core"
+      },
+      "autoUpdate": true
     }
   },
   "enabledPlugins": {
@@ -31,6 +40,7 @@
     "code-simplifier@claude-plugins-official": true,
     "claude-md-management@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
-    "skill-creator@claude-plugins-official": true
+    "skill-creator@claude-plugins-official": true,
+    "noktacode@noktacode": true
   }
 }

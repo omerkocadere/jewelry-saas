@@ -26,10 +26,8 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 > **AI Studio north-star — the world's #1 jewelry AI image tool.** Judge every AI Studio decision by
 > the **quality of the generated image**, not by whether the pipeline runs.
 
-The jeweler works from a phone at the counter, customer waiting: mobile-first (shared rules) is the first test of
+The jeweler works from a phone at the counter, customer waiting: mobile-first (the noktacode plugin's working rules) is the first test of
 every screen (`frontend.md` → **Mobile-first**).
-
-@shared/working-rules.md
 
 ## Never do
 
@@ -52,7 +50,7 @@ every screen (`frontend.md` → **Mobile-first**).
   5122 or the port empty: the user's own start then fails with "address already in use". Check
   the port first, another session may be on it; when 5122 is not needed, use another port
   (5123+, 4300+) and close it by PID.
-- **This repo is one shared working tree:** never switch or create a branch unasked (shared rules → Git).
+- **This repo is one shared working tree:** never switch or create a branch unasked.
 
 ---
 
