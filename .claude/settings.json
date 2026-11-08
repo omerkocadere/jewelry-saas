@@ -41,6 +41,7 @@
     "claude-md-management@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
-    "noktacode@noktacode": true
+    "noktacode@noktacode": true,
+    "cloudflare@claude-plugins-official": true
   }
 }
