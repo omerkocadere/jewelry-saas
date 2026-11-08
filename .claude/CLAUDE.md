@@ -26,46 +26,10 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 > **AI Studio north-star — the world's #1 jewelry AI image tool.** Judge every AI Studio decision by
 > the **quality of the generated image**, not by whether the pipeline runs.
 
-> [!IMPORTANT]
-> **Mobile-first.** The jeweler works from a phone at the counter, customer waiting. Build the 375 px
-> layout first and widen it; a flow that needs a wide screen is broken. Verify at 375×667 before
-> calling a screen done (`frontend.md` → **Mobile-first**).
+The jeweler works from a phone at the counter, customer waiting: mobile-first (shared rules) is the first test of
+every screen (`frontend.md` → **Mobile-first**).
 
-- **Write it right, not patched.** Fix root causes; if the old shape is in the way, rewrite it.
-  Improve what you pass through, pragmatically.
-- **Verify, never assert.** No "this should work". Run the checks below and show the output.
-  Run every test and probe yourself, never hand the user homework; fix real review minors in the same
-  run (a skill's "defer minors" rule loses here). The closing report's open list holds only product
-  decisions, each as one plain yes/no.
-- **Judge against best practice, not convention.** A convention that is itself a smell (records under
-  `Interfaces/`, a god-component, a type that wraps nothing, logic in an endpoint or template) gets
-  fixed, not copied. Convention only breaks ties between equally correct options.
-- **Don't blindly agree**, the user's own instructions included. Check the source, say the verdict,
-  then act. Never delete an existing pattern until you've confirmed it isn't deliberate.
-- **No premature abstraction.** Before adding a type, layer or marker, show the simple version is wrong.
-- **A rule holds at every layer.** What the form, the validator and the domain call required, the table
-  enforces too: `NOT NULL`, or a `CHECK` when it depends on another column
-  (`CK_TrackedOrders_CancelReason`). A migration backfills old rows so the rule can be added, never
-  leaves them to break it.
-- Latest .NET 10 / C# 14 / Angular 22 idioms only. Business logic stays out of endpoints, components
-  and templates. Raise real risks (tenant leaks, races, N+1), not theoretical ones.
-
-**Check the live source before writing code** — training data is stale even for familiar tech:
-
-| Area           | Source                                                                       |
-| -------------- | ---------------------------------------------------------------------------- |
-| .NET / EF / C# | `#context7` · `#microsoft-docs`                                              |
-| Angular        | `angular-developer` skill (carries `#angular-cli` and `ng`)                  |
-| PrimeNG        | `#primeng` MCP · `primeng:*` skills — majors break, so check `version` first |
-
-The skills go stale: before each plan run `npx skills update` (they are pinned in `skills-lock.json`).
-**Angular work, every time (sessions and every subagent brief):** load the `angular-developer` skill and read
-the `references/` files that cover the task; ask the Angular CLI MCP (`get_best_practices` for this project's
-version, `search_documentation` for an exact API) before writing; a new app starts from `angular-new-app`.
-The skill is the guide, the MCP is the live check — use both. A review of Angular code checks it against
-the same references.
-**PrimeNG work, every time:** ask the `#primeng` MCP (`version`, `get_component`, `search`) and load the matching
-`primeng:*` skill before writing PrimeNG code or a rule about PrimeNG; a rule names the version it was checked on.
+@shared/working-rules.md
 
 ## Never do
 
@@ -88,10 +52,7 @@ the same references.
   5122 or the port empty: the user's own start then fails with "address already in use". Check
   the port first, another session may be on it; when 5122 is not needed, use another port
   (5123+, 4300+) and close it by PID.
-- **Every Claude session shares one working tree.** Never switch or create a branch unasked, never
-  leave anything staged in the real index. Commit through a private index (`GIT_INDEX_FILE` as a
-  Windows path inside the git dir — `mktemp` under Git Bash writes to the REAL index), then reset
-  the real index to the new HEAD for your paths.
+- **This repo is one shared working tree:** never switch or create a branch unasked (shared rules → Git).
 
 ---
 
