@@ -56,7 +56,8 @@ hand-rolled `linkedSignal`.
 Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core/ui`, provided in the
 component and wired with `connectSource`. Never hand-roll pagination, sorting or filter debouncing.
 Copy a sibling list (`order-list`). Annotate the `params` return type with the generated `Get…Params`;
-that is what type-checks the keys against the contract.
+that is what type-checks the keys against the contract. A new list page is a `p-table` page like `order-list` and
+gets its side-menu row; a drawer to choose records from is, on the desk, a wide drawer of `p-table`s.
 
 - **`defaults()` is a factory, not a constant.** A shared object would alias cleared arrays across
   screens.
