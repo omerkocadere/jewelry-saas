@@ -956,13 +956,14 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Moves the named pieces of this order to a stage, or clears it — the list's "tick and set" — as one step naming
-    /// them; a piece already there, or not of this order, is left as it is. Only an open order's pieces move: a parcel
-    /// that has left — or a cancelled order — is past production.
+    /// them; a piece already there, or not of this order, is left as it is. A stage is the tenant's to set right on any
+    /// order but a cancelled one, like everything else the tenant decides: a parcel that has left — shipped, delivered,
+    /// returned — may still hold the stage its pieces were last given, and the tenant moves it to where they ended.
     /// </summary>
     public Result SetLinesStage(IReadOnlyCollection<int> lineIds, int? stageId, string? stageName, DateTimeOffset now)
     {
-        if (Status != TrackedOrderStatus.Open)
-            return Result.Failure(OrderTrackingErrors.NotOpen);
+        if (Status == TrackedOrderStatus.Cancelled)
+            return Result.Failure(OrderTrackingErrors.Cancelled);
 
         var moving = Lines.Where(l => lineIds.Contains(l.Id) && l.ProductionStageId != stageId).ToList();
         if (moving.Count == 0)

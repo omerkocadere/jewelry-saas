@@ -336,10 +336,11 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   state ("Sipariş durumu", the order's) and the production stage (the piece's, with the day it entered it,
   `TrackedOrderLine.StageSetAt`) are separate columns, and both always show on a phone.
 - **Ticked pieces move to a stage together** (`SetTrackedOrderLinesStageCommand`, `PUT lines/stage`, at most 200):
-  the line ids the screen ticked, one history step per order; only an open order's pieces move — a cancelled order's,
-  or one whose parcel has left, are passed over and counted, never a reason to refuse the rest. The drawer's one
-  piece (`TrackedOrder.SetLineStage`) is held to the same rule and refused with `NotOpen`. A phone ticks through
-  "Seç"; the ticks survive the next page, the desk's paging and a refresh — a tick off screen stays (`keepTicks`,
+  the line ids the screen ticked, one history step per order; a cancelled order's pieces are passed over and counted,
+  never a reason to refuse the rest. An order whose parcel has left — shipped, delivered, returned — still takes a
+  stage: the tenant sets right a piece that left on the stage it was last given. The drawer's one piece
+  (`TrackedOrder.SetLineStage`) is held to the same rule, refused with `Cancelled` on a cancelled order. A phone
+  ticks through "Seç"; the ticks survive the next page, the desk's paging and a refresh — a tick off screen stays (`keepTicks`,
   the table's `selectionPageOnly`) — and go when the filters change.
 - **The desk table's columns are the tenant's choice** (the shared `ColumnPicker`, kept per browser). Nothing the tenant
   must see lives in a hideable cell: the parcel's cell, which always shows, carries the payment awaited, the days

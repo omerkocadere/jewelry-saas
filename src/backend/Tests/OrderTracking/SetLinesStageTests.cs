@@ -97,11 +97,11 @@ public class SetLinesStageTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A parcel that has left — shipped, delivered, returned — is past production: its pieces are passed over and
-    /// counted, like a cancelled order's, when the page's "tick all" takes them in.
+    /// A parcel that has left — shipped, delivered, returned — is no reason to pass its pieces over: a delivered order's
+    /// move with the open one's when the page's "tick all" takes them in.
     /// </summary>
     [RequiresDockerFact]
-    public async Task ABatch_SkipsAnOrderThatHasLeft()
+    public async Task ABatch_MovesADeliveredOrdersPieces()
     {
         var user = FakeCurrentUser.ATenant();
         int stageId;
@@ -119,12 +119,19 @@ public class SetLinesStageTests(SqlServerFixture fixture)
             (stageId, openLine, deliveredLine) = (stage.Id, open.Lines.Single().Id, delivered.Lines.Single().Id);
         }
 
-        await using var write = fixture.CreateContext(user);
-        var result = await new SetTrackedOrderLinesStageCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-            new SetTrackedOrderLinesStageCommand([openLine, deliveredLine], stageId),
-            CancellationToken.None
-        );
+        await using (var write = fixture.CreateContext(user))
+        {
+            var result = await new SetTrackedOrderLinesStageCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+                new SetTrackedOrderLinesStageCommand([openLine, deliveredLine], stageId),
+                CancellationToken.None
+            );
 
-        Assert.Equal(new SetLinesStageResult(1, 1), result.Value);
+            Assert.Equal(new SetLinesStageResult(2, 0), result.Value);
+        }
+
+        await using var read = fixture.CreateContext(user);
+        var order = await read.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 2);
+        Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
+        Assert.Equal(stageId, order.Lines.Single().ProductionStageId);
     }
 }

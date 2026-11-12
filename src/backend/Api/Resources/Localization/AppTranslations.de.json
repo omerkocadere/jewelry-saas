@@ -826,7 +826,6 @@
   "OrderTracking.Order.NotCancelledToReopen": "Nur ein stornierter Auftrag kann wieder geöffnet werden.",
   "OrderTracking.Order.ChannelCancelled": "Der Webshop hat diesen Auftrag ebenfalls storniert, daher bleibt er storniert.",
   "OrderTracking.Order.HasCopies": "Aus diesem Auftrag wurde ein erneuter Versand oder eine Reparatur erstellt; er kann nicht gelöscht werden.",
-  "OrderTracking.Order.NotOpen": "Der Auftrag hat das Geschäft verlassen; seine Teile sind nicht mehr in der Fertigung.",
   "OrderTracking.Order.NotReturned": "Nur ein zurückgekommener Auftrag kann erneut versandt werden.",
   "OrderTracking.Order.AlreadyResent": "Diese Rücksendung wurde bereits erneut versandt.",
   "OrderTracking.Order.NotDelivered": "Nur ein zugestellter Auftrag kann zur Reparatur gesandt werden.",

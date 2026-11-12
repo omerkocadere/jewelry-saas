@@ -3821,7 +3821,7 @@
   "orderTracking.batch.finish": "Fertig",
   "orderTracking.batch.pickPage": "Alle Teile der Seite auswählen",
   "orderTracking.batch.done": "{{count}} Teile auf {{stage}} gesetzt.",
-  "orderTracking.batch.skipped": "{{count}} Teile gehören zu einem nicht offenen Auftrag und wurden übersprungen.",
+  "orderTracking.batch.skipped": "{{count}} Teile gehören zu einem stornierten Auftrag und wurden übersprungen.",
   "orderTracking.list.from": "Von",
   "orderTracking.list.to": "Bis",
   "orderTracking.list.openInNewTab": "Diese Suche in neuem Tab öffnen",

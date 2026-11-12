@@ -1702,23 +1702,41 @@ public class TrackedOrderTests
         );
     }
 
+    /// <summary>A cancelled order's pieces are not made any more: one piece is refused as the list's ticked ones are.</summary>
+    [Fact]
+    public void ACancelledOrder_TakesNoStage()
+    {
+        var order = Imported();
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, null, [Draft("l-1")]), Now);
+        var line = Assert.Single(order.Lines);
+
+        var set = order.SetLineStage(line.Id, 4, "P18", Now);
+
+        Assert.Equal(OrderTrackingErrors.Cancelled, set.Error);
+        Assert.Null(line.ProductionStageId);
+    }
+
     /// <summary>
-    /// A cancelled order's pieces are not made any more, and a parcel that has left is past production: one piece is
-    /// refused as the list's ticked ones are.
+    /// A parcel that has left may still hold the stage its pieces were last given: the tenant sets it right, with the day
+    /// and the step a move on an open order takes.
     /// </summary>
     [Theory]
-    [InlineData(TrackedOrderStatus.Cancelled)]
     [InlineData(TrackedOrderStatus.Shipped)]
-    public void OnlyAnOpenOrder_TakesAStage(TrackedOrderStatus status)
+    [InlineData(TrackedOrderStatus.Delivered)]
+    [InlineData(TrackedOrderStatus.Returned)]
+    public void AnOrderWhoseParcelHasLeft_StillTakesAStage(TrackedOrderStatus status)
     {
         var order = Imported();
         order.ApplyChannel(Channel(status, null, [Draft("l-1")]), Now);
         var line = Assert.Single(order.Lines);
 
-        var set = order.SetLineStage(line.Id, 4, "P18", Now);
+        var set = order.SetLineStage(line.Id, 4, "P18", Now.AddDays(3));
 
-        Assert.Equal(OrderTrackingErrors.NotOpen, set.Error);
-        Assert.Null(line.ProductionStageId);
+        Assert.True(set.IsSuccess);
+        Assert.Equal(status, order.Status);
+        Assert.Equal(4, line.ProductionStageId);
+        Assert.Equal(Now.AddDays(3), line.StageSetAt);
+        Assert.Equal(TrackedOrderEventKind.StageChanged, order.Events.Last().Kind);
     }
 
     /// <summary>A customer's note longer than its column is clipped, never a failed sync.</summary>

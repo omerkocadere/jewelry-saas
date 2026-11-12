@@ -826,7 +826,6 @@
   "OrderTracking.Order.NotCancelledToReopen": "Yalnızca iptal edilmiş sipariş geri açılabilir.",
   "OrderTracking.Order.ChannelCancelled": "Sipariş ikas'ta da iptal edilmiş; iptal olarak kalır.",
   "OrderTracking.Order.HasCopies": "Bu siparişten yeniden sevk ya da tamir açılmış; silinemez.",
-  "OrderTracking.Order.NotOpen": "Sipariş dükkândan çıktı; ürünleri üretimde değil.",
   "OrderTracking.Order.NotReturned": "Yalnız iade gelmiş bir sipariş yeniden gönderilebilir.",
   "OrderTracking.Order.AlreadyResent": "Bu iade zaten yeniden gönderildi.",
   "OrderTracking.Order.NotDelivered": "Yalnız teslim edilmiş bir sipariş tamire gönderilebilir.",

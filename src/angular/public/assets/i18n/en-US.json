@@ -3821,7 +3821,7 @@
   "orderTracking.batch.finish": "Done",
   "orderTracking.batch.pickPage": "Tick every piece on the page",
   "orderTracking.batch.done": "{{count}} pieces moved to {{stage}}.",
-  "orderTracking.batch.skipped": "{{count}} pieces are on an order that is not open and were skipped.",
+  "orderTracking.batch.skipped": "{{count}} pieces are on a cancelled order and were skipped.",
   "orderTracking.list.from": "From",
   "orderTracking.list.to": "To",
   "orderTracking.list.openInNewTab": "Open this search in a new tab",

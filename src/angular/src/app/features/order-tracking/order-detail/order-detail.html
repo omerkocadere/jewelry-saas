@@ -531,7 +531,8 @@
                       </dd>
                     }
                   </dl>
-                  @if (o.status === 'Open') {
+                  <!-- Any order but a cancelled one takes a stage: a delivered order's pieces are set right too. -->
+                  @if (o.status !== 'Cancelled') {
                     <!-- A standalone control: it saves as it is picked, so ngModel split around the call. -->
                     <p-select
                       [ngModel]="line.stageId"

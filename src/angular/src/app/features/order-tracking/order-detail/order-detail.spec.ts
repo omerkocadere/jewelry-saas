@@ -710,3 +710,52 @@ describe('OrderDetail — "Güncelle"', () => {
     expect(editOpened).not.toHaveBeenCalled();
   });
 });
+
+describe('OrderDetail — a piece\'s stage', () => {
+  /** An order of one piece at "P18", drawn whole, standing where the case says. */
+  const onePiece = (status: string) =>
+    cancelledOrder(
+      {},
+      {
+        status,
+        cancelReason: null,
+        lines: [
+          {
+            id: 31,
+            productName: 'Harf Kolye',
+            quantity: 1,
+            fulfilment: null,
+            personalization: null,
+            choices: [],
+            fontByImage: false,
+            imageUrl: null,
+            stageId: 4,
+            stageName: 'P18',
+            stageSetAt: '2026-10-18T09:00:00Z',
+          },
+        ],
+      },
+    );
+
+  /** The drawer's one select: a piece's stage. */
+  const picker = (root: HTMLElement) => root.querySelector('p-select');
+
+  // A parcel that has left may still hold the stage its piece was last given, and the tenant sets it right.
+  it.each(['Open', 'Shipped', 'Delivered', 'Returned'])(
+    'offers the stage picker on an order that is %s',
+    async (status) => {
+      const { fixture } = await render(onePiece(status), true);
+
+      expect(picker(fixture.nativeElement)).not.toBeNull();
+    },
+  );
+
+  // A cancelled order's pieces are not made any more: its stage is read, never moved.
+  it('shows a cancelled order\'s stage as text, with no picker', async () => {
+    const { fixture } = await render(onePiece('Cancelled'), true);
+    const root: HTMLElement = fixture.nativeElement;
+
+    expect(picker(root)).toBeNull();
+    expect(root.textContent).toContain('P18');
+  });
+});

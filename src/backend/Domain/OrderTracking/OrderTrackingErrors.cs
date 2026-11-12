@@ -215,11 +215,6 @@ public static class OrderTrackingErrors
         "A resend or a repair was made from this order; it cannot be deleted."
     );
 
-    public static readonly Error NotOpen = Error.Conflict(
-        "OrderTracking.Order.NotOpen",
-        "The order has gone out; its pieces are past production."
-    );
-
     public static readonly Error NotReturned = Error.Conflict(
         "OrderTracking.Order.NotReturned",
         "Only an order that came back can be sent again."

@@ -3821,7 +3821,7 @@
   "orderTracking.batch.finish": "Bitti",
   "orderTracking.batch.pickPage": "Sayfadaki tüm ürünleri seç",
   "orderTracking.batch.done": "{{count}} ürün {{stage}} oldu.",
-  "orderTracking.batch.skipped": "{{count}} ürün açık olmayan siparişte, atlandı.",
+  "orderTracking.batch.skipped": "{{count}} ürün iptal edilmiş siparişte, atlandı.",
   "orderTracking.list.from": "Başlangıç",
   "orderTracking.list.to": "Bitiş",
   "orderTracking.list.openInNewTab": "Bu aramayı yeni sekmede aç",
