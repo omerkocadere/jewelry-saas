@@ -30,7 +30,6 @@ internal sealed class SyncOrderTrackingNowCommandHandler(
         {
             var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(
                 context,
-                tenantId,
                 timeProvider.GetUtcNow(),
                 cancellationToken
             );

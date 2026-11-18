@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.Tenants.UpdateCurrency;
 /// </summary>
 public sealed record UpdateTenantCurrencyCommand(DisplayCurrency Currency) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    // The sales report with the settings: its revenue is summed in the shop's currency, so the cached copy
+    // The sales report with the settings: its revenue is summed in the tenant's currency, so the cached copy
     // is in the old one.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
         [CacheTags.TenantSettings, CacheTags.SalesReport];

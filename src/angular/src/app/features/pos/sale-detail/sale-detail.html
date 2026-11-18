@@ -1,9 +1,9 @@
 <div data-print="page" class="max-w-9xl mx-auto flex flex-col gap-4">
-  <!-- Paper only, and first on the page: on screen the shop's own name is redundant — the jeweler
-       knows where they work — but the customer keeps this page, and a receipt with no shop on it
+  <!-- Paper only, and first on the page: on screen the tenant's own name is redundant — the jeweler
+       knows where they work — but the customer keeps this page, and a receipt with no tenant on it
        names nobody. -->
   <div data-print="only" class="hidden border-b pb-3 text-center">
-    <p class="text-lg font-semibold">{{ shopName() }}</p>
+    <p class="text-lg font-semibold">{{ tenantName() }}</p>
     <p class="text-sm tracking-wide">{{ t('sale.receiptTitle') }}</p>
   </div>
 
@@ -19,7 +19,7 @@
   >
     <ng-template #actions>
       @if (sale()) {
-        <!-- `data-print="hide"`: the guide is the shop's own reading of the fiş, and the copy the
+        <!-- `data-print="hide"`: the guide is the tenant's own reading of the fiş, and the copy the
              customer keeps has no use for it. -->
         <span data-print="hide">
           <app-guide-drawer key="sale.guide" [sections]="guideSections()" />
@@ -74,7 +74,7 @@
          enough to give every fact its own column.
 
          Phone: one column, in the order it is read — what is owed, who with, what moved, and only
-         then the shop's own reasoning. `order-*` does that without a second copy of the markup. -->
+         then the tenant's own reasoning. `order-*` does that without a second copy of the markup. -->
     <p-card>
       <div
         class="grid grid-cols-1 gap-x-6 gap-y-4"
@@ -190,7 +190,7 @@
           }
 
           <!-- The owner's own line: that the customer was identified, never who. Not on paper — the copy the
-               customer keeps is not the shop's record of its checks. -->
+               customer keeps is not the tenant's record of its checks. -->
           @for (note of identificationNotes(); track note) {
             <span data-print="hide" class="text-muted-color flex items-center gap-2">
               <i class="pi pi-id-card" aria-hidden="true"></i>
@@ -206,7 +206,7 @@
         </div>
 
         <!-- ── What it earned ────────────────────────────────────────────────
-             The shop's own reasoning: never on paper, and never drawn for a reader the server
+             The tenant's own reasoning: never on paper, and never drawn for a reader the server
              withheld it from. -->
         @if (profit(); as earning) {
           <app-sale-earnings

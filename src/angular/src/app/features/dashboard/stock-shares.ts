@@ -85,7 +85,7 @@ function shareRows(
  * dimension, and every sale for a seller.
  *
  * **The sales half of the comparison {@link stockShares} is the other half of.** A row's share of
- * sales is set beside its share of the case to say whether the shop holds too much or too little of
+ * sales is set beside its share of the case to say whether the tenant holds too much or too little of
  * it — and the case holds barcoded pieces. A hundred çeyrek sold out of the drawer are sales, and are
  * in every chart and total; counted into this comparison they would give a store, or 22 ayar, a
  * share of sales its stock could never match, and every row would read as wanting more stock.

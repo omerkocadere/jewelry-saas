@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.PriceScreens;
 
-/// <summary>How a price screen is lit. Dark is the default: a shop window is bright and a TV is far.</summary>
+/// <summary>How a price screen is lit. Dark is the default: a store window is bright and a TV is far.</summary>
 public enum PriceScreenTheme
 {
     Dark = 1,
@@ -11,7 +11,7 @@ public enum PriceScreenTheme
 }
 
 /// <summary>
-/// A TV in a shop, paired once from a phone, that shows the shop's own buy and sell prices.
+/// A TV in a store, paired once from a phone, that shows the tenant's own buy and sell prices.
 /// </summary>
 /// <remarks>
 /// <para><b>Prices are not stored here.</b> A screen names what it shows; every figure on it comes from
@@ -25,7 +25,7 @@ public class PriceScreen : BaseAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 
-    /// <summary>The shop branch the TV hangs in. Its name heads the screen.</summary>
+    /// <summary>The tenant branch the TV hangs in. Its name heads the screen.</summary>
     public int StoreId { get; set; }
 
     public virtual Store? Store { get; set; }

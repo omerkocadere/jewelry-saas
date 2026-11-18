@@ -9,7 +9,7 @@ namespace KuyumSmart.Infrastructure.Data.Seeders;
 /// <remarks>
 /// <para><b>Syncs rather than seeds-once.</b> Coin weights are mint specifications owned by the
 /// catalog in code, so a corrected weight has to reach databases that already have the row — a
-/// seed-if-empty check would leave every existing shop mispricing coins forever. Matched on
+/// seed-if-empty check would leave every existing tenant mispricing coins forever. Matched on
 /// <see cref="GoldCoin.Code"/>, which is why that code must never change once shipped.</para>
 ///
 /// <para>Rows the catalog no longer lists are left alone: a retired coin still has movements and

@@ -8,9 +8,9 @@ namespace KuyumSmart.Tests.Common;
 /// What a cache factory can see of the request that asked for it.
 /// </summary>
 /// <remarks>
-/// Every tenant filter reads the shop from the request's <c>HttpContext</c>, which lives in an
-/// <see cref="AsyncLocal{T}"/>. A factory that runs where that value does not flow runs with no shop —
-/// and a query with no shop reads every shop's rows, then caches them under this shop's key.
+/// <c>ICurrentUser</c> reads the request's <c>HttpContext</c>, which lives in an <see cref="AsyncLocal{T}"/>.
+/// A factory that runs where that value does not flow runs as no one — and whatever it decides by the caller
+/// is cached under this tenant's key.
 /// </remarks>
 public class HybridCacheServiceTests
 {
@@ -21,7 +21,7 @@ public class HybridCacheServiceTests
     {
         var cache = Build();
         using var cancellable = new CancellationTokenSource();
-        Ambient.Value = "shop-7";
+        Ambient.Value = "tenant-7";
 
         var seen = await cache.GetOrCreateAsync(
             "k:cancellable",
@@ -29,18 +29,18 @@ public class HybridCacheServiceTests
             cancellationToken: cancellable.Token
         );
 
-        Assert.Equal("shop-7", seen);
+        Assert.Equal("tenant-7", seen);
     }
 
     [Fact]
     public async Task AFactory_SeesTheCallersAmbientContext_WhenTheCallerCannotCancel()
     {
         var cache = Build();
-        Ambient.Value = "shop-7";
+        Ambient.Value = "tenant-7";
 
         var seen = await cache.GetOrCreateAsync("k:none", _ => ValueTask.FromResult(Ambient.Value));
 
-        Assert.Equal("shop-7", seen);
+        Assert.Equal("tenant-7", seen);
     }
 
     /// <summary>

@@ -187,6 +187,10 @@
     <p-card>
       <p-table
         [appTableState]="transfers"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="transfers.visibleItems()"
         [lazy]="true"
         [paginator]="true"

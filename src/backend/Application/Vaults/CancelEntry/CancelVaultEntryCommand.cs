@@ -14,14 +14,14 @@ namespace KuyumSmart.Application.Vaults.CancelEntry;
 /// that has to be undone with its movements, and each is undone where it was made — see
 /// <see cref="VaultErrors.NotHandTyped"/>.</para>
 ///
-/// <para><b>Whoever may type into the drawer may take an entry back.</b> The shop's ruling: a seller
+/// <para><b>Whoever may type into the drawer may take an entry back.</b> The tenant's ruling: a seller
 /// can already record the opposite movement on their own drawer, so a cancel gives them nothing they
 /// did not have — and unlike the opposite movement it leaves the mistake marked as one, with their name
 /// on the undo. <see cref="VaultAccess.FindWritableAsync"/> answers it, as it does for recording.</para>
 ///
 /// <para><b>A drawer that has since spent what the entry put in refuses.</b> Taking back a ₺5.000
 /// deposit from a drawer now holding ₺1.000 would be money that is not there; the reversal is refused
-/// with <see cref="VaultErrors.InsufficientQuantity"/>, and the shop settles it as its own movement.</para>
+/// with <see cref="VaultErrors.InsufficientQuantity"/>, and the tenant settles it as its own movement.</para>
 ///
 /// <para>How the undo is built and dated is <see cref="HandTypedEntries"/>, shared with an entry
 /// recorded in place of a wrong one (<c>RecordVaultMovementCommand.Replaces</c>).</para>

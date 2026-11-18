@@ -8,7 +8,7 @@ namespace KuyumSmart.Domain.ExchangeRates;
 /// while the feed is silent values every money leg of the document — and so its profit — and converts
 /// a residual into a metal debt the customer owes. None of it is rewritten afterwards, and there is no
 /// second source to disagree with it — which is exactly why the client's ±10% deviation notice is a
-/// <i>warning</i>: a real rate can move, and a shop with a customer at the counter must be able to go
+/// <i>warning</i>: a real rate can move, and a tenant with a customer at the counter must be able to go
 /// ahead.</para>
 ///
 /// <para><b>So this refuses only what no rate could be.</b> Not a second opinion on the market — a

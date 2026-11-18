@@ -27,10 +27,10 @@ vi.stubGlobal(
 );
 
 /**
- * A shop of two people. What it pays is what was agreed with it: last year, 3,000 for the twelve
+ * A tenant of two people. What it pays is what was agreed with it: last year, 3,000 for the twelve
  * months.
  */
-const SHOP = {
+const TENANT = {
   id: 1,
   plan: { planId: 1, planName: 'Basic', enabledModules: ['Core', 'Marketplace'] },
   billingCycle: 'Monthly',
@@ -80,7 +80,7 @@ async function render() {
       {
         provide: SubscriptionsService,
         useValue: {
-          getSubscriptionByTenant: () => of({ ...SHOP }),
+          getSubscriptionByTenant: () => of({ ...TENANT }),
           recordPayment,
         } as unknown as SubscriptionsService,
       },
@@ -113,7 +113,7 @@ async function render() {
     })
     .compileComponents();
 
-  // The platform's own account: the one that records payments, on whichever shop it opened.
+  // The platform's own account: the one that records payments, on whichever tenant it opened.
   TestBed.inject(SessionStore).setUser({
     id: 1,
     email: 'platform@example.com',
@@ -144,17 +144,17 @@ async function render() {
       .dispatchEvent(new Event('submit', { cancelable: true }));
     await settle();
   };
-  /** The platform opens another shop in the same dialog. */
-  const openShop = async (tenantId: number): Promise<void> => {
+  /** The platform opens another tenant in the same dialog. */
+  const openTenant = async (tenantId: number): Promise<void> => {
     fixture.componentRef.setInput('tenantId', tenantId);
     await settle();
   };
 
-  return { page, el, recordPayment, settle, save, openShop };
+  return { page, el, recordPayment, settle, save, openTenant };
 }
 
 /**
- * Every shop is on a price of its own. What a period costs is what the admin types as it is opened, and
+ * Every tenant is on a price of its own. What a period costs is what the admin types as it is opened, and
  * that is what is recorded — a plan carries no price, and nothing is figured from seats.
  */
 describe('SubscriptionView — recording a payment', () => {
@@ -187,7 +187,7 @@ describe('SubscriptionView — recording a payment', () => {
     expect(recordPayment).not.toHaveBeenCalled();
   });
 
-  it('opens the months of a shop that pays nothing, at the 0 that was typed', async () => {
+  it('opens the months of a tenant that pays nothing, at the 0 that was typed', async () => {
     const { page, recordPayment, save } = await render();
 
     page.paymentForm.amount().value.set(0);
@@ -215,25 +215,25 @@ describe('SubscriptionView — recording a payment', () => {
   });
 
   /**
-   * The dialog stays mounted between shops. A figure typed for one and not saved must not be waiting,
+   * The dialog stays mounted between tenants. A figure typed for one and not saved must not be waiting,
    * typed, in the form of the next.
    */
-  it('shows the next shop a blank form, not what was typed for the last one', async () => {
-    const { page, openShop } = await render();
+  it('shows the next tenant a blank form, not what was typed for the last one', async () => {
+    const { page, openTenant } = await render();
 
     page.paymentForm.amount().value.set(3_000);
     page.paymentForm.notes().value.set('yıllık anlaşma');
-    await openShop(8);
+    await openTenant(8);
 
     expect(page.paymentForm.amount().value()).toBeNull();
     expect(page.paymentForm.notes().value()).toBe('');
   });
 
   /**
-   * A reload of the same shop is not a new opening. Every refetch hands back a fresh subscription, and
+   * A reload of the same tenant is not a new opening. Every refetch hands back a fresh subscription, and
    * a form seeded from it would go blank under the admin each time something else on the screen saved.
    */
-  it('keeps what was typed through a reload of the same shop', async () => {
+  it('keeps what was typed through a reload of the same tenant', async () => {
     const { page, settle } = await render();
 
     page.paymentForm.amount().value.set(3_000);

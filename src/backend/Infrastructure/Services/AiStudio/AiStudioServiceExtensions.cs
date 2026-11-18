@@ -81,10 +81,10 @@ internal static class AiStudioServiceExtensions
         // host" from a rule someone has to remember into something the wiring guarantees.
         services.AddHttpClient(AiStudioHttpClients.Io, client => client.Timeout = TimeSpan.FromSeconds(120));
 
-        // The active provider. AiStudio:Provider is read HERE and exactly once per scope: Hangfire opens a DI
-        // scope per render job and AiStudioJobRunner takes IAiImageProvider as a constructor dependency, so the
-        // vendor is pinned for that job's whole lifetime — a config flip mid-job cannot split one job across two
-        // vendors, or stamp one vendor's model id on the other's output.
+        // The active provider. AiStudio:Provider is read HERE and exactly once per scope: each render job runs in a
+        // DI scope of its own (AiStudioRenderJob) and AiStudioJobRunner takes IAiImageProvider as a constructor
+        // dependency, so the vendor is pinned for that job's whole lifetime — a config flip mid-job cannot split one
+        // job across two vendors, or stamp one vendor's model id on the other's output.
         services.AddScoped<IAiImageProvider>(sp =>
         {
             var monitor = sp.GetRequiredService<IOptionsMonitor<AiStudioOptions>>();
@@ -151,6 +151,7 @@ internal static class AiStudioServiceExtensions
 
         services.AddScoped<IAiStudioAssetService, AiStudioAssetService>();
         services.AddScoped<IAiStudioJobQueue, AiStudioJobQueue>();
+        services.AddScoped<AiStudioRenderJob>();
         services.AddScoped<AiStudioJobRunner>();
 
         return services;

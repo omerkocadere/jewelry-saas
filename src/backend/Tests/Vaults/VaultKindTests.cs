@@ -9,7 +9,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// </summary>
 /// <remarks>
 /// <para>The two are one entity because a holding is a holding: a lira at the bank and a lira in the
-/// çekmece are the same valuable, and the shop owns both. So the never-negative balance, the movement
+/// çekmece are the same valuable, and the tenant owns both. So the never-negative balance, the movement
 /// history, transfers and counts all apply to a bank account unchanged, and the only things worth
 /// pinning are the three that differ: where it stands, what it is denominated in, and what it will
 /// take.</para>
@@ -129,7 +129,7 @@ public class VaultKindTests
         Assert.Throws<ArgumentException>(() => Vault.OpenBankAccount("Külçe hesabı", unit));
     }
 
-    /// <summary>Every money the shop prices in can be an account, so the rule refuses nothing real.</summary>
+    /// <summary>Every money the tenant prices in can be an account, so the rule refuses nothing real.</summary>
     [Theory]
     [InlineData(SettlementUnit.TRY)]
     [InlineData(SettlementUnit.USD)]

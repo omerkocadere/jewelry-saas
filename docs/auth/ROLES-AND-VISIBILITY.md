@@ -12,7 +12,7 @@ the screens drew, and nothing failed until somebody looked.
 | Role | Is | Scope |
 | --- | --- | --- |
 | `SuperAdmin` | the platform's own operator | every tenant; **`TenantId` is null** |
-| `TenantAdmin` | the shop's owner | the whole tenant |
+| `TenantAdmin` | the tenant's owner | the whole tenant |
 | `StockOfficer` | whoever puts stock on the shelf | one store |
 | `StoreStaff` | the seller at the counter | one store: its kasa, and the drawers assigned to them |
 
@@ -23,7 +23,7 @@ the screens drew, and nothing failed until somebody looked.
 | Question | Ask | Where it applies |
 | --- | --- | --- |
 | May they **see what a piece cost**? | `CanSeeProductCost` | workmanship, margin, fixed cost, and the has figures derived from them; a wholesaler's or a workshop's card and everything on its account |
-| May they **see what the shop made**? | `CanSeeEarnings` | a fiş's profit and every leg's has value (fiş, fiş list, Kasa Hareketleri), the day summary's has figures, a customer's has bought, the profit report |
+| May they **see what the tenant made**? | `CanSeeEarnings` | a fiş's profit and every leg's has value (fiş, fiş list, Kasa Hareketleri), the day summary's has figures, a customer's has bought, the profit report |
 | Do they **reach the whole tenant**, or overrule someone? | `IsAnyAdmin` | store scope, drawer access, cancelling another person's transfer |
 
 The first two are named on `ICurrentUser` and mirrored on `SessionStore` name for name. The third stays
@@ -43,7 +43,7 @@ workmanship and the margin in when they add a piece. Gating it on `IsAnyAdmin` h
 and wiped both fields on their next save, because the edit form loads what it will save.
 
 **`CanSeeEarnings` is narrower.** Knowing what a piece cost is part of putting it on the shelf. Knowing
-what the shop earned on it is not part of any job but the owner's.
+what the tenant earned on it is not part of any job but the owner's.
 
 > `CanManageStore` (and `canManageStore`, `CanManageStorePolicy`) look like these and are neither:
 > they mirror the *write* policy and exclude `SuperAdmin`, who does see costs. Do not reach for them to
@@ -78,10 +78,10 @@ has values, so leaving those standing would leave the profit one subtraction awa
 
 **For most fişler that redaction is an honest UI, not the real boundary.** A seller who cannot see a
 fiş's profit can still rebuild it for a sarrafiye, hurda or money-only fiş: a coin's nominal has is the
-catalog figure unless the shop overrode it, hurda is weighed at its hallmark unless the shop overrode
-that, money converts at a rate every screen in the shop prints, and the Kasa screen shows every role a
+catalog figure unless the tenant overrode it, hurda is weighed at its hallmark unless the tenant overrode
+that, money converts at a rate every screen of the tenant prints, and the Kasa screen shows every role a
 drawer's has totals. The trade reads those margins off its own price board anyway — the owner chose to
-accept that rather than hide more of the screen. Every çarpan the shop *has* set narrows this by
+accept that rather than hide more of the screen. Every çarpan the tenant *has* set narrows this by
 accident rather than by design, so none of it is a boundary to lean on: a seller who cannot guess a
 hallmark's çarpan cannot rebuild that leg, but they were never meant to be stopped by arithmetic. **On a fiş, the one figure that is a real boundary is a barcoded piece's `Workmanship`**:
 `ProductConfidentiality` withholds it from `StoreStaff` — along with `SoldFineValue`, the has a sale
@@ -94,25 +94,25 @@ its account and the purchases behind it are not served to `StoreStaff` at all �
 
 **One answer the till still gives about a cost, by design.** Staff are refused a price below a piece's
 cost (`SalePolicy`; [POS-SALES-SYSTEM.md](../pos/POS-SALES-SYSTEM.md) → What a seller may agree to). When
-the shop's latitude is wider than a piece's margin — latitude > margin ÷ (1 + margin), or any latitude on
+the tenant's latitude is wider than a piece's margin — latitude > margin ÷ (1 + margin), or any latitude on
 a zero-margin piece — the floor sits under the cost, and that refusal says "the cost is above this price",
 a figure the floor did not already give. It cannot be probed for free: the price is judged after every
 other refusal the fiş can meet, so a price that passes is a completed sale. The cost can be narrowed only
 from below, one refusal at a time, and pinned only by selling the piece at or above it, on a fiş under
 the seller's name that the owner reads. The rule is kept because the alternative, staff selling under
-cost, is the loss the red line exists to stop; a shop that wants `Workmanship` sealed against even this
+cost, is the loss the red line exists to stop; a tenant that wants `Workmanship` sealed against even this
 keeps its latitude under its thinnest margin.
 
 **A withheld total gives back the half you hid.** Mağaza Mevcudu prints "Has Altın" as the drawers plus the
 shelves, and only the shelf half is a cost — a shelf piece's has spends its işçilik, a drawer's hurda and
 sarrafiye carry none. Withholding the shelf figure and leaving the total is one subtraction from
 withholding nothing, so `ProductConfidentiality.Redact(AssetsDto, …)` takes the total with it: the shelf's
-has, every hallmark row's has, what fixed-cost stock cost, and the headline. What stays is what the shop
+has, every hallmark row's has, what fixed-cost stock cost, and the headline. What stays is what the tenant
 *holds* — drawer rows at their physical metal, hallmark rows with their piece counts and grams, the
 unfinished-card count, the watch count — none of which recovers a per-piece işçilik. Before withholding one
 addend, check what is left of the sum.
 
-**A withheld figure is `null`, never nought.** Nought is a number a shop with stock is never at, stated as
+**A withheld figure is `null`, never nought.** Nought is a number a tenant with stock is never at, stated as
 if it were true, and a template that prints `0,00` for a redaction is the dishonest half of an honest
 gate. `EarningsConfidentiality` empties a list for the same reason rather than filling it with zeros.
 

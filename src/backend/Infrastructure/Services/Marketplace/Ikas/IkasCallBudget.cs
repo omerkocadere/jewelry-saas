@@ -4,12 +4,12 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>
-/// Each shop's call budget at ikas, kept on this side: at most <see cref="IkasOptions.CallBudget"/> calls in any
-/// <see cref="IkasOptions.CallWindow"/>, per app — and every shop brings its own app, so per client id.
+/// Each tenant's call budget at ikas, kept on this side: at most <see cref="IkasOptions.CallBudget"/> calls in any
+/// <see cref="IkasOptions.CallWindow"/>, per app — and every tenant brings its own app, so per client id.
 /// </summary>
 /// <remarks>
 /// <para><b>Why here and not at our own endpoints.</b> One request of ours is one ikas call or a dozen — a search of
-/// several words reads up to ten pages, and its counts as many again — and a shop's staff search from several phones
+/// several words reads up to ten pages, and its counts as many again — and a tenant's staff search from several phones
 /// at once. Only the calls themselves can be counted against ikas's 50 in ten seconds, and ikas answers every call past
 /// it with a 429 that counts toward the error rate at which it blocks the app for an hour. Kept under it here, a burst
 /// never reaches ikas to be refused.</para>

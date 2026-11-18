@@ -58,8 +58,14 @@ public sealed record UserProfileDto
     public IReadOnlyList<TenantModules> EnabledModules { get; init; } = [];
 
     /// <summary>
-    /// Whether the software enforces MASAK for the user's shop (the "Uyum" screens and the identification step). False
-    /// for SuperAdmin, who has no shop.
+    /// Whether the software enforces MASAK for the user's tenant (the "Uyum" screens and the identification step).
+    /// False for SuperAdmin, who has no tenant.
     /// </summary>
     public bool ComplianceEnabled { get; init; }
+
+    /// <summary>
+    /// Whether the owner has DHL's export on for the user's tenant, which the side menu's "Kargolar" row waits for. False
+    /// without the order panel in the plan, and for SuperAdmin, who has no tenant.
+    /// </summary>
+    public bool DhlExportOn { get; init; }
 }

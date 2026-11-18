@@ -23,14 +23,14 @@ public class SaleDocumentNumberTests
     public void TheSequenceResetsWithTheYear()
     {
         // Same sequence, different year, different number. This is why the counter is keyed by year:
-        // a shop's "fiş 1" is a thing they say every January.
+        // a tenant's "fiş 1" is a thing they say every January.
         Assert.NotEqual(SaleDocumentNumber.For(2026, 1), SaleDocumentNumber.For(2027, 1));
     }
 
     [Fact]
     public void ASequencePastThePadding_StillProducesADistinctNumber()
     {
-        // 100.000 documents in one year is a big shop, not an impossible one. The padding widens
+        // 100.000 documents in one year is a big tenant, not an impossible one. The padding widens
         // rather than wrapping — a truncated number would collide with one already handed out.
         Assert.Equal("2026-100000", SaleDocumentNumber.For(2026, 100_000));
     }

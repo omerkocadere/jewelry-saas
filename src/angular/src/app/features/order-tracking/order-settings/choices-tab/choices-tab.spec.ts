@@ -4,7 +4,7 @@ import { submit, type FieldTree } from '@angular/forms/signals';
 import type { OrderChoicesDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
-import { ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,15 +12,16 @@ import { ChoicesTab } from './choices-tab';
 
 const choices: OrderChoicesDto = {
   platingChoices: ['14K altın 0,10 mikron'],
-  paymentNoteChoices: ['Görselden sonra havale bekleniyor'],
   orderNoteChoices: [],
+  cancelReasons: [{ id: 1, name: 'Müşteri vazgeçti', isActive: true }],
+  paymentNotes: [{ id: 5, name: 'Görselden sonra havale bekleniyor', isActive: true }],
   duplicateWindowDays: 10,
 };
 
-/** The lists as the tab's form edits them. */
+/** The shortcuts as the tab's form edits them. */
 interface ChoicesSeams {
   draft: WritableSignal<
-    Omit<OrderChoicesDto, 'duplicateWindowDays'> & {
+    Pick<OrderChoicesDto, 'platingChoices' | 'orderNoteChoices'> & {
       duplicateWindowDays: number | null;
     }
   >;
@@ -37,6 +38,7 @@ async function render(options: { template?: boolean } = {}) {
       provideTranslocoTesting(),
       { provide: OrderTrackingService, useValue: api },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
+      { provide: ConfirmDialogHelper, useValue: {} },
     ],
   });
   if (!options.template) {
@@ -89,9 +91,14 @@ describe('ChoicesTab', () => {
   });
 
   // "Mükerrer olabilir" looks this many days either side of an order; the server takes 1 to 60.
-  it('saves the duplicate window with the lists', async () => {
+  it('saves the duplicate window with the shortcuts', async () => {
     const { fixture, api, host, tab } = await render({ template: true });
-    const save = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    // The shortcuts' own button: each table above has an "add" button of its own.
+    const save = () =>
+      host
+        .querySelector('#ot-choices-window')!
+        .closest('form')!
+        .querySelector<HTMLButtonElement>('button[type="submit"]')!;
     const settle = async () => {
       fixture.detectChanges();
       await fixture.whenStable();
@@ -115,7 +122,6 @@ describe('ChoicesTab', () => {
     expect(api.setOrderChoices).toHaveBeenCalledWith(
       {
         platingChoices: ['14K altın 0,10 mikron'],
-        paymentNoteChoices: ['Görselden sonra havale bekleniyor'],
         orderNoteChoices: [],
         duplicateWindowDays: 14,
       },
@@ -123,7 +129,19 @@ describe('ChoicesTab', () => {
     );
   });
 
-  // The "?" names the rule the shop has: a number the form refuses is not one, so it says the stored one.
+  // The payment notes and the cancel reasons are lists an order is picked from: a table each, saved as they are changed —
+  // not tags saved with the shortcuts, which is why "Kaydet" no longer sends them.
+  it('draws the payment notes and the cancel reasons as tables of their own', async () => {
+    const { host } = await render({ template: true });
+
+    expect(host.querySelectorAll('app-choice-list').length).toBe(2);
+    expect(host.querySelector('#ot-choices-platingChoices')).not.toBeNull();
+    expect(host.querySelector('#ot-choices-orderNoteChoices')).not.toBeNull();
+    expect(host.querySelector('#ot-choices-cancelReasonChoices')).toBeNull();
+    expect(host.querySelector('#ot-choices-paymentNoteChoices')).toBeNull();
+  });
+
+  // The "?" names the rule the tenant has: a number the form refuses is not one, so it says the stored one.
   it('names the typed window in its explanation only while the window is one the form takes', async () => {
     const { tab } = await render();
 

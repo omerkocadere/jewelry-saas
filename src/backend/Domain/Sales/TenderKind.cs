@@ -24,7 +24,7 @@ public enum TenderKind
     /// <summary>Bank card, possibly in instalments (taksit).</summary>
     CreditCard = 2,
 
-    /// <summary>Wire or EFT into one of the shop's bank accounts (havale).</summary>
+    /// <summary>Wire or EFT into one of the tenant's bank accounts (havale).</summary>
     BankTransfer = 3,
 
     /// <summary>Gold by weight the customer brought in, at any karat.</summary>
@@ -84,17 +84,17 @@ public static class TenderKindExtensions
     public static bool SettledByCard(this TenderKind kind) => kind == TenderKind.CreditCard;
 
     /// <summary>
-    /// True for a tender whose money lands in one of the shop's bank accounts rather than in the
+    /// True for a tender whose money lands in one of the tenant's bank accounts rather than in the
     /// drawer the fiş was rung on.
     /// </summary>
     /// <remarks>
     /// <para>Card as well as havale. A card slip is settled by the acquirer into an account, and
-    /// without naming it the shop cannot reconcile a day's POS takings against the statement that
+    /// without naming it the tenant cannot reconcile a day's POS takings against the statement that
     /// pays for them — "which of my three terminals took the 180 bin" had no answer in the system.</para>
     ///
     /// <para><b>This used to have a twin, <c>MovesTheDrawer</c>, and the twin has gone.</b> It asked
     /// "does the morning count find this", and every caller was really asking "does this touch a
-    /// holding the shop measures" — two questions that gave the same answer only while an account was
+    /// holding the tenant measures" — two questions that gave the same answer only while an account was
     /// a name with no balance. Now that one is a vault, a card touches a holding and the old predicate
     /// would have been the wrong half of every place it was used. What is left is this one, which
     /// answers where the money goes: to an account it names, or to the drawer in hand.</para>

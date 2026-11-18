@@ -6,7 +6,7 @@ using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.Connect;
 
-/// <summary>Connects the shop's ikas store — or replaces the credentials of the one already connected.</summary>
+/// <summary>Connects the tenant's ikas store — or replaces the credentials of the one already connected.</summary>
 /// <param name="ClientId">The private app's client ID, from ikas's Applications screen.</param>
 /// <param name="ClientSecret">The private app's client secret. Stored encrypted; never read back to a screen.</param>
 public sealed record ConnectIkasCommand(string ClientId, string ClientSecret)
@@ -47,7 +47,7 @@ internal sealed class ConnectIkasCommandHandler(
         }
         catch (DbUpdateException)
         {
-            // Another tab moved the row between our read and our write — connected the shop first (the unique
+            // Another tab moved the row between our read and our write — connected the tenant first (the unique
             // (tenant, channel) index refuses our insert), or disconnected it (our update finds no row). Which one does
             // not matter: ours is as verified as theirs, so read the row as it is now and apply ours to it, once. A
             // second failure is not a race and propagates.
@@ -59,7 +59,7 @@ internal sealed class ConnectIkasCommandHandler(
         }
     }
 
-    /// <summary>The shop's ikas row made to hold these credentials — added if there is none, replaced if there is.</summary>
+    /// <summary>The tenant's ikas row made to hold these credentials — added if there is none, replaced if there is.</summary>
     private async Task<MarketplaceConnection> SaveAsync(
         string clientId,
         string protectedSecret,

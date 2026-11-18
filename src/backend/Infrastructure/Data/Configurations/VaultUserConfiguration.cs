@@ -12,13 +12,15 @@ public sealed class VaultUserConfiguration : IEntityTypeConfiguration<VaultUser>
 
         builder.Property(vu => vu.AssignedAt).IsRequired();
 
-        // Optional at the model level only, to silence the mismatched-query-filter warning — the
-        // parent carries the tenant filter and this row does not. Same as InventoryStockParticipant.
-        // → docs/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        // An assignment carries its drawer's tenant and is held to it by the pair. Optional at the EF model level
+        // only: the drawer carries the soft-delete filter, and an optional relationship keeps an Include from the
+        // assignment a LEFT JOIN, so a closed drawer's assignments are not dropped. Both columns stay NOT NULL.
+        // → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
         builder
             .HasOne(vu => vu.Vault)
             .WithMany(v => v.AssignedUsers)
-            .HasForeignKey(vu => vu.VaultId)
+            .HasForeignKey(vu => new { vu.TenantId, vu.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 

@@ -53,7 +53,7 @@ internal sealed class GetSaleByIdQueryHandler(
         var vaultNames = await context.VaultNamesAsync(SaleLegProjection.PlacesOf(document), cancellationToken);
         var invoice = await invoiceBadges.ForSaleAsync(document, cancellationToken);
 
-        // What the shop makes is the owner's business. StoreStaff ring the sale and never see the
+        // What the tenant makes is the owner's business. StoreStaff ring the sale and never see the
         // margin behind it — the same rule that already nulls ProfitMargin and Workmanship on a
         // product. Enforced here rather than left to the screen: hiding a column in a template is an
         // honest UI, never a boundary, and this payload is one fetch away in any browser.

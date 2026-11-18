@@ -165,7 +165,7 @@ Functional interceptor. Cookie auth'ta tek görevi: 401 yanıtlarını yakalayı
 
 > **Not:** Guard'lardan herhangi biri logout'u engellediğinde 401 hatası sessizce yutulmaz — `throwError()` ile caller'a propagate edilir. Yalnızca son adımda (`logout() + EMPTY`) hata absorbe edilir.
 
-**`isCredentialEndpoint()`:** `/api/Users/identity/*`, `/api/Users/login` ve `/api/Users/register` credential endpoint sayılır. Bu endpoint'lerde 401, geçersiz credentials demektir — cookie expiry değil. Hata login formuna propagate edilir. Tek tanım `@core/constants`'ta yaşar; aynı kuralın iki dosyada iki listeye bölünmesi bir kez birbirinden sapmıştı. Tek tüketicisi `auth.interceptor` — `ApiErrorHandler` bu listeye bakmaz, çünkü 401'i zaten hiç göstermez ve diğer statülerde sunucunun mesajı formunkinden daha bilgilendiricidir.
+**`isCredentialEndpoint()`:** `/api/Users/login` ve `/api/Users/register` credential endpoint sayılır. Bu endpoint'lerde 401, geçersiz credentials demektir — cookie expiry değil. Hata login formuna propagate edilir. Tek tanım `@core/constants`'ta yaşar; aynı kuralın iki dosyada iki listeye bölünmesi bir kez birbirinden sapmıştı. Tek tüketicisi `auth.interceptor` — `ApiErrorHandler` bu listeye bakmaz, çünkü 401'i zaten hiç göstermez ve diğer statülerde sunucunun mesajı formunkinden daha bilgilendiricidir.
 
 **`isApiRequest()`:** Yalnızca kendi API domain'imize giden isteklerde çalışır (`environment.apiUrl` ve development'ta `environment.localUrl`).
 
@@ -211,7 +211,7 @@ SuperAdmin'in bir tenant kullanıcısının oturumunu devralması. Cookie + clai
 | **Same-origin policy**      | `BroadcastChannel` farklı origin'den mesaj almaz. Ek doğrulama gerekmez.                                                                                                                               |
 | **Cascade döngüsü yok**     | LOGOUT handler broadcast **yapmaz**; SESSION_UPDATED handler logout **yapmaz**. Döngü imkansız.                                                                                                        |
 | **Cookie'ler değişmez**     | HttpOnly, SameSite=Lax, Secure (prod) ayarları bu mekanizmadan bağımsız çalışır.                                                                                                                       |
-| **Identity endpoint guard** | Login/register 401'leri logout tetiklemez — interceptor `isCredentialEndpoint()` ile filtreler.                                                                                                          |
+| **Credential endpoint guard** | Login/register 401'leri logout tetiklemez — interceptor `isCredentialEndpoint()` ile filtreler.                                                                                                        |
 | **Fail-safe switch**        | `messages$` loose bir `typeof data.type === 'string'` filtresi kullanır — ancak `listenCrossTab()` içindeki `switch` statement tanınmayan message type'ları sessizce drop eder (default case = no-op). |
 
 ---

@@ -7,24 +7,27 @@ namespace KuyumSmart.Application.Counterparties.Common;
 public static class CounterpartyQueryExtensions
 {
     /// <summary>
-    /// Name-or-phone search, matching the way phone numbers are actually stored.
+    /// Name-or-phone search, matching the way names and phone numbers are actually stored.
     /// </summary>
     /// <remarks>
-    /// A phone number is stored as E.164, so a typed "0532 111" has to be reduced the same way before
-    /// it can match — see <see cref="CounterpartyPhoneNumber.ToSearchDigits"/> for what "the same way"
-    /// means. Written once because the list and the picker have to find the same customer: a seller
-    /// who finds someone in the search box and not in the list has no way to tell which is lying.
+    /// Each half of the term is reduced the way its column is. A name is matched against its folded key
+    /// (<see cref="Counterparty.NameSearchKey"/>), so "yilmaz", "YILMAZ" and "Yılmaz" find the same card. A
+    /// phone number is stored as E.164, so a typed "0532 111" is reduced to its digits — see
+    /// <see cref="CounterpartyPhoneNumber.ToSearchDigits"/> for what "the same way" means. Written once because
+    /// the list and the picker have to find the same customer: a seller who finds someone in the search box
+    /// and not in the list has no way to tell which is lying.
     /// </remarks>
     public static IQueryable<Counterparty> WhereMatchesSearch(this IQueryable<Counterparty> query, string? term)
     {
         var trimmed = term?.Trim();
+        var name = Counterparty.NameSearchKeyOf(trimmed ?? string.Empty);
         var digits = CounterpartyPhoneNumber.ToSearchDigits(trimmed);
         var searchesByPhone = !string.IsNullOrEmpty(digits);
 
         return query.WhereIf(
             trimmed,
             c =>
-                c.FullName.Contains(trimmed!)
+                c.NameSearchKey.Contains(name)
                 || (searchesByPhone && c.PhoneNumber != null && c.PhoneNumber.Contains(digits!))
         );
     }
@@ -39,7 +42,7 @@ public static class CounterpartyQueryExtensions
     /// <para><b><see cref="CounterpartyBalanceFilter.Creditor"/> is not the mirror of
     /// <see cref="CounterpartyBalanceFilter.Debtor"/>.</b> It is "owed in something and owing in nothing" —
     /// a customer holding 12 g of credit while owing 5.000 ₺ is a debtor, because that is the one the
-    /// shop has to act on. The extra <c>&amp;&amp; !Any(&gt; 0)</c> is the whole rule, and it is exactly
+    /// tenant has to act on. The extra <c>&amp;&amp; !Any(&gt; 0)</c> is the whole rule, and it is exactly
     /// the clause a second copy drops.</para>
     ///
     /// <para>Two overloads because the two screens enter from different roots — the customer list from

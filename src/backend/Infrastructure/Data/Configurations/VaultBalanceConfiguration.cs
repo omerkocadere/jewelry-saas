@@ -1,5 +1,5 @@
-using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
@@ -25,7 +25,8 @@ public sealed class VaultBalanceConfiguration : IEntityTypeConfiguration<VaultBa
         builder
             .HasOne<Vault>()
             .WithMany(v => v.Balances)
-            .HasForeignKey(b => b.VaultId)
+            .HasForeignKey(b => new { b.TenantId, b.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -10,7 +10,7 @@ namespace KuyumSmart.Tests.Counterparties;
 /// <para>The phone number is how a counter finds a returning customer, and the unique index on it is
 /// what stops the same person existing twice. That index compares stored text — so without a
 /// canonical form <c>0532 111 22 33</c>, <c>05321112233</c> and <c>+90 532 111 22 33</c> are three
-/// different customers with a third of the history each, and the shop finds out when someone denies
+/// different customers with a third of the history each, and the tenant finds out when someone denies
 /// a debt that is on the other card.</para>
 ///
 /// <para>That form is E.164, and it is canonical for every country rather than for Turkey alone —
@@ -45,7 +45,7 @@ public class PhoneNumberTests
     [InlineData("00905321112233")]
     public void TheCountryCode_IsTheSameNumber(string typed)
     {
-        // A customer who gave their number to WhatsApp in international form and to the shop in local
+        // A customer who gave their number to WhatsApp in international form and to the tenant in local
         // form is one customer.
         Assert.Equal(Canonical, Normalize(typed));
     }
@@ -87,7 +87,7 @@ public class PhoneNumberTests
     {
         // Rejected, not stored as typed. The last one is the trap worth pinning: a London number
         // without its +44 is read against Turkey, where no such number exists — so the counter is
-        // told to add the country code instead of the shop keeping a number it cannot dial.
+        // told to add the country code instead of the tenant keeping a number it cannot dial.
         Assert.False(CounterpartyPhoneNumber.TryNormalize(typed, out var e164));
         Assert.Null(e164);
     }

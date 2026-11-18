@@ -55,6 +55,21 @@ public static class UserErrors
         "Password reset by admin failed."
     );
 
+    public static readonly Error CurrentPasswordIncorrect = Error.Validation(
+        "User.Password.CurrentPasswordIncorrect",
+        "The current password is incorrect."
+    );
+
+    public static readonly Error ResetOwnPassword = Error.Forbidden(
+        "User.Password.ResetOwn",
+        "Your own password is changed from your profile, with your current password."
+    );
+
+    public static readonly Error ImpersonatedPasswordChange = Error.Forbidden(
+        "User.Password.ImpersonatedChange",
+        "A password cannot be changed while acting as its user. Leave the impersonation, then reset it from the platform user list."
+    );
+
     // Profile update errors
     public static readonly Error UpdateFailed = Error.Failure(
         "User.Update.Failed",

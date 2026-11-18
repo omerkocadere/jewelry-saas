@@ -21,7 +21,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// is a set of <c>EXISTS</c> over every table that names a drawer, and the one writer for it is a query
 /// the delete and the admin list both ask.</para>
 ///
-/// <para>One shop, one store: an empty drawer "Kasa", a drawer "Vitrin" with a deposit in it, the
+/// <para>One tenant, one store: an empty drawer "Kasa", a drawer "Vitrin" with a deposit in it, the
 /// store's own kasa, and a bank account.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
@@ -29,7 +29,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Morning = new(2026, 9, 22, 9, 0, 0, TimeSpan.Zero);
 
-    private sealed record Shop(int StoreId, int EmptyId, int UsedId, int StoreKasaId, int BankId);
+    private sealed record Seeded(int StoreId, int EmptyId, int UsedId, int StoreKasaId, int BankId);
 
     /// <summary>
     /// What the shared helper does not clear — before each test and after it. A transfer holds both its
@@ -49,7 +49,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
         await ClearAsync(fixture);
     }
 
-    private async Task<Shop> SeedShopAsync()
+    private async Task<Seeded> SeedTenantAsync()
     {
         await CleanUpAsync();
 
@@ -88,7 +88,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
         );
         Assert.True(deposit.IsSuccess, deposit.IsFailure ? deposit.Error.Code : null);
 
-        return new Shop(store.Id, emptyId, used.Id, storeKasa.Id, bank.Id);
+        return new Seeded(store.Id, emptyId, used.Id, storeKasa.Id, bank.Id);
     }
 
     private async Task<Result> DeleteAsync(ICurrentUser user, int vaultId)
@@ -108,7 +108,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ADrawerNothingRefersTo_IsDeleted_ItsStaffUnassigned_AndItsNameFree()
     {
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
@@ -118,7 +118,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
                 db.VaultUsers.Add(
                     new VaultUser
                     {
-                        VaultId = shop.EmptyId,
+                        VaultId = tenant.EmptyId,
                         UserId = seller.UserId!.Value,
                         AssignedAt = Morning,
                     }
@@ -126,19 +126,19 @@ public class DeleteVaultTests(SqlServerFixture fixture)
                 await db.SaveChangesAsync();
             }
 
-            var result = await DeleteAsync(new FakeCurrentUser(), shop.EmptyId);
+            var result = await DeleteAsync(new FakeCurrentUser(), tenant.EmptyId);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
 
             await using var read = fixture.CreateContext();
 
             // Soft-deleted, as every vault is: gone from every list, still there for anything that names it.
-            Assert.False(await read.Vaults.AnyAsync(v => v.Id == shop.EmptyId));
-            Assert.True(await read.Vaults.IgnoreQueryFilters().AnyAsync(v => v.Id == shop.EmptyId && v.IsDeleted));
-            Assert.False(await read.VaultUsers.AnyAsync(u => u.VaultId == shop.EmptyId));
+            Assert.False(await read.Vaults.AnyAsync(v => v.Id == tenant.EmptyId));
+            Assert.True(await read.Vaults.IgnoreQueryFilters().AnyAsync(v => v.Id == tenant.EmptyId && v.IsDeleted));
+            Assert.False(await read.VaultUsers.AnyAsync(u => u.VaultId == tenant.EmptyId));
 
-            // The name is the shop's again: one name, one place, among the drawers that exist.
-            var again = Vault.OpenDrawer("Kasa", shop.StoreId);
+            // The name is the tenant's again: one name, one place, among the drawers that exist.
+            var again = Vault.OpenDrawer("Kasa", tenant.StoreId);
             again.TenantId = Tenant;
             read.Vaults.Add(again);
             await read.SaveChangesAsync();
@@ -152,15 +152,15 @@ public class DeleteVaultTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ADrawerWithAMovement_IsRefused_AndStays()
     {
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
-            var result = await DeleteAsync(new FakeCurrentUser(), shop.UsedId);
+            var result = await DeleteAsync(new FakeCurrentUser(), tenant.UsedId);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.HasHistory.Code, result.Error.Code);
-            Assert.True(await IsLiveAsync(shop.UsedId));
+            Assert.True(await IsLiveAsync(tenant.UsedId));
         }
         finally
         {
@@ -173,15 +173,15 @@ public class DeleteVaultTests(SqlServerFixture fixture)
     {
         // ₺1.000 is on its way to the empty drawer and nobody has taken it yet: no movement has landed
         // there, and deleting it would leave a transfer that can be neither accepted nor sent back.
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
             await using (var db = fixture.CreateContext())
             {
                 var transfer = VaultTransfer.Start(
-                    shop.UsedId,
-                    shop.EmptyId,
+                    tenant.UsedId,
+                    tenant.EmptyId,
                     Morning,
                     "Vitrinden",
                     [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)]
@@ -191,11 +191,11 @@ public class DeleteVaultTests(SqlServerFixture fixture)
                 await db.SaveChangesAsync();
             }
 
-            var result = await DeleteAsync(new FakeCurrentUser(), shop.EmptyId);
+            var result = await DeleteAsync(new FakeCurrentUser(), tenant.EmptyId);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.HasHistory.Code, result.Error.Code);
-            Assert.True(await IsLiveAsync(shop.EmptyId));
+            Assert.True(await IsLiveAsync(tenant.EmptyId));
         }
         finally
         {
@@ -209,15 +209,15 @@ public class DeleteVaultTests(SqlServerFixture fixture)
         // The other end of the same question: a transfer names the drawer it left as well as the one it
         // is for, and the drawer it left is no freer to go. Asked of each end on its own, so this is
         // the half the test above does not reach.
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
             await using (var db = fixture.CreateContext())
             {
                 var transfer = VaultTransfer.Start(
-                    shop.EmptyId,
-                    shop.UsedId,
+                    tenant.EmptyId,
+                    tenant.UsedId,
                     Morning,
                     "Vitrine",
                     [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)]
@@ -227,11 +227,11 @@ public class DeleteVaultTests(SqlServerFixture fixture)
                 await db.SaveChangesAsync();
             }
 
-            var result = await DeleteAsync(new FakeCurrentUser(), shop.EmptyId);
+            var result = await DeleteAsync(new FakeCurrentUser(), tenant.EmptyId);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.HasHistory.Code, result.Error.Code);
-            Assert.True(await IsLiveAsync(shop.EmptyId));
+            Assert.True(await IsLiveAsync(tenant.EmptyId));
         }
         finally
         {
@@ -242,15 +242,15 @@ public class DeleteVaultTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AStoresOwnKasa_IsNeverDeleted_EvenWithNothingInIt()
     {
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
-            var result = await DeleteAsync(new FakeCurrentUser(), shop.StoreKasaId);
+            var result = await DeleteAsync(new FakeCurrentUser(), tenant.StoreKasaId);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.StoreKasaCannotBeDeleted.Code, result.Error.Code);
-            Assert.True(await IsLiveAsync(shop.StoreKasaId));
+            Assert.True(await IsLiveAsync(tenant.StoreKasaId));
         }
         finally
         {
@@ -261,15 +261,15 @@ public class DeleteVaultTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ABankAccount_IsNotDeletedByTheDrawerScreen()
     {
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
-            var result = await DeleteAsync(new FakeCurrentUser(), shop.BankId);
+            var result = await DeleteAsync(new FakeCurrentUser(), tenant.BankId);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.NotADrawer.Code, result.Error.Code);
-            Assert.True(await IsLiveAsync(shop.BankId));
+            Assert.True(await IsLiveAsync(tenant.BankId));
         }
         finally
         {
@@ -278,17 +278,17 @@ public class DeleteVaultTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShopsDrawer_IsNotFound_AndStays()
+    public async Task AnotherTenantsDrawer_IsNotFound_AndStays()
     {
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
-            var result = await DeleteAsync(FakeCurrentUser.OnTenant(2), shop.EmptyId);
+            var result = await DeleteAsync(FakeCurrentUser.OnTenant(2), tenant.EmptyId);
 
             Assert.True(result.IsFailure);
-            Assert.Equal(VaultErrors.NotFound(shop.EmptyId).Code, result.Error.Code);
-            Assert.True(await IsLiveAsync(shop.EmptyId));
+            Assert.Equal(VaultErrors.NotFound(tenant.EmptyId).Code, result.Error.Code);
+            Assert.True(await IsLiveAsync(tenant.EmptyId));
         }
         finally
         {
@@ -299,7 +299,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheAdminList_SaysWhichDrawersCanBeDeleted()
     {
-        var shop = await SeedShopAsync();
+        var tenant = await SeedTenantAsync();
 
         try
         {
@@ -308,9 +308,9 @@ public class DeleteVaultTests(SqlServerFixture fixture)
 
             var page = (await new GetVaultsQueryHandler(db).Handle(new GetVaultsQuery(), CancellationToken.None)).Value;
 
-            Assert.True(page.Items.Single(v => v.Id == shop.EmptyId).CanDelete);
-            Assert.False(page.Items.Single(v => v.Id == shop.UsedId).CanDelete);
-            Assert.False(page.Items.Single(v => v.Id == shop.StoreKasaId).CanDelete);
+            Assert.True(page.Items.Single(v => v.Id == tenant.EmptyId).CanDelete);
+            Assert.False(page.Items.Single(v => v.Id == tenant.UsedId).CanDelete);
+            Assert.False(page.Items.Single(v => v.Id == tenant.StoreKasaId).CanDelete);
         }
         finally
         {

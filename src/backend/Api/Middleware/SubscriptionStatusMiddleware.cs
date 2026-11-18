@@ -50,16 +50,21 @@ public sealed partial class SubscriptionStatusMiddleware(
     [
         "/api/subscriptions", // View subscription info + record payment (payment page must load even when Inactive)
         "/api/users/login",
-        "/api/users/identity/refresh",
         "/api/users/register",
         "/api/users/profile",
         "/api/users/logout",
-        "/api/users/identity/logout",
         "/api/impersonation",
         "/swagger/",
         // A TV's own endpoints. The screen decides its pause itself (GetPriceScreenQuery), and the session
         // this gate sees there is whatever staff login the TV's browser also holds — not the TV.
         "/api/pricescreens/screen",
+    ];
+
+    // Whitelist: single endpoints, exactly — one method on one whole path, matched in any casing.
+    private static readonly (string Method, string Path)[] WhitelistedEndpoints =
+    [
+        // A security act is never gated by billing: whatever the tenant owes, its users can change their own password.
+        (HttpMethods.Post, "/api/users/change-password"),
     ];
 
     // Read-only endpoints (GET requests that don't modify data)
@@ -71,16 +76,16 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users", // View user list and profile
         "/api/subscriptions", // View subscription status, usage, etc.
         "/api/tenantcategorysettings", // View category settings
-        // The app's live board: a suspended shop still sees its prices, as its TV in the window does.
+        // The app's live board: a suspended tenant still sees its prices, as its TV in the window does.
         "/api/pricescreens/live",
-        // The online orders — for a shop that bought only them, all there is to read. Connecting, replacing and
+        // The online orders — for a tenant that bought only them, all there is to read. Connecting, replacing and
         // removing the store are writes, and stay closed.
         "/api/marketplace",
-        // The tracking panel likewise: a suspended shop still reads its orders, and enters or changes none.
+        // The tracking panel likewise: a suspended tenant still reads its orders, and enters or changes none.
         "/api/order-tracking",
-        // Whether the shop's ikas store is connected — read by both screens above. Connecting is a write.
+        // Whether the tenant's ikas store is connected — read by both screens above. Connecting is a write.
         "/api/integrations/ikas",
-        // How the shop invoices: read by the settings screen whatever the plan. Changing them is a write.
+        // How the tenant invoices: read by the settings screen whatever the plan. Changing them is a write.
         "/api/invoicing",
     ];
 
@@ -132,7 +137,7 @@ public sealed partial class SubscriptionStatusMiddleware(
             AppendCustomHeaders(context.Response, status);
 
         // 5. Whitelisted paths: allow access regardless of subscription status (or DB failure).
-        if (IsWhitelisted(context.Request.Path))
+        if (IsWhitelisted(context.Request))
         {
             await next(context);
             return;
@@ -294,8 +299,12 @@ public sealed partial class SubscriptionStatusMiddleware(
             && IsReadOnlyPath(context.Request.Path);
     }
 
-    private static bool IsWhitelisted(PathString path) =>
-        WhitelistedPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+    private static bool IsWhitelisted(HttpRequest request) =>
+        WhitelistedPaths.Any(p => request.Path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase))
+        || WhitelistedEndpoints.Any(endpoint =>
+            HttpMethods.Equals(request.Method, endpoint.Method)
+            && string.Equals(request.Path.Value?.TrimEnd('/'), endpoint.Path, StringComparison.OrdinalIgnoreCase)
+        );
 
     private static bool IsReadOnlyPath(PathString path) =>
         ReadOnlyPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));

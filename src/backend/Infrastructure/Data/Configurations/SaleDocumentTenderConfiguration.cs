@@ -29,14 +29,25 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
         builder.Property(t => t.FineValue).HasPrecision(12, 3);
         builder.Property(t => t.Description).HasMaxLength(500);
 
-        // The day's takings split by instrument — "şu kadar nakit oluştu, şu kadar banka havalesi".
-        builder.HasIndex(t => new { t.SaleDocumentId, t.TenderKind });
+        // The day's takings split by instrument — "şu kadar nakit oluştu, şu kadar banka havalesi". Led by the
+        // pair the foreign key to the fiş is made of, which every read of the tenders names.
+        builder.HasIndex(t => new
+        {
+            t.TenantId,
+            t.SaleDocumentId,
+            t.TenderKind,
+        });
 
         builder.HasOne<GoldCoin>().WithMany().HasForeignKey(t => t.GoldCoinId).OnDelete(DeleteBehavior.Restrict);
 
         // Where this line's money landed, when it did not land in the drawer the fiş was rung on: a
         // vault of kind Bank. The kind is not expressible as a foreign key, so the command checks it.
         // An account is closed, never deleted while documents name it.
-        builder.HasOne<Vault>().WithMany().HasForeignKey(t => t.SettlementVaultId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Vault>()
+            .WithMany()
+            .HasForeignKey(t => new { t.TenantId, t.SettlementVaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -6,15 +6,21 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.GetById;
 
 /// <summary>
-/// Returns full product details for the authenticated owner by product ID.
-/// Applies the global tenant filter automatically — no cross-tenant access.
+/// Returns full product details by product ID: a tenant's own piece, or any tenant's for the platform.
 /// </summary>
 /// <remarks>
-/// <b>Priced live, or on a basket's rate lock.</b> The product screen sends none. The counter sends its
+/// <para><b>The id is the boundary.</b> A tenant finds its own pieces through the tenant filter; the platform
+/// finds any tenant's across tenants, and is not that tenant's owner (<see cref="ProductDto.IsOwner"/>).</para>
+///
+/// <para><b>Priced live, or on a basket's rate lock.</b> The product screen sends none. The counter sends its
 /// basket's lock when the rate is renewed and each piece's label has to be read again on the new copy.
-/// Never cacheable.
+/// Never cacheable.</para>
 /// </remarks>
-public sealed record GetProductByIdQuery(int Id, Guid? RateLockId = null) : IQuery<ProductDto>, IRateLocked;
+public sealed record GetProductByIdQuery(int Id, Guid? RateLockId = null)
+    : IQuery<ProductDto>,
+        IRateLocked,
+        ITenantScoped,
+        IOpenToSuperAdmin;
 
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,
@@ -26,11 +32,11 @@ internal sealed class GetProductByIdQueryHandler(
 {
     public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
-        // Note: TenantId filtering handled by global query filter.
         // TenantPreferredCurrency is projected via Mapster from Tenant.Settings.PreferredCurrency (SQL JOIN) —
-        // no separate DB round-trip for the tenant's currency.
+        // no separate DB round-trip for the tenant's currency. Across tenants, the lift covers that join too.
         var product = await context
-            .Products.Where(p => p.Id == request.Id)
+            .Products.WithinScope()
+            .Where(p => p.Id == request.Id)
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -66,9 +72,9 @@ internal sealed class GetProductByIdQueryHandler(
         // Last, after every figure that needs the margin has been worked out from it.
         ProductConfidentiality.Redact(product, currentUser.CanSeeProductCost);
 
-        // This endpoint is authenticated and protected by the global tenant filter,
-        // so the product is always owned by the current tenant.
-        product.IsOwner = true;
+        // The caller's tenant is the piece's tenant — always, for a tenant's own read through the tenant filter, and
+        // never for the platform, which stands in no tenant and may not edit or sell another's piece.
+        product.IsOwner = currentUser.TenantId == product.TenantId;
 
         return product;
     }

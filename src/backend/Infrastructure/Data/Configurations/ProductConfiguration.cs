@@ -144,6 +144,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => new { p.TenantId, p.LastModifiedBy });
         builder.HasIndex(p => p.LastModifiedBy);
 
+        // The platform's product count (GetDashboardStatisticsQuery: COUNT(*) WHERE IsDeleted = 0) seeks this: 17 logical
+        // reads on KuyumSmartTest, 80 through {TenantId, Created} without it (#239).
+        builder.HasIndex(p => p.IsDeleted);
+
         // ============================================================
         // The sale stamp — written by every door a piece leaves the shelf by (Product.MarkSold).
         // Indexed for tenant-scoped reports and the "filter by seller" UI in the product list.
@@ -185,11 +189,15 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.HasIndex(p => new { p.TenantId, p.SoldByUserId });
 
-        // NOTE: TenantId standalone index is automatically added by ApplicationDbContext.ConfigureEntityIndexes()
+        // NOTE: no standalone TenantId index. EntityIndexConventions skips it: the alternate key (TenantId, Id) and every
+        // (TenantId, X) index above lead with TenantId.
         // NOTE: State index removed - low cardinality (3 values), not useful for index scan
 
         // Configure Tenant relationship (denormalized for query performance)
         builder.HasOne(p => p.Tenant).WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
+
+        // Its photos (ProductImageConfiguration) carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(p => new { p.TenantId, p.Id });
 
         // NOTE: Store, Category, Images relationships are configured from the other side:
         // - StoreConfiguration: Store -> Products

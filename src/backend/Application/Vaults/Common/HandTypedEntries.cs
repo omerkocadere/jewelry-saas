@@ -17,7 +17,7 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// is taken back is a typing mistake: "₺5.000 masraf" that was really ₺500 never left the drawer. Dated
 /// at the entry's own time, the reversal makes every moment of the drawer's past read as it really was
 /// — yesterday's expenses without the ₺5.000, and no ₺5.000 coming back today. Who took it back and when
-/// stays on the reversal line's actor and audit stamps. This was the shop's ruling (2026-09-26).</para>
+/// stays on the reversal line's actor and audit stamps. This was the tenant's ruling (2026-09-26).</para>
 ///
 /// <para><b>Unless a count has closed over it — then at the undo.</b> A closed <see cref="VaultCount"/>
 /// recorded how far the drawer was from its book at that moment, and the typo was in that book: the

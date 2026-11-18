@@ -3,13 +3,13 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
 
-/// <summary>How many of the ticked pieces moved, and how many were passed over — an order's that is not open.</summary>
+/// <summary>How many of the ticked pieces moved, and how many were passed over — a cancelled order's.</summary>
 public sealed record SetLinesStageResult(int Moved, int Skipped);
 
 /// <summary>
 /// The list's "tick and set": pieces of any orders moved to one production stage — "P18" — or cleared, at once. Each
-/// order records one step for its pieces; an order that is not open — cancelled, or its parcel gone — has its pieces
-/// passed over and counted, never a reason to refuse the rest.
+/// order records one step for its pieces; a cancelled order has its pieces passed over and counted, never a reason to
+/// refuse the rest. An order whose parcel has left takes the stage like an open one.
 /// </summary>
 public sealed record SetTrackedOrderLinesStageCommand(IReadOnlyList<int> LineIds, int? StageId)
     : ICommand<SetLinesStageResult>,

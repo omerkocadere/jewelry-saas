@@ -21,14 +21,12 @@ internal sealed class GenerateProductLabelsPdfCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        var tenantId = currentUser.TenantId!.Value;
-
-        // Tenant filtering is applied via EF Core global query filter; explicit filter is defense-in-depth.
+        // The tenant's own pieces: the tenant filter narrows the read, so another tenant's id is simply not found.
         // AsNoTracking: products are consumed read-only for label rendering — no change tracking needed.
         var products = await context
             .Products.AsNoTracking()
             .Include(p => p.Store)
-            .Where(p => p.TenantId == tenantId && request.ProductIds.Contains(p.Id))
+            .Where(p => request.ProductIds.Contains(p.Id))
             .ToArrayAsync(cancellationToken);
 
         // Report the first missing ID so the caller knows exactly what went wrong.

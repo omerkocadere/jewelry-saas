@@ -8,7 +8,7 @@ using KuyumSmart.Tests.TestSupport;
 namespace KuyumSmart.Tests.StockPurchases;
 
 /// <summary>
-/// A delivery of finished jewellery is made at an alloyed hallmark. 24 ayar is gram altın, which the shop
+/// A delivery of finished jewellery is made at an alloyed hallmark. 24 ayar is gram altın, which the tenant
 /// buys another way and holds as gold — there is no 24-ayar piece to label out of a delivery.
 /// </summary>
 public class StockPurchaseKaratTests
@@ -17,13 +17,18 @@ public class StockPurchaseKaratTests
         new(
             CounterpartyId: 1,
             VaultId: 1,
-            Lines: [new StockPurchaseLineInput(purity, 10m, 150m, SettlementUnit.TRY, PieceCount: null, Description: null)],
+            Lines:
+            [
+                new StockPurchaseLineInput(purity, 10m, 150m, SettlementUnit.TRY, PieceCount: null, Description: null),
+            ],
             OccurredAt: null,
             Notes: null
         );
 
     private static TestValidationResult<RecordStockPurchaseCommand> Validate(Karat purity) =>
-        new RecordStockPurchaseCommandValidator(new FakeLocalizer(), TimeProvider.System).TestValidate(Purchase(purity));
+        new RecordStockPurchaseCommandValidator(new FakeLocalizer(), TimeProvider.System).TestValidate(
+            Purchase(purity)
+        );
 
     [Theory]
     [InlineData(Karat.Karat22)]

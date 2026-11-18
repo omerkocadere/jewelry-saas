@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Tests.Sales;
 
 /// <summary>
-/// How far a seller may go on their own, and where the shop stops caring who is asking.
+/// How far a seller may go on their own, and where the tenant stops caring who is asking.
 /// </summary>
 /// <remarks>
 /// The reference ring: costs 1,370 has, labelled 1,781 has — ₺9.590 and ₺12.467 at a ₺7.000 gram. The
@@ -21,7 +21,7 @@ public class SalePolicyTests
     [Fact]
     public void AtZeroLatitude_TheLabelIsTheSellerLimit()
     {
-        // The default, and the whole point of the setting: the shop's price is the price, and a seller
+        // The default, and the whole point of the setting: the tenant's price is the price, and a seller
         // who wants to go under it asks.
         Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(Label, Label, Cost, 0m, isOwner: false).Verdict);
         Assert.Equal(PriceVerdict.Refused, SalePolicy.ForSale(Label - 0.01m, Label, Cost, 0m, isOwner: false).Verdict);
@@ -109,7 +109,7 @@ public class SalePolicyTests
     public void ACoinHasNoMeltCeiling_BecauseItsWorthIsAQuoteNotAMelt()
     {
         // A çeyrek costs more than the gold in it — that is what a coin is. A melt ceiling here would
-        // refuse every coin the shop buys.
+        // refuse every coin the tenant buys.
         Assert.Equal(
             PriceVerdict.Allowed,
             SalePolicy.ForPurchase(50_000m, standard: 50_000m, metalValue: null, 0m, isOwner: false).Verdict

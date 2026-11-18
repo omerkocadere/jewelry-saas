@@ -12,4 +12,6 @@ export interface UpdateTrackedOrderPaymentCommand {
   id: number;
   paymentMethod: null | OrderPaymentMethod;
   paymentStatus: null | OrderPaymentStatus;
+  /** @nullable */
+  remainingCollection?: number | null;
 }

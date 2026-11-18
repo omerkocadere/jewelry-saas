@@ -18,10 +18,7 @@ internal sealed class SetAiStudioInspirationFavoriteCommandHandler(
     TimeProvider timeProvider
 ) : ICommandHandler<SetAiStudioInspirationFavoriteCommand>
 {
-    public async Task<Result> Handle(
-        SetAiStudioInspirationFavoriteCommand request,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result> Handle(SetAiStudioInspirationFavoriteCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
 
@@ -49,8 +46,8 @@ internal sealed class SetAiStudioInspirationFavoriteCommandHandler(
             dbContext.AiStudioInspirationFavorites.Add(
                 new AiStudioInspirationFavorite
                 {
-                    // TenantId is set explicitly rather than left to the interceptor: this handler already has it,
-                    // and an explicit value is what the composite key is built from.
+                    // TenantId is set explicitly rather than left to the context's stamp: this handler already has
+                    // it, and an explicit value is what the composite key is built from.
                     TenantId = tenantId,
                     InspirationId = request.Id,
                     FavoritedAt = timeProvider.GetUtcNow(),

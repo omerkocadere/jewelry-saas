@@ -1,6 +1,8 @@
 using Hangfire;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Infrastructure.Data;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.Background;
 
@@ -10,14 +12,14 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// so only one worker ever runs this — even with multiple app instances — avoiding duplicate ledger entries.
 /// </summary>
 /// <remarks>
-/// Bypasses the tenant filter since there's no logged-in user on a background worker. Safe to run twice:
+/// Runs in the platform scope and reads every tenant's lots by saying so (<c>AcrossTenants()</c>). Safe to run twice:
 /// already-expired lots are skipped, so a retry can't double-charge. <see cref="DisableConcurrentExecutionAttribute"/>
 /// stops the startup one-off run (see <see cref="RecurringJobsKeeper"/>) from overlapping the scheduled daily run —
 /// scheduled by this type, so Hangfire sees the attribute.
 /// </remarks>
 [DisableConcurrentExecution(timeoutInSeconds: 5 * 60)]
 public sealed partial class CreditExpirySweeper(
-    ApplicationDbContext dbContext,
+    IDataScopeRunner scopes,
     TimeProvider timeProvider,
     ILogger<CreditExpirySweeper> logger
 )
@@ -26,13 +28,18 @@ public sealed partial class CreditExpirySweeper(
 
     private const int MaxConcurrencyRetries = 3;
 
-    public async Task SweepAsync(CancellationToken cancellationToken)
+    public Task SweepAsync(CancellationToken cancellationToken) =>
+        scopes.InPlatformAsync(services =>
+            SweepWithRetriesAsync(services.GetRequiredService<ApplicationDbContext>(), cancellationToken)
+        );
+
+    private async Task SweepWithRetriesAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < MaxConcurrencyRetries; attempt++)
         {
             try
             {
-                await SweepOnceAsync(cancellationToken);
+                await SweepOnceAsync(dbContext, cancellationToken);
                 return;
             }
             catch (DbUpdateConcurrencyException)
@@ -53,12 +60,12 @@ public sealed partial class CreditExpirySweeper(
         throw new CreditExpirySweepConcurrencyException();
     }
 
-    private async Task SweepOnceAsync(CancellationToken cancellationToken)
+    private async Task SweepOnceAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
 
         var expiredLots = await dbContext
-            .CreditLots.IgnoreQueryFilters()
+            .CreditLots.AcrossTenants()
             .Where(l => l.Status == CreditLotStatus.Active && l.ExpiresAt <= now)
             .ToListAsync(cancellationToken);
 

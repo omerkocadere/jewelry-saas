@@ -69,7 +69,7 @@ public sealed class CurrentAccounts : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    /// <summary>Who owes the shop, with each debt aged</summary>
+    /// <summary>Who owes the tenant, with each debt aged</summary>
     internal static async Task<IResult> GetBalances([AsParameters] GetCurrentAccountBalancesQuery query, ISender sender)
     {
         var result = await sender.Send(query);

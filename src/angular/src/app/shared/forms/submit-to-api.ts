@@ -156,9 +156,8 @@ function fieldErrorsOf(error: unknown): Record<string, string[]> | undefined {
  *
  * The spelling matches because `CustomResults` camel-cases the validator's property path segment by
  * segment before sending it. A name that finds no field returns undefined and the message goes to
- * the form root — correct for the Identity endpoints, which key their dictionary by
- * `IdentityError.Code` (`PasswordMismatch` is not a field and never will be), and a sign that the
- * two sides have drifted for anything else. Dev mode logs it either way, so drift is not silent.
+ * the form root — a sign that the validator and the form have drifted. Dev mode logs it, so drift
+ * is not silent.
  */
 function fieldAt<T>(form: FieldTree<T>, path: string): FieldTree<unknown> | undefined {
   let node: unknown = form;

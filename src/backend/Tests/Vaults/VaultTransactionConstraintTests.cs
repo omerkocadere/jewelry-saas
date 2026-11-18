@@ -1,5 +1,4 @@
 using System.Data.Common;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -21,7 +20,7 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class VaultTransactionConstraintTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private const string SourceCheck = "CK_VaultTransactions_ManualHasNoSource";
 
@@ -37,12 +36,6 @@ public class VaultTransactionConstraintTests(SqlServerFixture fixture)
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         // Bank accounts need no store, and the rules are the same for every vault.
         var first = Vault.OpenBankAccount("Garanti POS", SettlementUnit.TRY);
@@ -180,9 +173,7 @@ public class VaultTransactionConstraintTests(SqlServerFixture fixture)
             // Its own drawer is fine; the other drawer would move one balance and list in another history.
             await InsertMovementAsync(accounts.First, onFirst);
 
-            var refused = await Assert.ThrowsAnyAsync<DbException>(() =>
-                InsertMovementAsync(accounts.Second, onFirst)
-            );
+            var refused = await Assert.ThrowsAnyAsync<DbException>(() => InsertMovementAsync(accounts.Second, onFirst));
 
             Assert.Contains("FK_VaultMovements_VaultTransactions_VaultTransactionId_VaultId", refused.Message);
         });

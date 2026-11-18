@@ -612,8 +612,12 @@ function Get-ProdMigrations {
 }
 
 # What each migration in an EF script does, in a phrase, and every step that can lose data — so nobody has to read
-# the SQL unless a step is flagged. An idempotent script puts each step of a migration in its own BEGIN … END; block
-# under that migration's id, so a block nothing here names is still counted, as "diğer adım".
+# the SQL unless a step is flagged. An idempotent script puts each step of a migration under that migration's id, in a
+# block that opens with a line `BEGIN` and closes with a line `END;`, both at column 0. EF indents the step's own SQL,
+# so a BEGIN or END the step carries — a block of its own, or a line inside an EXEC('…') string — never ends the step's
+# block. A block nothing here names is still counted, as "diğer adım". A script that ends inside a block was not
+# understood and is refused, never summarised in part: what a partial digest leaves out is what nobody reviewed. So is
+# a migration the script names with no block under it: every migration has one at least, the row that records it.
 function Get-MigrationDigest {
     param([string]$SqlPath)
     $kinds = [ordered]@{
@@ -636,33 +640,36 @@ function Get-MigrationDigest {
     }
 
     $digest = [ordered]@{}
+    $blocks = @{}
     $flagged = @()
     $current = $null
     $block = $null
     foreach ($line in Get-Content $SqlPath -Encoding UTF8) {
-        if ($line -match "\[MigrationId\] = N'(\d{14}_[^']+)'") {
-            $current = $Matches[1]
-            if (-not $digest.Contains($current)) { $digest[$current] = [ordered]@{} }
-            continue
-        }
-        $trimmed = $line.Trim()
         if ($null -eq $block) {
-            if ($trimmed -eq "BEGIN") { $block = [System.Collections.Generic.List[string]]::new(); $depth = 1 }
+            if ($line -match "\[MigrationId\] = N'(\d{14}_[^']+)'") {
+                $current = $Matches[1]
+                if (-not $digest.Contains($current)) { $digest[$current] = [ordered]@{} }
+            }
+            elseif ($line -ceq "BEGIN") { $block = [System.Collections.Generic.List[string]]::new() }
             continue
         }
-        # A migration's own SQL may open blocks of its own: only the END that closes the step's BEGIN ends it.
-        if ($trimmed -match '^BEGIN$') { $depth++ }
-        elseif ($trimmed -match '^END;?$') { $depth-- }
-        if ($depth -gt 0) { $block.Add($line); continue }
+        if ($line -cne "END;") { $block.Add($line); continue }
 
-        # The block's end: the migration's own bookkeeping row says nothing about it.
+        # The block's end: counted for its migration, though the migration's own bookkeeping row says nothing about it.
         $lines = $block
         $block = $null
+        if ($current) { $blocks[$current] = 1 + [int]$blocks[$current] }
         if (-not $current -or ($lines -join "`n") -match '__EFMigrationsHistory') { continue }
         $named = $false
+        # A procedure's body runs when it is called, not when the migration is applied: the step is a procedure, and
+        # only the dangers read its body — a procedure that deletes is worth a look all the same.
+        $procedure = ($lines -join "`n") -match '\bCREATE\s+(OR\s+ALTER\s+)?PROCEDURE\b'
+        if ($procedure) { $digest[$current]["prosedür"] = 1 + [int]$digest[$current]["prosedür"]; $named = $true }
         foreach ($blockLine in $lines) {
-            foreach ($pattern in $kinds.Keys) {
-                if ($blockLine -match $pattern) { $digest[$current][$kinds[$pattern]] = 1 + [int]$digest[$current][$kinds[$pattern]]; $named = $true }
+            if (-not $procedure) {
+                foreach ($pattern in $kinds.Keys) {
+                    if ($blockLine -match $pattern) { $digest[$current][$kinds[$pattern]] = 1 + [int]$digest[$current][$kinds[$pattern]]; $named = $true }
+                }
             }
             foreach ($pattern in $dangers.Keys) {
                 if ($blockLine -match $pattern) {
@@ -675,6 +682,15 @@ function Get-MigrationDigest {
             }
         }
         if (-not $named) { $digest[$current]["diğer adım"] = 1 + [int]$digest[$current]["diğer adım"] }
+    }
+    if ($null -ne $block) {
+        Stop-WithError @("Migration SQL'i anlaşılamadı: bir adımın bloğu kapanmadan dosya bitti — $SqlPath",
+            "Gözden geçirilemeyen bir adım uygulanmaz; hiçbir şey değişmedi.")
+    }
+    $stepless = @($digest.Keys | Where-Object { -not $blocks[$_] })
+    if ($stepless.Count -gt 0) {
+        Stop-WithError (@("Migration SQL'i anlaşılamadı: şu migration'ların altında hiç adım bulunamadı — $SqlPath") +
+            ($stepless | ForEach-Object { "  • $_" }) + @("Gözden geçirilemeyen bir adım uygulanmaz; hiçbir şey değişmedi."))
     }
     [pscustomobject]@{ Migrations = $digest; Flagged = $flagged }
 }
@@ -999,7 +1015,7 @@ function Invoke-ProdMigrationApply {
     $points = @("Önce yedek alınır; alınamazsa hiçbir şey uygulanmaz",
         "Sitede app_offline.htm olmalı: eski kod çalışmasın",
         "PROD veritabanının yapısı değişecek", "Yukarıdaki migration'lar sırayla uygulanır")
-    if ($Plan.Flagged.Count -gt 0) { $points += "İşaretli adımlar veri siler: geri dönüş yedekten olur" }
+    if ($Plan.Flagged.Count -gt 0) { $points += "İşaretli adımlar veri silebilir: geri dönüş yedekten olur" }
     Confirm-Prod "DİKKAT: PROD MIGRATION" $points
 
     Write-Host ""

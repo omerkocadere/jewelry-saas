@@ -4,7 +4,7 @@
   <div class="flex flex-col gap-2">
     <p-floatlabel variant="on">
       <!-- `currency` mode when the quantity is banknotes, so the box says which ones. A cash line
-           counts the customer's money and the price beside it counts the shop's, and the two boxes
+           counts the customer's money and the price beside it counts the tenant's, and the two boxes
            were previously indistinguishable. `[currency]` falls back to the document's own so the
            binding is never fed undefined while a cash line has no currency picked yet — the mode is
            `decimal` in that moment, which ignores it.
@@ -141,7 +141,7 @@
   </div>
 }
 
-<!-- Only when the box holds something other than the shop's own figure. Right-aligned under the
+<!-- Only when the box holds something other than the tenant's own figure. Right-aligned under the
      number it explains, and gone entirely the moment the two agree.
 
      The figure is the way back to itself: tapping it makes this printed number the line's, which is

@@ -1,6 +1,5 @@
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Data.Configurations;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.Data.SqlClient;
@@ -21,11 +20,8 @@ namespace KuyumSmart.Tests.Invoicing;
 [Collection(SqlServerCollection.Name)]
 public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    /// <summary>
-    /// A shop that exists: the fişler's stores hang off a real tenant row, and which id the first one got depends on what ran
-    /// before — a tenant added and rolled back by another class still moved the counter.
-    /// </summary>
-    private int _tenant;
+    /// <summary>The fixture's tenant: the fişler's stores hang off a real tenant row.</summary>
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private int _fis;
     private int _otherFis;
@@ -36,18 +32,10 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
         {
             await db.Invoices.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.SaleDocuments.ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
-
-            _tenant = await db.Tenants.OrderBy(t => t.Id).Select(t => t.Id).FirstAsync();
         }
 
-        _fis = await FisSeed.BareAsync(fixture, _tenant, "2026-90001", Now);
-        _otherFis = await FisSeed.BareAsync(fixture, _tenant, "2026-90002", Now);
+        _fis = await FisSeed.BareAsync(fixture, Tenant, "2026-90001", Now);
+        _otherFis = await FisSeed.BareAsync(fixture, Tenant, "2026-90002", Now);
     }
 
     /// <summary>
@@ -78,15 +66,15 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
             )
         );
 
-    private InvoiceSource TheFis => InvoiceSource.Sale(_tenant, _fis, "2026-90001");
+    private InvoiceSource TheFis => InvoiceSource.Sale(Tenant, _fis, "2026-90001");
 
-    private InvoiceSource TheOtherFis => InvoiceSource.Sale(_tenant, _otherFis, "2026-90002");
+    private InvoiceSource TheOtherFis => InvoiceSource.Sale(Tenant, _otherFis, "2026-90002");
 
-    private InvoiceSource TheOrder => InvoiceSource.Order(_tenant, MarketplaceChannel.Ikas, "table-o-1", "1001");
+    private static InvoiceSource TheOrder => InvoiceSource.Order(Tenant, MarketplaceChannel.Ikas, "table-o-1", "1001");
 
     private async Task SaveAsync(params Invoice[] invoices)
     {
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(Tenant));
         db.Invoices.AddRange(invoices);
         await db.SaveChangesAsync();
     }
@@ -97,7 +85,7 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
         // Neither names an order: two rows with no order id are not "the same order".
         await SaveAsync(Claim(TheFis), Claim(TheOtherFis));
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(Tenant));
         Assert.Equal(2, await db.Invoices.CountAsync(i => i.SaleDocumentId != null));
     }
 
@@ -116,7 +104,7 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
 
         await SaveAsync(Claim(TheFis, InvoicingMode.PayFlexTest));
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(Tenant));
         Assert.Equal(2, await db.Invoices.CountAsync(i => i.SaleDocumentId == _fis));
     }
 
@@ -133,10 +121,12 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         await SaveAsync(Claim(TheOrder));
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(Tenant));
         var fis = _fis;
         var refused = await Assert.ThrowsAsync<SqlException>(() =>
-            db.Database.ExecuteSqlAsync($"UPDATE Invoices SET SaleDocumentId = {fis} WHERE ExternalOrderId = 'table-o-1'")
+            db.Database.ExecuteSqlAsync(
+                $"UPDATE Invoices SET SaleDocumentId = {fis} WHERE ExternalOrderId = 'table-o-1'"
+            )
         );
 
         Assert.Contains(InvoiceConfiguration.OneSourceConstraint, refused.Message);
@@ -147,7 +137,7 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         await SaveAsync(Claim(TheFis));
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(Tenant));
         var fis = _fis;
         var refused = await Assert.ThrowsAsync<SqlException>(() =>
             db.Database.ExecuteSqlAsync($"UPDATE Invoices SET SaleDocumentId = NULL WHERE SaleDocumentId = {fis}")
@@ -161,9 +151,11 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         await SaveAsync(Claim(TheFis));
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(_tenant));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(Tenant));
         var fis = _fis;
-        var refused = await Assert.ThrowsAsync<SqlException>(() => db.SaleDocuments.Where(d => d.Id == fis).ExecuteDeleteAsync());
+        var refused = await Assert.ThrowsAsync<SqlException>(() =>
+            db.SaleDocuments.Where(d => d.Id == fis).ExecuteDeleteAsync()
+        );
 
         Assert.Contains(InvoiceConfiguration.SaleDocumentForeignKey, refused.Message);
     }

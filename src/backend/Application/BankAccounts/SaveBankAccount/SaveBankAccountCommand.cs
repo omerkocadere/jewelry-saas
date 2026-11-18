@@ -6,7 +6,7 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Application.BankAccounts.SaveBankAccount;
 
 /// <summary>
-/// Creates or edits one of the shop's bank accounts.
+/// Creates or edits one of the tenant's bank accounts.
 /// </summary>
 /// <param name="Id">Null to create.</param>
 /// <param name="Currency">
@@ -17,7 +17,7 @@ namespace KuyumSmart.Application.BankAccounts.SaveBankAccount;
 /// are the same four, and two handlers would be two places for the name-uniqueness rule to drift.</para>
 ///
 /// <para><b>The currency is set once, when the account is opened.</b> Changing it under a balance would
-/// leave lira booked as dollars with nothing to reconcile against, and a shop with a second currency
+/// leave lira booked as dollars with nothing to reconcile against, and a tenant with a second currency
 /// has a second account at the bank anyway. Editing one therefore touches its name, its number and
 /// whether it is open — never what it is denominated in.</para>
 ///
@@ -28,13 +28,7 @@ namespace KuyumSmart.Application.BankAccounts.SaveBankAccount;
 /// unrepresentable rather than ignored. Nullable here, and the validator refuses a non-null on an
 /// edit and a null on an opening.</para>
 /// </remarks>
-public sealed record SaveBankAccountCommand(
-    int? Id,
-    string Name,
-    string? Iban,
-    SettlementUnit? Currency,
-    bool IsActive
-)
+public sealed record SaveBankAccountCommand(int? Id, string Name, string? Iban, SettlementUnit? Currency, bool IsActive)
     : ICommand<int>,
         ITenantScoped,
         ICacheInvalidating

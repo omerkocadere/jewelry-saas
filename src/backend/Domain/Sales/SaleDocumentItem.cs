@@ -19,8 +19,11 @@ namespace KuyumSmart.Domain.Sales;
 /// ("çeyreği 10.800'den"), so that is what the operator may overwrite; the total follows from it. A
 /// total typed independently would let a line print arithmetic that does not add up.</para>
 /// </remarks>
-public sealed class SaleDocumentItem : BaseEntity<int>
+public sealed class SaleDocumentItem : BaseEntity<int>, ITenantEntity
 {
+    /// <summary>The tenant of the fiş it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int SaleDocumentId { get; }
 
     /// <summary>Set for a barcoded item; <c>null</c> for a valuable sold out of the drawer.</summary>
@@ -59,11 +62,11 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     public decimal PureGoldGrams { get; private set; }
 
     /// <summary>
-    /// What this line was worth in the fiş's own metal — the has that left the shop on it.
+    /// What this line was worth in the fiş's own metal — the has that went out on it.
     /// </summary>
     /// <remarks>
     /// <para><b>Not the price, and that is the whole model.</b> A ring is its own <c>(işçilik +
-    /// milyem) × net gram</c>, a çeyrek its has çarpanı, 2,60 gr of 14 ayar hurda the shop's own has
+    /// milyem) × net gram</c>, a çeyrek its has çarpanı, 2,60 gr of 14 ayar hurda the tenant's own has
     /// milyemi, a banknote its amount over the day's gram rate. What the counter agreed to sell it for
     /// decides what the customer owes and never enters here.</para>
     ///
@@ -75,7 +78,7 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     public decimal? FineValue { get; private set; }
 
     // ── A fixed-cost piece: a watch, an accessory. Null throughout otherwise. ─
-    /// <summary>What the piece cost the shop, in <see cref="CostCurrency"/>, snapshotted at sale time.</summary>
+    /// <summary>What the piece cost the tenant, in <see cref="CostCurrency"/>, snapshotted at sale time.</summary>
     /// <remarks>
     /// Copied off the product rather than joined back, for the reason the weights are: an edit to the
     /// card must not restate what a closed fiş earned.

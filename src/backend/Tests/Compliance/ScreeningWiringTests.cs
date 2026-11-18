@@ -54,8 +54,8 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ANewCard_IsScreened_AndSavedEvenWhenHeld()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = FakeCurrentUser.OnTenant(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = FakeCurrentUser.OnTenant(tenant);
         var screening = FakeScreening.Holding();
         await using var db = fixture.CreateContext(user);
 
@@ -68,21 +68,21 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
         ).Handle(NewCard("Ahmet Örnek", "12345678901"), CancellationToken.None);
 
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Code : null);
-        Assert.Equal([(shop, created.Value, ScreeningTrigger.CardSaved)], screening.Calls);
+        Assert.Equal([(created.Value, ScreeningTrigger.CardSaved)], screening.Calls);
         Assert.True(await db.Counterparties.AnyAsync(c => c.Id == created.Value));
     }
 
     [RequiresDockerFact]
     public async Task AnEmptyBoxOnACardWithNoNumber_IsNotAChangeOfWhoItIs()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = FakeCurrentUser.OnTenant(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = FakeCurrentUser.OnTenant(tenant);
         int cardId;
         await using (var seed = fixture.CreateContext(user))
         {
             var card = new Counterparty
             {
-                TenantId = shop,
+                TenantId = tenant,
                 FullName = "Ayşe Yılmaz",
                 Type = CounterpartyType.Individual,
                 Role = CounterpartyRole.Customer,
@@ -111,14 +111,14 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnEditedCard_IsScreenedOnlyWhenItsNameOrNumbersChange()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        var user = FakeCurrentUser.OnTenant(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        var user = FakeCurrentUser.OnTenant(tenant);
         int cardId;
         await using (var seed = fixture.CreateContext(user))
         {
             var card = new Counterparty
             {
-                TenantId = shop,
+                TenantId = tenant,
                 FullName = "Ayşe Yılmaz",
                 Type = CounterpartyType.Individual,
                 Role = CounterpartyRole.Customer,
@@ -152,6 +152,6 @@ public class ScreeningWiringTests(SqlServerFixture fixture)
 
         await SaveAsync(Edit(cardId, "Ayşe Yılmazoğlu", "22222222220", city: "Ankara"));
         Assert.Equal(2, screening.Calls.Count);
-        Assert.All(screening.Calls, call => Assert.Equal((shop, cardId, ScreeningTrigger.CardSaved), call));
+        Assert.All(screening.Calls, call => Assert.Equal((cardId, ScreeningTrigger.CardSaved), call));
     }
 }

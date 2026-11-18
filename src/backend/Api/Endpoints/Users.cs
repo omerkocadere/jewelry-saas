@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Subscriptions;
+using KuyumSmart.Application.Users.ChangePassword;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Application.Users.Create;
 using KuyumSmart.Application.Users.CreateSuperAdmin;
@@ -13,6 +13,7 @@ using KuyumSmart.Application.Users.Search;
 using KuyumSmart.Application.Users.Update;
 using KuyumSmart.Application.Users.UpdateLanguage;
 using KuyumSmart.Application.Users.UpdateProfile;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -21,50 +22,11 @@ namespace KuyumSmart.Api.Endpoints;
 
 public class Users : IEndpointGroup
 {
-    /// <summary>The account itself — sign-in, profile, password, the shop's user list — on every plan.</summary>
+    /// <summary>The account itself — sign-in, profile, password, the tenant's user list — on every plan.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // ── Identity sub-group ────────────────────────────────────────────────────
-        // Provides: forgotPassword, resetPassword, confirmEmail, resendConfirmationEmail,
-        // manage/2fa, manage/info, refresh.
-        // POST /identity/login and POST /identity/register are blocked — use the
-        // custom endpoints below which handle SessionVersion and tenant setup.
-        // The rate-limit policy is path-aware (see RateLimitingExtensions):
-        // it only throttles the two email-sending endpoints (forgotPassword, resendConfirmationEmail)
-        // against inbox-bombing; all other Identity endpoints pass through unthrottled.
-        var identityGroup = groupBuilder
-            .MapGroup("identity")
-            .RequireRateLimiting(RateLimitPolicies.SensitiveEmail);
-        identityGroup
-            .MapIdentityApi<ApplicationUser>()
-            .AddEndpointFilter(
-                async (context, next) =>
-                {
-                    var req = context.HttpContext.Request;
-                    if (req.Method.Equals("POST", StringComparison.OrdinalIgnoreCase))
-                    {
-                        // Trim trailing slash before comparison to prevent bypass via
-                        // '/identity/login/' (trailing slash variant).
-                        var path = req.Path.Value?.TrimEnd('/');
-                        if (path?.EndsWith("/login", StringComparison.OrdinalIgnoreCase) == true)
-                            return Results.Problem(
-                                title: "Endpoint Disabled",
-                                detail: "Use POST /api/Users/login instead.",
-                                statusCode: StatusCodes.Status410Gone
-                            );
-                        if (path?.EndsWith("/register", StringComparison.OrdinalIgnoreCase) == true)
-                            return Results.Problem(
-                                title: "Endpoint Disabled",
-                                detail: "Use POST /api/Users/register instead.",
-                                statusCode: StatusCodes.Status410Gone
-                            );
-                    }
-                    return await next(context);
-                }
-            );
-
         // ── Anonymous ─────────────────────────────────────────────────────────────
         var anonGroup = groupBuilder.MapGroup(string.Empty).AllowAnonymous();
 
@@ -94,6 +56,12 @@ public class Users : IEndpointGroup
             .MapPatch(UpdateLanguage, "language")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        authGroup
+            .MapPost(ChangePassword, "change-password")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(RateLimitPolicies.PasswordChange);
 
         // ── TenantAdmin only ──────────────────────────────────────────────────────
         var tenantAdminGroup = groupBuilder
@@ -129,7 +97,9 @@ public class Users : IEndpointGroup
         tenantAdminOrSuperGroup
             .MapPost(ResetUserPassword, "{id}/reset-password")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(RateLimitPolicies.PasswordReset);
 
         // ── SuperAdmin only ───────────────────────────────────────────────────────
         var superAdminGroup = groupBuilder
@@ -189,6 +159,17 @@ public class Users : IEndpointGroup
     /// <summary>Update current user's preferred language</summary>
     /// <remarks>Updates only the preferred display language without requiring full profile data.</remarks>
     internal static async Task<IResult> UpdateLanguage(UpdateUserLanguageCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Change the current user's password</summary>
+    /// <remarks>
+    /// Sets a new password once the current one is confirmed. Every session of the account, this one included, ends
+    /// within three minutes; sign in again with the new password. A wrong current password is a 400 on currentPassword.
+    /// </remarks>
+    internal static async Task<IResult> ChangePassword(ChangePasswordCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

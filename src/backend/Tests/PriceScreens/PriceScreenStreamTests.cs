@@ -1,18 +1,24 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using KuyumSmart.Api.Common;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Messaging;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetLivePrices;
 using KuyumSmart.Application.PriceScreens.Touch;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Tenancy;
 using MediatR;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -23,6 +29,10 @@ namespace KuyumSmart.Tests.PriceScreens;
 /// The TV trusts its figures for as long as the stream keeps talking. So the stream may only keep
 /// talking while it can still answer for them.
 /// </summary>
+/// <remarks>
+/// Every stream here runs on a clock that moves only while the stream waits on it (<see cref="RunningStream"/>), so
+/// what a test counts at a given second is what the loop did by that second, however busy the machine.
+/// </remarks>
 public class PriceScreenStreamTests
 {
     private static readonly DateTimeOffset Start = new(2026, 9, 28, 9, 0, 0, TimeSpan.Zero);
@@ -64,53 +74,40 @@ public class PriceScreenStreamTests
     [Fact]
     public async Task WhileEveryTickFails_TheStreamFallsSilent()
     {
-        var time = new FakeTimeProvider(Start);
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(
-            time,
+        await using var stream = new RunningStream(
             new RateFeed(),
-            _ => throw new TimeoutException("the database is unreachable"),
-            stop.Token
+            new ScreenSender(_ => throw new TimeoutException("the database is unreachable"))
         );
-        Assert.True(await events.MoveNextAsync());
 
-        var next = NextAsync(events);
-        await RunForAsync(time, TimeSpan.FromMinutes(2));
+        await stream.RunForAsync(TimeSpan.FromMinutes(2));
 
-        var sentSomething = next.IsCompleted;
-        await stop.CancelAsync();
-        Assert.False(sentSomething, $"sent a {(await next ? events.Current.EventType : "nothing")}");
+        // Nothing past the board it opened with.
+        Assert.Equal([SseEventTypes.Board], stream.EventTypes);
     }
 
     [Fact]
     public async Task WhileTicksAnswer_AQuietBoardIsVouchedForByAPing()
     {
-        var time = new FakeTimeProvider(Start);
-        await using var events = Stream(time, new RateFeed(), _ => Result.Success(Board), CancellationToken.None);
-        Assert.True(await events.MoveNextAsync());
+        await using var stream = new RunningStream(new RateFeed(), new ScreenSender(_ => Result.Success(Board)));
 
-        var next = NextAsync(events);
-        await RunForAsync(time, TimeSpan.FromSeconds(33));
+        await stream.RunForAsync(TimeSpan.FromSeconds(33));
 
-        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(SseEventTypes.Ping, events.Current.EventType);
+        Assert.Equal([SseEventTypes.Board, SseEventTypes.Ping], stream.EventTypes);
     }
 
+    /// <summary>The changed board goes out with the clock standing still: the five-second fallback never fired.</summary>
     [Fact]
     public async Task ARateChange_IsSentAtOnce()
     {
-        var time = new FakeTimeProvider(Start);
         var feed = new RateFeed();
         var price = 6_700m;
-        await using var events = Stream(time, feed, _ => Result.Success(BoardAt(price)), CancellationToken.None);
-        Assert.True(await events.MoveNextAsync());
+        await using var stream = new RunningStream(feed, new ScreenSender(_ => Result.Success(BoardAt(price))));
 
-        var next = NextAsync(events);
         price = 6_710m;
         feed.Advance(1);
+        await stream.UntilAsync(() => stream.Sent.Count > 1);
 
-        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(SseEventTypes.Board, events.Current.EventType);
+        Assert.Equal([SseEventTypes.Board, SseEventTypes.Board], stream.EventTypes);
     }
 
     /// <summary>
@@ -121,7 +118,6 @@ public class PriceScreenStreamTests
     [Fact]
     public async Task ARateChangeWhileTheFirstBoardIsAsked_IsSentAtOnce()
     {
-        var time = new FakeTimeProvider(Start);
         var feed = new RateFeed();
         var asked = 0;
         var sender = new ScreenSender(_ =>
@@ -134,54 +130,83 @@ public class PriceScreenStreamTests
 
             return Result.Success(BoardAt(6_710m));
         });
-        var source = PriceScreenStream.Source.Screen(11);
 
-        var (first, changed) = await PriceScreenStream.AskFirstAsync(
-            Scopes(sender),
+        await using var stream = await RunningStream.OpenAsync(
             feed,
-            source,
+            sender,
+            PriceScreenStream.Source.Screen(tenantId: 7, screenId: 11)
+        );
+        await stream.UntilAsync(() => stream.Sent.Count > 1);
+
+        Assert.Equal([SseEventTypes.Board, SseEventTypes.Board], stream.EventTypes);
+    }
+
+    /// <summary>
+    /// A board's stream outlives its request, so every question it asks — the first board, each tick, a TV's
+    /// stamp — runs in a scope of its own: the tenant the stream is for, not the request's scope or none.
+    /// </summary>
+    [Fact]
+    public async Task Price_screen_tick_reads_its_own_tenant()
+    {
+        var feed = new RateFeed();
+        var sender = new ScreenSender(_ => Result.Success(Board));
+        var source = PriceScreenStream.Source.Screen(tenantId: 7, screenId: 11);
+
+        var (first, _) = await PriceScreenStream.AskFirstAsync(Scopes(sender), feed, source, CancellationToken.None);
+        await PriceScreenStream.TouchAsync(Scopes(sender), 7, 11, alreadyFailing: false, NullLogger.Instance, default);
+        await using var stream = new RunningStream(feed, sender, source);
+
+        // Past the fallback, so a tick asks, and past a minute, so it stamps the TV present.
+        await stream.RunForAsync(TimeSpan.FromSeconds(66));
+
+        Assert.True(first.IsSuccess);
+        Assert.True(sender.Asked > 1, "No tick asked.");
+        Assert.True(sender.TouchAttempts > 1, "No tick stamped the screen.");
+        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Tenant(7), scope));
+    }
+
+    /// <summary>
+    /// A TV's own request authenticates under its screen cookie only at authorization, after the request's data
+    /// scope is set from the staff session it does not have — so its board is read in its tenant explicitly.
+    /// </summary>
+    [Fact]
+    public async Task A_TVs_board_request_reads_in_its_tenant()
+    {
+        var sender = new ScreenSender(_ => Result.Success(Board));
+        await using var services = new ServiceCollection()
+            .AddDataScope()
+            .AddScoped<ISender>(provider => sender.In(provider.GetRequiredService<IDataScope>()))
+            .BuildServiceProvider(validateScopes: true);
+        await using var request = services.CreateAsyncScope();
+        // What DataScopeMiddleware leaves a TV's request: no staff session, so no one's rows.
+        request.ServiceProvider.GetRequiredService<DataScopeHolder>().SetOnce(DataScope.None);
+        var tv = PriceScreenAuthentication.CreatePrincipal(new PairedScreen(TenantId: 7, StoreId: 3, ScreenId: 11));
+        var http = new DefaultHttpContext { RequestServices = request.ServiceProvider, User = tv };
+
+        var answer = await Api.Endpoints.PriceScreens.GetPriceScreen(
+            tv,
+            request.ServiceProvider.GetRequiredService<IDataScopeRunner>(),
+            http,
+            NullLogger<Api.Endpoints.PriceScreens>.Instance,
             CancellationToken.None
         );
-        await using var events = PriceScreenStream
-            .Run(
-                first.Value,
-                changed,
-                source,
-                Scopes(sender),
-                feed,
-                time,
-                Json,
-                NullLogger.Instance,
-                CancellationToken.None
-            )
-            .GetAsyncEnumerator(CancellationToken.None);
-        Assert.True(await events.MoveNextAsync());
 
-        Assert.True(await NextAsync(events).WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(SseEventTypes.Board, events.Current.EventType);
+        Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.Ok<PriceScreenDto>>(answer);
+        Assert.Equal(2, sender.AskedIn.Count());
+        Assert.All(sender.AskedIn, scope => Assert.Equal(DataScope.Tenant(7), scope));
     }
 
     [Fact]
     public async Task WithNoChange_ItAsksAgainAfterFiveSeconds()
     {
-        var time = new FakeTimeProvider(Start);
         var sender = new ScreenSender(_ => Result.Success(Board));
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, new RateFeed(), sender, stop.Token);
-        Assert.True(await events.MoveNextAsync());
-        var next = NextAsync(events);
+        await using var stream = new RunningStream(new RateFeed(), sender);
 
-        await RunForAsync(time, TimeSpan.FromSeconds(4));
+        await stream.RunForAsync(TimeSpan.FromSeconds(4));
         Assert.Equal(0, sender.Asked);
 
-        // Two seconds' slack: the fallback fires at five, but the next ask is not due until ten. The fired
-        // tick asks on the thread pool, which a full test run can keep busy past the clock's few real
-        // milliseconds — so wait for the ask in real time, then end and drain before asserting.
-        await RunForAsync(time, TimeSpan.FromSeconds(2));
-        await UntilAsync(() => sender.Asked > 0);
-
-        await stop.CancelAsync();
-        await next;
+        // The fallback fires at five; the next ask is not due until ten.
+        await stream.RunForAsync(TimeSpan.FromSeconds(2));
         Assert.Equal(1, sender.Asked);
     }
 
@@ -189,7 +214,6 @@ public class PriceScreenStreamTests
     [Fact]
     public async Task AChangeDuringATick_IsNotLost()
     {
-        var time = new FakeTimeProvider(Start);
         var feed = new RateFeed();
         var advancedDuringATick = 0;
         var sender = new ScreenSender(_ =>
@@ -199,105 +223,57 @@ public class PriceScreenStreamTests
 
             return Result.Success(Board);
         });
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, feed, sender, stop.Token);
-        Assert.True(await events.MoveNextAsync());
-        var next = NextAsync(events);
+        await using var stream = new RunningStream(feed, sender);
 
+        // The clock stands still, so only the two changes can bring asks; the stream waits on its clock again before
+        // the count is read, so a third would already be in it.
         feed.Advance(1);
-        await Task.Delay(200);
+        await stream.UntilAsync(() => sender.Asked >= 2);
 
         Assert.Equal(2, sender.Asked);
-
-        await stop.CancelAsync();
-        await next;
     }
 
-    /// <summary>The shop pauses at midnight and no rate moves: the fallback still closes the screen.</summary>
+    /// <summary>The tenant pauses at midnight and no rate moves: the fallback still closes the screen.</summary>
     [Fact]
-    public async Task APausedShop_IsClosedByTheFallback_WithoutARateChange()
+    public async Task APausedTenant_IsClosedByTheFallback_WithoutARateChange()
     {
-        var time = new FakeTimeProvider(Start);
-        await using var events = Stream(
-            time,
+        await using var stream = new RunningStream(
             new RateFeed(),
-            _ => Result.Failure<PriceScreenDto>(PriceScreenErrors.SubscriptionInactive),
-            CancellationToken.None
+            new ScreenSender(_ => Result.Failure<PriceScreenDto>(PriceScreenErrors.SubscriptionInactive))
         );
-        Assert.True(await events.MoveNextAsync());
 
-        var next = NextAsync(events);
-        // One second's slack past the five-second fallback, so the tick has certainly run.
-        await RunForAsync(time, TimeSpan.FromSeconds(6));
+        await stream.RunForAsync(PriceScreenStream.Fallback);
 
-        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(SseEventTypes.ScreenClosed, events.Current.EventType);
+        Assert.Equal([SseEventTypes.Board, SseEventTypes.ScreenClosed], stream.EventTypes);
     }
 
     [Fact]
     public async Task ItSaysItIsHere_OnceAMinute()
     {
-        var time = new FakeTimeProvider(Start);
         var sender = new ScreenSender(_ => Result.Success(Board));
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, new RateFeed(), sender, stop.Token);
-        Assert.True(await events.MoveNextAsync());
-        var next = NextAsync(events);
+        await using var stream = new RunningStream(new RateFeed(), sender);
 
-        // Two seconds' slack past the third one-minute mark (180 s), short of the next five-second tick.
-        // A ping every thirty seconds would otherwise leave the enumerator suspended at that yield — an
-        // unread MoveNextAsync — so pings are drained as they land, keeping the loop behind it running.
-        for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(182); elapsed += TimeSpan.FromSeconds(1))
-        {
-            time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(2);
-
-            if (next.IsCompleted)
-                next = NextAsync(events);
-        }
+        // To the third one-minute mark, its tick run: 36 ticks, a ping every thirty seconds, a stamp every sixty.
+        await stream.RunForAsync(TimeSpan.FromSeconds(180));
 
         Assert.Equal(3, sender.Touched);
-
-        // Pings may have come meanwhile; drain them until the cancelled stream ends.
-        await stop.CancelAsync();
-        while (await next)
-            next = NextAsync(events);
     }
 
     /// <summary>
-    /// A person's board in the app is no screen: it asks the shop's question every tick, and never
+    /// A person's board in the app is no screen: it asks the tenant's question every tick, and never
     /// stamps a TV as present — or a closed TV would read "online" while someone watched from a desk.
     /// </summary>
     [Fact]
-    public async Task TheShopsOwnBoard_AsksForTheShop_AndNeverSaysAScreenIsHere()
+    public async Task TheTenantsOwnBoard_AsksForTheTenant_AndNeverSaysAScreenIsHere()
     {
-        var time = new FakeTimeProvider(Start);
         var sender = new ScreenSender(_ => Result.Success(Board));
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(
-            time,
+        await using var stream = new RunningStream(
             new RateFeed(),
             sender,
-            stop.Token,
-            PriceScreenStream.Source.Shop(userId: 7)
+            PriceScreenStream.Source.Tenant(tenantId: 7, userId: 7)
         );
-        Assert.True(await events.MoveNextAsync());
-        var next = NextAsync(events);
 
-        for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(122); elapsed += TimeSpan.FromSeconds(1))
-        {
-            time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(2);
-
-            if (next.IsCompleted)
-                next = NextAsync(events);
-        }
-
-        // Ended and drained before asserting: a failed assertion with a MoveNextAsync still pending would
-        // surface as the enumerator's NotSupportedException on disposal instead of the real failure.
-        await stop.CancelAsync();
-        while (await next)
-            next = NextAsync(events);
+        await stream.RunForAsync(TimeSpan.FromSeconds(122));
 
         Assert.NotEmpty(sender.Questions);
         Assert.All(sender.Questions, question => Assert.IsType<GetLivePricesQuery>(question));
@@ -312,57 +288,30 @@ public class PriceScreenStreamTests
     [Fact]
     public async Task AFailingTouch_StillSendsTheBoard()
     {
-        var time = new FakeTimeProvider(Start);
         var feed = new RateFeed();
         var price = 6_700m;
         var sender = new ScreenSender(
             _ => Result.Success(BoardAt(price)),
             onTouch: () => throw new TimeoutException("the screen row is locked")
         );
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, feed, sender, stop.Token);
-        Assert.True(await events.MoveNextAsync());
-        var next = NextAsync(events);
+        await using var stream = new RunningStream(feed, sender);
 
-        var sawTheChangedBoard = false;
-        var seed = 0;
+        // Past the one-minute mark, where a touch comes due and fails; then the price moves.
+        await stream.RunForAsync(TimeSpan.FromSeconds(62));
+        price += 10m;
+        feed.Advance(1);
 
-        // Past the one-minute mark — where a touch comes due and fails — change the price and confirm
-        // the changed board still arrives. Pings (and any other yield) are drained as they land, the same
-        // way ItSaysItIsHere_OnceAMinute keeps the loop behind them running.
-        for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(70); elapsed += TimeSpan.FromSeconds(1))
-        {
-            time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(2);
-
-            if (elapsed == TimeSpan.FromSeconds(62))
-            {
-                price += 10m;
-                feed.Advance(++seed);
-            }
-
-            if (next.IsCompleted)
-            {
-                // The marker price identifies the specific changed board, not the board the connect-time
-                // fill already sent at the very first tick (the stream's stub "first" board starts empty).
-                if (
-                    await next
-                    && events.Current.EventType == SseEventTypes.Board
-                    && events.Current.Data.Contains("6710")
-                )
-                    sawTheChangedBoard = true;
-
-                next = NextAsync(events);
-            }
-        }
-
-        await stop.CancelAsync();
-        while (await next)
-            next = NextAsync(events);
-
-        Assert.True(sender.TouchAttempts > 0, "the touch never came due in the test window");
+        // The marker price tells the changed board from the 6,700 one the first tick sent over the stream's opening
+        // board, which has no rows.
+        Assert.True(
+            await stream.UntilAsync(() => stream.Sent.Exists(IsTheChangedBoard)),
+            "the changed board never arrived"
+        );
+        Assert.Equal(1, sender.TouchAttempts);
         Assert.Equal(0, sender.Touched);
-        Assert.True(sawTheChangedBoard, "the changed board never arrived");
+
+        static bool IsTheChangedBoard(SseItem<string> sent) =>
+            sent.EventType == SseEventTypes.Board && sent.Data.Contains("6710", StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -372,52 +321,38 @@ public class PriceScreenStreamTests
     [Fact]
     public async Task AFailingTouchIsRetriedAMinuteLater_NotEveryTick()
     {
-        var time = new FakeTimeProvider(Start);
         var feed = new RateFeed();
         var price = 6_700m;
         var sender = new ScreenSender(
             _ => Result.Success(BoardAt(price)),
             onTouch: () => throw new TimeoutException("the screen row is locked")
         );
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, feed, sender, stop.Token);
-        Assert.True(await events.MoveNextAsync());
-        var next = NextAsync(events);
+        await using var stream = new RunningStream(feed, sender);
 
         var seed = 0;
         var attemptsAtOneMinute = -1;
         var attemptsAtNinetySeconds = -1;
 
-        // 130 s: crosses the one-minute touch mark once (one attempt) and the two-minute mark once more
-        // (a second attempt), with a price change dropped in every five seconds throughout so a tick the
-        // bug drops shows up as a stall rather than silently vanishing. Every yield is drained as it
-        // lands, the same way ItSaysItIsHere_OnceAMinute keeps the loop behind it running.
-        for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(130); elapsed += TimeSpan.FromSeconds(1))
+        // 130 s: crosses the one-minute touch mark once (one attempt) and the two-minute mark once more (a
+        // second attempt), with a price change dropped in every five seconds throughout, each of which must reach
+        // the board — a tick the failing touch swallowed shows up here rather than silently vanishing.
+        for (var second = 1; second <= 130; second++)
         {
-            time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(2);
+            await stream.RunForAsync(TimeSpan.FromSeconds(1));
 
-            if ((int)elapsed.TotalSeconds % 5 == 0)
+            if (second % 5 == 2)
             {
+                var sent = stream.Sent.Count;
                 price += 1m;
                 feed.Advance(++seed);
+                Assert.True(await stream.UntilAsync(() => stream.Sent.Count > sent), $"The change at {second} s.");
             }
 
-            if (next.IsCompleted)
-            {
-                Assert.True(await next);
-                next = NextAsync(events);
-            }
-
-            if (elapsed == TimeSpan.FromSeconds(65))
+            if (second == 65)
                 attemptsAtOneMinute = sender.TouchAttempts;
-            if (elapsed == TimeSpan.FromSeconds(95))
+            if (second == 95)
                 attemptsAtNinetySeconds = sender.TouchAttempts;
         }
-
-        await stop.CancelAsync();
-        while (await next)
-            next = NextAsync(events);
 
         Assert.Equal(1, attemptsAtOneMinute);
         Assert.Equal(1, attemptsAtNinetySeconds);
@@ -433,105 +368,297 @@ public class PriceScreenStreamTests
     [Fact]
     public async Task FallbackWakes_DoNotPileUpWaitersOnTheFeed()
     {
-        var time = new FakeTimeProvider(Start);
         var feed = new CountingFeed();
-        using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, feed, _ => Result.Success(Board), stop.Token);
-        Assert.True(await events.MoveNextAsync());
-        var next = NextAsync(events);
+        await using var stream = new RunningStream(feed, new ScreenSender(_ => Result.Success(Board)));
 
-        try
+        // Twelve five-second fallback ticks, the twelfth run.
+        await stream.RunForAsync(TimeSpan.FromSeconds(60));
+
+        Assert.Equal(1, feed.Subscriptions);
+    }
+
+    /// <summary>The scopes the stream asks in: each resolves the one sender, which notes the scope it was asked in.</summary>
+    private static IDataScopeRunner Scopes(ScreenSender sender) =>
+        new ServiceCollection()
+            .AddDataScope()
+            .AddScoped<ISender>(provider => sender.In(provider.GetRequiredService<IDataScope>()))
+            .BuildServiceProvider()
+            .GetRequiredService<IDataScopeRunner>();
+
+    /// <summary>
+    /// A stream under test, on a <see cref="LoopClock"/> moved only while the stream waits on it, and read as it
+    /// sends: a ping or a board left unread holds the loop at its yield, where a moving clock would pass it by.
+    /// </summary>
+    /// <remarks>
+    /// <para>The clock used to move a second for every few milliseconds of real time, whether or not the loop had
+    /// caught up. On a busy machine a tick was still being answered, or a ping still unread, when the clock moved on;
+    /// the next fallback was armed late, and the ticks drifted past the marks a test counts. At 100 % CPU one run in
+    /// five failed.</para>
+    /// <para>Disposed, it ends the stream and reads it to its end before letting it go. An enumerator disposed with a
+    /// read still pending throws <see cref="NotSupportedException"/>, and that took the place of the failed assertion
+    /// that had left the read pending.</para>
+    /// </remarks>
+    private sealed class RunningStream : IAsyncDisposable
+    {
+        /// <summary>
+        /// How long, in real time, the loop is given to reach a step: far past what a working loop takes on a busy
+        /// machine, so only a broken one meets it, and it fails rather than hangs.
+        /// </summary>
+        private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+        private readonly CancellationTokenSource _stop;
+        private readonly IAsyncEnumerator<SseItem<string>> _events;
+        private Task<bool> _next;
+        private bool _ended;
+
+        /// <summary>A TV's stream (screen 11) unless <paramref name="source"/> says otherwise, opening on <see cref="Board"/>.</summary>
+        public RunningStream(IRateFeed feed, ScreenSender sender, PriceScreenStream.Source? source = null)
+            : this(new CancellationTokenSource(), feed, sender, source, opening: null) { }
+
+        private RunningStream(
+            CancellationTokenSource stop,
+            IRateFeed feed,
+            ScreenSender sender,
+            PriceScreenStream.Source? source,
+            PriceScreenStream.Opening? opening
+        )
         {
-            // One second's slack past the twelfth five-second fallback tick (60 s), so it has certainly run.
-            // A ping every thirty seconds would otherwise leave the enumerator suspended at that yield, so
-            // pings are drained as they land, keeping the loop behind them — and the fallback ticks — running.
-            for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(61); elapsed += TimeSpan.FromSeconds(1))
-            {
-                time.Advance(TimeSpan.FromSeconds(1));
-                await Task.Delay(2);
+            _stop = stop;
+            _events = PriceScreenStream
+                .Run(
+                    opening?.First.Value ?? Board,
+                    opening?.Changed ?? feed.ChangedAsync(stop.Token),
+                    source ?? PriceScreenStream.Source.Screen(tenantId: 7, screenId: 11),
+                    Scopes(sender),
+                    feed,
+                    Time,
+                    Json,
+                    NullLogger.Instance,
+                    stop.Token
+                )
+                .GetAsyncEnumerator(CancellationToken.None);
+            _next = NextAsync();
+        }
 
-                if (next.IsCompleted)
-                    next = NextAsync(events);
+        /// <summary>A stream opened as the endpoint opens one: its first board asked, and the feed's signal taken, first.</summary>
+        public static async Task<RunningStream> OpenAsync(
+            IRateFeed feed,
+            ScreenSender sender,
+            PriceScreenStream.Source source
+        )
+        {
+            var stop = new CancellationTokenSource();
+            var opening = await PriceScreenStream.AskFirstAsync(Scopes(sender), feed, source, stop.Token);
+            return new RunningStream(stop, feed, sender, source, opening);
+        }
+
+        public LoopClock Time { get; } = new();
+
+        /// <summary>Everything the stream has sent so far, in order: the board it opened with first.</summary>
+        public List<SseItem<string>> Sent { get; } = [];
+
+        public string[] EventTypes => [.. Sent.Select(sent => sent.EventType)];
+
+        /// <summary>
+        /// Moves the clock <paramref name="span"/> on, a second at a time, each step only once the loop waits on the
+        /// clock. It returns with the loop waiting again, whatever the last step woke run to its end, or ended.
+        /// </summary>
+        public async Task RunForAsync(TimeSpan span)
+        {
+            var until = Time.GetUtcNow() + span;
+            while (await WaitingAsync() && Time.GetUtcNow() < until)
+                Time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        /// <summary>
+        /// Reads the stream, the clock standing still, until <paramref name="done"/> holds and the loop waits on the
+        /// clock again: <see langword="false"/> when it did not hold within <see cref="Patience"/>, for the caller to
+        /// assert on what the stream did instead.
+        /// </summary>
+        public async Task<bool> UntilAsync(Func<bool> done)
+        {
+            var waited = Stopwatch.StartNew();
+            while (true)
+            {
+                var open = await ReadSentAsync();
+                if (done())
+                    break;
+                if (!open || waited.Elapsed > Patience)
+                    return false;
+
+                // What it waits on may be the sender's count, not a send: looked at again every few milliseconds.
+                await Task.WhenAny(_next, Task.Delay(10, CancellationToken.None));
             }
 
-            Assert.Equal(1, feed.Subscriptions);
+            await WaitingAsync();
+            return true;
         }
-        finally
+
+        /// <summary>
+        /// Ends the stream and reads it to its end, so the enumerator is disposed with no read pending and a failure
+        /// in the test is the one reported.
+        /// </summary>
+        public async ValueTask DisposeAsync()
         {
-            // Always cancel and drain before disposal, win or lose the assertion above — an
-            // undisposed MoveNextAsync() throws NotSupportedException and masks the real failure.
-            await stop.CancelAsync();
-            while (await next)
-                next = NextAsync(events);
+            await _stop.CancelAsync();
+            try
+            {
+                while (!_ended && await _next)
+                    _next = NextAsync();
+            }
+            finally
+            {
+                await _events.DisposeAsync();
+                _stop.Dispose();
+            }
         }
+
+        /// <summary>
+        /// Reads what the stream sends until its loop waits on the clock (<see langword="true"/>) or the stream ends.
+        /// </summary>
+        private async Task<bool> WaitingAsync()
+        {
+            using var patience = new CancellationTokenSource(Patience);
+            var givenUp = Task.Delay(Timeout.Infinite, patience.Token);
+            while (true)
+            {
+                // Taken before the reads, so a fallback armed while they run still wakes the wait below.
+                var armed = Time.Waiting;
+                if (!await ReadSentAsync())
+                    return false;
+                if (Time.Waiting.IsCompleted)
+                    return true;
+                if (givenUp.IsCompleted)
+                    throw new TimeoutException(
+                        $"The stream did not wait on its clock again within {Patience.TotalSeconds:0} s of real time, "
+                            + $"{Time.GetUtcNow() - Start} into its run, having sent {string.Join(", ", EventTypes)}."
+                    );
+
+                await Task.WhenAny(armed, _next, givenUp);
+            }
+        }
+
+        /// <summary>Takes in whatever the stream has sent: <see langword="false"/> once it has ended.</summary>
+        private async Task<bool> ReadSentAsync()
+        {
+            while (!_ended && _next.IsCompleted)
+            {
+                if (await _next)
+                {
+                    Sent.Add(_events.Current);
+                    _next = NextAsync();
+                }
+                else
+                    _ended = true;
+            }
+
+            return !_ended;
+        }
+
+        /// <summary>
+        /// A fresh <c>MoveNextAsync</c> as a <see cref="Task{T}"/>, so it may be looked at and awaited more than once;
+        /// the <see cref="ValueTask{T}"/> underneath tolerates a single await.
+        /// </summary>
+        private Task<bool> NextAsync() => _events.MoveNextAsync().AsTask();
     }
-
-    private static IAsyncEnumerator<SseItem<string>> Stream(
-        TimeProvider time,
-        IRateFeed feed,
-        Func<IQuery<PriceScreenDto>, Result<PriceScreenDto>> answer,
-        CancellationToken stop
-    ) => Stream(time, feed, new ScreenSender(answer), stop);
-
-    /// <summary>A TV's stream (screen 11) unless <paramref name="source"/> says otherwise.</summary>
-    private static IAsyncEnumerator<SseItem<string>> Stream(
-        TimeProvider time,
-        IRateFeed feed,
-        ScreenSender sender,
-        CancellationToken stop,
-        PriceScreenStream.Source? source = null
-    )
-    {
-        return PriceScreenStream
-            .Run(
-                Board,
-                feed.ChangedAsync(stop),
-                source ?? PriceScreenStream.Source.Screen(11),
-                Scopes(sender),
-                feed,
-                time,
-                Json,
-                NullLogger.Instance,
-                stop
-            )
-            .GetAsyncEnumerator(CancellationToken.None);
-    }
-
-    private static IServiceScopeFactory Scopes(ScreenSender sender) =>
-        new ServiceCollection()
-            .AddSingleton<ISender>(sender)
-            .BuildServiceProvider()
-            .GetRequiredService<IServiceScopeFactory>();
 
     /// <summary>
-    /// A fresh <c>MoveNextAsync</c> held in a variable and consumed exactly once, as a <see cref="Task{T}"/> —
-    /// so a caller may check <c>IsCompleted</c> and reassign in a loop without ever re-touching the
-    /// <see cref="ValueTask{T}"/> underneath, which only tolerates a single await.
+    /// A fake clock that knows when the stream waits on it. The stream's one timer is its fallback
+    /// (<see cref="PriceScreenStream.Fallback"/>), armed as the loop waits between ticks and gone once it fires or a
+    /// rate change wakes the loop first, so a timer armed is the loop waiting, and the clock may move.
     /// </summary>
-    private static Task<bool> NextAsync(IAsyncEnumerator<SseItem<string>> events)
+    private sealed class LoopClock() : FakeTimeProvider(PriceScreenStreamTests.Start)
     {
-        ValueTask<bool> pending = events.MoveNextAsync();
-        return pending.AsTask();
-    }
+        private readonly Lock _gate = new();
+        private int _armed;
+        private TaskCompletionSource _waiting = NewSignal();
 
-    /// <summary>Moves the clock a tick at a time, letting the loop run between steps.</summary>
-    private static async Task RunForAsync(FakeTimeProvider time, TimeSpan span)
-    {
-        for (var elapsed = TimeSpan.Zero; elapsed < span; elapsed += TimeSpan.FromSeconds(1))
+        /// <summary>Completes once a timer is armed: already complete while one is.</summary>
+        public Task Waiting
         {
-            time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(2);
+            get
+            {
+                lock (_gate)
+                    return _waiting.Task;
+            }
         }
-    }
 
-    /// <summary>
-    /// Waits in real time, up to two seconds, for what the loop does on the thread pool once the clock has
-    /// moved. Never throws: the caller ends the stream and asserts, so a miss reads as the real failure.
-    /// </summary>
-    private static async Task UntilAsync(Func<bool> done)
-    {
-        for (var waited = 0; waited < 2_000 && !done(); waited += 10)
-            await Task.Delay(10);
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (period != Timeout.InfiniteTimeSpan)
+                throw new NotSupportedException("The stream's timer is Task.Delay's, which fires once.");
+
+            var timer = new CountedTimer(this, callback, state);
+            // Counted only once the base clock holds it, so the clock is never moved before the timer can fire.
+            timer.Arm(base.CreateTimer(static self => ((CountedTimer)self!).Fire(), timer, dueTime, period));
+            return timer;
+        }
+
+        private void Armed()
+        {
+            lock (_gate)
+            {
+                _armed++;
+                _waiting.TrySetResult();
+            }
+        }
+
+        private void Disarmed()
+        {
+            lock (_gate)
+            {
+                if (--_armed == 0)
+                    _waiting = NewSignal();
+            }
+        }
+
+        private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>One timer of the stream's: counted from when the clock holds it until it fires or is disposed.</summary>
+        private sealed class CountedTimer(LoopClock clock, TimerCallback callback, object? state) : ITimer
+        {
+            private const int New = 0;
+            private const int Held = 1;
+            private const int Gone = 2;
+
+            private ITimer? _inner;
+            private int _state = New;
+
+            public void Arm(ITimer inner)
+            {
+                _inner = inner;
+                if (Interlocked.CompareExchange(ref _state, Held, New) == New)
+                    clock.Armed();
+            }
+
+            /// <summary>Uncounted before the stream's callback runs, so the loop it wakes is never taken for waiting.</summary>
+            public void Fire()
+            {
+                Disarm();
+                callback(state);
+            }
+
+            public bool Change(TimeSpan dueTime, TimeSpan period) =>
+                throw new NotSupportedException("The stream's timer is Task.Delay's, which is never changed.");
+
+            public void Dispose()
+            {
+                _inner?.Dispose();
+                Disarm();
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+
+            private void Disarm()
+            {
+                if (Interlocked.Exchange(ref _state, Gone) == Held)
+                    clock.Disarmed();
+            }
+        }
     }
 
     /// <summary>
@@ -545,6 +672,7 @@ public class PriceScreenStreamTests
     ) : ISender
     {
         private readonly ConcurrentQueue<IQuery<PriceScreenDto>> _questions = new();
+        private readonly ConcurrentQueue<DataScope> _askedIn = new();
         private int _touched;
         private int _touchAttempts;
 
@@ -552,6 +680,12 @@ public class PriceScreenStreamTests
         public IEnumerable<IQuery<PriceScreenDto>> Questions => _questions;
         public int Touched => Volatile.Read(ref _touched);
         public int TouchAttempts => Volatile.Read(ref _touchAttempts);
+
+        /// <summary>The data scope each question and each stamp was sent in, when sent through <see cref="In"/>.</summary>
+        public IEnumerable<DataScope> AskedIn => _askedIn;
+
+        /// <summary>This sender as one DI scope resolves it: every request notes the scope it is sent in.</summary>
+        public ISender In(IDataScope scope) => new Noting(this, scope);
 
         public Task<TResponse> Send<TResponse>(
             IRequest<TResponse> request,
@@ -586,6 +720,34 @@ public class PriceScreenStreamTests
 
         public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        private sealed class Noting(ScreenSender sender, IDataScope scope) : ISender
+        {
+            public Task<TResponse> Send<TResponse>(
+                IRequest<TResponse> request,
+                CancellationToken cancellationToken = default
+            )
+            {
+                sender._askedIn.Enqueue(scope.Current);
+                return sender.Send(request, cancellationToken);
+            }
+
+            public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
+                where TRequest : IRequest => throw new NotSupportedException();
+
+            public Task<object?> Send(object request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public IAsyncEnumerable<TResponse> CreateStream<TResponse>(
+                IStreamRequest<TResponse> request,
+                CancellationToken cancellationToken = default
+            ) => throw new NotSupportedException();
+
+            public IAsyncEnumerable<object?> CreateStream(
+                object request,
+                CancellationToken cancellationToken = default
+            ) => throw new NotSupportedException();
+        }
     }
 
     /// <summary>Counts how many times it is subscribed; its signal only ever fires by cancellation.</summary>

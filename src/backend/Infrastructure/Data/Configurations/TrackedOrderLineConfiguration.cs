@@ -20,14 +20,26 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
             .Property(l => l.SearchKey)
             .HasMaxLength(TrackedOrderLine.SearchKeyMaxLength)
             .UseCollation("Latin1_General_100_BIN2");
+        builder
+            .Property(l => l.LetterKey)
+            .HasMaxLength(TrackedOrderLine.LetterKeyMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
         builder.Ignore(l => l.LineTotal);
 
-        // An order's pieces by the pair the foreign key to the order is made of, with the name the duplicate rule matches
-        // them by (OrderDuplicates.Pairs): every join to the pieces names the shop as well as the order, so an index on
-        // the order alone is never the one read, and without the name the rule looked up every piece's row for it.
-        builder.HasIndex(l => new { l.TenantId, l.TrackedOrderId }).IncludeProperties(l => l.ProductName);
+        // "Harflerle" (TrackedOrderFilterExtensions): a tenant's letter keys in a few pages, each with its order, so the
+        // pattern is read here and not from every piece's row, and the exact set — the list's first sort key — is a seek.
+        builder.HasIndex(l => new { l.TenantId, l.LetterKey }).IncludeProperties(l => l.TrackedOrderId);
 
-        // A choice carries its piece's shop, held to it by the pair as the piece is to its order.
+        // An order's pieces by the pair the foreign key to the order is made of, with the name the duplicate rule
+        // matches them by (OrderDuplicates.CandidatesAsync) and the key the search box reads
+        // (TrackedOrderFilterExtensions.Filter): every join to the pieces names the tenant as well as the order, so an
+        // index on the order alone is never the one read, and without the two the rule and the search would look up
+        // every piece's row — a search does for each order its name and numbers do not answer.
+        builder
+            .HasIndex(l => new { l.TenantId, l.TrackedOrderId })
+            .IncludeProperties(l => new { l.ProductName, l.SearchKey });
+
+        // A choice carries its piece's tenant, held to it by the pair as the piece is to its order.
         builder.HasAlternateKey(l => new { l.TenantId, l.Id });
         builder
             .HasMany(l => l.Choices)
@@ -44,14 +56,16 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
         builder
             .HasOne<OrderCatalogProduct>()
             .WithMany()
-            .HasForeignKey(l => l.CatalogProductId)
+            .HasForeignKey(l => new { l.TenantId, l.CatalogProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // A stage is retired, not deleted, while a line stands on it.
         builder
             .HasOne<ProductionStage>()
             .WithMany()
-            .HasForeignKey(l => l.ProductionStageId)
+            .HasForeignKey(l => new { l.TenantId, l.ProductionStageId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

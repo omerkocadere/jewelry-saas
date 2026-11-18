@@ -56,7 +56,7 @@ public class VaultTransferAccessTests
     [Fact]
     public void AnAdmin_MayAcceptTheirOwn()
     {
-        // They are who the rule protects, and a shop with one person in it has to be able to accept its own.
+        // They are who the rule protects, and a tenant with one person in it has to be able to accept its own.
         Assert.Null(Review(TheOwnerWhoSentIt, worksTarget: true));
         Assert.Null(Review(TheOwner, worksTarget: true));
         Assert.Null(Review(APlatformAdmin, worksTarget: true));

@@ -35,14 +35,14 @@ export interface BoardLineOptions {
  *
  * <p><b>Silence is a state.</b> The server sends a board when one changes and a ping every 30 s, so a
  * minute of nothing means the line is cut: {@link stale} goes true and the board stops showing
- * figures, because a price that stays up after the market has moved is one the shop may be held to.
+ * figures, because a price that stays up after the market has moved is one the tenant may be held to.
  * The line then starts over rather than wait for the dead connection to report itself.</p>
  *
  * <p><b>The server's clock, not the device's.</b> Every board and ping carries the server's time; the
  * board's clock runs on the offset, since a TV's own clock is often minutes out.</p>
  *
  * <p><b>The owner decides what a refusal means.</b> A TV's 401 is its pairing code, a person's 403 an
- * account with no shop; this only reports the status in {@link refusal} and does as
+ * account with no tenant; this only reports the status in {@link refusal} and does as
  * {@link BoardLineOptions.afterRefusal} says. A refusal it backs off from is no answer — the network, a
  * restarting server — so it leaves {@link refusal} as it was and raises {@link unanswered} instead: a
  * paused TV whose retry finds no network is still paused.</p>
@@ -135,7 +135,8 @@ export class BoardLine {
           this.accept(board);
           this.listen();
         },
-        error: (error: unknown) => this.refuse(error instanceof HttpErrorResponse ? error.status : 0),
+        error: (error: unknown) =>
+          this.refuse(error instanceof HttpErrorResponse ? error.status : 0),
       });
   }
 
@@ -173,7 +174,7 @@ export class BoardLine {
       this.syncClock(event.data);
     });
 
-    // The board's own answer changed — a TV's screen removed, its shop paused: ask again, and let the
+    // The board's own answer changed — a TV's screen removed, its tenant paused: ask again, and let the
     // answer say which.
     stream.addEventListener('screen-closed', () => this.start());
 

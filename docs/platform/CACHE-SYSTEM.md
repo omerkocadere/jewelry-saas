@@ -1,6 +1,7 @@
 # Cache System
 
-**HybridCache** — L1 in-memory (≤10 min) + L2 distributed (Redis, 30 min default). Two MediatR
+**HybridCache** — L1 in-memory (≤10 min); L2 distributed (30 min default) only once an `IDistributedCache`
+such as Redis is registered, and none is today. Two MediatR
 behaviours: `CachingBehaviour` (position 7, `ICacheableQuery`) and `CacheInvalidationBehaviour`
 (position 8, `ICacheInvalidating`).
 
@@ -8,14 +9,15 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 
 ## Tenant isolation
 
-`ITenantScoped` requests get key and tags prefixed `t:{tenantId}:` automatically.
+`ITenantScoped` requests get key and tags prefixed `t:{tenantId}:` automatically, with the data scope's tenant,
+not the session's: they differ for a TV's board and in a runner's scope.
 `CacheTags.ForTenant(tenantId, tag)` produces the same prefix for handlers managing their own keys.
 
 | Situation                                             | What happens                                | Do instead                                             |
 | ----------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------ |
 | Tenant-scoped command invalidating a **global** entry | The prefix makes it miss                    | `ICacheService.RemoveByTagAsync(tag)` in the handler    |
 | `CacheTags.All` in tenant-scoped `InvalidationTags`   | Prefixed to `t:42:all` — matches nothing    | `ICacheService.RemoveByTagAsync(CacheTags.All)` directly |
-| `ITenantScoped` + `IOpenToSuperAdmin`, `TenantId == null` (SuperAdmin) | Both behaviours skip entirely | The manual pattern below                                |
+| `ITenantScoped` + `IOpenToSuperAdmin`, a scope with no tenant (SuperAdmin) | Both behaviours skip entirely | The manual pattern below                                |
 
 `All` is attached to every entry **without** a prefix, which is why it can't go through the pipeline.
 
@@ -96,7 +98,7 @@ page and `CreateProduct` drops `TenantReport`, so stock entry would re-run the s
 **Which commands carry it** follows from `GetSalesReportQuery` reading the lines of completed fişler:
 
 - Completes or cancels a fiş → **tag**: the only two ways a sale comes to be or stops being one.
-- Changes the shop's currency → **tag**: the report's revenue is summed in it.
+- Changes the tenant's currency → **tag**: the report's revenue is summed in it.
 - Edits a product card → **tag**: a sold piece's category is read off its card.
 - Renames or deletes a store → **tag**: its name labels a row.
 - Trash, restore, purge, a move between stores → the report no longer reads anything they change. The
@@ -126,7 +128,7 @@ public sealed record CreateStoreCommand(...) : ICommand<int>, ITenantScoped, ICa
 }
 ```
 
-**Manual — SuperAdmin cross-tenant.** The behaviour skips at `TenantId == null`, so inject `ICacheService`
+**Manual — SuperAdmin cross-tenant.** The behaviour skips a scope with no tenant, so inject `ICacheService`
 and call once per affected tenant. The pipeline can't discover which tenants are affected; the handler can.
 
 ```csharp
@@ -139,10 +141,10 @@ tenant-mutating command must add the tag** or changes stay invisible in autocomp
 
 **Manual — price boards.** A board's stream — a TV's or the app's — ticks in a scope of its own, so
 its reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds two halves for 10 min each:
-the shop's (`price-board-shop`: name, logo, currency, the currency notice — tagged `PriceScreens` and
-`TenantSettings`), shared by every board of the shop, and each screen's own (`price-screen:{id}` — tagged
+the tenant's (`price-board-tenant`: name, logo, currency, the currency notice — tagged `PriceScreens` and
+`TenantSettings`), shared by every board of the tenant, and each screen's own (`price-screen:{id}` — tagged
 `PriceScreens` and `Stores`), so an owner's edit, the logo, the currency switch or a store rename reaches
-every board at once. `PriceScreenQuotes` holds a shop's quotes for 10 s — cleanup only —
+every board at once. `PriceScreenQuotes` holds a tenant's quotes for 10 s — cleanup only —
 under a versioned key, not a tag: see § Versioned keys.
 
 **Manual — `SubscriptionStatus`.** `CachedSubscriptionStatusService` (Infrastructure), called directly by
@@ -159,8 +161,8 @@ new key rather than clearing the old one:
 | Cache | Key | Version moves on | TTL |
 | --- | --- | --- | --- |
 | Rate copy (`ExchangeRateService`) | `exchange-rate-snapshot:{RateFeed.Version}` | `RateFeedWatcher` sees a newer `Id` on `ExchangeRates` (polled every 1 s) | 5 s — fallback for when the watcher isn't running |
-| A shop's margins (`TenantRateSheet`) | `t:{tenant}:tenant-rates:{shop day}:{margin version}` | `SaveValuationSettingsCommand` calls `TenantRatesVersion.Advance` after `SaveChangesAsync` | 1 h nominal, 10 min actual (L1 cap) — backstop for a version nobody bumps |
-| A shop's price-screen board (`PriceScreenQuotes`) | `t:{tenant}:price-screen-quotes:{currency}:{rate stamp}:{margin version}` | Either of the above | 10 s — cleanup only; the key moves with every rate copy (5 s) |
+| A tenant's margins (`TenantRateSheet`) | `t:{tenant}:tenant-rates:{tenant day}:{margin version}` | `SaveValuationSettingsCommand` calls `TenantRatesVersion.Advance` after `SaveChangesAsync` | 1 h nominal, 10 min actual (L1 cap) — backstop for a version nobody bumps |
+| A tenant's price-screen board (`PriceScreenQuotes`) | `t:{tenant}:price-screen-quotes:{currency}:{rate stamp}:{margin version}` | Either of the above | 10 s — cleanup only; the key moves with every rate copy (5 s) |
 
 **Why not `RemoveByTagAsync`.** HybridCache's delete is logical — an entry is marked expired as of the
 call, with no documented guarantee for a factory already mid-flight when the call lands. A save that
@@ -203,9 +205,9 @@ pattern for SuperAdmin cross-tenant commands.
 
 **`HybridCacheService` hands HybridCache `CancellationToken.None`, and calls the factory with it —
 never pass a request's token through.** Given a cancellable token, HybridCache runs the factory on a
-thread-pool work item that does not flow the `ExecutionContext`: the factory sees no `HttpContext`,
-`ICurrentUser` reads no shop, the tenant filter's null arm returns every shop's rows, and the result is
-cached under this shop's key. With `None` the factory runs inline on the caller's own flow.
+thread-pool work item that does not flow the `ExecutionContext`: the factory sees no `HttpContext`, so
+`ICurrentUser` reads no one, anything the factory decides by it answers for no tenant, and the result is
+cached under this tenant's key. With `None` the factory runs inline on the caller's own flow.
 
 ## L1 staleness
 

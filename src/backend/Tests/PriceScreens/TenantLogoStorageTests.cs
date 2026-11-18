@@ -10,19 +10,19 @@ using SixLabors.ImageSharp.PixelFormats;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
-/// <summary>A shop's logo, as it goes up to storage for its price screens.</summary>
+/// <summary>A tenant's logo, as it goes up to storage for its price screens.</summary>
 public class TenantLogoStorageTests
 {
-    private const int Shop = 7;
+    private const int Tenant = 7;
     private static readonly Rgba32 Gold = new(212, 175, 55, 255);
     private static readonly Rgba32 Clear = new(0, 0, 0, 0);
 
     private readonly CapturingObjectStorage _storage = new();
 
     [Fact]
-    public async Task ALogo_IsStoredAsWebp_UnderTheShopsOwnBrandingKey()
+    public async Task ALogo_IsStoredAsWebp_UnderTheTenantsOwnBrandingKey()
     {
-        var key = (await Logos().SaveAsync(Shop, Png(400, 200), CancellationToken.None)).Value;
+        var key = (await Logos().SaveAsync(Tenant, Png(400, 200), CancellationToken.None)).Value;
 
         Assert.StartsWith("product-images-test/7/branding/logo-", key, StringComparison.Ordinal);
         Assert.EndsWith(".webp", key, StringComparison.Ordinal);
@@ -37,7 +37,7 @@ public class TenantLogoStorageTests
     [Fact]
     public async Task ATransparentLogo_StaysTransparent()
     {
-        await Logos().SaveAsync(Shop, Png(400, 200), CancellationToken.None);
+        await Logos().SaveAsync(Tenant, Png(400, 200), CancellationToken.None);
 
         using var stored = Image.Load<Rgba32>(_storage.Body);
         Assert.Equal(0, stored[2, 2].A);
@@ -48,14 +48,14 @@ public class TenantLogoStorageTests
     [Fact]
     public async Task ALargeLogo_IsScaledDownToItsLongestSide()
     {
-        await Logos().SaveAsync(Shop, Png(1600, 400), CancellationToken.None);
+        await Logos().SaveAsync(Tenant, Png(1600, 400), CancellationToken.None);
 
         using var stored = Image.Load<Rgba32>(_storage.Body);
         Assert.Equal((512, 128), (stored.Width, stored.Height));
     }
 
     /// <summary>
-    /// A shop's logo is its sign, and a sign is a strip: 600 by 120 is an ordinary logo, not a bad photo.
+    /// A tenant's logo is its sign, and a sign is a strip: 600 by 120 is an ordinary logo, not a bad photo.
     /// The product-photo minimum (200 px on both sides) would refuse it, so a logo has no minimum at all —
     /// the settings screen recommends a size instead of enforcing one.
     /// </summary>
@@ -64,7 +64,7 @@ public class TenantLogoStorageTests
     [InlineData(64, 64)]
     public async Task ASmallOrStripShapedLogo_IsStored(int width, int height)
     {
-        var result = await Logos().SaveAsync(Shop, Png(width, height), CancellationToken.None);
+        var result = await Logos().SaveAsync(Tenant, Png(width, height), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.NotNull(_storage.Key);
@@ -74,7 +74,8 @@ public class TenantLogoStorageTests
     [Fact]
     public async Task ALogoPastTheUpperLimit_IsRefused_AndNothingIsStored()
     {
-        var result = await Logos().SaveAsync(Shop, Png(new ImageOptions().MaxResolution + 1, 40), CancellationToken.None);
+        var result = await Logos()
+            .SaveAsync(Tenant, Png(new ImageOptions().MaxResolution + 1, 40), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Null(_storage.Key);
@@ -83,7 +84,8 @@ public class TenantLogoStorageTests
     [Fact]
     public async Task SomethingThatIsNotAnImage_IsRefused_AndNothingIsStored()
     {
-        var result = await Logos().SaveAsync(Shop, new MemoryStream("not an image"u8.ToArray()), CancellationToken.None);
+        var result = await Logos()
+            .SaveAsync(Tenant, new MemoryStream("not an image"u8.ToArray()), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Null(_storage.Key);
@@ -139,15 +141,18 @@ public class TenantLogoStorageTests
             (Key, ContentType, Body) = (key, contentType, copy.ToArray());
         }
 
-        public Task<Stream> GetAsync(string key, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Stream> GetAsync(string key, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task CopyAsync(string sourceKey, string destinationKey, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task DeleteAsync(string key, CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public Task<ObjectBatchDeleteResult> DeleteManyAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task<ObjectBatchDeleteResult> DeleteManyAsync(
+            IReadOnlyCollection<string> keys,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
 
         public string GetPresignedGetUrl(string key, TimeSpan ttl) => throw new NotSupportedException();
     }

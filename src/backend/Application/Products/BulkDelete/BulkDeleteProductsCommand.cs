@@ -21,9 +21,10 @@ internal sealed class BulkDeleteProductsCommandHandler(
     {
         // Load active products that match the requested IDs.
         // Skip products already in Deleted state (already in trash) — not an error.
-        // Global tenant query filter scopes results to the current user's tenant automatically.
+        // The ids are the boundary: a tenant finds its own through the tenant filter, the platform any tenant's.
         var products = await context
-            .Products.Where(p => request.ProductIds.Contains(p.Id) && p.State != ProductState.Deleted)
+            .Products.WithinScope()
+            .Where(p => request.ProductIds.Contains(p.Id) && p.State != ProductState.Deleted)
             .ToListAsync(cancellationToken);
 
         var now = timeProvider.GetUtcNow();
@@ -49,7 +50,7 @@ internal sealed class BulkDeleteProductsCommandHandler(
         }
 
         // Invalidated by each product's own tenant, not through ICacheInvalidating: that behaviour takes
-        // the tenant from the caller, which a shopless SuperAdmin does not have, and skips the work.
+        // the tenant from the caller, which a tenantless SuperAdmin does not have, and skips the work.
         foreach (var tenantId in products.Select(p => p.TenantId).Distinct())
             await cacheService.RemoveByTagAsync(
                 CacheTags.ForTenant(tenantId, CacheTags.TenantReport),

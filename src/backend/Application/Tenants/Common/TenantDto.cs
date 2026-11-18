@@ -17,11 +17,11 @@ public record TenantDto
     public int UserCount { get; init; }
     public bool IsVip { get; init; }
 
-    /// <summary>Whether the software enforces MASAK for the shop. Only the platform turns it off.</summary>
+    /// <summary>Whether the software enforces MASAK for the tenant. Only the platform turns it off.</summary>
     public bool ComplianceEnabled { get; init; } = true;
 
     /// <summary>
-    /// Subscription status snapshot. Every tenant has exactly one subscription.
+    /// Subscription status snapshot: inactive, with no plan, for a tenant with no subscription on file.
     /// </summary>
     public required SubscriptionStatusDto Subscription { get; init; }
 }

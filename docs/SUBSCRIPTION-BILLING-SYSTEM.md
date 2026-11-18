@@ -1,9 +1,9 @@
 # Subscription & Billing System
 
-Multi-tenant SaaS subscription system with **DB-driven plans**, **module-flag feature gating**, **a price agreed shop by shop**, **fair billing**, and **grace / suspension windows**.
+Multi-tenant SaaS subscription system with **DB-driven plans**, **module-flag feature gating**, **a price agreed tenant by tenant**, **fair billing**, and **grace / suspension windows**.
 
 > Greenfield rewrite (April 2026). Replaces the legacy fixed-tier (enum-based) plan system.
-> **Rev 4 (October 2026):** per-seat pricing was removed. A plan carries no price; what a shop pays is said by the platform as each of its periods is opened and kept on the period — see [What a period costs](#what-a-period-costs). Seats remain, as the user limit.
+> **Rev 4 (October 2026):** per-seat pricing was removed. A plan carries no price; what a tenant pays is said by the platform as each of its periods is opened and kept on the period — see [What a period costs](#what-a-period-costs). Seats remain, as the user limit.
 > **Rev 3 (October 2026):** modules collapsed to `Core` (the counter: everything) and `Marketplace` (the online orders, ikas); `OrderTracking` (Sipariş Takip, the order panel) joined them on 2026-10-15. A plan is any of them, never none; `Core` is no longer forced into every plan. Gating moved from a per-request pipeline behaviour to one filter per endpoint group — see [Module gating](#module-gating).
 
 ---
@@ -37,10 +37,10 @@ Multi-tenant SaaS subscription system with **DB-driven plans**, **module-flag fe
 
 | Principle                    | Description                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Price agreed per shop**    | Nothing computes what a shop pays. The platform says the amount as it opens each period (`RecordPaymentCommand.Amount`) — `0` for a shop that pays nothing. A plan carries no price. |
+| **Price agreed per tenant**    | Nothing computes what a tenant pays. The platform says the amount as it opens each period (`RecordPaymentCommand.Amount`) — `0` for a tenant that pays nothing. A plan carries no price. |
 | **DB-driven plans**          | Plans are rows in `SubscriptionPlans`, managed by SuperAdmin. Add/retire plans without code changes.                                                                                                                                                                                                                                                                                                                   |
 | **Module flags, not tiers**  | `[Flags] TenantModules` bitmask defines feature access. Plans pick a module set; tenants inherit it.                                                                                                                                                                                                                                                                                                                   |
-| **Per-tenant overrides**     | `Subscription.ProductLimitOverride` lets one shop hold more products than its plan allows by default. |
+| **Per-tenant overrides**     | `Subscription.ProductLimitOverride` lets one tenant hold more products than its plan allows by default. |
 | **Status = Computed**        | Status is never stored — always derived from period dates and payment state.                                                                                                                                                                                                                                                                                                                                           |
 | **Single Subscription**      | Each tenant has exactly one row in `Subscriptions` (unique index on `TenantId`).                                                                                                                                                                                                                                                                                                                                       |
 | **Fair Billing**             | Customers are never charged for service they couldn't use. Grace windows continue the cycle; gaps are forgiven.                                                                                                                                                                                                                                                                                                        |
@@ -206,14 +206,14 @@ Decision flow (first match wins):
 
 ### What a period costs
 
-Nothing computes it. Every shop is on a price of its own, so `RecordPaymentCommand.Amount` is the platform admin's to say for both kinds of payment, and the server records it as said:
+Nothing computes it. Every tenant is on a price of its own, so `RecordPaymentCommand.Amount` is the platform admin's to say for both kinds of payment, and the server records it as said:
 
-- **Standard** — opens `PeriodCount` periods at `Amount`, kept on the period and on its payment. `0` is a shop that pays nothing. A missing amount is refused (`Subscription.Payment.AmountRequired`): an amount left out is not a period given free.
+- **Standard** — opens `PeriodCount` periods at `Amount`, kept on the period and on its payment. `0` is a tenant that pays nothing. A missing amount is refused (`Subscription.Payment.AmountRequired`): an amount left out is not a period given free.
 - **Supplementary** — `Amount > 0`, added to the latest period.
 
 The payment form's amount box arrives empty for the same reason — a box that arrives filled is saved by habit.
 
-**A period at `0` is still recorded with a payment of `0`.** That row is deliberate. Whether a non-trial period stands is asked as "does it have a payment" in more than one place — `Subscription.GetLatestValidPeriod`, the SQL status filters of `GetAllTenantsQuery`, the double-submit guard — so a period with no payment row would read as inactive in each of them. Never open a zero-amount period without its payment, and never special-case a shop that pays nothing in a reader.
+**A period at `0` is still recorded with a payment of `0`.** That row is deliberate. Whether a non-trial period stands is asked as "does it have a payment" in more than one place — `Subscription.GetLatestValidPeriod`, the SQL status filters of `GetAllTenantsQuery`, the double-submit guard — so a period with no payment row would read as inactive in each of them. Never open a zero-amount period without its payment, and never special-case a tenant that pays nothing in a reader.
 
 **Seats are a limit, not a price.** `Subscription.SeatCount` caps active users (`ISubscriptionLimitService.CanAddUserAsync`) and prices nothing. `BillingCycle` is only the unit periods are counted in: months or years.
 
@@ -233,7 +233,7 @@ The fair-billing **start-date** decision lives in `Subscription.GetNextPeriodSta
 
 **Served through** is `GracePeriodEnd` for a paid period, but `PeriodEnd` for a **trial** or a subscription
 **cancelled at period end**: those get no grace window (they are Inactive the day after `PeriodEnd`), so
-continuing their cycle would bill the shop for the days it was locked out. A trial converted five days
+continuing their cycle would bill the tenant for the days it was locked out. A trial converted five days
 after it ended starts the day it is paid, though the trial row carries a `GracePeriodEnd` too.
 
 ```text
@@ -302,18 +302,18 @@ Every endpoint group declares the module it belongs to, and one filter enforces 
 | Piece | Where | What it does |
 | --- | --- | --- |
 | `static virtual TenantModules RequiredModule` | `Api/Common/IEndpointGroup.cs` | Defaults to `Core`. A group opts out with `None` or names another module — or several (`Marketplace \| OrderTracking`, the ikas connection), opening to a plan with **any** of them. |
-| `ModuleGateEndpointFilter` | `Api/Common/ModuleGateEndpointFilter.cs` | Added by `MapEndpoints()` to every group whose module is not `None`. Passes a request with no `TenantId` (SuperAdmin, anonymous — their own policies decide), and any endpoint open to anyone (`.AllowAnonymous()`, e.g. a product's public QR page — it answers a stranger with no session, so it cannot refuse a signed-in one for its own shop's plan); otherwise reads the cached `ISubscriptionStatusService` and answers **403** when `EffectiveModules()` lacks the module — the plan's modules, a VIP shop's included (see below). The profile's `enabledModules`, which the menu and route guards read, is the same call. |
+| `ModuleGateEndpointFilter` | `Api/Common/ModuleGateEndpointFilter.cs` | Added by `MapEndpoints()` to every group whose module is not `None`. Passes a request with no `TenantId` (SuperAdmin, anonymous — their own policies decide), and any endpoint open to anyone (`.AllowAnonymous()`, e.g. a product's public QR page — it answers a stranger with no session, so it cannot refuse a signed-in one for its own tenant's plan); otherwise reads the cached `ISubscriptionStatusService` and answers **403** when `EffectiveModules()` lacks the module — the plan's modules, a VIP tenant's included (see below). The profile's `enabledModules`, which the menu and route guards read, is the same call. |
 | `ModuleAccess.NotEnabled(module)` | `Application/Common/ModuleAccess.cs` | The one module → error map: `Core` → `Subscription.Module.CoreNotEnabled`, `Marketplace` → `Marketplace.Access.ModuleNotEnabled`, `OrderTracking` → its own; a group of several answers with the first's. A module without an entry throws, and a test enumerates the enum so a new module cannot ship without its error. |
 
-**A plan in use can gain modules, never lose them** (`SubscriptionPlan.Update.ModuleInUse`, 409): an edit reaches every shop on the plan at once, and a lost module closes its screens for all of them. A downgrade is a new plan and a move. **Self-registration starts on the oldest active plan that includes `Core`** (`SubscriptionPlanResolver`) — plans carry no price to rank by, and an online-orders-only plan would open a new jeweler's trial with the counter locked.
+**A plan in use can gain modules, never lose them** (`SubscriptionPlan.Update.ModuleInUse`, 409): an edit reaches every tenant on the plan at once, and a lost module closes its screens for all of them. A downgrade is a new plan and a move. **Self-registration starts on the oldest active plan that includes `Core`** (`SubscriptionPlanResolver`) — plans carry no price to rank by, and an online-orders-only plan would open a new jeweler's trial with the counter locked.
 
 **`None` is only for the account itself**, which every plan keeps — identity and users, notifications, stores, the subscription, platform tooling — and for the invoicing settings, which the counter and the online orders share. Everything else is `Core` by default, so a new group is gated without anyone remembering to. Never gate per request (a marker interface, a pipeline behaviour, a check in a handler): whatever does not opt in stays open.
 
-**`Stores` is the one group gated in two halves.** Reading the branches stays `None` — every plan assigns users to one, and a store keeper or a seller cannot be created without choosing it, so `LookupData` reads the list on every plan. Adding, renaming and closing one is the counter's: a branch holds stock and opens a kasa, and a shop that bought only the online orders keeps the one it was opened with. The write sub-group in `Stores.Map` carries its own `ModuleGateEndpointFilter(Core)`; `StoresModuleGateTests` calls the real endpoints, since the group-level test cannot see a sub-group's filter. The menu row (`admin-stores`) and the `/admin/stores` route sit in the counter's group: gone from the menu on a plan without `Core`.
+**`Stores` is the one group gated in two halves.** Reading the branches stays `None` — every plan assigns users to one, and a store keeper or a seller cannot be created without choosing it, so `LookupData` reads the list on every plan. Adding, renaming and closing one is the counter's: a branch holds stock and opens a kasa, and a tenant that bought only the online orders keeps the one it was opened with. The write sub-group in `Stores.Map` carries its own `ModuleGateEndpointFilter(Core)`; `StoresModuleGateTests` calls the real endpoints, since the group-level test cannot see a sub-group's filter. The menu row (`admin-stores`) and the `/admin/stores` route sit in the counter's group: gone from the menu on a plan without `Core`.
 
-**VIP never adds a module.** VIP is a business-relationship flag that lifts what the *subscription* restricts — the access level, the payment banner — and nothing the *plan* includes: a module is what the shop was given, not a payment state. `EffectiveModules()` reads the plan alone, so a VIP shop on the counter's plan has the counter and its online-orders row is locked, as for any shop. (Until 2026-10-14 a VIP opened every module, plan or none, so a VIP on a counter-only plan saw the online orders open; `AVipShop_KeepsItsPlansModules_AndNoOther` pins the rule now.) A VIP shop needs a plan on file to have any module at all.
+**VIP never adds a module.** VIP is a business-relationship flag that lifts what the *subscription* restricts — the access level, the payment banner — and nothing the *plan* includes: a module is what the tenant was given, not a payment state. `EffectiveModules()` reads the plan alone, so a VIP tenant on the counter's plan has the counter and its online-orders row is locked, as for any tenant. (Until 2026-10-14 a VIP opened every module, plan or none, so a VIP on a counter-only plan saw the online orders open; `AVipTenant_KeepsItsPlansModules_AndNoOther` pins the rule now.) A VIP tenant needs a plan on file to have any module at all.
 
-**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group, `/order-tracking` and `/marketplace` (the last two of which `tenantRoleGuard` also keeps to a shop's own people, as its endpoints' `AnyTenantRolePolicy` does — a platform admin passes the module gate but has no shop), sending a refused session to `SessionStore.landingPath` (`/home`, else `/order-tracking`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu treats the two kinds of plan differently (`applyPlan` in `menu-items.ts`): a plan that holds `Core` — everything — keeps a missing module's rows, locked, and a heading whose every row is locked is drawn as that one locked row, with nothing under it; a plan without `Core` sees **only its own rows** — no lock, no heading left over nothing, no empty section (so no stray divider). **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
+**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group, `/order-tracking` and `/marketplace` (the last two of which `tenantRoleGuard` also keeps to a tenant's own people, as its endpoints' `AnyTenantRolePolicy` does — a platform admin passes the module gate but has no tenant), sending a refused session to `SessionStore.landingPath` (`/home`, else `/order-tracking`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu treats the two kinds of plan differently (`applyPlan` in `menu-items.ts`): a plan that holds `Core` — everything — keeps a missing module's rows, locked, and a heading whose every row is locked is drawn as that one locked row, with nothing under it; a plan without `Core` sees **only its own rows** — no lock, no heading left over nothing, no empty section (so no stray divider). **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
 
 **Downgrade follows the grandfather rule**: existing data is preserved (never deleted), viewing/editing existing resources is always allowed, only new additions are blocked when the new limit would be exceeded.
 
@@ -363,9 +363,9 @@ Request
        └─ PaymentOnly → 402 Payment Required (Subscription.Inactive)
 ```
 
-**Whitelisted paths** (always accessible): `/api/subscriptions`, `/api/users/login`, `/api/users/identity/refresh`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/users/identity/logout`, `/api/impersonation`, `/swagger/`, `/api/pricescreens/screen` (a TV decides its own pause).
+**Whitelisted paths** (always accessible): `/api/subscriptions`, `/api/users/login`, `/api/users/register`, `/api/users/profile`, `/api/users/change-password` (a security act is never gated by billing), `/api/users/logout`, `/api/impersonation`, `/swagger/`, `/api/pricescreens/screen` (a TV decides its own pause).
 
-**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only shop has to read; connecting or removing the store is a write and stays closed — `/api/order-tracking` and `/api/integrations/ikas`, the same for the order panel, and `/api/invoicing`, how the shop invoices.
+**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only tenant has to read; connecting or removing the store is a write and stays closed — `/api/order-tracking` and `/api/integrations/ikas`, the same for the order panel, and `/api/invoicing`, how the tenant invoices.
 
 ### Response Headers
 
@@ -654,7 +654,7 @@ public sealed class SubscriptionOptions
 }
 ```
 
-> Plan-specific limits are **NOT** in `appsettings`. They live on the `SubscriptionPlan` rows in the database, edited via the SuperAdmin platform UI at `/platform/subscription-plans`. What a shop pays is in neither: it is on the shop's periods.
+> Plan-specific limits are **NOT** in `appsettings`. They live on the `SubscriptionPlan` rows in the database, edited via the SuperAdmin platform UI at `/platform/subscription-plans`. What a tenant pays is in neither: it is on the tenant's periods.
 
 ---
 

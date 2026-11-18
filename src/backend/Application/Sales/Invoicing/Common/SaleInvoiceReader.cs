@@ -17,16 +17,16 @@ public sealed record SaleToInvoice(
 
 /// <summary>A fiş that has an invoice, with it: what a question about that invoice starts from.</summary>
 /// <param name="Fis">The fiş itself, without its lines.</param>
-/// <param name="Settings">The shop's settings as they are now — the defaults when it never saved any.</param>
-/// <param name="Invoice">The fiş's invoice for a shop in that mode (<see cref="InvoiceQueries"/>), as it stands. Read, not tracked.</param>
+/// <param name="Settings">The tenant's settings as they are now — the defaults when it never saved any.</param>
+/// <param name="Invoice">The fiş's invoice for a tenant in that mode (<see cref="InvoiceQueries"/>), as it stands. Read, not tracked.</param>
 public sealed record SaleInvoiceInHand(SaleDocument Fis, InvoicingSettings Settings, Invoice Invoice);
 
 /// <summary>
 /// Reads a fiş for whoever is asking about its invoice — and refuses a fiş they may not read.
 /// </summary>
 /// <remarks>
-/// <b>The drawer decides.</b> The endpoints admit an owner or a stock officer, but the tenant filter does not narrow to a
-/// store: a stock officer reads the fişler of the drawers they work (<see cref="VaultAccess"/>), as on the fiş screen
+/// <b>The drawer decides.</b> The endpoints admit an owner or a stock officer, but the tenant filter does not narrow to
+/// a store: a stock officer reads the fişler of the drawers they work (<see cref="VaultAccess"/>), as on the fiş screen
 /// itself, and invoices no other. Reading is the rule, not writing: a fiş rung on a drawer since closed is still a sale,
 /// and still invoiced.
 /// </remarks>
@@ -38,15 +38,15 @@ public sealed class SaleInvoiceReader(
 )
 {
     /// <summary>
-    /// The fiş's invoice in the shop's mode, with the fiş and the shop's settings — for whoever shows it, draws its PDF
-    /// or asks after it.
+    /// The fiş's invoice in the tenant's mode, with the fiş and the tenant's settings — for whoever shows it, draws its
+    /// PDF or asks after it.
     /// </summary>
     /// <returns>
     /// The reader's own refusal of a fiş they may not read; <see cref="InvoicingErrors.NotInvoiced"/> for one that has
     /// no invoice.
     /// </returns>
     /// <remarks>
-    /// <para><b>The fiş first.</b> One this user may not read tells them nothing else — not the shop's mode, not
+    /// <para><b>The fiş first.</b> One this user may not read tells them nothing else — not the tenant's mode, not
     /// whether it was ever invoiced. Every question about a fiş's invoice opens this way, so the order is written once
     /// rather than kept in step across three handlers.</para>
     /// <para><b>Read, not tracked.</b> Nothing here changes the invoice: whoever asks PayFlex after it reads it again
@@ -66,7 +66,8 @@ public sealed class SaleInvoiceReader(
 
         var invoice = await context
             .Invoices.AsNoTracking()
-            .OfShop(tenantId, settings.Mode)
+            .StandingIn(settings.Mode)
+            .RealFirst()
             .OfSale(fis.Value.Id)
             .FirstOrDefaultAsync(cancellationToken);
 

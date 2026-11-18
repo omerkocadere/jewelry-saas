@@ -1,12 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import type { GetAllTenantsParams, SubscriptionStatus, TenantDto } from '@core/api/models';
 import { SubscriptionPlansService } from '@core/api/subscription-plans/subscription-plans.service';
 import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, TableState } from '@core/ui';
+import { ConfirmDialogHelper, TableState, ViewportFit } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { valueOr } from '@core/utils/resource-value';
 import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
@@ -54,11 +54,16 @@ import { TenantInvoicingDialog } from './tenant-invoicing/tenant-invoicing-dialo
     Card,
     FilterPanel,
     TenantInvoicingDialog,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',
+  host: { class: 'block' },
 })
 export class Tenants {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(TenantsService);
   private readonly plansClient = inject(SubscriptionPlansService);
   private readonly confirmation = inject(ConfirmDialogHelper);
@@ -174,7 +179,7 @@ export class Tenants {
     if (!this.invoicingDialogVisible()) this.invoicingTenant.set(null);
   }
 
-  /** MASAK on or off for one shop. Off only at the shop's written request: the law's duties stay theirs. */
+  /** MASAK on or off for one tenant. Off only at the tenant's written request: the law's duties stay theirs. */
   protected toggleCompliance(tenant: TenantDto): void {
     const enabled = !tenant.complianceEnabled;
     const key = enabled ? 'complianceOn' : 'complianceOff';

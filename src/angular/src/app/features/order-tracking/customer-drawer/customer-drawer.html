@@ -31,7 +31,7 @@
       />
     } @else {
       <div class="flex flex-col gap-5">
-        <!-- Who they are, how they buy, and what the shop wrote about them. -->
+        <!-- Who they are, how they buy, and what the tenant wrote about them. -->
         <section class="flex flex-col gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <span class="tabular-nums">{{ c.phone | phone }}</span>
@@ -143,10 +143,22 @@
                       }}</span>
                     </span>
                     <span class="flex min-w-0 items-center gap-2 text-sm">
-                      <p-tag
-                        [value]="t('orderTracking.status.' + order.status)"
-                        [severity]="statusSeverity(order.status)"
-                      />
+                      <!-- The tags keep their words whole and wrap beneath each other only when the row is too narrow
+                           for both; it is the pieces' names that give way first. -->
+                      <span class="flex max-w-full shrink-0 flex-wrap gap-1">
+                        <p-tag
+                          class="whitespace-nowrap"
+                          [value]="t('orderTracking.status.' + order.status)"
+                          [severity]="statusSeverity(order.status)"
+                        />
+                        @if (order.kind !== 'NewSale') {
+                          <p-tag
+                            class="whitespace-nowrap"
+                            [value]="t('orderTracking.kind.' + order.kind)"
+                            severity="warn"
+                          />
+                        }
+                      </span>
                       <span class="text-muted-color truncate">{{ pieces(order) }}</span>
                     </span>
                   </li>
@@ -174,6 +186,7 @@
           } @else {
             <p-table
               [appTableState]="orders"
+              data-no-viewport-fit="inside a drawer"
               [value]="orders.items()"
               [lazy]="true"
               [paginator]="true"
@@ -213,10 +226,15 @@
                     {{ order.orderedAt | date: 'dd.MM.yyyy' }}
                   </td>
                   <td>
-                    <p-tag
-                      [value]="t('orderTracking.status.' + order.status)"
-                      [severity]="statusSeverity(order.status)"
-                    />
+                    <div class="flex flex-wrap gap-1">
+                      <p-tag
+                        [value]="t('orderTracking.status.' + order.status)"
+                        [severity]="statusSeverity(order.status)"
+                      />
+                      @if (order.kind !== 'NewSale') {
+                        <p-tag [value]="t('orderTracking.kind.' + order.kind)" severity="warn" />
+                      }
+                    </div>
                   </td>
                   <td class="max-w-72 truncate" [title]="pieces(order)">{{ pieces(order) }}</td>
                   <td class="text-right whitespace-nowrap tabular-nums">

@@ -10,7 +10,7 @@ namespace KuyumSmart.Api.Endpoints;
 /// Goods bought by weight from a workshop or a wholesaler (mal alış).
 /// </summary>
 /// <remarks>
-/// <para><b>The owner's and the stock officer's, reads included.</b> A purchase says what the shop
+/// <para><b>The owner's and the stock officer's, reads included.</b> A purchase says what the tenant
 /// paid for its goods — the labour on every line — which is the figure withheld from the counter
 /// everywhere else. So the whole group sits behind <c>CanManageStore</c>, the same roles that put
 /// stock on the shelf, and a seller has no way in.</para>

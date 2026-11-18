@@ -14,7 +14,7 @@ import { RailTakings } from '../rail-takings/rail-takings';
  * "Kasada ne var" — the button, and the panel it opens over the counter.
  *
  * <p><b>An overlay, not a section of the page.</b> The first version was a `<details>` inside the sell
- * basket, which reads well on a demo drawer of two rows and badly on a real one: a shop holding
+ * basket, which reads well on a demo drawer of two rows and badly on a real one: a tenant holding
  * fourteen minted coins, seven karats of scrap and three currencies expands to twenty-four rows, and
  * every one of them pushes the kind buttons and the basket further down a 375 px screen. A drawer
  * scrolls inside itself and displaces nothing, so the cost of looking does not grow with the drawer's

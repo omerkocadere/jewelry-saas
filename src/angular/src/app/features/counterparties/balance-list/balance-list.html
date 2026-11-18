@@ -70,7 +70,7 @@
   }
 
   <!-- ── What the list adds up to ─────────────────────────────────────────
-       Who owes the shop and whom the shop owes, per register, under the filters above — so
+       Who owes the tenant and whom the tenant owes, per register, under the filters above — so
        "atölyelere toplam borcum" is the workshops filter and this line, not a card opened at a time.
        Two lines and never their difference, and never across units: who to call and whom to pay are
        separate errands, and grams and lira share no scale. The same tones as the rows below.
@@ -231,6 +231,10 @@
     <p-card>
       <p-table
         [appTableState]="table"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="rows()"
         [lazy]="true"
         [paginator]="true"

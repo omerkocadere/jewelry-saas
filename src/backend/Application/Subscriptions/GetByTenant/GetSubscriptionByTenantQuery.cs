@@ -39,6 +39,11 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.AccessDenied);
         }
 
+        // Whose rows: the platform reads the tenant it names across tenants, narrowed to that one; a tenant reads its
+        // own.
+        var subscriptions = dbContext.Subscriptions.WithinScope();
+        var payments = dbContext.Payments.WithinScope();
+
         // Fetch the tenant's VIP flag and validate existence (for SuperAdmin requests).
         // TenantAdmin: tenant is always valid from auth claims, but we still need IsVip.
         var tenant = await dbContext
@@ -53,8 +58,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         // CRITICAL: Database constraint guarantees only one active subscription per tenant.
         // Full entity needed (not projection) because status is computed via domain methods.
-        var subscription = await dbContext
-            .Subscriptions.AsNoTracking()
+        var subscription = await subscriptions
+            .AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -66,8 +71,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // Plan is always loaded: ForTenant() always calls .Include(s => s.Plan).
         var planInfo = PlanInfoDto.Of(subscription);
 
-        var paymentsDto = await dbContext
-            .Payments.AsNoTracking()
+        var paymentsDto = await payments
+            .AsNoTracking()
             .Where(p => p.TenantId == tenantId)
             .OrderByDescending(p => p.PaidAt)
             .ProjectToListAsync<PaymentDto>(cancellationToken);

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import type {
@@ -12,7 +12,7 @@ import { StockPurchasesService } from '@core/api/stock-purchases/stock-purchases
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
@@ -57,7 +57,7 @@ const noFilters = (): PurchaseFilters => ({
 /**
  * Goods bought by weight (mal alışları), newest first.
  *
- * <p>Each row answers the two questions the screen is opened with — whom the shop bought from, and
+ * <p>Each row answers the two questions the screen is opened with — whom the tenant bought from, and
  * what it owes them for it — and then where the goods went. What a purchase owes is one figure per
  * register and never a sum: 1.200 g of 14 ayar at three dollars a gram leaves a has debt and a
  * dollar debt, and adding them would need a rate nobody agreed.</p>
@@ -95,11 +95,16 @@ const noFilters = (): PurchaseFilters => ({
     TableStateDirective,
     Tag,
     UserName,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './stock-purchase-list.html',
+  host: { class: 'block' },
 })
 export class StockPurchaseList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(StockPurchasesService);
   private readonly router = inject(Router);
   protected readonly nav = inject(NavigationStore);

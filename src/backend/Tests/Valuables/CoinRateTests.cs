@@ -1,14 +1,14 @@
 using FluentValidation.TestHelper;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Application.ValuationSettings.SaveSettings;
-using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
-/// Pins the sarrafiye sheet: the three has multipliers a shop trades coins on, what a shop that has set
+/// Pins the sarrafiye sheet: the three has multipliers a tenant trades coins on, what a tenant that has set
 /// none trades at, and the prices the multipliers produce.
 /// </summary>
 /// <remarks>
@@ -36,7 +36,7 @@ public class CoinRateTests
         PureGoldGrams = 1.605m,
     };
 
-    private static TenantCoinRate ShopRate =>
+    private static TenantCoinRate TenantRate =>
         new()
         {
             GoldCoinId = Ceyrek.Id,
@@ -45,13 +45,13 @@ public class CoinRateTests
             SellPureGoldGrams = 1.625m,
         };
 
-    // ── What a shop that has configured nothing trades at ─────────────────────
+    // ── What a tenant that has configured nothing trades at ─────────────────────
 
     [Fact]
     public void WithNoRow_AllThreeFigures_AreTheCatalogHas()
     {
-        // Nothing configured means the shop trades at exactly the market convention: it earns no margin
-        // on a coin and can never accidentally trade at a loss. Inventing a spread would have the shop
+        // Nothing configured means the tenant trades at exactly the market convention: it earns no margin
+        // on a coin and can never accidentally trade at a loss. Inventing a spread would have the tenant
         // charging something it never agreed to.
         Assert.Equal(1.605m, ValuationRates.CoinPureGoldGrams(Ceyrek, rate: null));
         Assert.Equal(1.605m, ValuationRates.CoinPayablePureGoldGrams(Ceyrek, rate: null, ValuationSide.Buy));
@@ -72,7 +72,7 @@ public class CoinRateTests
     [Fact]
     public void WithARow_EachSide_ReadsItsOwnFigure()
     {
-        var rate = ShopRate;
+        var rate = TenantRate;
 
         Assert.Equal(1.605m, ValuationRates.CoinPureGoldGrams(Ceyrek, rate));
         Assert.Equal(1.585m, ValuationRates.CoinPayablePureGoldGrams(Ceyrek, rate, ValuationSide.Buy));
@@ -94,20 +94,20 @@ public class CoinRateTests
     public void Selling_IsTheSatisCarpani_TimesTheHasRate()
     {
         // 1,625 × 7.000 = 11.375,00 — spec §1.1 example 3.
-        Assert.Equal(11_375.00m, Price(ShopRate, ValuationSide.Sell).UnitPrice);
+        Assert.Equal(11_375.00m, Price(TenantRate, ValuationSide.Sell).UnitPrice);
     }
 
     [Fact]
     public void Buying_IsTheAlisCarpani_TimesTheHasRate()
     {
         // 1,585 × 7.000 = 11.095,00 — spec §1.1 example 4.
-        Assert.Equal(11_095.00m, Price(ShopRate, ValuationSide.Buy).UnitPrice);
+        Assert.Equal(11_095.00m, Price(TenantRate, ValuationSide.Buy).UnitPrice);
     }
 
     [Fact]
     public void WithNoRow_BothSides_PriceAtTheCatalogHas()
     {
-        // 1,605 × 7.000 = 11.235,00 either way: an unconfigured shop quotes one price and makes nothing.
+        // 1,605 × 7.000 = 11.235,00 either way: an unconfigured tenant quotes one price and makes nothing.
         Assert.Equal(11_235.00m, Price(rate: null, ValuationSide.Buy).UnitPrice);
         Assert.Equal(11_235.00m, Price(rate: null, ValuationSide.Sell).UnitPrice);
     }
@@ -116,14 +116,14 @@ public class CoinRateTests
     public void TheDrawer_BooksTheHasCarpani_WhicheverSideTheTradeWas()
     {
         // Price and metal move independently: the spread is money and never becomes gold in a drawer.
-        Assert.Equal(1.605m, Price(ShopRate, ValuationSide.Buy).PureGoldGrams);
-        Assert.Equal(1.605m, Price(ShopRate, ValuationSide.Sell).PureGoldGrams);
+        Assert.Equal(1.605m, Price(TenantRate, ValuationSide.Buy).PureGoldGrams);
+        Assert.Equal(1.605m, Price(TenantRate, ValuationSide.Sell).PureGoldGrams);
     }
 
     [Fact]
     public void TheLine_MultipliesByTheCount()
     {
-        var two = Price(ShopRate, ValuationSide.Sell, count: 2m);
+        var two = Price(TenantRate, ValuationSide.Sell, count: 2m);
 
         Assert.Equal(11_375.00m, two.UnitPrice);
         Assert.Equal(22_750.00m, two.Amount);
@@ -135,7 +135,7 @@ public class CoinRateTests
     {
         // The only market figure that took part in this price. A coin quote would name arithmetic that
         // never happened — the point of the rewrite is that no provider quote is read at all.
-        Assert.Equal(HasGramRate, Price(ShopRate, ValuationSide.Sell).RateUsed);
+        Assert.Equal(HasGramRate, Price(TenantRate, ValuationSide.Sell).RateUsed);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class CoinRateTests
     {
         // Spec §1.1 example 3 end to end: 11.375 ₺ in is 1,625 has, the çeyrek out is 1,605 — the fiş
         // earns 0,020. The same gap example 4 earns buying, which is why both sides are stored.
-        var sold = Price(ShopRate, ValuationSide.Sell);
+        var sold = Price(TenantRate, ValuationSide.Sell);
         var hasIn = ValuationMath.FineGramsOf(sold.Amount!.Value, HasGramRate);
 
         Assert.Equal(1.625m, hasIn);
@@ -166,7 +166,7 @@ public class CoinRateTests
     public void TheCatalogHas_IsWhatTheBoardQuotes(string code, decimal expected)
     {
         // spec §1.3. The market's figure, not the assay's: a çeyrek's metal is 1.606664 g and the board
-        // says 1,605, a beşibirlik is 33,049 rather than the 33,050 five ata would give. Every shop
+        // says 1,605, a beşibirlik is 33,049 rather than the 33,050 five ata would give. Every tenant
         // counts, quotes and settles on the board.
         Assert.Equal(expected, GoldCoinCatalog.All.Single(c => c.Code == code).PureGoldGrams);
     }
@@ -185,7 +185,7 @@ public class CoinRateTests
         Coins(new CoinRateInput(Ceyrek.Id, pure, buy, sell));
 
     [Fact]
-    public async Task TheSheetAShopStartsWith_Saves()
+    public async Task TheSheetATenantStartsWith_Saves()
     {
         var result = await Validator.TestValidateAsync(Sheet(1.605m, 1.585m, 1.625m));
 
@@ -195,7 +195,7 @@ public class CoinRateTests
     [Fact]
     public async Task BuyingAboveTheCarpan_IsRefused()
     {
-        // Paying 1,610 has for a çeyrek the shop then counts at 1,605 books a loss on every purchase.
+        // Paying 1,610 has for a çeyrek the tenant then counts at 1,605 books a loss on every purchase.
         var result = await Validator.TestValidateAsync(Sheet(1.605m, 1.610m, 1.625m));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BuyOverPure");
@@ -226,7 +226,7 @@ public class CoinRateTests
     public async Task AFourthDecimal_IsRefused()
     {
         // The column holds three, which is the module's has precision and finer than any board quotes.
-        // A fourth would be rounded away on the way in, so the shop would save one multiplier and price
+        // A fourth would be rounded away on the way in, so the tenant would save one multiplier and price
         // against another.
         var result = await Validator.TestValidateAsync(Sheet(1.6055m, 1.585m, 1.625m));
 
@@ -267,7 +267,7 @@ public class CoinRateTests
     public async Task ARetiredCoin_IsRefused()
     {
         // A retired mintage still has movements pointing at it, but nobody is setting a multiplier for a
-        // coin the shop no longer trades — it would be a figure no screen lists and no price reads.
+        // coin the tenant no longer trades — it would be a figure no screen lists and no price reads.
         var retired = new GoldCoin
         {
             Id = 7,

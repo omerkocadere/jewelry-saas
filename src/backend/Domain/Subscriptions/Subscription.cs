@@ -5,12 +5,12 @@ namespace KuyumSmart.Domain.Subscriptions;
 /// <summary>
 /// Tenant subscription: tracks plan reference, seat count, billing cycle, and periods.
 /// Status is computed from dates — never stored. The plan defines the module set; the tenant may have a
-/// product-limit override. What the tenant pays is not here: every shop is on a price of its own, said as each
+/// product-limit override. What the tenant pays is not here: every tenant is on a price of its own, said as each
 /// of its periods is opened and kept on the period (<see cref="SubscriptionPeriod.Amount"/>).
 /// </summary>
 public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 {
-    public int TenantId { get; set; } // ITenantEntity requires set — used by TenantEntityInterceptor
+    public int TenantId { get; set; } // ITenantEntity requires set — the data scope's tenant is stamped on a new row
 
     /// <summary>FK to the active plan. The plan is a template; per-tenant overrides live on this entity.</summary>
     public int PlanId { get; private set; }
@@ -232,7 +232,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Opens a period at <paramref name="amount"/> — what was agreed with this shop for it, 0 for a shop that pays
+    /// Opens a period at <paramref name="amount"/> — what was agreed with this tenant for it, 0 for a tenant that pays
     /// nothing — with fair billing, and adds it to this subscription.
     /// While the last period is still served (its grace window; PeriodEnd for a trial or a cancelled
     /// subscription), service continues from PeriodEnd+1. Otherwise a fresh period starts today (gap is forgiven).
@@ -296,10 +296,10 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// The last day <paramref name="period"/> gave the shop service: a paid period runs on through its
+    /// The last day <paramref name="period"/> gave the tenant service: a paid period runs on through its
     /// grace window, while a trial — or a subscription cancelled at period end — stops at PeriodEnd and is
     /// Inactive the day after (<see cref="GetStatusSnapshot"/>). Continuing a cycle past that day would
-    /// bill the shop for days it was locked out.
+    /// bill the tenant for days it was locked out.
     /// </summary>
     private DateOnly ServedThrough(SubscriptionPeriod period) =>
         period.IsTrial || CancelAtPeriodEnd ? period.PeriodEnd : period.GracePeriodEnd;

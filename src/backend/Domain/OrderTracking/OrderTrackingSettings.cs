@@ -1,8 +1,8 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
 /// <summary>
-/// The shop's order-tracking settings: how far back web orders are taken, where the sync has read to, and the ready-made
-/// choices the order forms offer.
+/// The tenant's order-tracking settings: how far back web orders are taken, where the sync has read to, and the ready-made
+/// text choices the order forms offer.
 /// </summary>
 public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEntity
 {
@@ -14,7 +14,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// <summary>One choice's length: a plating's name or a short note, never a paragraph.</summary>
     public const int ChoiceMaxLength = 200;
 
-    /// <summary>How many days apart two orders of one customer can be and still be offered as a possible duplicate — what a new shop starts with.</summary>
+    /// <summary>How many days apart two orders of one customer can be and still be offered as a possible duplicate — what a new tenant starts with.</summary>
     public const int DefaultDuplicateWindowDays = 10;
 
     /// <summary>The shortest duplicate window the owner can set: a day.</summary>
@@ -25,7 +25,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
 
     public int TenantId { get; set; }
 
-    /// <summary>Web orders placed before this are not brought into the panel — the shop's history stays in the web shop.</summary>
+    /// <summary>Web orders placed before this are not brought into the panel — the tenant's history stays in the web shop.</summary>
     public DateTimeOffset ImportFrom { get; private set; }
 
     /// <summary>The web shop's store id — part of every product picture's address.</summary>
@@ -50,7 +50,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     public int RereadRequests { get; private set; }
 
     /// <summary>
-    /// When ikas refused the shop's connection — an app removed from the store, a secret no longer valid. The sync
+    /// When ikas refused the tenant's connection — an app removed from the store, a secret no longer valid. The sync
     /// does not ask again until the owner connects the store again; null while it reads.
     /// </summary>
     public DateTimeOffset? ConnectionRefusedAt { get; private set; }
@@ -61,10 +61,7 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// </summary>
     public List<string> PlatingChoices { get; private set; } = [];
 
-    /// <summary>Payment notes the shop writes again and again — "Görselden sonra havale bekleniyor".</summary>
-    public List<string> PaymentNoteChoices { get; private set; } = [];
-
-    /// <summary>Order notes the shop writes again and again — "Kargo öncesi görsel atılacak".</summary>
+    /// <summary>Order notes the tenant writes again and again — "Kargo öncesi görsel atılacak".</summary>
     public List<string> OrderNoteChoices { get; private set; } = [];
 
     /// <summary>
@@ -73,21 +70,25 @@ public sealed class OrderTrackingSettings : BaseAuditableEntity<int>, ITenantEnt
     /// </summary>
     public int DuplicateWindowDays { get; private set; } = DefaultDuplicateWindowDays;
 
+    /// <summary>
+    /// The owner has turned on reading DHL's shipment export (<see cref="SetDhlExport"/>): an upload is taken only while
+    /// this is on. Off for every tenant until its owner says otherwise.
+    /// </summary>
+    public bool DhlExportOn { get; private set; }
+
     private OrderTrackingSettings() { }
 
+    /// <summary>The owner turns reading DHL's shipment export on or off. Parcels already tied stay as they are.</summary>
+    public void SetDhlExport(bool on) => DhlExportOn = on;
+
     /// <summary>
-    /// The shop's ready-made choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and the
-    /// duplicate window, kept as given (the command's validator holds it to its range).
+    /// The tenant's ready-made text choices, each list as typed: trimmed, blanks and repeats dropped, in its order — and
+    /// the duplicate window, kept as given (the command's validator holds it to its range). The cancel reasons and the
+    /// payment notes are not here: an order holds them by id, so they are rows of their own (<see cref="OrderChoice"/>).
     /// </summary>
-    public void SetChoices(
-        IEnumerable<string> plating,
-        IEnumerable<string> paymentNotes,
-        IEnumerable<string> orderNotes,
-        int duplicateWindowDays
-    )
+    public void SetChoices(IEnumerable<string> plating, IEnumerable<string> orderNotes, int duplicateWindowDays)
     {
         PlatingChoices = Tidy(plating);
-        PaymentNoteChoices = Tidy(paymentNotes);
         OrderNoteChoices = Tidy(orderNotes);
         DuplicateWindowDays = duplicateWindowDays;
     }

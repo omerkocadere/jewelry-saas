@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Tests.CurrentAccounts;
 
 /// <summary>
-/// Pins the risk limit (risk limiti) a shop sets on a customer's current account.
+/// Pins the risk limit (risk limiti) a tenant sets on a customer's current account.
 /// </summary>
 /// <remarks>
 /// <para>Veresiye is normal in this trade, and so is a jeweler deciding a particular customer may
@@ -12,7 +12,7 @@ namespace KuyumSmart.Tests.CurrentAccounts;
 /// which means it has to answer about the balance the sale <i>would</i> produce, not the one that
 /// already exists.</para>
 ///
-/// <para>A limit is set in one unit. A shop that caps lira exposure has said nothing about gold, and
+/// <para>A limit is set in one unit. A tenant that caps lira exposure has said nothing about gold, and
 /// this must not quietly cap it too.</para>
 /// </remarks>
 public class CreditLimitTests
@@ -54,7 +54,7 @@ public class CreditLimitTests
     [Fact]
     public void ALimitInLira_SaysNothingAboutGold()
     {
-        // A shop that capped lira exposure has not capped gold. Applying the number across units
+        // A tenant that capped lira exposure has not capped gold. Applying the number across units
         // would read "50,000" as grams and refuse every gold sale.
         Assert.False(WithLimit(50_000m).ExceedsCreditLimit(SettlementUnit.PureGoldGram, 999m));
     }
@@ -62,7 +62,7 @@ public class CreditLimitTests
     [Fact]
     public void ACreditBalance_NeverExceedsALimit()
     {
-        // Negative means the shop owes the customer. There is no risk in that direction.
+        // Negative means the tenant owes the customer. There is no risk in that direction.
         Assert.False(WithLimit(50_000m).ExceedsCreditLimit(SettlementUnit.TRY, -80_000m));
     }
 

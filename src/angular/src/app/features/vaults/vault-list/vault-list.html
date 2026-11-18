@@ -49,7 +49,7 @@
   }
 
   <!--
-    Nothing here — but there are two reasons for that and they need different buttons. A shop that has
+    Nothing here — but there are two reasons for that and they need different buttons. A tenant that has
     never made a drawer needs to make one; a filter that matched nothing needs clearing, and offering
     "Yeni Kasa" there answers a question nobody asked. One template, used by both the phone list and
     the table's empty row, so the two cannot drift.
@@ -152,6 +152,10 @@
   } @else {
     <p-table
       [appTableState]="table"
+      [appViewportFit]="host"
+      #fit="appViewportFit"
+      [scrollable]="true"
+      [scrollHeight]="fit.height()"
       [value]="rows()"
       [lazy]="true"
       [paginator]="true"

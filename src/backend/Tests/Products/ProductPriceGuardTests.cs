@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Tests.Products;
 
 /// <summary>
-/// The shop's price rules for a barcoded piece — the label and cost lines a fiş judges its price
+/// The tenant's price rules for a barcoded piece — the label and cost lines a fiş judges its price
 /// against.
 /// </summary>
 /// <remarks>
@@ -126,6 +126,9 @@ public class ProductPriceGuardTests
 
         Assert.Equal(Cost, lines.Red);
         Assert.Equal(Cost, lines.Label);
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(Cost, lines.Label, lines.Red, 0m, isOwner: false).Verdict);
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForSale(Cost, lines.Label, lines.Red, 0m, isOwner: false).Verdict
+        );
     }
 }

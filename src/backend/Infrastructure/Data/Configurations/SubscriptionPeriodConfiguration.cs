@@ -14,9 +14,15 @@ public sealed class SubscriptionPeriodConfiguration : IEntityTypeConfiguration<S
         // The Subscription.Periods collection is exposed as IReadOnlyCollection over a private
         // _periods backing field; EF auto-detects the field via the _<PropertyName> convention
         // and writes through it.
-        // See ProductImageConfiguration for the rationale behind IsRequired(false).
-        builder.HasOne(sp => sp.Subscription).WithMany(s => s.Periods).IsRequired(false);
+        // A period carries its subscription's tenant and is held to it by the pair.
+        builder
+            .HasOne(sp => sp.Subscription)
+            .WithMany(s => s.Periods)
+            .HasForeignKey(sp => new { sp.TenantId, sp.SubscriptionId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.ClientSetNull);
 
-        // NOTE: Payment relationship is configured from PaymentConfiguration (one-to-many)
+        // Its payments carry this tenant and are held to it by the pair (PaymentConfiguration).
+        builder.HasAlternateKey(sp => new { sp.TenantId, sp.Id });
     }
 }

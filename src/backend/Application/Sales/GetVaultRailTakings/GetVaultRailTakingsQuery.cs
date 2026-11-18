@@ -61,7 +61,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
     {
         var today = timeProvider.GetUtcToday();
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
-        var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var currency = await context.GetPreferredCurrencyAsync(cancellationToken);
 
         // The same narrowing the summary applies to its money figures: a document keeps the currency
         // its prices were agreed in forever, and adding lira to dollar magnitudes yields a number in
@@ -87,7 +87,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
                 LineCount = g.Count(),
                 Amount = g.Sum(x => x.Tender.LineAmount),
                 Charged = g.Sum(x => x.Tender.ChargedAmount),
-                // What the bank actually deposited. Short of Amount by exactly what the shop absorbed
+                // What the bank actually deposited. Short of Amount by exactly what the tenant absorbed
                 // on a store-borne card, which is the only place that cost is visible on a total.
                 Net = g.Sum(x => x.Tender.NetAmount),
             })

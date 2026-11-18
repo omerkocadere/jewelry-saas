@@ -23,7 +23,10 @@ internal sealed class CustomerRow
     /// <summary>Their latest order's date, else when they were added — the page's "newest activity first".</summary>
     public DateTimeOffset LastActivity { get; init; }
 
-    /// <summary>Their WhatsApp purchases: new sales, not cancelled.</summary>
+    /// <summary>
+    /// Their purchases (<see cref="TrackedOrder.CountsAsPurchase"/>), either channel: the record's WhatsApp orders — new
+    /// sales and resends after a return — and web orders of the same phone and name.
+    /// </summary>
     public int OrderCount { get; init; }
 
     /// <summary>Their orders that came back, either channel: the record's WhatsApp orders, and web orders of the same phone and name.</summary>
@@ -32,39 +35,57 @@ internal sealed class CustomerRow
     /// <summary>Every WhatsApp order of theirs, any state — a record with one is not deleted.</summary>
     public int AllOrders { get; init; }
 
+    /// <remarks>
+    /// The records' orders are read once, grouped by record, with all their figures. A figure written as a subquery of
+    /// its own is worked out for every customer before the page is cut, and with no index to answer it SQL Server builds
+    /// a worktable for each: 12,465 pages on KuyumSmartTest for 25 rows. The web orders of a customer's phone and name —
+    /// their returns, and their purchases — stay a count per customer, sought by its key, which the page reads for its
+    /// own rows only (<c>GetOrderCustomersQueryHandler</c>), unless it is sorted by them; a web order held on the record
+    /// is one of its orders, not two. The record's own purchases are <see cref="TrackedOrder.CountsAsPurchase"/> written
+    /// out in the group: a lambda over a group cannot take the expression.
+    /// </remarks>
     public static IQueryable<CustomerRow> Of(IApplicationDbContext context, IQueryable<WhatsAppCustomer> customers) =>
-        customers
-            .Select(c => new
+        from c in customers
+        join r in context
+            .TrackedOrders.Where(o => o.CustomerId != null)
+            .GroupBy(o => o.CustomerId)
+            .Select(g => new
             {
-                Customer = c,
-                LastOrderedAt = context
-                    .TrackedOrders.Where(o => o.CustomerId == c.Id)
-                    .Max(o => (DateTimeOffset?)o.OrderedAt),
+                CustomerId = g.Key,
+                LastOrderedAt = (DateTimeOffset?)g.Max(o => o.OrderedAt),
+                OrderCount = (int?)
+                    g.Count(o => o.Kind != OrderKind.Repair && o.Status != TrackedOrderStatus.Cancelled),
+                Returns = (int?)g.Count(o => o.Status == TrackedOrderStatus.Returned),
+                AllOrders = (int?)g.Count(),
             })
-            .Select(x => new CustomerRow
-            {
-                Id = x.Customer.Id,
-                Key = x.Customer.Key,
-                Name = x.Customer.Name,
-                Phone = x.Customer.Phone,
-                City = x.Customer.City,
-                District = x.Customer.District,
-                AddressLine = x.Customer.AddressLine,
-                Note = x.Customer.Note,
-                LastOrderedAt = x.LastOrderedAt,
-                LastActivity = x.LastOrderedAt ?? x.Customer.Created,
-                ReturnCount = context.TrackedOrders.Count(o =>
+            on (int?)c.Id equals r.CustomerId
+            into records
+        from r in records.DefaultIfEmpty()
+        select new CustomerRow
+        {
+            Id = c.Id,
+            Key = c.Key,
+            Name = c.Name,
+            Phone = c.Phone,
+            City = c.City,
+            District = c.District,
+            AddressLine = c.AddressLine,
+            Note = c.Note,
+            LastOrderedAt = r.LastOrderedAt,
+            LastActivity = r.LastOrderedAt ?? c.Created,
+            ReturnCount =
+                (r.Returns ?? 0)
+                + context.TrackedOrders.Count(o =>
                     o.Status == TrackedOrderStatus.Returned
-                    && (
-                        o.CustomerId == x.Customer.Id
-                        || (o.Channel == OrderChannel.Web && o.CustomerKey == x.Customer.Key)
-                    )
+                    && o.Channel == OrderChannel.Web
+                    && o.CustomerKey == c.Key
+                    && o.CustomerId != c.Id
                 ),
-                OrderCount = context.TrackedOrders.Count(o =>
-                    o.CustomerId == x.Customer.Id
-                    && o.Kind == OrderKind.NewSale
-                    && o.Status != TrackedOrderStatus.Cancelled
-                ),
-                AllOrders = context.TrackedOrders.Count(o => o.CustomerId == x.Customer.Id),
-            });
+            OrderCount =
+                (r.OrderCount ?? 0)
+                + context
+                    .TrackedOrders.Where(TrackedOrder.CountsAsPurchase)
+                    .Count(o => o.Channel == OrderChannel.Web && o.CustomerKey == c.Key && o.CustomerId != c.Id),
+            AllOrders = r.AllOrders ?? 0,
+        };
 }

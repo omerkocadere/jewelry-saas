@@ -32,4 +32,5 @@ export interface UserProfileDto {
   storeId?: number | null;
   enabledModules: TenantModules[];
   complianceEnabled: boolean;
+  dhlExportOn: boolean;
 }

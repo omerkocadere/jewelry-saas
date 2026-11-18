@@ -16,10 +16,10 @@ public class OrderTrackingReports : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // Not kept in the browser's cache: it names the shop's customers, and the counter's phone is shared.
+        // Not kept in the browser's cache: it names the tenant's customers, and the counter's phone is shared.
         groupBuilder.AddEndpointFilter<NoStoreEndpointFilter>();
 
-        // The owner's, like the counter's reports: it shows the shop's turnover.
+        // The owner's, like the counter's reports: it shows the tenant's turnover.
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         owner
@@ -30,7 +30,7 @@ public class OrderTrackingReports : IEndpointGroup
 
     /// <summary>The order panel's report for a period.</summary>
     /// <remarks>
-    /// A preset ends today in the shop's days; Custom takes From and To, at most 400 days apart. Today's figures,
+    /// A preset ends today in the tenant's days; Custom takes From and To, at most 400 days apart. Today's figures,
     /// the records and the weekly days to the carrier read every stored order, whatever the period.
     /// </remarks>
     internal static async Task<IResult> GetOrderTrackingReport(

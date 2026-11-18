@@ -69,8 +69,8 @@ are not references — propose deleting them.
 | `rfid/INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
 | `platform/IMAGE-MANAGEMENT.md` | Image pipeline, size variants, S3 keys, signed URLs |
-| `auth/ROLES-AND-VISIBILITY.md` | The four roles, which question to ask about each, and what a role may see of the shop's money |
-| `auth/COOKIE-AUTH-MIGRATION.md` | Cookie auth, SameSite, CSRF, identity endpoints |
+| `auth/ROLES-AND-VISIBILITY.md` | The four roles, which question to ask about each, and what a role may see of the tenant's money |
+| `auth/COOKIE-AUTH-MIGRATION.md` | Cookie auth, SameSite, CSRF, sign-in, password change and the account's own endpoints |
 | `auth/IMPERSONATION.md` | SuperAdmin assuming a tenant user's identity; cookie-claim session lifecycle |
 | `auth/CONCURRENT-SESSION-LIMIT.md` | Session version, last-login-wins eviction |
 | `auth/CROSS-TAB-AUTH-SYNC.md` | `BroadcastChannel` auth sync between tabs (`core/auth/`) |
@@ -84,6 +84,7 @@ are not references — propose deleting them.
 | `platform/SSE-SCALING.md` | The SSE buses and how far they scale |
 | `platform/RATE-LIMITING.md` | Global budget, named `RateLimitPolicies`, partitions, when an endpoint needs one |
 | `TRANSFER-REQUESTS.md` | Inter-store transfer lifecycle, SSE notifications, audit trail |
+| `platform/TENANT-ISOLATION.md` | The data scope, the tenant filter and `AcrossTenants()`, tenant-owned tables and their composite keys, background work per tenant, the SQL test fixture, and row-level security (designed, not built) |
 | `platform/EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |
 | `KUYUMSMART-CONTEXT.md` | Product positioning and customer-facing feature set |
 | `exchange-rates/EXCHANGE-RATE-CONTRACT.md` | `ExchangeRates` writer contract: source/symbol mapping, kg→gram exception |

@@ -65,12 +65,12 @@ type CatalogView = 'all' | 'missing';
 type CatalogPatch = Partial<Pick<CatalogProductDto, 'kindId' | 'groupIds' | 'fulfilment'>>;
 
 /**
- * The web shop's products, each given what the shop's sheet wrote beside it by hand on every order: its
+ * The web shop's products, each given what the tenant's sheet wrote beside it by hand on every order: its
  * kind, its groups and stock or drawing. Set once here, every order of the product carries it.
  *
  * <p>The tab is a work list, so it says how far along the work is: "37 / 49 ürün hazır", and the products
  * still missing something are one tap away. A product is <i>ready</i> once it has a kind and stock-or-drawing
- * (the server's own definition: <code>UnclassifiedOnly</code>); the group is optional. Only products the shop
+ * (the server's own definition: <code>UnclassifiedOnly</code>); the group is optional. Only products the tenant
  * still sells count: a retired one never needs filing.</p>
  *
  * <p>Each choice saves as it is made, and the row stays where it is — it is not re-read, so a product that has
@@ -179,7 +179,7 @@ export class CatalogTab {
   private readonly countsTick = signal(0);
 
   /**
-   * How many products the shop sells and how many of them are still missing something — two one-row reads,
+   * How many products the tenant sells and how many of them are still missing something — two one-row reads,
    * for their totals. Asked again after every change, so the figure is the server's, never a running tally.
    */
   private readonly countsResource = rxResource({
@@ -246,7 +246,7 @@ export class CatalogTab {
   // ── the rows ─────────────────────────────────────────────────────────────
 
   /**
-   * What the shop has just changed on a row, drawn over the row as it was read: what is stored, since each change
+   * What the tenant has just changed on a row, drawn over the row as it was read: what is stored, since each change
    * is saved first. A page read afterwards brings the same values, so a scroll adding a screenful or a page turn
    * leaves it be. It is dropped when the question asked changes — not at each keystroke, which the table waits
    * out — and for the rows a bulk apply has just rewritten.
@@ -382,7 +382,7 @@ export class CatalogTab {
           ...page,
           SearchTerm: f.search,
           KindId: f.kindId,
-          // Only what the shop still sells is ever "missing": a retired product needs no filing.
+          // Only what the tenant still sells is ever "missing": a retired product needs no filing.
           ActiveOnly: f.view === 'missing' ? true : undefined,
           UnclassifiedOnly: f.view === 'missing' ? true : undefined,
         }),

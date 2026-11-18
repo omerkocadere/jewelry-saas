@@ -90,8 +90,8 @@ describe('differences', () => {
     expect(marks.customer).toEqual([false, true, false]);
   });
 
-  // An order is placed on a day: two placed on the same shop day at different hours are not marked, the next day is.
-  it('compares the day an order was placed on, in the shop’s zone', () => {
+  // An order is placed on a day: two placed on the same tenant day at different hours are not marked, the next day is.
+  it('compares the day an order was placed on, in the tenant’s zone', () => {
     const marks = differences([
       order({ orderedAt: '2026-10-21T22:30:00Z' }),
       order({ orderedAt: '2026-10-21T21:30:00Z' }),

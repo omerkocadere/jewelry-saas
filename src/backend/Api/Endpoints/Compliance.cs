@@ -43,7 +43,7 @@ public sealed class Compliance : IEndpointGroup
             .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
-    /// <summary>List the shop's freeze-list reviews</summary>
+    /// <summary>List the tenant's freeze-list reviews</summary>
     internal static async Task<IResult> GetFreezeListMatches(
         [AsParameters] GetFreezeListMatchesQuery query,
         ISender sender

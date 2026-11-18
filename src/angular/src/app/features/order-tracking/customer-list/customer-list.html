@@ -69,7 +69,7 @@
         fluid
       />
       <!-- "Mükerrerler": the customers with an order that may be the same purchase taken twice — the orders page's
-           switch, with its "?" naming the shop's own number of days. -->
+           switch, with its "?" naming the tenant's own number of days. -->
       <div class="flex items-center gap-2">
         <p-toggleswitch
           [ngModel]="filterForm.duplicatesOnly().value() === true"
@@ -166,6 +166,10 @@
     <p-card>
       <p-table
         [appTableState]="customers"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="customers.items()"
         [lazy]="true"
         [paginator]="true"

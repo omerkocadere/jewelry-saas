@@ -17,7 +17,7 @@
     display: none !important;
   }
 
-  /* A block that only exists on paper — the shop's name over the fiş, the "not an invoice" line.
+  /* A block that only exists on paper — the tenant's name over the fiş, the "not an invoice" line.
    * Hidden on screen by the utility class it carries; revealed here. */
   [data-print='only'] {
     display: block !important;

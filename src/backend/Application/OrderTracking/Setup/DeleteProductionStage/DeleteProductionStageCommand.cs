@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
 
 /// <summary>
 /// Removes a stage no piece stands on — one added by mistake. A stage a piece stands on is refused with the count: the
-/// shop turns it off ("Kullanımda") instead, and the piece still reads where it is.
+/// tenant turns it off ("Kullanımda") instead, and the piece still reads where it is.
 /// </summary>
 public sealed record DeleteProductionStageCommand(int Id) : ICommand, ITenantScoped;
 

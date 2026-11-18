@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
-/// What a gram-based piece cost the shop and what its label is set to fetch, in its own metal's has.
+/// What a gram-based piece cost the tenant and what its label is set to fetch, in its own metal's has.
 /// </summary>
 /// <param name="Unit">
 /// <see cref="SettlementUnit.PureGoldGram"/> for a gold piece, <see cref="SettlementUnit.PureSilverGram"/>

@@ -57,7 +57,7 @@ public class PlanProductAreaTests
         Assert.Equal(TenantModules.None, Array.Empty<TenantModules>().Combine());
     }
 
-    /// <summary>The validators speak to the shop; the plan itself holds the rule for every other way in — the seeder's.</summary>
+    /// <summary>The validators speak to the tenant; the plan itself holds the rule for every other way in — the seeder's.</summary>
     [Fact]
     public void APlanOpeningNeither_CannotBeMade()
     {

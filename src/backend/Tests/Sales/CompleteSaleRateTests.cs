@@ -12,7 +12,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
@@ -26,20 +25,20 @@ using AppRoles = KuyumSmart.Domain.Common.Roles;
 namespace KuyumSmart.Tests.Sales;
 
 /// <summary>
-/// The rate a fiş is sealed at: the market's, whatever the shop says its stock is worth that day.
+/// The rate a fiş is sealed at: the market's, whatever the tenant says its stock is worth that day.
 /// </summary>
 /// <remarks>
 /// <para>The ring: 14 ayar, 2,00 gr, 272 milyem işçilik, no margin. <c>(0,272 + 0,585) × 2,00 = 1,714</c> has,
 /// which at the feed's ₺7.000 is a label of exactly <b>₺11.998</b>.</para>
 ///
-/// <para>Through the real handler against a real server, because the shop's has fiyatı is a row and the
+/// <para>Through the real handler against a real server, because the tenant's has fiyatı is a row and the
 /// seal is a column: the question is which of the two rates reaches the document that gets written.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class CompleteSaleRateTests(SqlServerFixture fixture)
 {
     /// <summary><see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.</summary>
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private const decimal FeedHasAltin = 7_000m;
     private const decimal RingHas = 1.714m;
@@ -49,23 +48,23 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
 
     /// <param name="OwnerId">A real account: the sold piece records who sold it, through a foreign key.</param>
     /// <param name="StoreId">The branch a seller who is not an owner has to belong to, to work its drawer.</param>
-    private sealed record Shop(int KasaId, int RingId, int OwnerId, int StoreId);
+    private sealed record Seeded(int KasaId, int RingId, int OwnerId, int StoreId);
 
     [RequiresDockerFact]
-    public async Task OnADayTheShopSetItsOwnHasFiyati_AFisIsStillSealedAtTheMarket()
+    public async Task OnADayTheTenantSetItsOwnHasFiyati_AFisIsStillSealedAtTheMarket()
     {
-        var shop = await SeedAsync(netWeight: 2.00m, workmanship: 0.272m);
+        var tenant = await SeedAsync(netWeight: 2.00m, workmanship: 0.272m);
 
         // Above the market on purpose. Sealed at this, the ring would cost 1,714 × 7.200 = ₺12.340,80 and
         // its own label — priced off the feed — would read as a sale at a loss.
-        await SetShopRateAsync(7_200m);
+        await SetTenantRateAsync(7_200m);
 
         try
         {
             var feed = new StubExchangeRateService(gramRate: FeedHasAltin, silverGramRate: 60m);
 
             // No AcceptLoss: a piece sold at its label is not a loss to confirm.
-            var result = await CompleteAsync(shop, _ => feed, RingLabel);
+            var result = await CompleteAsync(tenant, _ => feed, RingLabel);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
 
@@ -81,7 +80,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         }
         finally
         {
-            await SetShopRateAsync(null);
+            await SetTenantRateAsync(null);
             await ClearAsync();
         }
     }
@@ -119,7 +118,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AFisIsSealedAtTheRateItsBasketWasPricedAt_HoweverTheFeedMovedSince()
     {
-        var shop = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
+        var tenant = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
         var server = new Server();
 
         try
@@ -127,7 +126,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
             var opened = await PriceTheBasketAsync(server);
             await FeedSaysAsync(server, MovedRate, RungAt.AddSeconds(-1));
 
-            var result = await CompleteUnderLockAsync(shop, server, opened.Id, PricedAtTheLock);
+            var result = await CompleteUnderLockAsync(tenant, server, opened.Id, PricedAtTheLock);
 
             // No AcceptLoss on the command: at the locked rate the label is the cost, to the kuruş.
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
@@ -152,7 +151,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheSameFis_SealedAtTheMovedFeed_IsTheLossTheLockExistsToPrevent()
     {
-        var shop = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
+        var tenant = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
         var server = new Server();
 
         try
@@ -160,7 +159,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
             await PriceTheBasketAsync(server);
             await FeedSaysAsync(server, MovedRate, RungAt.AddSeconds(-1));
 
-            var result = await CompleteAsync(shop, server.RequestOn, PricedAtTheLock);
+            var result = await CompleteAsync(tenant, server.RequestOn, PricedAtTheLock);
 
             Assert.True(result.IsFailure);
             Assert.Equal("Sale.Price.BelowCostNeedsConfirmation", result.Error.Code);
@@ -174,19 +173,19 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AFisWhoseLockIsUnknownOrHasExpired_IsRefused_AndNothingIsWritten()
     {
-        var shop = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
+        var tenant = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
         var server = new Server();
 
         try
         {
             var opened = await PriceTheBasketAsync(server);
 
-            var unknown = await CompleteUnderLockAsync(shop, server, Guid.NewGuid(), PricedAtTheLock);
+            var unknown = await CompleteUnderLockAsync(tenant, server, Guid.NewGuid(), PricedAtTheLock);
             Assert.Equal(RateLockErrors.Expired, unknown.Error);
 
             server.Clock.Advance(TimeSpan.FromMinutes(new ExchangeRateOptions().RateLockMinutes));
 
-            var expired = await CompleteUnderLockAsync(shop, server, opened.Id, PricedAtTheLock);
+            var expired = await CompleteUnderLockAsync(tenant, server, opened.Id, PricedAtTheLock);
             Assert.Equal(RateLockErrors.Expired, expired.Error);
 
             await using var db = fixture.CreateContext();
@@ -211,14 +210,14 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APieceSoldAtItsLabel_WhoseLabelRoundedDown_IsNoLossToConfirm_AndEarnsNothing()
     {
-        var shop = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
+        var tenant = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
         var server = new Server();
 
         try
         {
             var opened = await PriceTheBasketAsync(server, LabelRate);
 
-            var result = await CompleteUnderLockAsync(shop, server, opened.Id, LabelPrice);
+            var result = await CompleteUnderLockAsync(tenant, server, opened.Id, LabelPrice);
 
             // No AcceptLoss on the command.
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
@@ -238,14 +237,14 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APieceSoldAtItsLabel_IsNotRefusedForStaffEither()
     {
-        var shop = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
+        var tenant = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
         var server = new Server();
 
         try
         {
             var opened = await PriceTheBasketAsync(server, LabelRate);
 
-            var result = await CompleteUnderLockAsync(shop, server, opened.Id, LabelPrice, AppRoles.StoreStaff);
+            var result = await CompleteUnderLockAsync(tenant, server, opened.Id, LabelPrice, AppRoles.StoreStaff);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         }
@@ -263,14 +262,20 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheSameSeller_AKurusUnderTheLabel_IsRefusedWithTheirOwnFloor_AndNothingIsWritten()
     {
-        var shop = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
+        var tenant = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
         var server = new Server();
 
         try
         {
             var opened = await PriceTheBasketAsync(server, LabelRate);
 
-            var result = await CompleteUnderLockAsync(shop, server, opened.Id, LabelPrice - 0.01m, AppRoles.StoreStaff);
+            var result = await CompleteUnderLockAsync(
+                tenant,
+                server,
+                opened.Id,
+                LabelPrice - 0.01m,
+                AppRoles.StoreStaff
+            );
 
             Assert.True(result.IsFailure);
             Assert.Equal("Sale.Price.BelowSellerFloor", result.Error.Code);
@@ -323,7 +328,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     /// does the handler run.
     /// </summary>
     private async Task<Result<int>> CompleteUnderLockAsync(
-        Shop shop,
+        Seeded tenant,
         Server server,
         Guid rateLockId,
         decimal price,
@@ -332,16 +337,16 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     {
         var user = new FakeCurrentUser
         {
-            UserId = shop.OwnerId,
+            UserId = tenant.OwnerId,
             Role = role,
             // Every seller who is not the owner stands in a store — a stock officer as much as counter
             // staff — and reaches its kasa through it. Without one the fiş stops at Vault.NotAssigned.
-            StoreId = role == AppRoles.TenantAdmin ? null : shop.StoreId,
+            StoreId = role == AppRoles.TenantAdmin ? null : tenant.StoreId,
         };
         await using var db = fixture.CreateContext(user);
 
         var exchangeRates = server.RequestOn(db);
-        var (handler, command) = Fis(db, user, shop, exchangeRates, price, rateLockId);
+        var (handler, command) = Fis(db, user, tenant, exchangeRates, price, rateLockId);
 
         return await new RateLockBehaviour<CompleteSaleDocumentCommand, Result<int>>(exchangeRates).Handle(
             command,
@@ -356,17 +361,17 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     /// real service reads through it.
     /// </param>
     private async Task<Result<int>> CompleteAsync(
-        Shop shop,
+        Seeded tenant,
         Func<ApplicationDbContext, IExchangeRateService> ratesOn,
         decimal price
     )
     {
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var user = new FakeCurrentUser { UserId = tenant.OwnerId };
         await using var db = fixture.CreateContext(user);
 
         // The handler alone, with nothing in front of it to pin a lock: the id names none, and the fiş
         // is sealed on whatever copy the service reads live.
-        var (handler, command) = Fis(db, user, shop, ratesOn(db), price, rateLockId: Guid.NewGuid());
+        var (handler, command) = Fis(db, user, tenant, ratesOn(db), price, rateLockId: Guid.NewGuid());
 
         return await handler.Handle(command, CancellationToken.None);
     }
@@ -380,13 +385,13 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     private static (CompleteSaleDocumentCommandHandler Handler, CompleteSaleDocumentCommand Command) Fis(
         ApplicationDbContext db,
         FakeCurrentUser user,
-        Shop shop,
+        Seeded tenant,
         IExchangeRateService exchangeRates,
         decimal price,
         Guid rateLockId
     )
     {
-        var sheet = RateSheets.Fresh(db, user);
+        var sheet = RateSheets.Fresh(db);
         var catalog = StubGoldCoinCatalog.Empty;
         var rates = new FineGramRates(exchangeRates);
 
@@ -407,13 +412,13 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         );
 
         var command = new CompleteSaleDocumentCommand(
-            shop.KasaId,
+            tenant.KasaId,
             CounterpartyId: null,
             DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: RungAt,
             Notes: null,
-            Items: [new SaleItemInput(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null)],
+            Items: [new SaleItemInput(tenant.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null)],
             Tenders:
             [
                 new SaleTenderInput(
@@ -442,8 +447,8 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         return await db.SaleDocuments.AsNoTracking().Include(d => d.Tenders).SingleAsync(d => d.Id == documentId);
     }
 
-    /// <summary>This shop's has altın fiyatı in lira for today, or none. Replaced, not added to.</summary>
-    private async Task SetShopRateAsync(decimal? gramPrice)
+    /// <summary>This tenant's has altın fiyatı in lira for today, or none. Replaced, not added to.</summary>
+    private async Task SetTenantRateAsync(decimal? gramPrice)
     {
         await using var db = fixture.CreateContext();
 
@@ -462,7 +467,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
                     Currency = DisplayCurrency.TRY,
                     GramPrice = price,
                     // A figure counts only on the day it is for — see TenantFineRate.Day.
-                    Day = TimeProvider.System.GetShopToday(),
+                    Day = TimeProvider.System.GetTenantToday(),
                 }
             );
         }
@@ -471,7 +476,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     }
 
     /// <summary>One store, one drawer, one 14-ayar ring on its shelf, and an account to sell it.</summary>
-    private async Task<Shop> SeedAsync(decimal netWeight, decimal workmanship)
+    private async Task<Seeded> SeedAsync(decimal netWeight, decimal workmanship)
     {
         await ClearAsync();
 
@@ -483,12 +488,6 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var owner = await CounterSeller.EnsureAsync(db);
 
@@ -520,7 +519,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         db.Products.Add(ring);
         await db.SaveChangesAsync();
 
-        return new Shop(kasa.Id, ring.Id, owner.UserId!.Value, store.Id);
+        return new Seeded(kasa.Id, ring.Id, owner.UserId!.Value, store.Id);
     }
 
     /// <summary>

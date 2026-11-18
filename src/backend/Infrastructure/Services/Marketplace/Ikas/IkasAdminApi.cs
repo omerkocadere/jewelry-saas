@@ -10,20 +10,20 @@ using Microsoft.Extensions.Caching.Hybrid;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>
-/// The ikas Admin API wire over a typed <see cref="HttpClient"/>: a client-credentials token per shop, cached, and
-/// GraphQL calls with it — every one inside the shop's <see cref="IkasCallBudget"/>.
+/// The ikas Admin API wire over a typed <see cref="HttpClient"/>: a client-credentials token per tenant, cached, and
+/// GraphQL calls with it — every one inside the tenant's <see cref="IkasCallBudget"/>.
 /// </summary>
 /// <remarks>
 /// <para><b>Three things about this wire, all verified live (2026-09-30).</b> An expired or refused token is
 /// HTTP 200 with <c>errors[].extensions.code = LOGIN_REQUIRED</c>, not a 401. A malformed query is HTTP 400.
 /// Money is a JSON float.</para>
-/// <para><b>One retry, and only one kind.</b> An auth refusal evicts the shop's token and tries once more with a
+/// <para><b>One retry, and only one kind.</b> An auth refusal evicts the tenant's token and tries once more with a
 /// fresh one — that is a token that expired early, not an error. Everything else fails at once: ikas locks an
-/// app out for an hour when more than a quarter of its calls in an hour fail, and a retry loop is how a shop gets
+/// app out for an hour when more than a quarter of its calls in an hour fail, and a retry loop is how a tenant gets
 /// there.</para>
 /// <para><b>The token stays in this process</b>, in L1 only (<see cref="HybridCacheEntryFlags.DisableDistributedCache"/>),
-/// so turning Redis on never writes a bearer token to it, keyed by <see cref="IkasCredentials.CacheScope"/> — the shop,
-/// and credentials that change on every connect — so no token is ever read across shops or reconnects.</para>
+/// so turning Redis on never writes a bearer token to it, keyed by <see cref="IkasCredentials.CacheScope"/> — the
+/// tenant, and credentials that change on every connect — so no token is ever read across tenants or reconnects.</para>
 /// </remarks>
 internal sealed partial class IkasAdminApi(
     HttpClient httpClient,
@@ -45,7 +45,7 @@ internal sealed partial class IkasAdminApi(
 
     private readonly IkasOptions _options = options.Value;
 
-    /// <summary>A shop's query, with its cached token, refreshed once if ikas says the token is no good.</summary>
+    /// <summary>A tenant's query, with its cached token, refreshed once if ikas says the token is no good.</summary>
     public async Task<Result<TData>> QueryAsync<TData>(
         IkasCredentials credentials,
         string document,
@@ -123,7 +123,11 @@ internal sealed partial class IkasAdminApi(
     /// A fresh client-credentials token, never cached — for a pair still to be proved. Throws
     /// <see cref="IkasFaultException"/>, so the token cache's factory never keeps a failure.
     /// </summary>
-    public async Task<string> RequestTokenAsync(string clientId, string clientSecret, CancellationToken cancellationToken)
+    public async Task<string> RequestTokenAsync(
+        string clientId,
+        string clientSecret,
+        CancellationToken cancellationToken
+    )
     {
         using var turn = await budget.TakeTurnAsync(clientId, cancellationToken);
         if (!turn.IsAcquired)
@@ -137,13 +141,11 @@ internal sealed partial class IkasAdminApi(
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, _options.TokenUrl)
             {
-                Content = new FormUrlEncodedContent(
-                    [
-                        new("grant_type", "client_credentials"),
-                        new("client_id", clientId),
-                        new("client_secret", clientSecret),
-                    ]
-                ),
+                Content = new FormUrlEncodedContent([
+                    new("grant_type", "client_credentials"),
+                    new("client_id", clientId),
+                    new("client_secret", clientSecret),
+                ]),
             };
             response = await httpClient.SendAsync(request, cancellationToken);
         }
@@ -269,9 +271,10 @@ internal sealed partial class IkasAdminApi(
 
     /// <summary>A refused or dropped connection, or a timeout — never the caller giving up.</summary>
     public static bool IsTransportFault(Exception ex, CancellationToken cancellationToken) =>
-        ex is HttpRequestException or IOException or TaskCanceledException && ResultBoundary.IsFault(ex, cancellationToken);
+        ex is HttpRequestException or IOException or TaskCanceledException
+        && ResultBoundary.IsFault(ex, cancellationToken);
 
-    // ─── the shop's token ─────────────────────────────────────────────────────
+    // ─── the tenant's token ─────────────────────────────────────────────────────
 
     private async Task<Result<string>> CachedTokenAsync(IkasCredentials credentials)
     {
@@ -284,7 +287,11 @@ internal sealed partial class IkasAdminApi(
                 TokenKey(credentials),
                 (Api: this, Credentials: credentials),
                 static async (state, token) =>
-                    await state.Api.RequestTokenAsync(state.Credentials.ClientId, state.Credentials.ClientSecret, token),
+                    await state.Api.RequestTokenAsync(
+                        state.Credentials.ClientId,
+                        state.Credentials.ClientSecret,
+                        token
+                    ),
                 new HybridCacheEntryOptions
                 {
                     Expiration = _options.TokenLifetime,
@@ -302,9 +309,9 @@ internal sealed partial class IkasAdminApi(
     }
 
     /// <summary>
-    /// Drops the shop's cached token if it is still the one ikas refused. Calls read in parallel are refused together,
-    /// and by the time the last of them gets here the first may have stored a fresh token — dropping that one would send
-    /// every call behind it for a token of its own.
+    /// Drops the tenant's cached token if it is still the one ikas refused. Calls read in parallel are refused
+    /// together, and by the time the last of them gets here the first may have stored a fresh token — dropping that one
+    /// would send every call behind it for a token of its own.
     /// </summary>
     private async Task EvictTokenAsync(IkasCredentials credentials, string refused)
     {
@@ -346,7 +353,7 @@ internal sealed partial class IkasAdminApi(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "ikas {Operation} not sent — the shop's call budget is spent and its queue is full"
+        Message = "ikas {Operation} not sent — the tenant's call budget is spent and its queue is full"
     )]
     private partial void LogOverBudget(string operation);
 }

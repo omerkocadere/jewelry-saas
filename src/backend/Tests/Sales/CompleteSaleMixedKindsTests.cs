@@ -8,7 +8,6 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -35,9 +34,9 @@ namespace KuyumSmart.Tests.Sales;
 public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
 {
     /// <summary><see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.</summary>
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
-    private sealed record Shop(int VaultId, int GoldRingId, int SilverBraceletId);
+    private sealed record Seeded(int VaultId, int GoldRingId, int SilverBraceletId);
 
     /// <summary>Counts every quote asked for. A refusal that comes first asks for none.</summary>
     private sealed class CountingValuation : IValuationService
@@ -66,7 +65,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AGoldRingBesideASilverBracelet_IsRefusedBeforeAnythingIsBuiltOrSaved()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
         var user = new FakeCurrentUser();
         await using var db = fixture.CreateContext(user);
@@ -84,7 +83,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
+            new Valuer(RateSheets.Fresh(db), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
             FakeScreening.Passing(),
             new LiraValuation(feed),
@@ -96,7 +95,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         );
 
         var command = new CompleteSaleDocumentCommand(
-            shop.VaultId,
+            tenant.VaultId,
             CounterpartyId: null,
             DisplayCurrency.TRY,
             CurrentAccountUnit: null,
@@ -104,8 +103,18 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             Notes: null,
             Items:
             [
-                new SaleItemInput(shop.GoldRingId, null, null, null, null, 1m, PriceBasis.PerUnit, 12_000m, null),
-                new SaleItemInput(shop.SilverBraceletId, null, null, null, null, 1m, PriceBasis.PerUnit, 3_000m, null),
+                new SaleItemInput(tenant.GoldRingId, null, null, null, null, 1m, PriceBasis.PerUnit, 12_000m, null),
+                new SaleItemInput(
+                    tenant.SilverBraceletId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    1m,
+                    PriceBasis.PerUnit,
+                    3_000m,
+                    null
+                ),
             ],
             Tenders:
             [
@@ -151,7 +160,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         Assert.False(await check.VaultMovements.AnyAsync());
         Assert.False(await check.SaleDocumentCounters.AnyAsync());
         Assert.All(
-            await check.Products.Where(p => p.Id == shop.GoldRingId || p.Id == shop.SilverBraceletId).ToListAsync(),
+            await check.Products.Where(p => p.Id == tenant.GoldRingId || p.Id == tenant.SilverBraceletId).ToListAsync(),
             product =>
             {
                 Assert.Equal(ProductState.Active, product.State);
@@ -161,7 +170,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
     }
 
     /// <summary>One store, one drawer, and two pieces on its shelf in two different metals.</summary>
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await using var db = fixture.CreateContext();
 
@@ -178,14 +187,6 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
 
-        // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a real
-        // foreign key to it.
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
-
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         var category = new Category { Code = "YZK", Name = "Yüzük" };
         db.Stores.Add(store);
@@ -201,7 +202,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         db.Products.AddRange(ring, bracelet);
         await db.SaveChangesAsync();
 
-        return new Shop(vault.Id, ring.Id, bracelet.Id);
+        return new Seeded(vault.Id, ring.Id, bracelet.Id);
     }
 
     private static Product Piece(

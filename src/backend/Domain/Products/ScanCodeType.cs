@@ -16,7 +16,7 @@ public enum ScanCodeType
     /// </summary>
     /// <remarks>
     /// A till, a transfer request and a stock list are all asking "which of <i>my</i> pieces is
-    /// this". Another shop's ring is not an answer any of them can use — it cannot be sold,
+    /// this". Another tenant's ring is not an answer any of them can use — it cannot be sold,
     /// transferred or counted — so fetching it at all only puts a stranger's catalogue on a
     /// jeweler's screen. A ShortCode still takes the PK seek when it decodes to this tenant.
     /// </remarks>

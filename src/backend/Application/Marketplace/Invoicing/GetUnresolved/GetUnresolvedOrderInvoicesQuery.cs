@@ -5,11 +5,11 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
 
 /// <summary>
-/// The shop's online orders left without an invoice in its current mode — refused by PayFlex, or not invoiceable here —
-/// newest attempt first. Read from our own records, not ikas: ikas does not know our invoice failed. An order really invoiced
-/// while the shop was live is not left without one, whatever became of it in the demo or in test. An order the channel
-/// cancelled or refunded in full is not left without one either: it needs no invoice any more.
-/// <see cref="QueryParamsBase.SearchTerm"/> is the start of an order's number, as the shop reads it.
+/// The tenant's online orders left without an invoice in its current mode — refused by PayFlex, or not invoiceable here
+/// — newest attempt first. Read from our own records, not ikas: ikas does not know our invoice failed. An order really
+/// invoiced while the tenant was live is not left without one, whatever became of it in the demo or in test. An order
+/// the channel cancelled or refunded in full is not left without one either: it needs no invoice any more.
+/// <see cref="QueryParamsBase.SearchTerm"/> is the start of an order's number, as the tenant reads it.
 /// </summary>
 public sealed record GetUnresolvedOrderInvoicesQuery
     : QueryParamsBase,
@@ -19,10 +19,10 @@ public sealed record GetUnresolvedOrderInvoicesQuery
     /// <summary>Refused by PayFlex (<see cref="InvoiceStatus.Failed"/>) or not invoiceable here (<see cref="InvoiceStatus.Unissuable"/>); left null both are read.</summary>
     public InvoiceStatus? Status { get; init; }
 
-    /// <summary>First day, by when the order was last tried — the shop's day, in Istanbul. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
+    /// <summary>First day, by when the order was last tried — the tenant's day, in Istanbul. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
     public DateOnly? From { get; init; }
 
-    /// <summary>Last day, inclusive — the shop's day, in Istanbul.</summary>
+    /// <summary>Last day, inclusive — the tenant's day, in Istanbul.</summary>
     public DateOnly? To { get; init; }
 }
 
@@ -36,13 +36,14 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
     {
         var mode = await context.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
 
-        // Days in, instants out, cut at the shop's midnight as GetInvoicesQuery does. The validator keeps both ends
+        // Days in, instants out, cut at the tenant's midnight as GetInvoicesQuery does. The validator keeps both ends
         // inside the calendar, so the day after never overflows.
-        var fromUtc = request.From?.AtShopMidnight();
-        var toExclusiveUtc = request.To?.AddDays(1).AtShopMidnight();
+        var fromUtc = request.From?.AtTenantMidnight();
+        var toExclusiveUtc = request.To?.AddDays(1).AtTenantMidnight();
 
-        // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
-        // Orders only: a fiş left without an invoice is seen on the fiş, and the rows here open an order's drawer.
+        // The tenant filter narrows to the tenant: the query is ITenantScoped, so a request without a tenant never gets
+        // here. Orders only: a fiş left without an invoice is seen on the fiş, and the rows here open an order's
+        // drawer.
         var invoices = context.Invoices.AsNoTracking();
         var standing = invoices.StandingIn(mode);
         return await invoices

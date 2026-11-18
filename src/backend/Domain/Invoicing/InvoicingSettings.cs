@@ -1,6 +1,6 @@
 namespace KuyumSmart.Domain.Invoicing;
 
-/// <summary>Where a shop's invoices go — and so whether any of them is a real one.</summary>
+/// <summary>Where a tenant's invoices go — and so whether any of them is a real one.</summary>
 public enum InvoicingMode
 {
     /// <summary>Nothing leaves KuyumSmart: the invoice is figured, numbered DEMO-… and drawn as a watermarked PDF.</summary>
@@ -14,8 +14,8 @@ public enum InvoicingMode
 }
 
 /// <summary>
-/// Why the automatic run stopped for a shop — each the owner's to fix. Whatever the owner saves next lifts it, and the
-/// run tries again; still broken, it stops again and says so again.
+/// Why the automatic run stopped for a tenant — each the owner's to fix. Whatever the owner saves next lifts it, and
+/// the run tries again; still broken, it stops again and says so again.
 /// </summary>
 public enum AutoIssueHalt
 {
@@ -29,14 +29,14 @@ public enum AutoIssueHalt
     Settings = 3,
 }
 
-/// <summary>The PayFlex environment an account belongs to — a test account and a shop's real one are different accounts.</summary>
+/// <summary>The PayFlex environment an account belongs to — a test account and a tenant's real one are different accounts.</summary>
 public enum PayFlexEnvironment
 {
     Test = 1,
     Live = 2,
 }
 
-/// <summary>The seller block every invoice prints — the shop as the tax office knows it.</summary>
+/// <summary>The seller block every invoice prints — the tenant as the tax office knows it.</summary>
 /// <remarks>Mapped as columns on the settings row and copied, as JSON, onto every invoice issued under it.</remarks>
 public sealed record SellerIdentity
 {
@@ -59,7 +59,7 @@ public sealed record SellerIdentity
     public string? Email { get; init; }
 
     /// <summary>
-    /// The online store's address — an e-Arşiv internet sale must name the site it was made on. Empty for a shop that
+    /// The online store's address — an e-Arşiv internet sale must name the site it was made on. Empty for a tenant that
     /// only sells over the counter.
     /// </summary>
     public string WebAddress { get; init; } = string.Empty;
@@ -77,10 +77,10 @@ public sealed record SellerIdentity
     public bool HasWebAddress => !string.IsNullOrWhiteSpace(WebAddress);
 }
 
-/// <summary>The cargo company that carries the shop's online orders.</summary>
+/// <summary>The cargo company that carries the tenant's online orders.</summary>
 /// <remarks>
 /// An e-Arşiv internet sale names who carried the goods (GİB; PayFlex refuses one without: "İnternet Satış faturalarında
-/// 'Taşıyıcı bilgileri' zorunludur"). A shop ships with one company as a rule, so it is set once.
+/// 'Taşıyıcı bilgileri' zorunludur"). A tenant ships with one company as a rule, so it is set once.
 /// </remarks>
 public sealed record ShippingCarrier
 {
@@ -96,13 +96,13 @@ public sealed record ShippingCarrier
 /// <summary>A PayFlex account as PayFlex confirmed it, without its password.</summary>
 /// <remarks>
 /// PayFlex keeps e-Arşiv prefixes apart for internet sales and for normal ones, and refuses an invoice numbered from
-/// the wrong kind — so a shop that sells both ways has one of each, and one that sells one way has only that one.
+/// the wrong kind — so a tenant that sells both ways has one of each, and one that sells one way has only that one.
 /// </remarks>
-/// <param name="OnlineEArchivePrefix">The three letters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Null for a shop with no online orders.</param>
-/// <param name="CounterEArchivePrefix">The three letters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Null for a shop that invoices no fiş.</param>
+/// <param name="OnlineEArchivePrefix">The three letters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Null for a tenant with no online orders.</param>
+/// <param name="CounterEArchivePrefix">The three letters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Null for a tenant that invoices no fiş.</param>
 /// <param name="EInvoicePrefix">The three letters e-Fatura invoice numbers start with, wherever the sale was made.</param>
-/// <param name="EInvoiceSenderAlias">The sender unit (<i>gönderici birim</i>) the shop's e-Fatura invoices go out under.</param>
-/// <param name="EArchiveSenderAlias">The sender unit the shop's e-Arşiv invoices go out under: its own, not the e-Fatura one.</param>
+/// <param name="EInvoiceSenderAlias">The sender unit (<i>gönderici birim</i>) the tenant's e-Fatura invoices go out under.</param>
+/// <param name="EArchiveSenderAlias">The sender unit the tenant's e-Arşiv invoices go out under: its own, not the e-Fatura one.</param>
 public sealed record PayFlexAccount(
     PayFlexEnvironment Environment,
     long InstitutionId,
@@ -116,7 +116,7 @@ public sealed record PayFlexAccount(
 {
     /// <summary>
     /// The prefix an invoice of <paramref name="kind"/> is numbered from, for a sale made at <paramref name="source"/> —
-    /// or null when the shop has none for it, and the invoice cannot go out through this account.
+    /// or null when the tenant has none for it, and the invoice cannot go out through this account.
     /// </summary>
     public string? PrefixFor(InvoiceKind kind, InvoiceSourceKind source) =>
         (kind, source) switch
@@ -153,14 +153,14 @@ public sealed record PayFlexAccount(
     }
 }
 
-/// <summary>A shop's invoicing: the rule, the seller, where the invoices go, and whether the system issues its online orders' by itself.</summary>
+/// <summary>A tenant's invoicing: the rule, the seller, where the invoices go, and whether the system issues its online orders' by itself.</summary>
 /// <remarks>
-/// <para><b>One row per shop</b>, created the first time the owner saves. Its own table rather than columns on
+/// <para><b>One row per tenant</b>, created the first time the owner saves. Its own table rather than columns on
 /// <c>TenantSettings</c>: it holds a third party's credentials, like <c>MarketplaceConnection</c>, and is hard-deleted
-/// with the shop for the same reason.</para>
+/// with the tenant for the same reason.</para>
 /// <para><b>Changing the mode always switches automatic invoicing off.</b> An invoice's mode is part of what makes it
-/// unique, so a shop moving from the demo to live invoicing with the automatic run still on would have every order
-/// since it was switched on invoiced again — orders the shop had invoiced elsewhere. Switching it back on starts from
+/// unique, so a tenant moving from the demo to live invoicing with the automatic run still on would have every order
+/// since it was switched on invoiced again — orders the tenant had invoiced elsewhere. Switching it back on starts from
 /// that moment.</para>
 /// </remarks>
 public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
@@ -178,7 +178,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// What an online order's invoice calls what was sold — one name for every order, on both of its lines, in place of the
-    /// products the buyer chose. Empty for a shop with no online orders.
+    /// products the buyer chose. Empty for a tenant with no online orders.
     /// </summary>
     public string OnlineItemName { get; private set; } = TaxSchemes.DefaultOnlineItemName;
 
@@ -230,7 +230,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public DateTimeOffset? ClosuresCheckedUntil { get; private set; }
 
-    /// <summary>Why the automatic run stopped for the shop, while it has. Null while it runs.</summary>
+    /// <summary>Why the automatic run stopped for the tenant, while it has. Null while it runs.</summary>
     public AutoIssueHalt? AutoIssueHalt { get; private set; }
 
     public DateTimeOffset? AutoIssueHaltedAt { get; private set; }
@@ -251,8 +251,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     /// <remarks>
     /// A halt is not a stall — the owner was told what stopped the run and what to fix. This is what is left: the
-    /// server's own switch off, a subscription that no longer lets the shop act, PayFlex or ikas not answering turn
-    /// after turn. None of them is written on the shop's row, so the row's checkpoint standing still is how it shows.
+    /// server's own switch off, a subscription that no longer lets the tenant act, PayFlex or ikas not answering turn
+    /// after turn. None of them is written on the tenant's row, so the row's checkpoint standing still is how it shows.
     /// </remarks>
     public bool AutoIssueStalled(DateTimeOffset now) =>
         AutoIssueEnabled
@@ -264,9 +264,9 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// An invoice for a sale made at <paramref name="source"/> could be issued under these settings now, in their mode.
     /// </summary>
     /// <remarks>
-    /// Every invoice needs the seller. An online order needs the rest as well: its share starts from the shop's, which
-    /// the automatic run applies to it as it stands, it is named by the shop's own word for what it sold, and an internet
-    /// sale names the site and who carried the goods. A fiş needs none of the three —
+    /// Every invoice needs the seller. An online order needs the rest as well: its share starts from the tenant's,
+    /// which the automatic run applies to it as it stands, it is named by the tenant's own word for what it sold, and
+    /// an internet sale names the site and who carried the goods. A fiş needs none of the three —
     /// nothing was shipped, there is no site, and its share is asked for when it is invoiced.
     /// </remarks>
     public Result CanIssue(InvoiceSourceKind source)
@@ -290,9 +290,9 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
             : Result.Success();
     }
 
-    /// <param name="laborSharePercent">Null for a shop that has not set one — it sells nothing by the share, or types it per invoice.</param>
-    /// <param name="onlineItemName">Empty for a shop that sells nothing online.</param>
-    /// <param name="carrier">Empty for a shop that ships nothing.</param>
+    /// <param name="laborSharePercent">Null for a tenant that has not set one — it sells nothing by the share, or types it per invoice.</param>
+    /// <param name="onlineItemName">Empty for a tenant that sells nothing online.</param>
+    /// <param name="carrier">Empty for a tenant that ships nothing.</param>
     public void UpdateRule(
         decimal? laborSharePercent,
         string onlineItemName,
@@ -308,20 +308,20 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// The shop's invoices could be moved to <paramref name="mode"/>: a PayFlex mode needs an account for its
+    /// The tenant's invoices could be moved to <paramref name="mode"/>: a PayFlex mode needs an account for its
     /// environment, and the demo needs nothing.
     /// </summary>
     /// <remarks>
-    /// Asked by <see cref="ChangeMode"/>, and ahead of it by whoever lists the modes a shop may be offered — the same
+    /// Asked by <see cref="ChangeMode"/>, and ahead of it by whoever lists the modes a tenant may be offered — the same
     /// answer, so nothing is offered that the change would refuse. Whether the server allows live invoicing at all is
-    /// the caller's to ask — the server's switch is not the shop's.
+    /// the caller's to ask — the server's switch is not the tenant's.
     /// </remarks>
     public Result CanChangeModeTo(InvoicingMode mode) =>
         EnvironmentOf(mode) is { } environment && PayFlexAccount?.Environment != environment
             ? Result.Failure(InvoicingErrors.PayFlexAccountMissing)
             : Result.Success();
 
-    /// <summary>Moves the shop's invoices to <paramref name="mode"/>, where <see cref="CanChangeModeTo"/> lets it.</summary>
+    /// <summary>Moves the tenant's invoices to <paramref name="mode"/>, where <see cref="CanChangeModeTo"/> lets it.</summary>
     public Result ChangeMode(InvoicingMode mode)
     {
         if (CanChangeModeTo(mode) is { IsFailure: true } refused)
@@ -335,7 +335,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// Switches automatic invoicing on or off. On, it invoices the orders placed from <paramref name="from"/> — a moment
     /// the owner chose before <paramref name="now"/> — or, with none, from <paramref name="now"/>.
     /// </summary>
-    /// <remarks>How far back may be chosen is the request's rule, not the shop's; a moment after now is now.</remarks>
+    /// <remarks>How far back may be chosen is the request's rule, not the tenant's; a moment after now is
+    /// now.</remarks>
     public Result SetAutoIssue(bool enabled, DateTimeOffset now, DateTimeOffset? from = null)
     {
         if (enabled == AutoIssueEnabled)
@@ -368,7 +369,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
             ClosuresCheckedUntil = checkedUntil;
     }
 
-    /// <summary>The run stops for the shop until the owner fixes <paramref name="reason"/>.</summary>
+    /// <summary>The run stops for the tenant until the owner fixes <paramref name="reason"/>.</summary>
     /// <returns>True when this is news — not already stopped for it — so the owner is told once, not every turn.</returns>
     public bool HaltAutoIssue(AutoIssueHalt reason, DateTimeOffset now)
     {
@@ -387,7 +388,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         AutoIssueHaltedAt = null;
     }
 
-    /// <summary>A PayFlex account PayFlex has just accepted. One for another environment than the mode's sends the shop back to the demo.</summary>
+    /// <summary>A PayFlex account PayFlex has just accepted. One for another environment than the mode's sends the tenant back to the demo.</summary>
     public void SetPayFlexAccount(PayFlexAccount account, string protectedPassword, DateTimeOffset verifiedAt)
     {
         LiftAutoIssueHalt();
@@ -399,7 +400,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
             SwitchMode(InvoicingMode.Simulation);
     }
 
-    /// <summary>Forgets the PayFlex account. A shop invoicing through it goes back to the demo.</summary>
+    /// <summary>Forgets the PayFlex account. A tenant invoicing through it goes back to the demo.</summary>
     public void ClearPayFlexAccount()
     {
         PayFlexAccount = null;
@@ -420,7 +421,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         };
 
     /// <summary>
-    /// Where the encrypted password belongs — its associated data. The same ciphertext copied into another shop's row
+    /// Where the encrypted password belongs — its associated data. The same ciphertext copied into another tenant's row
     /// will not open there.
     /// </summary>
     public static string SecretPurpose(int tenantId) => $"invoicing-payflex:{tenantId}";

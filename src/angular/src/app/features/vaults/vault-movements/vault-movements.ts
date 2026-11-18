@@ -2,6 +2,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   LOCALE_ID,
@@ -19,7 +20,13 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
-import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import {
+  ConfirmDialogHelper,
+  InfiniteScroll,
+  TableState,
+  TableStateDirective,
+  ViewportFit,
+} from '@core/ui';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -180,11 +187,16 @@ function optionalNumber(value: unknown): number | undefined {
     TableStateDirective,
     Tag,
     VaultMovementDialog,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './vault-movements.html',
+  host: { class: 'block' },
 })
 export class VaultMovements {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(VaultsService);
   private readonly namer = inject(ValuableNamer);
   private readonly catalog = inject(GoldCoinCatalog);

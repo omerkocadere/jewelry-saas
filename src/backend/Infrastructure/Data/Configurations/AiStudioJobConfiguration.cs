@@ -56,9 +56,18 @@ public class AiStudioJobConfiguration : IEntityTypeConfiguration<AiStudioJob>
         // per row, which the optimizer priced above just scanning it — verified on production, the plan came back
         // a full Clustered Index Scan and the index went unused. Included, the filtered index carries everything
         // the query touches (Created, Status, and Id from the clustered key) over only the unfinished rows.
-        builder.HasIndex(j => j.Created).IncludeProperties(j => j.Status).HasFilter("[Status] <> 4 AND [Status] <> 5");
+        builder
+            .HasIndex(j => j.Created)
+            .IncludeProperties(j => j.Status)
+            .HasFilter("[Status] <> 4 AND [Status] <> 5");
 
-        // The Job→Assets relationship stays fully conventional: bidirectional navigations + required JobId
-        // FK already default to Cascade, which is right.
+        // A job's assets carry its tenant and are held to it by the pair; they go with the job (Cascade).
+        builder.HasAlternateKey(j => new { j.TenantId, j.Id });
+        builder
+            .HasMany(j => j.Assets)
+            .WithOne(a => a.Job)
+            .HasForeignKey(a => new { a.TenantId, a.JobId })
+            .HasPrincipalKey(j => new { j.TenantId, j.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

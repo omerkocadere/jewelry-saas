@@ -16,7 +16,7 @@ namespace KuyumSmart.Tests.Marketplace;
 /// The ikas wire, as verified against a live store on 2026-09-30: a form-encoded client-credentials token, a
 /// GraphQL endpoint that reports an expired token as HTTP 200 with <c>LOGIN_REQUIRED</c> in the body, a malformed
 /// query as HTTP 400, and money as JSON floats. What must hold: a refused call is never retried more than the
-/// one token refresh (ikas blocks an app whose error rate climbs), the shop's free text never becomes part of
+/// one token refresh (ikas blocks an app whose error rate climbs), the tenant's free text never becomes part of
 /// the query, and nothing ikas says is turned into a 401 for our own frontend.
 /// </summary>
 public class IkasClientTests
@@ -24,7 +24,7 @@ public class IkasClientTests
     private const string TokenUrl = "https://api.myikas.com/api/admin/oauth/token";
     private const string GraphQlUrl = "https://api.myikas.com/api/v2/admin/graphql";
 
-    private static readonly IkasCredentials Shop = new("client-1", "s_secret", "1:1:100");
+    private static readonly IkasCredentials Tenant = new("client-1", "s_secret", "1:1:100");
 
     private static readonly IkasOrderSearch LastThreeDays = new(
         new IkasOrderPeriod(
@@ -132,7 +132,7 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json(OneOrder));
 
-        await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         var (request, body) = wire.Calls.First(c => c.Request.RequestUri!.AbsoluteUri == TokenUrl);
         Assert.Equal(HttpMethod.Post, request.Method);
@@ -146,8 +146,8 @@ public class IkasClientTests
         var wire = Answering(_ => Json(OneOrder));
         var client = Build(wire);
 
-        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
-        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(1, wire.TokenCalls);
     }
@@ -158,8 +158,8 @@ public class IkasClientTests
         var wire = Answering(_ => Json(OneOrder));
         var client = Build(wire);
 
-        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
-        await client.ListOrdersAsync(Shop with { CacheScope = "1:1:200" }, LastThreeDays, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant with { CacheScope = "1:1:200" }, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(2, wire.TokenCalls);
     }
@@ -174,7 +174,7 @@ public class IkasClientTests
                     : Json(OneOrder)
         );
 
-        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.CredentialsRejected, result.Error);
         Assert.Equal(0, wire.GraphQlCalls);
@@ -183,12 +183,12 @@ public class IkasClientTests
     // ─── the query ────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task TheQuery_CarriesTheBearer_AndTheShopsTextOnlyAsAVariable()
+    public async Task TheQuery_CarriesTheBearer_AndTheTenantsTextOnlyAsAVariable()
     {
         var wire = Answering(_ => Json(OneOrder));
 
         // One word, so it reaches ikas whole: a space would split it into words, each its own search.
-        await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "3925\"}}){" }, CancellationToken.None);
+        await Build(wire).ListOrdersAsync(Tenant, LastThreeDays with { Search = "3925\"}}){" }, CancellationToken.None);
 
         var (request, body) = wire.LastGraphQl;
         Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
@@ -204,7 +204,7 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json(OneOrder));
 
-        await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
         var orderedAt = json.RootElement.GetProperty("variables").GetProperty("orderedAt");
@@ -219,20 +219,20 @@ public class IkasClientTests
         var wire = Answering(_ => Json(OneOrder));
 
         await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Period = null, Search = "4155" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Period = null, Search = "4155" }, CancellationToken.None);
 
         using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
         Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("variables").GetProperty("orderedAt").ValueKind);
     }
 
-    // "##" is a search the screen sends with no days: asked as a plain list, it would be every order the shop has.
+    // "##" is a search the screen sends with no days: asked as a plain list, it would be every order the tenant has.
     [Fact]
     public async Task ASearchWithNothingToLookFor_FindsNothing_AndAsksIkasNothing()
     {
         var wire = Answering(_ => Json(OneOrder));
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Period = null, Search = "# #" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Period = null, Search = "# #" }, CancellationToken.None);
 
         Assert.Empty(result.Value.Items);
         Assert.Equal(0, result.Value.TotalCount);
@@ -245,7 +245,14 @@ public class IkasClientTests
         var wire = Answering(_ => Json(OneOrder));
         var client = Build(wire);
 
-        await client.ListOrdersAsync(Shop, LastThreeDays with { PackageStatus = "DELIVERED" }, CancellationToken.None);
+        await client.ListOrdersAsync(
+            Tenant,
+            LastThreeDays with
+            {
+                PackageStatus = "DELIVERED",
+            },
+            CancellationToken.None
+        );
         using (var json = JsonDocument.Parse(wire.LastGraphQl.Body!))
             Assert.Equal(
                 "DELIVERED",
@@ -255,7 +262,7 @@ public class IkasClientTests
                     .GetString()
             );
 
-        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
         using (var json = JsonDocument.Parse(wire.LastGraphQl.Body!))
             Assert.Equal(
                 JsonValueKind.Null,
@@ -267,7 +274,7 @@ public class IkasClientTests
     public async Task AnOrder_IsMapped_WithItsInstantItsMoneyAndItsBillingName()
     {
         var result = await Build(Answering(_ => Json(OneOrder)))
-            .ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         var page = result.Value;
         Assert.Equal(96, page.TotalCount);
@@ -288,7 +295,7 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json(OneOrder));
 
-        await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Contains("paymentMethods { type }", wire.LastGraphQl.Body);
     }
@@ -306,12 +313,15 @@ public class IkasClientTests
         );
 
         var second = Assert.Single(
-            (await Build(Answering(_ => Json(unpaid))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None))
+            (await Build(Answering(_ => Json(unpaid))).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None))
                 .Value
                 .Items
         );
         var none = Assert.Single(
-            (await Build(Answering(_ => Json(noPayments))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None))
+            (
+                await Build(Answering(_ => Json(noPayments)))
+                    .ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None)
+            )
                 .Value
                 .Items
         );
@@ -330,7 +340,10 @@ public class IkasClientTests
             .Replace("\"invoices\":[]", "\"invoices\":[{\"id\":\"inv-1\"}]");
 
         var order = Assert.Single(
-            (await Build(Answering(_ => Json(corporate))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None))
+            (
+                await Build(Answering(_ => Json(corporate)))
+                    .ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None)
+            )
                 .Value
                 .Items
         );
@@ -470,7 +483,7 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json(OneOrder));
 
-        await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "#Başak" }, CancellationToken.None);
+        await Build(wire).ListOrdersAsync(Tenant, LastThreeDays with { Search = "#Başak" }, CancellationToken.None);
 
         Assert.Equal("basak", Variables(wire.LastGraphQl.Body!).GetProperty("search").GetString());
     }
@@ -514,7 +527,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "Başak Kunalı" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "Başak Kunalı" }, CancellationToken.None);
 
         var counted = Variables(wire.Calls.Single(c => IsWordCount(c.Body)).Body!);
         Assert.Equal(
@@ -553,7 +566,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "başak kunalı" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "başak kunalı" }, CancellationToken.None);
 
         Assert.Equal([1, 2], ListCalls(wire).Select(c => AskedPage(c.Body)).Order());
         Assert.Equal(["3943", "3200"], result.Value.Items.Select(o => o.OrderNumber));
@@ -567,7 +580,7 @@ public class IkasClientTests
         var wire = Searching([2, 0], _ => throw new InvalidOperationException("nothing should be listed"));
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "başak qwerty" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "başak qwerty" }, CancellationToken.None);
 
         Assert.Equal(1, wire.GraphQlCalls);
         Assert.Empty(result.Value.Items);
@@ -587,7 +600,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "başak kunalı" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "başak kunalı" }, CancellationToken.None);
 
         Assert.Equal(10, ListCalls(wire).Count());
         Assert.Equal(2000, result.Value.SearchScanLimit);
@@ -610,7 +623,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "#3943" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "#3943" }, CancellationToken.None);
 
         Assert.Equal(["3943", "3950", "3101"], result.Value.Items.Select(o => o.OrderNumber));
     }
@@ -632,7 +645,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "Ayşe" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "Ayşe" }, CancellationToken.None);
 
         Assert.Equal(["3939", "3800", "3940"], result.Value.Items.Select(o => o.OrderNumber));
     }
@@ -655,7 +668,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "ayse", PageSize = 25 }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "ayse", PageSize = 25 }, CancellationToken.None);
 
         Assert.Equal([1, 2, 3], ListCalls(wire).Select(c => AskedPage(c.Body)).Order());
         Assert.Equal(["3910", "3920", "3930"], result.Value.Items.Select(o => o.OrderNumber));
@@ -671,7 +684,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "gmail" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "gmail" }, CancellationToken.None);
 
         Assert.Equal(10, wire.GraphQlCalls);
         Assert.Equal(2000, result.Value.SearchScanLimit);
@@ -697,7 +710,7 @@ public class IkasClientTests
         );
 
         var result = await Build(wire)
-            .ListOrdersAsync(Shop, LastThreeDays with { Search = "20" }, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays with { Search = "20" }, CancellationToken.None);
 
         // Ranked as ever — the number, then the e-mail, then the phone — and each saying where it matched.
         (string, IkasSearchMatch?)[] expected =
@@ -720,7 +733,7 @@ public class IkasClientTests
 
         await Build(wire)
             .ListOrdersAsync(
-                Shop,
+                Tenant,
                 LastThreeDays with
                 {
                     Search = "a Ayşe b Yılmaz c Kadıköy d 3200741",
@@ -766,8 +779,8 @@ public class IkasClientTests
         var client = Build(wire);
         var search = LastThreeDays with { Search = "ayse", PageSize = 2 };
 
-        var first = await client.ListOrdersAsync(Shop, search, CancellationToken.None);
-        var second = await client.ListOrdersAsync(Shop, search with { Page = 2 }, CancellationToken.None);
+        var first = await client.ListOrdersAsync(Tenant, search, CancellationToken.None);
+        var second = await client.ListOrdersAsync(Tenant, search with { Page = 2 }, CancellationToken.None);
 
         Assert.Equal(3, ListCalls(wire).Count());
         Assert.Equal(["3910", "3920"], first.Value.Items.Select(o => o.OrderNumber));
@@ -783,23 +796,23 @@ public class IkasClientTests
         var client = Build(wire);
         var search = LastThreeDays with { Search = "ayse", PageSize = 2 };
 
-        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
-        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, search, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, search, CancellationToken.None);
 
         Assert.Equal(6, ListCalls(wire).Count());
     }
 
-    /// <summary>A reading is the shop's own, of its own question: another shop's page, or another period's, asks ikas.</summary>
+    /// <summary>A reading is the tenant's own, of its own question: another tenant's page, or another period's, asks ikas.</summary>
     [Fact]
-    public async Task AnotherShopsOrPeriodsPage_IsNeverCutFromThisReading()
+    public async Task AnotherTenantsOrPeriodsPage_IsNeverCutFromThisReading()
     {
         var wire = ThreePagesOfAyse();
         var client = Build(wire);
         var search = LastThreeDays with { Search = "ayse", PageSize = 2 };
 
-        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, search, CancellationToken.None);
         await client.ListOrdersAsync(
-            Shop with
+            Tenant with
             {
                 CacheScope = "2:7:100",
             },
@@ -809,7 +822,7 @@ public class IkasClientTests
             },
             CancellationToken.None
         );
-        await client.ListOrdersAsync(Shop, search with { Page = 2, Period = Today }, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, search with { Page = 2, Period = Today }, CancellationToken.None);
 
         Assert.Equal(9, ListCalls(wire).Count());
     }
@@ -838,8 +851,8 @@ public class IkasClientTests
         var client = Build(wire);
         var search = LastThreeDays with { Search = "ayse", PageSize = 50 };
 
-        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
-        var later = await client.ListOrdersAsync(Shop, search with { Page = 40 }, CancellationToken.None);
+        await client.ListOrdersAsync(Tenant, search, CancellationToken.None);
+        var later = await client.ListOrdersAsync(Tenant, search with { Page = 40 }, CancellationToken.None);
 
         Assert.Equal(10, ListCalls(wire).Count());
         Assert.Equal(50, later.Value.Items.Count);
@@ -851,7 +864,7 @@ public class IkasClientTests
     public async Task AListWithoutASearch_PointsAtNothing()
     {
         var result = await Build(Answering(_ => Json(OneOrder)))
-            .ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Null(Assert.Single(result.Value.Items).MatchedOn);
     }
@@ -873,7 +886,7 @@ public class IkasClientTests
 
         var result = await Build(wire)
             .CountOrdersAsync(
-                Shop,
+                Tenant,
                 new IkasOrderCountSearch([Today, ThreeDays], "READY_FOR_SHIPMENT"),
                 CancellationToken.None
             );
@@ -901,7 +914,7 @@ public class IkasClientTests
         var wire = Answering(_ => Json("""{"data":{"p0":{"count":7}}}"""));
 
         var result = await Build(wire)
-            .CountOrdersAsync(Shop, new IkasOrderCountSearch([Today, ThreeDays], null), CancellationToken.None);
+            .CountOrdersAsync(Tenant, new IkasOrderCountSearch([Today, ThreeDays], null), CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
     }
@@ -913,12 +926,12 @@ public class IkasClientTests
         var wire = Answering(_ => Json("""{"data":{"p0":{"count":3500}}}"""));
 
         var result = await Build(wire)
-            .CountOrdersAsync(Shop, new IkasOrderCountSearch([ThreeDays], null), CancellationToken.None);
+            .CountOrdersAsync(Tenant, new IkasOrderCountSearch([ThreeDays], null), CancellationToken.None);
 
         Assert.Equal([new(3500)], result.Value.Periods);
     }
 
-    // ─── the shop's budget at ikas ────────────────────────────────────────────
+    // ─── the tenant's budget at ikas ────────────────────────────────────────────
 
     /// <summary>A budget of <paramref name="burst"/> calls at once, refilled by one more across a whole hour.</summary>
     private static IkasOptions Budgeted(int burst) =>
@@ -934,21 +947,21 @@ public class IkasClientTests
 
     /// <summary>
     /// ikas allows an app 50 calls in ten seconds and counts every 429 past it toward the error rate that blocks the app
-    /// for an hour. A call that would wait past a whole window — the shop's budget spent, its queue full — is refused
+    /// for an hour. A call that would wait past a whole window — the tenant's budget spent, its queue full — is refused
     /// here, never sent to be refused there.
     /// </summary>
     [Fact]
-    public async Task ACallPastTheShopsBudget_IsNeverSentToIkas()
+    public async Task ACallPastTheTenantsBudget_IsNeverSentToIkas()
     {
         var options = Budgeted(burst: 1);
         using var budget = new IkasCallBudget(Microsoft.Extensions.Options.Options.Create(options));
         using var leave = new CancellationTokenSource();
-        using var spent = await budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
-        var queued = budget.TakeTurnAsync(Shop.ClientId, leave.Token);
+        using var spent = await budget.TakeTurnAsync(Tenant.ClientId, CancellationToken.None);
+        var queued = budget.TakeTurnAsync(Tenant.ClientId, leave.Token);
         var wire = Answering(_ => Json(OneOrder));
 
         var result = await Build(wire, options, budget: budget)
-            .ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.RateLimited, result.Error);
         Assert.Empty(wire.Calls);
@@ -970,22 +983,22 @@ public class IkasClientTests
                 }
             )
         );
-        using var first = await budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
+        using var first = await budget.TakeTurnAsync(Tenant.ClientId, CancellationToken.None);
 
-        var next = budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
+        var next = budget.TakeTurnAsync(Tenant.ClientId, CancellationToken.None);
 
         Assert.False(next.IsCompleted);
         using var turn = await next.AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(turn.IsAcquired);
     }
 
-    /// <summary>The budget is ikas's per app, and every shop brings its own: one shop's burst never makes another wait.</summary>
+    /// <summary>The budget is ikas's per app, and every tenant brings its own: one tenant's burst never makes another wait.</summary>
     [Fact]
-    public async Task OneShopsBurst_NeverSpendsAnothersBudget()
+    public async Task OneTenantsBurst_NeverSpendsAnothersBudget()
     {
         var options = Budgeted(burst: 1);
         using var budget = new IkasCallBudget(Microsoft.Extensions.Options.Options.Create(options));
-        using var spent = await budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
+        using var spent = await budget.TakeTurnAsync(Tenant.ClientId, CancellationToken.None);
 
         using var other = await budget.TakeTurnAsync("client-2", CancellationToken.None);
 
@@ -1017,7 +1030,7 @@ public class IkasClientTests
         var answers = new Queue<string>([LoginRequired, OneOrder]);
         var wire = Answering(_ => Json(answers.Dequeue()));
 
-        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(2, wire.TokenCalls);
@@ -1029,14 +1042,14 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json(LoginRequired));
 
-        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.CredentialsRejected, result.Error);
         Assert.Equal(2, wire.GraphQlCalls);
     }
 
     /// <summary>
-    /// A refusal drops the shop's token only while it is still the refused one. Calls read in parallel are refused
+    /// A refusal drops the tenant's token only while it is still the refused one. Calls read in parallel are refused
     /// together; one of them has already fetched and stored a fresh token by the time another drops — and that one must
     /// not drop the fresh token, or every call behind it fetches a token of its own.
     /// </summary>
@@ -1055,7 +1068,7 @@ public class IkasClientTests
                     refused = true;
                     // While this call waited on ikas, a parallel one was refused too, and fetched and stored a fresh token.
                     cache
-                        .SetAsync($"marketplace:ikas:token:{Shop.CacheScope}", "tok-2")
+                        .SetAsync($"marketplace:ikas:token:{Tenant.CacheScope}", "tok-2")
                         .AsTask()
                         .GetAwaiter()
                         .GetResult();
@@ -1065,7 +1078,7 @@ public class IkasClientTests
             }
         );
 
-        var result = await Build(wire, cache: cache).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire, cache: cache).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, wire.TokenCalls);
@@ -1089,7 +1102,7 @@ public class IkasClientTests
 
         Assert.Equal(
             MarketplaceErrors.Unavailable,
-            (await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None)).Error
+            (await client.ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None)).Error
         );
         Assert.Equal(
             MarketplaceErrors.Unavailable,
@@ -1103,7 +1116,7 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json("{}", HttpStatusCode.Unauthorized));
 
-        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.CredentialsRejected, result.Error);
         Assert.Equal(2, wire.GraphQlCalls);
@@ -1121,7 +1134,7 @@ public class IkasClientTests
             )
         );
 
-        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
         Assert.Equal(1, wire.GraphQlCalls);
@@ -1132,7 +1145,7 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json("{}", HttpStatusCode.TooManyRequests));
 
-        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.RateLimited, result.Error);
         Assert.Equal(1, wire.GraphQlCalls);
@@ -1142,7 +1155,7 @@ public class IkasClientTests
     public async Task AServerError_IsUnavailable()
     {
         var result = await Build(Answering(_ => Json("{}", HttpStatusCode.BadGateway)))
-            .ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.Unavailable, result.Error);
     }
@@ -1180,7 +1193,7 @@ public class IkasClientTests
                     Content = new StreamContent(new BrokenBody()),
                 })
             )
-            .ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+            .ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.Unavailable, result.Error);
     }
@@ -1195,7 +1208,7 @@ public class IkasClientTests
                     : throw new TaskCanceledException("HttpClient.Timeout")
         );
 
-        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        var result = await Build(wire).ListOrdersAsync(Tenant, LastThreeDays, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.Unavailable, result.Error);
     }
@@ -1207,7 +1220,7 @@ public class IkasClientTests
         await cancelled.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Build(Answering(_ => Json(OneOrder))).ListOrdersAsync(Shop, LastThreeDays, cancelled.Token)
+            Build(Answering(_ => Json(OneOrder))).ListOrdersAsync(Tenant, LastThreeDays, cancelled.Token)
         );
     }
 
@@ -1302,7 +1315,7 @@ public class IkasClientTests
     [Fact]
     public async Task AnOrder_ComesWithItsBillingAddressLinesAndInvoices()
     {
-        var result = await Build(Answering(_ => Json(FullOrder))).GetOrderAsync(Shop, "o-1", CancellationToken.None);
+        var result = await Build(Answering(_ => Json(FullOrder))).GetOrderAsync(Tenant, "o-1", CancellationToken.None);
 
         var order = result.Value;
         Assert.Equal("Kadıköy", order.BillingAddress!.District);
@@ -1322,7 +1335,7 @@ public class IkasClientTests
         var result = await Build(
                 Answering(_ => Json("""{"data":{"listOrder":{"count":0,"hasNext":false,"data":[]}}}"""))
             )
-            .GetOrderAsync(Shop, "nope", CancellationToken.None);
+            .GetOrderAsync(Tenant, "nope", CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.OrderNotFound, result.Error);
     }
@@ -1354,7 +1367,7 @@ public class IkasClientTests
             _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Pdf) }
         );
 
-        var result = await Build(wire).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+        var result = await Build(wire).DownloadInvoiceAsync(Tenant, "o-1", "inv-1", CancellationToken.None);
 
         Assert.Equal(Pdf, result.Value.Content);
         Assert.Equal("MRY2026000000012.pdf", result.Value.FileName);
@@ -1367,7 +1380,7 @@ public class IkasClientTests
     {
         var wire = InvoiceWire("https://evil.example.com/inv.pdf");
 
-        var result = await Build(wire).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+        var result = await Build(wire).DownloadInvoiceAsync(Tenant, "o-1", "inv-1", CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, result.Error);
         Assert.DoesNotContain(wire.Calls, c => c.Request.RequestUri!.Host == "evil.example.com");
@@ -1389,7 +1402,7 @@ public class IkasClientTests
         );
         Assert.Equal(
             Pdf,
-            (await Build(toCdn).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None)).Value.Content
+            (await Build(toCdn).DownloadInvoiceAsync(Tenant, "o-1", "inv-1", CancellationToken.None)).Value.Content
         );
 
         // Anywhere else is never asked, however it was reached: the first host is not a licence for the next.
@@ -1397,7 +1410,7 @@ public class IkasClientTests
             "https://myikas.com/invoices/inv-1.pdf",
             _ => RedirectTo("https://10.0.0.5/admin")
         );
-        var refused = await Build(toStranger).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+        var refused = await Build(toStranger).DownloadInvoiceAsync(Tenant, "o-1", "inv-1", CancellationToken.None);
         Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, refused.Error);
         Assert.DoesNotContain(toStranger.Calls, c => c.Request.RequestUri!.Host == "10.0.0.5");
     }
@@ -1412,7 +1425,7 @@ public class IkasClientTests
             _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new BrokenBody()) }
         );
 
-        var result = await Build(wire).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+        var result = await Build(wire).DownloadInvoiceAsync(Tenant, "o-1", "inv-1", CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, result.Error);
     }
@@ -1461,7 +1474,7 @@ public class IkasClientTests
     public async Task ABase64Invoice_IsDecoded()
     {
         var result = await Build(InvoiceWire(Convert.ToBase64String(Pdf)))
-            .DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+            .DownloadInvoiceAsync(Tenant, "o-1", "inv-1", CancellationToken.None);
 
         Assert.Equal(Pdf, result.Value.Content);
     }
@@ -1470,7 +1483,7 @@ public class IkasClientTests
     public async Task SomethingThatIsNotAPdf_IsRefused()
     {
         var result = await Build(InvoiceWire(Convert.ToBase64String(Encoding.ASCII.GetBytes("<html>login</html>"))))
-            .DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+            .DownloadInvoiceAsync(Tenant, "o-1", "inv-1", CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, result.Error);
     }
@@ -1479,7 +1492,7 @@ public class IkasClientTests
     public async Task AnInvoiceNotOnTheOrder_IsNotFound()
     {
         var result = await Build(InvoiceWire(Convert.ToBase64String(Pdf)))
-            .DownloadInvoiceAsync(Shop, "o-1", "someone-elses", CancellationToken.None);
+            .DownloadInvoiceAsync(Tenant, "o-1", "someone-elses", CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.InvoiceNotFound, result.Error);
     }
@@ -1612,13 +1625,13 @@ public class IkasClientTests
         return paid
             ?
             [
-                .. (await client.ListPaidOrdersChangedSinceAsync(Shop, Since, CancellationToken.None)).Value.Select(o =>
-                    o.Id
+                .. (await client.ListPaidOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None)).Value.Select(
+                    o => o.Id
                 ),
             ]
             :
             [
-                .. (await client.ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None)).Value.Select(o =>
+                .. (await client.ListOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None)).Value.Select(o =>
                     o.Id
                 ),
             ];
@@ -1627,7 +1640,7 @@ public class IkasClientTests
     [Fact]
     public void TheAutomaticRunsRead_AsksForNobodysName()
     {
-        // Asked every few minutes for every shop invoicing by itself: the buyer is read from the one order invoiced,
+        // Asked every few minutes for every tenant invoicing by itself: the buyer is read from the one order invoiced,
         // never from the page of orders the run only sorts through.
         Assert.DoesNotContain("customer", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
         Assert.DoesNotContain("Address", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
@@ -1638,7 +1651,7 @@ public class IkasClientTests
     {
         var store = new Store();
 
-        var result = await Build(store.Wire()).ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
+        var result = await Build(store.Wire()).ListOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var asked = Assert.Single(store.Asked);
@@ -1670,7 +1683,7 @@ public class IkasClientTests
         );
         store.All.Add(new StoredOrder("o-cancelled", T0 + 900_001, "OVER_PAID", "CANCELLED", cancelledAt));
 
-        var result = await Build(store.Wire()).ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
+        var result = await Build(store.Wire()).ListOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None);
 
         Assert.Equal(2, store.Asked.Count);
         Assert.Equal(IkasVariables.PageLimit + 2, result.Value.Count);
@@ -1733,10 +1746,10 @@ public class IkasClientTests
 
         var client = Build(store.Wire());
         var statuses = paid
-            ? (await client.ListPaidOrdersChangedSinceAsync(Shop, Since, CancellationToken.None))
+            ? (await client.ListPaidOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None))
                 .Value.Select(o => (o.Id, o.Status))
                 .ToList()
-            : (await client.ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None))
+            : (await client.ListOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None))
                 .Value.Select(o => (o.Id, o.Status))
                 .ToList();
 
@@ -1848,7 +1861,7 @@ public class IkasClientTests
             ++calls > 10 ? Json("""{"data":{"listOrder":{"count":0,"data":[]}}}""") : Json(page)
         );
 
-        var result = await Build(bounded).ListOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
+        var result = await Build(bounded).ListOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
         Assert.Equal(2, bounded.GraphQlCalls);
@@ -1876,7 +1889,7 @@ public class IkasClientTests
         var calls = 0;
         var wire = Answering(_ => ++calls > 10 ? Json("""{"data":{"listOrder":{"count":0,"data":[]}}}""") : Json(page));
 
-        var result = await Build(wire).ListPaidOrdersChangedSinceAsync(Shop, Since, CancellationToken.None);
+        var result = await Build(wire).ListPaidOrdersChangedSinceAsync(Tenant, Since, CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
         Assert.Equal(1, wire.GraphQlCalls);
@@ -1896,7 +1909,7 @@ public class IkasClientTests
 
         var result = await Build(wire)
             .AddOrderInvoiceAsync(
-                Shop,
+                Tenant,
                 new IkasOrderInvoiceRecord("o-1", "KGA2026000000001", false, [1, 2, 3], null, Guid.Empty),
                 CancellationToken.None
             );
@@ -1905,7 +1918,7 @@ public class IkasClientTests
         Assert.Equal(1, wire.GraphQlCalls);
         using var sent = JsonDocument.Parse(wire.LastGraphQl.Body!);
         Assert.Equal(
-            Shop.ClientId,
+            Tenant.ClientId,
             sent.RootElement.GetProperty("variables").GetProperty("input").GetProperty("appId").GetString()
         );
     }

@@ -43,7 +43,7 @@ public sealed class Valuations : IEndpointGroup
             .Produces<CounterRateDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // Every seller prices a basket, so every tenant role may lock its rates. Nothing of the shop's is
+        // Every seller prices a basket, so every tenant role may lock its rates. Nothing of the tenant's is
         // held: the lock is a copy of rates that are the same for everyone.
         groupBuilder
             .MapPost(OpenRateLock, "rate-locks")
@@ -75,7 +75,7 @@ public sealed class Valuations : IEndpointGroup
 
     /// <summary>Get the has gram rate a fiş rung up now would be sealed at</summary>
     /// <remarks>
-    /// The market's has rate, which is what the completing handler seals from. The shop's own has fiyatı counts its
+    /// The market's has rate, which is what the completing handler seals from. The tenant's own has fiyatı counts its
     /// stock and never a fiş, so it is not this rate. A null rate means the feed is silent and the counter types one;
     /// the feed's last-known reading comes with it as a suggestion. With RateLockId the rate is the one the lock
     /// holds, which is the rate the basket's fiş will be sealed at; 409 RateLock.Expired when the lock is unknown or

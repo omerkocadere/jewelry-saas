@@ -41,7 +41,7 @@ export interface PeriodRow {
    * thirty days the pace was measured over — not days the line claims to total.
    */
   range: DayRange;
-  /** Null only on `normal`, until the shop has thirty days of trading behind the period. */
+  /** Null only on `normal`, until the tenant has thirty days of trading behind the period. */
   totals: Totals | null;
 }
 
@@ -105,7 +105,7 @@ export function periodReferences(
 
 /**
  * The period table, top to bottom: the period so far, the two earlier stretches a jeweler would name
- * aloud, and what this shop's own pace would have come to over the same number of days.
+ * aloud, and what this tenant's own pace would have come to over the same number of days.
  *
  * **Four lines of one measure each, so no change is ever a bare claim.** A percentage says something
  * about two figures, and the screen this replaced printed it without one of them — "-%90" against a
@@ -117,7 +117,7 @@ export function periodReferences(
  * Every line is a fold over the one daily series, so they cannot disagree about a day they share.
  *
  * @see periodReferences — the two middle lines.
- * @see expectedForPeriod — the last one, and why it is null on a young shop.
+ * @see expectedForPeriod — the last one, and why it is null on a young tenant.
  */
 export function periodRows(
   points: readonly DailyPoint[],
@@ -168,7 +168,7 @@ export function changeAgainst(
  * **And once the day has ended, only a part set beside a whole.** Read as of a Thursday that is over,
  * four days against last week's same four is a fair fight, and so is four days against four days of
  * normal pace. Four days against all seven of last week is not: that line reads behind until Sunday
- * whatever the shop did — so it stays spared until the period is as long as the one beside it.
+ * whatever the tenant did — so it stays spared until the period is as long as the one beside it.
  *
  * @param live The report is read as it stands now, not as of a day that has ended.
  */
@@ -192,7 +192,7 @@ export function comparedWhileRunning(current: PeriodRow, line: PeriodRow, live: 
  * At day grain, read live, it is the rate tile's own badge: the same two windows, both ending
  * yesterday.
  *
- * Null until the shop was trading when the earlier window opened — the guard `sellingRate` applies,
+ * Null until the tenant was trading when the earlier window opened — the guard `sellingRate` applies,
  * for its reason: dividing by a stub of empty days reports a triple-digit rise on a flat month.
  */
 export function paceTrend(

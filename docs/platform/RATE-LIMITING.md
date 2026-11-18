@@ -21,7 +21,7 @@ authenticated CRUD needs only the global budget.
 
 The exception: an anonymous endpoint that holds nothing and answers only to an unguessable secret,
 such as the TV pairing poll (`screen/pairing/complete`, 32 random bytes). A budget there guards
-nothing, and one tight enough to matter would trip on a shop pairing ten TVs behind one address.
+nothing, and one tight enough to matter would trip on a tenant pairing ten TVs behind one address.
 
 **Adding a policy** takes a constant in `RateLimitPolicies`, a `[ValidateObjectMembers]` budget in
 `RateLimitingOptions`, and a line in `appsettings.json`.
@@ -37,23 +37,26 @@ Budgets live in `appsettings.json`; this table says what each policy keys on and
 | `PublicScan`             | client network · **user** on `StaffScan`  | catalog enumeration / scraping                        |
 | `PublicImage`            | client network                            | same, sized for an RFID sweep                         |
 | `AiGeneration`           | **tenant**, admitted roles only           | bursting the GPU render queue                         |
-| `SensitiveEmail`         | client network, **path-aware**            | inbox-bombing via password reset                      |
+| `PasswordChange`         | **user** (network fallback)               | a stolen session guessing the account's password      |
+| `PasswordReset`          | **user** (network fallback)               | a stolen admin session taking accounts over by reset  |
 | `PriceScreenCode`        | client network                            | a TV's code holding server memory                     |
-| `PriceScreenClaim`       | **user** (network fallback)               | guessing another shop's TV code                       |
+| `PriceScreenClaim`       | **user** (network fallback)               | guessing another tenant's TV code                       |
 | `IntegrationCredentials` | **tenant**, owner only                    | guessing a third party's credentials through us       |
 | `PlatformCredentials`    | **user** (network fallback)               | the same, from the platform admin's invoicing screens |
 
-- **`PublicScan` has two budgets** (`ScanBucket`). A signed-in caller reading its own shop's pieces
-  (`codeType` absent or `OwnTenant`) is counted per user on `StaffScan`, because a whole shop sits
+- **`PublicScan` has two budgets** (`ScanBucket`). A signed-in caller reading its own tenant's pieces
+  (`codeType` absent or `OwnTenant`) is counted per user on `StaffScan`, because a whole tenant sits
   behind one address and the till reads every barcode through this endpoint. Everyone else stays on
   the per-network budget: anonymous callers, and any request for another tenant's catalogue.
-- **A budget the whole shop shares is spent only by a role the endpoint admits** (`ShopBucket`). The
+- **A budget the whole tenant shares is spent only by a role the endpoint admits** (`TenantBucket`). The
   limiter runs before authorization (Microsoft's order, so a flood is shed before any work). A bucket
   keyed by tenant alone could therefore be drained by a StoreStaff about to be refused, locking the
   owner out.
-- **`SensitiveEmail` rides the whole Identity group** (`MapIdentityApi` is one builder) but throttles
-  only the email-sending paths. Every other path gets a no-op limiter, so a shared office IP can't
-  lock users out of account management.
+- **A per-user bucket belongs to the person sending the request** (`UserOrNetwork`): an impersonating SuperAdmin
+  spends their own, never the budget of the user whose session they wear.
+- **`PasswordChange` is the only brake on guessing through the profile.** A wrong current password does
+  not count towards Identity's lockout (`UserManager.ChangePasswordAsync` never records a failure), so a
+  session that is not the owner's could otherwise guess at the global rate.
 
 ## Client address and logging
 

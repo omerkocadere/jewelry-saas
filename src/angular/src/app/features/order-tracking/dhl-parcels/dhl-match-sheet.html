@@ -1,0 +1,210 @@
+<!--
+  From the bottom on a phone, most of the screen high, so the list scrolls under the thumb and the sum and "Eşleştir" stay
+  in the footer; from the right on a desk, wide enough for the offers and the search results to be tables read at a
+  glance. `appScrollBlocker`: the page behind does not scroll under the sheet.
+-->
+<p-drawer
+  appScrollBlocker
+  [(visible)]="visible"
+  [position]="nav.isMobile() ? 'bottom' : 'right'"
+  [header]="t('orderTracking.dhl.sheet.title')"
+  [blockScroll]="true"
+  [styleClass]="nav.isMobile() ? 'h-[92dvh] rounded-t-xl' : 'w-[min(72rem,96vw)]'"
+  [closeButtonProps]="closeButtonProps"
+  [ariaCloseLabel]="t('common.close')"
+>
+  <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
+
+  @if (parcel(); as parcel) {
+    <div class="flex flex-col gap-3">
+      <!-- The parcel, as DHL wrote it: what every offer below is weighed against. -->
+      <section
+        class="bg-emphasis border-surface rounded-border flex flex-col gap-1 border p-3"
+        [attr.aria-label]="t('orderTracking.dhl.sheet.parcel')"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <span class="min-w-0 font-semibold break-words">{{ parcel.recipientName }}</span>
+          <span class="shrink-0 font-semibold tabular-nums">{{ parcelAmount() }}</span>
+        </div>
+        <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <span>{{ parcelMeta() }}</span>
+          <p-tag
+            [value]="carrierSentence(t, parcel.step, parcel.statusText)"
+            [severity]="carrierStepSeverity(parcel.step)"
+            [pt]="carrierTagPt"
+          />
+        </div>
+      </section>
+
+      <p-iconfield iconPosition="left">
+        <p-inputicon [class]="searching() ? 'pi pi-spin pi-spinner' : 'pi pi-search'" />
+        <input
+          pInputText
+          type="search"
+          fluid
+          [(ngModel)]="search"
+          [placeholder]="t('orderTracking.dhl.sheet.searchPlaceholder')"
+          [attr.aria-label]="t('orderTracking.dhl.sheet.searchPlaceholder')"
+        />
+      </p-iconfield>
+
+      <!-- The search's orders, while there is a search: an order the ranking missed is found by number, name or phone. -->
+      @if (searchFailed()) {
+        <app-load-error
+          [message]="t('orderTracking.dhl.sheet.searchFailed')"
+          (retry)="retrySearch()"
+        />
+      } @else if (foundRows(); as rows) {
+        <section class="flex flex-col gap-2" aria-labelledby="dhlSheetFound">
+          <h3 id="dhlSheetFound" class="text-muted-color text-sm">
+            {{ t('orderTracking.dhl.sheet.results') }}
+          </h3>
+          @if (rows.length === 0) {
+            <p class="text-muted-color text-sm">{{ t('orderTracking.dhl.sheet.noResults') }}</p>
+          } @else if (nav.isMobile()) {
+            @for (row of rows; track row.key) {
+              <!-- The whole box is the tick's label, so a thumb anywhere on it ticks the order. -->
+              <div
+                class="border-surface rounded-border flex items-start gap-3 border p-3"
+                [class.bg-highlight]="row.checked"
+                [class.opacity-60]="row.muted"
+              >
+                <p-checkbox
+                  [inputId]="'dhlFound' + row.key"
+                  [binary]="true"
+                  [ngModel]="row.checked"
+                  [disabled]="row.disabled"
+                  (ngModelChange)="toggleFound(row.source)"
+                />
+                <label
+                  [for]="'dhlFound' + row.key"
+                  class="flex min-w-0 flex-1 cursor-pointer flex-col gap-1"
+                >
+                  <span class="flex items-start justify-between gap-2">
+                    <b class="min-w-0 break-words">{{ row.numbers }} {{ row.name.text }}</b>
+                    <span class="shrink-0 tabular-nums">{{ row.amount.text }}</span>
+                  </span>
+                  <span class="text-muted-color text-sm">{{ row.meta }}</span>
+                  @if (row.muted) {
+                    <span class="text-accent-warn text-sm">{{
+                      t('orderTracking.dhl.sheet.hasParcel')
+                    }}</span>
+                  }
+                </label>
+              </div>
+            }
+          } @else {
+            <app-dhl-match-table
+              [rows]="rows"
+              [label]="t('orderTracking.dhl.sheet.results')"
+              (toggled)="toggleFound($event)"
+            />
+          }
+        </section>
+      }
+
+      <section class="flex flex-col gap-2" aria-labelledby="dhlSheetSuggestions">
+        <h3 id="dhlSheetSuggestions" class="text-muted-color text-sm">
+          {{ t('orderTracking.dhl.sheet.suggestions') }}
+        </h3>
+        @if (suggestionsFailed()) {
+          <app-load-error
+            [message]="t('orderTracking.dhl.sheet.loadFailed')"
+            (retry)="retrySuggestions()"
+          />
+        } @else if (suggestionsRead()) {
+          @let rows = suggestionRows();
+          @if (rows.length === 0) {
+            <p class="text-muted-color text-sm">{{ t('orderTracking.dhl.sheet.noSuggestions') }}</p>
+          } @else if (nav.isMobile()) {
+            @for (row of rows; track row.key) {
+              <!-- One tick for an offer: a pair of one customer's orders is ticked, and let go of, together. -->
+              <div
+                class="border-surface rounded-border flex items-start gap-3 border p-3"
+                [class.bg-highlight]="row.checked"
+              >
+                <p-checkbox
+                  [inputId]="'dhlOffer' + row.key"
+                  [binary]="true"
+                  [ngModel]="row.checked"
+                  [disabled]="row.disabled"
+                  (ngModelChange)="toggleSuggestion(row.source)"
+                />
+                <label
+                  [for]="'dhlOffer' + row.key"
+                  class="flex min-w-0 flex-1 cursor-pointer flex-col gap-1"
+                >
+                  <b class="min-w-0 break-words">{{ row.numbers }}</b>
+                  <span class="text-muted-color text-sm">{{ row.meta }}</span>
+                  <span class="flex flex-wrap items-center gap-1">
+                    <app-dhl-agreement [suggestion]="row.source" [doorAmount]="parcel.doorAmount" />
+                  </span>
+                </label>
+              </div>
+            }
+          } @else {
+            <app-dhl-match-table
+              [rows]="rows"
+              [label]="t('orderTracking.dhl.sheet.suggestions')"
+              (toggled)="toggleSuggestion($event)"
+            />
+          }
+        } @else {
+          <p class="text-muted-color text-sm">
+            <i class="pi pi-spin pi-spinner me-2" aria-hidden="true"></i>{{ t('common.loading') }}
+          </p>
+        }
+      </section>
+    </div>
+  }
+
+  <!-- What the ticks will do — which parcel they are tied to, and whether they are one customer's — the ticked orders
+       against DHL, the offer of DHL's figure, and the one action: always in reach of the thumb. -->
+  <ng-template #footer>
+    <div class="flex flex-col gap-3">
+      @if (pickedIds().length) {
+        @if (mixedCustomers(); as warning) {
+          <p
+            class="bg-accent-warn-surface border-accent-warn-surface-edge rounded-border flex items-start gap-2 border p-3 text-sm"
+          >
+            <i
+              class="pi pi-exclamation-triangle text-accent-warn mt-0.5 shrink-0"
+              aria-hidden="true"
+            ></i>
+            <span>{{ warning }}</span>
+          </p>
+        }
+        <div
+          class="bg-accent-primary-surface border-accent-primary-surface-edge rounded-border flex flex-col gap-2 border p-3 text-sm"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span>{{ selectedLine() }}</span>
+            <b class="tabular-nums">{{ sumLine() }}</b>
+          </div>
+          <p class="font-medium wrap-break-word">{{ tieLine() }}</p>
+          @if (offersTake()) {
+            <div class="flex items-start gap-2">
+              <p-checkbox
+                inputId="dhlSheetTake"
+                [binary]="true"
+                [(ngModel)]="take"
+                [disabled]="saving()"
+              />
+              <label for="dhlSheetTake">{{ takeLabel() }}</label>
+            </div>
+          }
+        </div>
+      }
+      <button
+        pButton
+        type="button"
+        class="w-full sm:ms-auto sm:w-auto"
+        [disabled]="!pickedIds().length || saving()"
+        (click)="tie()"
+      >
+        <i [class]="saving() ? 'pi pi-spin pi-spinner' : 'pi pi-link'" aria-hidden="true"></i>
+        {{ t('orderTracking.dhl.tie') }}
+      </button>
+    </div>
+  </ng-template>
+</p-drawer>

@@ -7,7 +7,13 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
 {
     public void Configure(EntityTypeBuilder<Counterparty> builder)
     {
-        builder.Property(c => c.FullName).HasMaxLength(200);
+        builder.Property(c => c.FullName).HasMaxLength(Counterparty.FullNameMaxLength);
+        // Folded before it is stored, and the term the same way before it is sent, so the database compares them exactly:
+        // the Turkish collation would keep "i" and "ı" apart, which the fold has already made one.
+        builder
+            .Property(c => c.NameSearchKey)
+            .HasMaxLength(Counterparty.FullNameMaxLength)
+            .UseCollation("Latin1_General_100_BIN2");
         builder.Property(c => c.PhoneNumber).HasMaxLength(30);
         builder.Property(c => c.Email).HasMaxLength(256);
         builder.Property(c => c.NationalId).HasMaxLength(11);
@@ -39,8 +45,10 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
             .IsUnique()
             .HasFilter("[PhoneNumber] IS NOT NULL AND [IsDeleted] = 0");
 
-        // Name search is the other way in, and the list defaults to it.
-        builder.HasIndex(c => new { c.TenantId, c.FullName });
+        // Name search is the other way in, and the list defaults to it. It carries the key the search box reads
+        // (CounterpartyQueryExtensions.WhereMatchesSearch), so a search reads the tenant's names here and looks up only the
+        // cards that match, as it did when it read FullName.
+        builder.HasIndex(c => new { c.TenantId, c.FullName }).IncludeProperties(c => c.NameSearchKey);
 
         // Customer lists page newest-first; index-ordered Top-N, mirroring Product/TransferRequest.
         builder.HasIndex(c => new { c.TenantId, c.Created });
@@ -52,31 +60,34 @@ public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counter
         builder
             .HasOne(c => c.CurrentAccount)
             .WithOne(a => a.Counterparty)
-            .HasForeignKey<Domain.CurrentAccounts.CurrentAccount>(a => a.CounterpartyId)
+            .HasForeignKey<Domain.CurrentAccounts.CurrentAccount>(a => new { a.TenantId, a.CounterpartyId })
+            .HasPrincipalKey<Counterparty>(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder
             .HasMany(c => c.SpecialDates)
             .WithOne(d => d.Counterparty)
-            .HasForeignKey(d => d.CounterpartyId)
+            .HasForeignKey(d => new { d.TenantId, d.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
         builder
             .HasMany(c => c.Measurements)
             .WithOne(m => m.Counterparty)
-            .HasForeignKey(m => m.CounterpartyId)
+            .HasForeignKey(m => new { m.TenantId, m.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
         builder
             .HasMany(c => c.CounterpartyNotes)
             .WithOne(n => n.Counterparty)
-            .HasForeignKey(n => n.CounterpartyId)
+            .HasForeignKey(n => new { n.TenantId, n.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Cascade);
-        builder
-            .HasMany(c => c.TagLinks)
-            .WithOne(l => l.Counterparty)
-            .HasForeignKey(l => l.CounterpartyId)
-            .OnDelete(DeleteBehavior.Cascade);
+        // Its tag links (CounterpartyTagLinkConfiguration) carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(c => new { c.TenantId, c.Id });
 
-        // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
+        // A tenant's count can intersect this with a TenantId index under the tenant filter's equality, as the AI Studio
+        // library's does. PROD has no history of that plan yet: the index audit 30 days after release decides it (#239).
+        builder.HasIndex(c => c.IsDeleted);
     }
 
     private static void ConfigureDetails(ComplexPropertyBuilder<IdentityDetails> details)

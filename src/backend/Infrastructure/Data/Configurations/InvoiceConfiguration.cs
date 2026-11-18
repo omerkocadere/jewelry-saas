@@ -14,7 +14,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
     public const string ElsewhereKeepsItsStatusConstraint = "CK_Invoices_ElsewhereKeepsItsStatus";
 
     /// <summary>The foreign key from an invoice to the fiş it is for.</summary>
-    public const string SaleDocumentForeignKey = "FK_Invoices_SaleDocuments_SaleDocumentId";
+    public const string SaleDocumentForeignKey = "FK_Invoices_SaleDocuments_TenantId_SaleDocumentId";
 
     public void Configure(EntityTypeBuilder<Invoice> builder)
     {
@@ -58,7 +58,8 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder
             .HasOne<SaleDocument>()
             .WithMany()
-            .HasForeignKey(i => i.SaleDocumentId)
+            .HasForeignKey(i => new { i.TenantId, i.SaleDocumentId })
+            .HasPrincipalKey(d => new { d.TenantId, d.Id })
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName(SaleDocumentForeignKey);
 
@@ -116,18 +117,18 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             .IsUnique()
             .HasFilter("[SaleDocumentId] IS NOT NULL");
 
-        // The automatic run asks after every unsettled invoice, across shops, in two halves (InvoiceAutoIssueRun.Unsettled)
+        // The automatic run asks after every unsettled invoice, across tenants, in two halves (InvoiceAutoIssueRun.Unsettled)
         // — a filter cannot hold an OR. Both stay small: a row leaves its index once it settles. The second is named:
-        // on TenantId alone, unnamed, it would be the tenant filter's own index. It is an order's alone — only an order's
-        // invoice is ever recorded in a channel.
+        // on TenantId alone, unnamed, it would be the tenant filter's own index. It is an order's alone — only an
+        // order's invoice is ever recorded in a channel.
         builder.HasIndex(i => new { i.TenantId, i.Status }).HasFilter("[Status] IN (1, 2)");
         builder
             .HasIndex(i => i.TenantId, "IX_Invoices_TenantId_LiveNotRecorded")
             .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL AND [ExternalOrderId] IS NOT NULL");
 
-        // A shop's orders left without an invoice — refused or unissuable — latest attempt first, for the owner's list:
-        // the clock its period and its order are read by (GetUnresolvedOrderInvoicesQuery), which a retry moves. A fiş
-        // left without one is seen on the fiş itself, and is not in it.
+        // A tenant's orders left without an invoice — refused or unissuable — latest attempt first, for the owner's
+        // list: the clock its period and its order are read by (GetUnresolvedOrderInvoicesQuery), which a retry moves.
+        // A fiş left without one is seen on the fiş itself, and is not in it.
         builder
             .HasIndex(i => new
             {
@@ -160,7 +161,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // would not be used, since the search's predicate names only the reversed column.
         builder.HasIndex(nameof(Invoice.TenantId), InvoiceNumberSearch.ReversedNumberColumn);
 
-        // What the shop invoiced over a period — the dashboard's count and total (GetInvoicePulseQuery). Covering,
+        // What the tenant invoiced over a period — the dashboard's count and total (GetInvoicePulseQuery). Covering,
         // so the read never visits the row: an invoice's row carries its items and both parties as JSON, and a range
         // of them fetched for six numbers is the whole table read to answer a line of text. Filtered to rows that
         // have an issue date, which is every row the read can see: SQL's `NULL >= x` is UNKNOWN.

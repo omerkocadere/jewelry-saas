@@ -40,7 +40,7 @@ const NOT_INVOICED: SaleInvoiceBadgeDto = {
   canIssue: true,
 };
 
-/** A 10.000 TL gold fiş at the shop's own 20% share and 20% VAT. */
+/** A 10.000 TL gold fiş at the tenant's own 20% share and 20% VAT. */
 const figuresAt = (laborSharePercent: number, vatPercent: number) => ({
   scheme: 'GoldSpecialBase' as const,
   total: 10_000,
@@ -206,7 +206,7 @@ describe('SaleInvoiceDialog', () => {
     fixture.debugElement.query(By.directive(SaleInvoicePanel))
       .componentInstance as unknown as PanelSeams;
 
-  it('previews a fiş that has no invoice at the shop’s own share and rate, once', async () => {
+  it('previews a fiş that has no invoice at the tenant’s own share and rate, once', async () => {
     const { panel, flush } = await open();
     // Past the debounce: seeding the boxes with what the preview brought asks for nothing new.
     await flush(1_000);
@@ -227,13 +227,13 @@ describe('SaleInvoiceDialog', () => {
     expect(panel().canIssue()).toBe(false);
 
     await flush(1_000);
-    // Only what was moved off the shop's own travels.
+    // Only what was moved off the tenant's own travels.
     expect(previews).toEqual([{}, { laborSharePercent: 25, vatPercent: undefined }]);
     expect(panel().figures()?.laborSharePercent).toBe(25);
     expect(panel().canIssue()).toBe(true);
   });
 
-  it('asks nothing new for a figure typed back to the shop’s own', async () => {
+  it('asks nothing new for a figure typed back to the tenant’s own', async () => {
     const { panel, flush } = await open();
 
     panel().terms.set({ laborSharePercent: 20, vatPercent: 10 });
@@ -313,7 +313,7 @@ describe('SaleInvoiceDialog', () => {
     ]);
   });
 
-  it('offers the invoice where the one its chip named is no longer the fiş’s — the shop changed mode', async () => {
+  it('offers the invoice where the one its chip named is no longer the fiş’s — the tenant changed mode', async () => {
     readAnswer = () => refusal(404, 'Invoicing.Invoice.NotFound');
     const { fixture, panel, flush } = await open({
       status: 'Issued',
@@ -686,7 +686,7 @@ describe('SaleInvoiceDialog', () => {
         expect(panel().canIssue()).toBe(true);
       });
 
-      it('says nothing about the shop’s own 20, nor about a share over the ceiling', async () => {
+      it('says nothing about the tenant’s own 20, nor about a share over the ceiling', async () => {
         const { flush } = await open();
         await flush(1_000);
         expect(warning()).toBeNull();

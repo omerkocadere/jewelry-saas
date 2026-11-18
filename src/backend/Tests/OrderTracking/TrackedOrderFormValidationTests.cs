@@ -153,14 +153,111 @@ public class TrackedOrderFormValidationTests
         Validator
             .TestValidate(Order() with { OrderedAt = new DateTimeOffset(2026, 10, 16, 9, 0, 0, TimeSpan.Zero) })
             .ShouldHaveValidationErrorFor(x => x.OrderedAt);
+
+    /// <summary>"Not before this day" is no earlier than the order — the day the form says, or today.</summary>
+    [Fact]
+    public void AShipAfterDayBeforeTheOrder_IsRefused()
+    {
+        var placed = new DateTimeOffset(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
+        Validator
+            .TestValidate(Order() with { OrderedAt = placed, SpecialShipDate = new(2026, 10, 11) })
+            .ShouldHaveValidationErrorFor(x => x.SpecialShipDate);
+        Validator
+            .TestValidate(Order() with { OrderedAt = placed, SpecialShipDate = new(2026, 10, 12) })
+            .ShouldNotHaveValidationErrorFor(x => x.SpecialShipDate);
+        Validator
+            .TestValidate(Order() with { SpecialShipDate = new(2026, 10, 14) })
+            .ShouldHaveValidationErrorFor(x => x.SpecialShipDate);
+    }
 }
 
-/// <summary>A typed order's parcel, as the shop records it.</summary>
+/// <summary>A typed order's parcel, as the tenant records it.</summary>
 public class TrackedOrderShipmentValidationTests
 {
-    private static readonly RecordTrackedOrderShipmentCommandValidator Validator = new(new FakeLocalizer());
+    // The sync rules never read the order: its day is ValidateAsync's read, run against a database in OrderDaysTests.
+    private static readonly RecordTrackedOrderShipmentCommandValidator Validator = new(
+        new FakeLocalizer(),
+        new FixedTimeProvider(new DateTimeOffset(2026, 10, 29, 9, 0, 0, TimeSpan.Zero)),
+        context: null!
+    );
 
     private static readonly DateOnly Shipped = new(2026, 10, 20);
+
+    /// <summary>
+    /// Nothing has happened to a parcel tomorrow — the tenant's tomorrow, not UTC's: the day it left, arrived or came back
+    /// is no later than today.
+    /// </summary>
+    [Fact]
+    public void ADayToCome_IsRefused()
+    {
+        var leaving = Validator.TestValidate(
+            new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 10, 30), null)
+        );
+        leaving.ShouldHaveValidationErrorFor(x => x.ShippedOn);
+
+        var arriving = Validator.TestValidate(
+            new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 10, 29), new(2026, 10, 30))
+        );
+        arriving.ShouldNotHaveValidationErrorFor(x => x.ShippedOn);
+        arriving.ShouldHaveValidationErrorFor(x => x.DeliveredOn);
+
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 10, 29), null, new(2026, 10, 30)))
+            .ShouldHaveValidationErrorFor(x => x.ReturnedOn);
+    }
+
+    /// <summary>
+    /// The day the parcel left has no lower bound: an order is often typed after its parcel went, so the day may be long
+    /// gone — and, against the order's own day, before it (<c>OrderDaysTests</c>, which reads the order).
+    /// </summary>
+    [Fact]
+    public void AShipDayLongGone_IsValid() =>
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", "123", new(2026, 1, 5), null))
+            .ShouldNotHaveAnyValidationErrors();
+
+    /// <summary>"Kargo bilgisini kaldır" sends a parcel with nothing in it — nothing to refuse.</summary>
+    [Fact]
+    public void AnEmptyParcel_IsValid() =>
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, null, null, null, null))
+            .ShouldNotHaveAnyValidationErrors();
+
+    /// <summary>A parcel delivered or back on a day nobody wrote down it left — the day stays empty, never wrong.</summary>
+    [Fact]
+    public void ADeliveryOrAReturn_WithNoShipDay_IsValid()
+    {
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", null, null, Shipped))
+            .ShouldNotHaveAnyValidationErrors();
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", null, null, null, Shipped))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    /// <summary>
+    /// #1206: a carrier saved with its day cleared left an order "Hazırlanıyor" holding DHL and no parcel. A carrier or a
+    /// tracking number with no day at all — not the day it left, nor one it arrived or came back — is no parcel yet, and
+    /// the ship day is asked for; spaces are none. (Whether ikas holds the day is ValidateAsync's read, run against a
+    /// database in <c>WebOrderShipmentTests</c>.)
+    /// </summary>
+    [Fact]
+    public void ACarrierOrATrackingNumber_WithNoDayAtAll_AsksForTheShipDay()
+    {
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL eCommerce", null, null, null))
+            .ShouldHaveValidationErrorFor(x => x.ShippedOn);
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, null, "815962074690", null, null))
+            .ShouldHaveValidationErrorFor(x => x.ShippedOn);
+
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "  ", " ", null, null))
+            .ShouldNotHaveAnyValidationErrors();
+        Validator
+            .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL eCommerce", null, Shipped, null))
+            .ShouldNotHaveAnyValidationErrors();
+    }
 
     /// <summary>A parcel is delivered or it comes back — never both.</summary>
     [Fact]
@@ -184,7 +281,7 @@ public class TrackedOrderShipmentValidationTests
             .TestValidate(new RecordTrackedOrderShipmentCommand(1, "DHL", "123", Shipped, null, Shipped.AddDays(4)))
             .ShouldNotHaveAnyValidationErrors();
 
-    /// <summary>A day at the calendar's edge is refused, not thrown on when it becomes the shop's midnight.</summary>
+    /// <summary>A day at the calendar's edge is refused, not thrown on when it becomes the tenant's midnight.</summary>
     [Fact]
     public void ADayOutsideTheCalendar_IsRefused()
     {
@@ -203,7 +300,7 @@ public class TrackedOrderEditValidationTests
     private static readonly KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder.UpdateTrackedOrderCommandValidator EditValidator =
         new(new FakeLocalizer(), TimeProvider.System, context: null!);
 
-    /// <summary>The shop's answer is one of the two the form offers — a number past them is not "another customer".</summary>
+    /// <summary>The tenant's answer is one of the two the form offers — a number past them is not "another customer".</summary>
     [Fact]
     public void AnUnknownCustomerChange_IsRefused() =>
         EditValidator
@@ -215,7 +312,7 @@ public class TrackedOrderEditValidationTests
             )
             .ShouldHaveValidationErrorFor(x => x.CustomerChange);
 
-    /// <summary>A web order's total is the figure the shop types — money: never below nothing, never past the form's ceiling.</summary>
+    /// <summary>A web order's total is the figure the tenant types — money: never below nothing, never past the form's ceiling.</summary>
     [Theory]
     [InlineData("-0.01")]
     [InlineData("10000000.01")]

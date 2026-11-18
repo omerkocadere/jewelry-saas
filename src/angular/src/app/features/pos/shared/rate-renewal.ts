@@ -13,12 +13,12 @@ import {
 } from './sale-draft';
 
 /**
- * Reads the shop's own price for one unit of something, on a named rate lock.
+ * Reads the tenant's own price for one unit of something, on a named rate lock.
  *
  * <p>An interface, so the rule in this file is tested without a server: the screen answers it from
  * `getProductById` and `valueValuable`, a spec from two functions.</p>
  */
-export interface ShopPriceReader {
+export interface TenantPriceReader {
   /**
    * A barcoded piece's label — null when nothing can price the piece on that lock: the lock holds
    * no rate for what it is made of. The server says that as no price, and it is handed on as said:
@@ -29,13 +29,13 @@ export interface ShopPriceReader {
   valuable(ref: ValuableRef, side: ValuationSide, rateLockId: string): Promise<number | null>;
 }
 
-/** The shop's price for each line on a new lock, index for index — null where the line has none. */
-export interface ShopPrices {
+/** The tenant's price for each line on a new lock, index for index — null where the line has none. */
+export interface TenantPrices {
   readonly items: readonly (number | null)[];
   readonly tenders: readonly (number | null)[];
 }
 
-/** A line whose shop price could not be read, so the renewal it was part of did not happen. */
+/** A line whose tenant price could not be read, so the renewal it was part of did not happen. */
 export class LineNotRepriced extends Error {
   constructor(
     readonly line: DraftItem | DraftTender,
@@ -47,7 +47,7 @@ export class LineNotRepriced extends Error {
 }
 
 /**
- * Reads every line's shop price on a new rate lock.
+ * Reads every line's tenant price on a new rate lock.
  *
  * <p><b>Every line, labelled or not.</b> A line added while nothing quoted it may be quoted now,
  * and then it has a label to be measured against again. Only money in the fiş's own currency is
@@ -60,15 +60,15 @@ export class LineNotRepriced extends Error {
  * <p><b>One question is asked once.</b> Two lines of one valuable on one side of the counter — a
  * çeyrek per piece beside a lot of them, hurda at two agreed prices — are the same question on
  * the same lock, and on a lock every answer to it is the same figure. Both read the one answer,
- * so a basket of four hurda rows is one request and not four. What the shop sells a thing for and
+ * so a basket of four hurda rows is one request and not four. What the tenant sells a thing for and
  * what it pays for it are two questions, and a barcoded piece is its own: one row is one piece.</p>
  */
-export async function readShopPrices(
+export async function readTenantPrices(
   basket: Baskets,
   currency: DisplayCurrency,
   rateLockId: string,
-  reader: ShopPriceReader,
-): Promise<ShopPrices> {
+  reader: TenantPriceReader,
+): Promise<TenantPrices> {
   const valuable = onceEach(reader, rateLockId);
 
   const [items, tenders] = await Promise.all([
@@ -107,7 +107,7 @@ export async function readShopPrices(
  * function gives.</p>
  */
 function onceEach(
-  reader: ShopPriceReader,
+  reader: TenantPriceReader,
   rateLockId: string,
 ): (ref: ValuableRef, side: ValuationSide) => Promise<number | null> {
   const asked: { ref: ValuableRef; side: ValuationSide; answer: Promise<number | null> }[] = [];
@@ -158,7 +158,7 @@ export interface Renewal {
    * {@link keptTotal}, at the new labels — <b>stated in the direction the old figure runs</b>.
    *
    * <p>A magnitude, then, whenever the money still runs the way it did, which is nearly always. On a
-   * trade-in close to even the two sides can cross: the customer was to pay ₺10 and now the shop pays
+   * trade-in close to even the two sides can cross: the customer was to pay ₺10 and now the tenant pays
    * ₺15. That is −15 here, and the button prints the sign, because two bare figures — "Yeni fiyat
    * ₺15,00", "Eski fiyat ₺10,00 kalsın" — read as the same payment grown by five.</p>
    *
@@ -181,7 +181,7 @@ export interface Renewal {
  * same money as before, they are moved without a question: what the customer pays is the same, and
  * a question with one answer is a tap spent for nothing.</p>
  */
-export function renewalOf(basket: Baskets, prices: ShopPrices): Renewal {
+export function renewalOf(basket: Baskets, prices: TenantPrices): Renewal {
   const items = basket.items.map((line, index) =>
     repriced(line, prices.items[index] ?? null, lineTotal),
   );

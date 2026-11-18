@@ -17,10 +17,10 @@ internal static class FisSeed
     private const string DrawerName = "Fatura Kasası";
 
     /// <summary>
-    /// A completed fiş with no lines, on a drawer of the shop's made on first use and kept: a drawer's name is unique in
-    /// a shop, and the neighbours that clear drawers clear this one with theirs.
+    /// A completed fiş with no lines, on a drawer of the tenant's made on first use and kept: a drawer's name is unique in
+    /// a tenant, and the neighbours that clear drawers clear this one with theirs.
     /// </summary>
-    /// <param name="tenantId">The shop. It has to have its row in Tenants: a store belongs to one.</param>
+    /// <param name="tenantId">The tenant. It has to have its row in Tenants: a store belongs to one.</param>
     /// <returns>The fiş's id.</returns>
     public static async Task<int> BareAsync(
         SqlServerFixture fixture,
@@ -69,8 +69,8 @@ internal static class FisSeed
 
     /// <summary>
     /// Takes the fişler back out, their invoices first — a fiş cannot be deleted from under one. Whoever seeds a fiş
-    /// removes it: the neighbours on this server clear every shop's drawers, and a drawer cannot go while a fiş rung on
-    /// it stays.
+    /// removes it: the neighbours on this server clear every tenant's drawers, and a drawer cannot go while a fiş rung
+    /// on it stays.
     /// </summary>
     public static async Task RemoveAsync(SqlServerFixture fixture, IReadOnlyCollection<int> fisIds)
     {

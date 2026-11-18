@@ -59,7 +59,7 @@ const PURCHASE: StockPurchaseDto = {
     { unit: 'PureGoldGram', amount: 1452 },
     { unit: 'USD', amount: 2997 },
   ],
-  // Paid past the debt: the workshop now owes the shop 250 grams of has. The amount above is the
+  // Paid past the debt: the workshop now owes the tenant 250 grams of has. The amount above is the
   // purchase's and does not move; this is the account's.
   counterpartyBalances: [{ unit: 'PureGoldGram', balance: 250 }],
 };

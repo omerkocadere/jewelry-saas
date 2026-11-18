@@ -14,7 +14,7 @@ namespace KuyumSmart.Tests.Confidentiality;
 /// What a seller may not read off a product, and the arithmetic that makes a half-redaction useless.
 /// </summary>
 /// <remarks>
-/// A seller belongs to the tenant and still may not see what the shop paid. The three read paths used
+/// A seller belongs to the tenant and still may not see what the tenant paid. The three read paths used
 /// to answer that three ways — the scan path gated on ownership, which every seller passes — and the
 /// other two nulled the cost while leaving the two figures it is computed from.
 ///
@@ -142,7 +142,7 @@ public class ProductConfidentialityTests
     [Fact]
     public void ThePriceAndTheMetalSurvive_BecauseTheCustomerIsToldBoth()
     {
-        // Redaction hides what the shop paid, never what it is selling or what is in it. A seller who
+        // Redaction hides what the tenant paid, never what it is selling or what is in it. A seller who
         // lost the price could not ring the sale, and the weight is on the label in the customer's
         // hand.
         var dto = Ring();
@@ -187,7 +187,7 @@ public class ProductConfidentialityTests
                 nameof(ProductBaseDto.CategoryMeasurementMax),
                 nameof(ProductBaseDto.ShortCode),
                 nameof(ProductBaseDto.CustomBarcode),
-                // Where it lives and who owns it — the shop's own facts, which ownership decides.
+                // Where it lives and who owns it — the tenant's own facts, which ownership decides.
                 nameof(ProductBaseDto.CategoryId),
                 nameof(ProductBaseDto.CategoryCode),
                 nameof(ProductBaseDto.CategoryName),
@@ -196,7 +196,7 @@ public class ProductConfidentialityTests
                 nameof(ProductBaseDto.TenantName),
                 nameof(ProductBaseDto.State),
                 nameof(ProductBaseDto.IsPublic),
-                // What the shop is asking. A seller who lost this could not ring the sale.
+                // What the tenant is asking. A seller who lost this could not ring the sale.
                 nameof(ProductBaseDto.Price),
                 nameof(ProductBaseDto.CurrencyCode),
                 // What it went out for, and who rang it. The seller was standing there.
@@ -238,13 +238,13 @@ public class ProductConfidentialityTests
 
     // ── Varlıklarım ───────────────────────────────────────────────────────────
 
-    /// <summary>The fixture shop: one drawer holding hurda and lira, one shelf of 14K, three watches.</summary>
+    /// <summary>The fixture tenant: one drawer holding hurda and lira, one shelf of 14K, three watches.</summary>
     /// <remarks>
     /// Every member of all three shapes carries something, so a withheld one is visibly gone rather than
     /// indistinguishable from a field nobody filled in — the same promise
     /// <c>EarningsConfidentialityTests</c>'s fixture makes.
     /// </remarks>
-    private static AssetsDto Shop() =>
+    private static AssetsDto Tenant() =>
         new(
             StoreId: 3,
             FineGoldGrams: 86.820m,
@@ -281,7 +281,15 @@ public class ProductConfidentialityTests
                 VaultFineGoldGrams: 34.286m,
                 BankFineGoldGrams: 142.857m,
                 IsComplete: true,
-                Rates: [new PureGoldRateQuoteDto(DisplayCurrency.TRY, 3_500m, DateTimeOffset.UnixEpoch, PureGoldRateSource.Feed)]
+                Rates:
+                [
+                    new PureGoldRateQuoteDto(
+                        DisplayCurrency.TRY,
+                        3_500m,
+                        DateTimeOffset.UnixEpoch,
+                        PureGoldRateSource.Feed
+                    ),
+                ]
             ),
             Shelf: new ShelfAssetsDto(
                 FineCostGoldGrams: 68.500m,
@@ -304,7 +312,7 @@ public class ProductConfidentialityTests
     [Fact]
     public void ASeller_ReadsNoHasOnTheShelfAndNoneOnTheTotalThatContainsIt()
     {
-        var assets = ProductConfidentiality.Redact(Shop(), showsCost: false);
+        var assets = ProductConfidentiality.Redact(Tenant(), showsCost: false);
 
         // The shelf's has spends each piece's işçilik, which is what the piece cost.
         Assert.Null(assets.Shelf.FineCostGoldGrams);
@@ -327,9 +335,9 @@ public class ProductConfidentialityTests
     }
 
     [Fact]
-    public void ASeller_StillReadsEverythingTheShopHolds()
+    public void ASeller_StillReadsEverythingTheTenantHolds()
     {
-        var assets = ProductConfidentiality.Redact(Shop(), showsCost: false);
+        var assets = ProductConfidentiality.Redact(Tenant(), showsCost: false);
 
         // The drawers are whole: hurda, sarrafiye, külçe and cash carry no labour, so there is no cost
         // in them to withhold — spec §1.6, and the reason the Kasa screen shows has to every role.
@@ -342,7 +350,7 @@ public class ProductConfidentialityTests
         Assert.Equal(34.286m, Assert.Single(assets.Vault.Cash).FineGoldGrams);
         Assert.Equal(177.143m, assets.MoneyInGold.FineGoldGrams);
 
-        // The shelf keeps what the shop is holding — how many pieces, at which hallmark, weighing what —
+        // The shelf keeps what the tenant is holding — how many pieces, at which hallmark, weighing what —
         // and none of it is a way back to a piece's işçilik, which varies piece by piece.
         var row = Assert.Single(assets.Shelf.Rows);
         Assert.Equal(40, row.ProductCount);
@@ -353,9 +361,9 @@ public class ProductConfidentialityTests
     }
 
     [Fact]
-    public void AnAdminReadsTheWholeShop_Unchanged()
+    public void AnAdminReadsTheWholeTenant_Unchanged()
     {
-        var original = Shop();
+        var original = Tenant();
 
         Assert.Same(original, ProductConfidentiality.Redact(original, showsCost: true));
     }
@@ -378,7 +386,7 @@ public class ProductConfidentialityTests
                 [
                     // Which branch the screen is showing. A seller's own, always.
                     nameof(AssetsDto.StoreId),
-                    // Physical metal and money — see ASeller_StillReadsEverythingTheShopHolds.
+                    // Physical metal and money — see ASeller_StillReadsEverythingTheTenantHolds.
                     nameof(AssetsDto.Vault),
                     // Empty for anyone with a store; an account stands in no branch.
                     nameof(AssetsDto.Bank),
@@ -421,8 +429,8 @@ public class ProductConfidentialityTests
         // The list names real members — a rename cannot leave a stale entry quietly allowing nothing.
         Assert.Empty(visible.Except(properties.Select(p => p.Name)));
 
-        var original = Find(type, Shop());
-        var redacted = Find(type, ProductConfidentiality.Redact(Shop(), showsCost: false));
+        var original = Find(type, Tenant());
+        var redacted = Find(type, ProductConfidentiality.Redact(Tenant(), showsCost: false));
 
         // The fixture's own promise: every member says something, so a withheld one is visibly gone.
         Assert.All(properties, p => Assert.True(Says(p.GetValue(original)), $"{type.Name}.{p.Name} was left empty"));
@@ -459,7 +467,7 @@ public class ProductConfidentialityTests
     /// <summary>Whether a value carries information — null, an empty list and a nought all do not.</summary>
     /// <remarks>
     /// A withheld figure and a withheld list arrive differently (<c>null</c> and <c>[]</c>), so one test
-    /// cannot ask "is it null"; and a nought would be a figure no shop with stock is ever at, stated as
+    /// cannot ask "is it null"; and a nought would be a figure no tenant with stock is ever at, stated as
     /// though it were true.
     /// </remarks>
     private static bool Says(object? value) =>

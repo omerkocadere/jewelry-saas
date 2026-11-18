@@ -4,7 +4,7 @@ using KuyumSmart.Application.Marketplace.Invoicing.Common;
 namespace KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoiceFile;
 
 /// <summary>The PDF of the invoice an ikas order would get — as it would go out, not issued and given no number.</summary>
-/// <param name="LaborSharePercent">The workmanship share to figure it at — 0 leaves the workmanship line off; left empty, the shop's own.</param>
+/// <param name="LaborSharePercent">The workmanship share to figure it at — 0 leaves the workmanship line off; left empty, the tenant's own.</param>
 /// <remarks>
 /// Figured, routed and composed as the issue would (<see cref="InvoiceIssuer.PreviewAsync"/>), from the order as ikas has
 /// it now. PayFlex renders it with the number blank and marked "SURETİR"; the demo draws it watermarked. Refused for

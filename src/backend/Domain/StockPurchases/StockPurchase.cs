@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Domain.StockPurchases;
 
 /// <summary>
-/// Goods bought by weight from a workshop or a wholesaler (mal alış): what arrived, and what the shop
+/// Goods bought by weight from a workshop or a wholesaler (mal alış): what arrived, and what the tenant
 /// owes for it.
 /// </summary>
 /// <remarks>
@@ -12,7 +12,7 @@ namespace KuyumSmart.Domain.StockPurchases;
 /// jewellery (<see cref="ValuableKind.GoldJewelry"/>), by hallmark and by gram, and the supplier's
 /// current account is debited with what was agreed — the fine gold in the goods, and the labour in the
 /// unit it was quoted in. That is the whole document. It keeps no stock cost: nothing here averages
-/// labour across purchases or takes it off again when the goods are sold, so a purchase tells the shop
+/// labour across purchases or takes it off again when the goods are sold, so a purchase tells the tenant
 /// whom it owes and what is in the drawer, not what a gram of its stock cost.</para>
 ///
 /// <para><b>Not a fiş.</b> A counter document is priced in money against a locked rate and earns a
@@ -98,7 +98,7 @@ public sealed class StockPurchase : BaseAuditableEntity<int>, ITenantEntity
         };
     }
 
-    /// <summary>What the shop owes for the goods — see <see cref="StockPurchaseDebt.Of"/>.</summary>
+    /// <summary>What the tenant owes for the goods — see <see cref="StockPurchaseDebt.Of"/>.</summary>
     public IReadOnlyList<StockPurchaseDebt> Debts() => StockPurchaseDebt.Of(Lines);
 
     /// <summary>
@@ -148,7 +148,7 @@ public sealed record StockPurchaseDebt(SettlementUnit Unit, decimal Amount)
     /// lines up its own way.</para>
     ///
     /// <para><b>Fine gold is one figure:</b> the metal in every line and the labour of every line
-    /// quoted in milyem. Both are has the shop owes the same supplier, and a statement that listed
+    /// quoted in milyem. Both are has the tenant owes the same supplier, and a statement that listed
     /// them apart would be listing one debt twice over.</para>
     ///
     /// <para><b>Rounded to the ledger's own precision,</b> two decimals for money and grams alike

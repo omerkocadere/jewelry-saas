@@ -133,7 +133,7 @@ function filterParams(
 export class ComplianceService {
   private readonly http = inject(HttpClient);
   /**
-   * @summary List the shop's freeze-list reviews
+   * @summary List the tenant's freeze-list reviews
    */
   getFreezeListMatches<TData = PaginatedListOfFreezeListMatchListItemDto>(
     params?: GetFreezeListMatchesParams,

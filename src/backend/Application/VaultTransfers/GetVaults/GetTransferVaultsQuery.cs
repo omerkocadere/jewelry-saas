@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.VaultTransfers.GetVaults;
 /// <remarks>
 /// <para><b>Wider than <c>GetVaultOptions</c> by exactly one thing: another store's kasa.</b> A transfer
 /// may cross stores, so a caller who stands in a store must be able to name the kasa of the one next
-/// door — the place value is received. They still do not see that store's other drawers or the shop's
+/// door — the place value is received. They still do not see that store's other drawers or the tenant's
 /// accounts, which would tell a counter seller the names of every drawer in the company. A kasa is named
 /// for its store, and a store's name is already known to everyone who sends it a product.</para>
 ///

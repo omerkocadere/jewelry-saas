@@ -10,7 +10,7 @@ import type { TagSeverity } from 'primeng/types/tag';
  * readable enough to act on, and never a blank tag.</p>
  */
 
-/** A parcel's state, coloured by what it asks of the shop: amber is work waiting, red went wrong. */
+/** A parcel's state, coloured by what it asks of the tenant: amber is work waiting, red went wrong. */
 const PACKAGE_STATUS: Record<string, TagSeverity> = {
   UNFULFILLED: 'warn',
   READY_FOR_SHIPMENT: 'info',

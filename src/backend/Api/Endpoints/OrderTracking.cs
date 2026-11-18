@@ -1,3 +1,4 @@
+using System.Globalization;
 using KuyumSmart.Application.OrderTracking.Catalog.ClassifyCatalogProducts;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderCatalog;
 using KuyumSmart.Application.OrderTracking.Catalog.GetOrderLineChoices;
@@ -9,9 +10,23 @@ using KuyumSmart.Application.OrderTracking.Customers.GetCustomer;
 using KuyumSmart.Application.OrderTracking.Customers.GetCustomerHistory;
 using KuyumSmart.Application.OrderTracking.Customers.GetOrderCustomers;
 using KuyumSmart.Application.OrderTracking.Customers.UpdateCustomer;
+using KuyumSmart.Application.OrderTracking.Dhl;
+using KuyumSmart.Application.OrderTracking.Dhl.ExportDhlParcels;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlCounts;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcels;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlParcelSuggestions;
+using KuyumSmart.Application.OrderTracking.Dhl.GetDhlUploads;
+using KuyumSmart.Application.OrderTracking.Dhl.DismissDhlParcels;
+using KuyumSmart.Application.OrderTracking.Dhl.GetLastDhlUpload;
+using KuyumSmart.Application.OrderTracking.Dhl.ImportDhlExport;
+using KuyumSmart.Application.OrderTracking.Dhl.RestoreDhlParcels;
+using KuyumSmart.Application.OrderTracking.Dhl.TieDhlParcel;
+using KuyumSmart.Application.OrderTracking.Dhl.UntieDhlParcel;
 using KuyumSmart.Application.OrderTracking.Orders.AddCall;
+using KuyumSmart.Application.OrderTracking.Orders.CancelCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.CancelTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.CreateTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.DeleteCall;
 using KuyumSmart.Application.OrderTracking.Orders.DeleteTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.DismissDuplicate;
 using KuyumSmart.Application.OrderTracking.Orders.ExportTrackedOrders;
@@ -19,7 +34,9 @@ using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrders;
 using KuyumSmart.Application.OrderTracking.Orders.MarkUpdated;
 using KuyumSmart.Application.OrderTracking.Orders.RecordShipment;
+using KuyumSmart.Application.OrderTracking.Orders.ReopenTrackedOrder;
 using KuyumSmart.Application.OrderTracking.Orders.ResendTrackedOrder;
+using KuyumSmart.Application.OrderTracking.Orders.SetCallBack;
 using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
 using KuyumSmart.Application.OrderTracking.Orders.SetLineStage;
 using KuyumSmart.Application.OrderTracking.Orders.UpdatePayment;
@@ -29,12 +46,17 @@ using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Application.OrderTracking.Places.GetPlaces;
 using KuyumSmart.Application.OrderTracking.Places.ParseAddress;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductGroup;
+using KuyumSmart.Application.OrderTracking.Setup.DeleteCancelReason;
+using KuyumSmart.Application.OrderTracking.Setup.DeletePaymentNote;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductKind;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductGroup;
+using KuyumSmart.Application.OrderTracking.Setup.SaveCancelReason;
+using KuyumSmart.Application.OrderTracking.Setup.SavePaymentNote;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductKind;
+using KuyumSmart.Application.OrderTracking.Setup.SetDhlExport;
 using KuyumSmart.Application.OrderTracking.Setup.SetImportFrom;
 using KuyumSmart.Application.OrderTracking.Setup.SetOrderChoices;
 using KuyumSmart.Application.OrderTracking.Setup.SetVariantMapping;
@@ -54,13 +76,16 @@ public class OrderTracking : IEndpointGroup
 
     public static string? RoutePrefix => "/api/order-tracking";
 
+    /// <summary>The largest DHL report an upload takes, in bytes.</summary>
+    public const long DhlUploadMaxBytes = 10 * 1024 * 1024;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // Nothing about an order is kept, the browser's cache included: an order carries the buyer's name, phone and
         // address, and the counter's phone is shared.
         groupBuilder.AddEndpointFilter<NoStoreEndpointFilter>();
 
-        // ===== Every shop role: the staff enter and move orders =====
+        // ===== Every tenant role: the staff enter and move orders =====
         var staff = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
         staff
@@ -140,6 +165,23 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         staff
+            .MapPut(SetTrackedOrderCallBack, "orders/{id:int}/call-back")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
+            .MapDelete(CancelTrackedOrderCallBack, "orders/{id:int}/call-back")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
+            .MapDelete(DeleteTrackedOrderCall, "orders/{id:int}/calls/{callId:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        staff
             .MapPut(RecordTrackedOrderShipment, "orders/{id:int}/shipment")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
@@ -148,6 +190,13 @@ public class OrderTracking : IEndpointGroup
 
         staff
             .MapPost(CancelTrackedOrder, "orders/{id:int}/cancel")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPost(ReopenTrackedOrder, "orders/{id:int}/reopen")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -199,6 +248,79 @@ public class OrderTracking : IEndpointGroup
         staff.MapGet(GetOrderLineChoices, "catalog/choices").Produces<OrderLineChoicesDto>(StatusCodes.Status200OK);
 
         staff.MapGet(GetOrderTrackingSetup, "setup").Produces<OrderTrackingSetupDto>(StatusCodes.Status200OK);
+
+        // Whoever records a shipment uploads DHL's report, which records them all.
+        staff
+            .MapPost(ImportDhlExport, "dhl/uploads")
+            .Produces<DhlUploadDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            // A month of Eli Star's parcels is a 2 MB .xls: 10 MB leaves room for a long month, and stops a stray video
+            // well short of the server's 30 MB default.
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(DhlUploadMaxBytes))
+            // IFormFile endpoints get antiforgery metadata by default; CSRF is SameSite=Lax + CORS here
+            // (docs/auth/COOKIE-AUTH-MIGRATION.md).
+            .DisableAntiforgery();
+
+        // The Kargolar page: the same roles that upload tie what the upload could not.
+        staff
+            .MapGet(GetDhlParcels, "dhl/parcels")
+            .Produces<PaginatedList<DhlParcelListItemDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(ExportDhlParcels, "dhl/parcels/export")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.OctetStream)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetDhlCounts, "dhl/counts")
+            .Produces<DhlCountsDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetDhlUploads, "dhl/uploads")
+            .Produces<PaginatedList<DhlUploadDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetDhlParcelSuggestions, "dhl/parcels/{id:int}/suggestions")
+            .Produces<IReadOnlyList<DhlSuggestionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapGet(GetLastDhlUpload, "dhl/uploads/last")
+            .Produces<DhlUploadDto>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPut(TieDhlParcel, "dhl/parcels/{id:int}/orders")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapDelete(UntieDhlParcel, "dhl/parcels/{id:int}/orders")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPost(DismissDhlParcels, "dhl/parcels/dismiss")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        staff
+            .MapPost(RestoreDhlParcels, "dhl/parcels/restore")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         // ===== The owner: how the panel is set up =====
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
@@ -255,6 +377,32 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         owner
+            .MapPost(SaveCancelReason, "choices/cancel-reasons")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapDelete(DeleteCancelReason, "choices/cancel-reasons/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapPost(SavePaymentNote, "choices/payment-notes")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
+            .MapDelete(DeletePaymentNote, "choices/payment-notes/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        owner
             .MapPut(SetVariantMapping, "mappings/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
@@ -264,6 +412,8 @@ public class OrderTracking : IEndpointGroup
             .MapPut(SetOrderImportFrom, "import-from")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem();
+
+        owner.MapPut(SetDhlExport, "dhl-export").Produces(StatusCodes.Status204NoContent);
 
         // Deleting an order loses its history: the owner's, and only a cancelled WhatsApp one. Cancelling is everyone's.
         owner
@@ -275,7 +425,7 @@ public class OrderTracking : IEndpointGroup
         owner.MapPut(SetOrderChoices, "choices").Produces(StatusCodes.Status204NoContent).ProducesValidationProblem();
     }
 
-    /// <summary>List the shop's orders</summary>
+    /// <summary>List the tenant's orders</summary>
     /// <remarks>Both channels, newest first unless asked otherwise. The search matches letters however they are spaced.</remarks>
     internal static async Task<IResult> GetTrackedOrders(ISender sender, [AsParameters] GetTrackedOrdersQuery query)
     {
@@ -283,7 +433,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Export the shop's orders</summary>
+    /// <summary>Export the tenant's orders</summary>
     /// <remarks>The orders the list's filter shows, one row per piece, as Excel or CSV.</remarks>
     internal static async Task<IResult> ExportTrackedOrders(
         ISender sender,
@@ -291,7 +441,7 @@ public class OrderTracking : IEndpointGroup
     )
     {
         var result = await sender.Send(query);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return result.Match(
             bytes => ExportContentTypes.File(bytes, query.Format, $"siparisler-{today}"),
             CustomResults.Problem
@@ -315,8 +465,8 @@ public class OrderTracking : IEndpointGroup
 
     /// <summary>Change an order</summary>
     /// <remarks>
-    /// Any order, a web one included: the shop sets right what the web shop sent, and a web order so changed is marked
-    /// "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
+    /// Any order, a web one included: the tenant sets right what the web shop sent, and a web order so changed is
+    /// marked "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
     /// </remarks>
     internal static async Task<IResult> UpdateTrackedOrder(ISender sender, int id, UpdateTrackedOrderCommand command)
     {
@@ -324,7 +474,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Change what the shop decides about an order</summary>
+    /// <summary>Change what the tenant decides about an order</summary>
     /// <remarks>The kind, the ship-after date, urgency and the notes — any order, a web one included.</remarks>
     internal static async Task<IResult> UpdateTrackedOrderTerms(
         ISender sender,
@@ -390,7 +540,7 @@ public class OrderTracking : IEndpointGroup
     }
 
     /// <summary>Get a customer's history by name and phone</summary>
-    /// <remarks>Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.</remarks>
+    /// <remarks>Their purchases and their returns, either channel — asked by the entry form before saving.</remarks>
     internal static async Task<IResult> GetCustomerHistory(
         ISender sender,
         string name,
@@ -402,7 +552,7 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>List the shop's WhatsApp customers</summary>
+    /// <summary>List the tenant's WhatsApp customers</summary>
     /// <remarks>One row per customer — the phone and the name — with their latest order's address, newest first.</remarks>
     internal static async Task<IResult> GetOrderCustomers(ISender sender, [AsParameters] GetOrderCustomersQuery query)
     {
@@ -486,6 +636,43 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
+    /// <summary>Set the call-back day of an order</summary>
+    /// <remarks>
+    /// The day to call the customer again, set or moved in place — an order has one. The same day again changes nothing.
+    /// </remarks>
+    internal static async Task<IResult> SetTrackedOrderCallBack(
+        ISender sender,
+        int id,
+        SetTrackedOrderCallBackCommand command
+    )
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Cancel the call-back day of an order</summary>
+    /// <remarks>
+    /// The tenant gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
+    /// order with no call-back changes nothing.
+    /// </remarks>
+    internal static async Task<IResult> CancelTrackedOrderCallBack(ISender sender, int id)
+    {
+        var result = await sender.Send(new CancelTrackedOrderCallBackCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a logged call of an order</summary>
+    /// <remarks>
+    /// A call logged by mistake is taken out, with the timeline step that repeated its note; a step saying who took it out
+    /// and when stays. Only by the one who logged it or the tenant's owner. There is no edit: delete it and log it
+    /// again. The order's call-back day is not touched.
+    /// </remarks>
+    internal static async Task<IResult> DeleteTrackedOrderCall(ISender sender, int id, int callId)
+    {
+        var result = await sender.Send(new DeleteTrackedOrderCallCommand(id, callId));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
     /// <summary>Record the parcel of an order</summary>
     internal static async Task<IResult> RecordTrackedOrderShipment(
         ISender sender,
@@ -498,9 +685,21 @@ public class OrderTracking : IEndpointGroup
     }
 
     /// <summary>Cancel an order</summary>
-    internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id)
+    /// <remarks>
+    /// Says why: the reason is one of the tenant's own list, and a cancelled order always holds it. The note is free
+    /// text beside it. A web order is still to be cancelled in ikas by hand.
+    /// </remarks>
+    internal static async Task<IResult> CancelTrackedOrder(ISender sender, int id, CancelTrackedOrderRequest request)
     {
-        var result = await sender.Send(new CancelTrackedOrderCommand(id));
+        var result = await sender.Send(new CancelTrackedOrderCommand(id, request.Reason, request.Note));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Reopen a cancelled order</summary>
+    /// <remarks>Takes a cancel back, either channel. Refused when ikas has cancelled the order too.</remarks>
+    internal static async Task<IResult> ReopenTrackedOrder(ISender sender, int id)
+    {
+        var result = await sender.Send(new ReopenTrackedOrderCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
@@ -520,7 +719,7 @@ public class OrderTracking : IEndpointGroup
     }
 
     /// <summary>List the catalogue</summary>
-    /// <remarks>The web shop's products, with the shop's kind, groups and stock-or-drawing for each.</remarks>
+    /// <remarks>The web shop's products, with the tenant's kind, groups and stock-or-drawing for each.</remarks>
     internal static async Task<IResult> GetOrderCatalog(ISender sender, [AsParameters] GetOrderCatalogQuery query)
     {
         var result = await sender.Send(query);
@@ -614,6 +813,38 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    /// <summary>Add or change a cancel reason</summary>
+    /// <remarks>A rename reaches every order that holds it. The last reason in use cannot be turned off.</remarks>
+    internal static async Task<IResult> SaveCancelReason(ISender sender, SaveCancelReasonCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a cancel reason no order holds</summary>
+    /// <remarks>One an order holds is refused: turn it off instead.</remarks>
+    internal static async Task<IResult> DeleteCancelReason(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteCancelReasonCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Add or change a payment note</summary>
+    /// <remarks>A rename reaches every order that holds it.</remarks>
+    internal static async Task<IResult> SavePaymentNote(ISender sender, SavePaymentNoteCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a payment note no order holds</summary>
+    /// <remarks>One an order holds is refused: turn it off instead.</remarks>
+    internal static async Task<IResult> DeletePaymentNote(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeletePaymentNoteCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
     /// <summary>File a variant type under a line column</summary>
     /// <remarks>The web orders already in the panel are read again and refiled.</remarks>
     internal static async Task<IResult> SetVariantMapping(ISender sender, int id, SetVariantMappingRequest request)
@@ -629,7 +860,170 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Set the shop's ready-made choices</summary>
+    /// <summary>Turn reading DHL's shipment export on or off</summary>
+    /// <remarks>The owner's. Off, an upload is refused; parcels already tied to their orders stay.</remarks>
+    internal static async Task<IResult> SetDhlExport(ISender sender, SetDhlExportCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Upload DHL's shipment report</summary>
+    /// <remarks>
+    /// The .xls (or .xlsx) DHL's portal exports. Each parcel ties itself to its order, or waits for a person; a row
+    /// shipped on or before the cutoff day is counted and not processed. Refused while the owner has the export off.
+    /// </remarks>
+    /// <returns>What became of the file's rows.</returns>
+    internal static async Task<IResult> ImportDhlExport(IFormFile file, ISender sender, CancellationToken ct)
+    {
+        using var content = file.OpenReadStream();
+        var result = await sender.Send(new ImportDhlExportCommand(content, file.FileName), ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>List the tenant's DHL parcels</summary>
+    /// <remarks>
+    /// The Kargolar page's list: the parcels waiting for a person unless asked otherwise, newest ship day first, each with
+    /// the order that suits it best. Refused while the owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlParcels(
+        ISender sender,
+        [AsParameters] GetDhlParcelsQuery query,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(query, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Export the tenant's DHL parcels</summary>
+    /// <remarks>
+    /// The parcels the Kargolar list's tab and filter show, newest ship day first, as Excel or CSV. Refused while the
+    /// owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> ExportDhlParcels(
+        ISender sender,
+        [AsParameters] ExportDhlParcelsQuery query,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(query, ct);
+        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return result.Match(
+            bytes => ExportContentTypes.File(bytes, query.Format, $"kargolar-{today}"),
+            CustomResults.Problem
+        );
+    }
+
+    /// <summary>Count the tenant's DHL parcels and uploads</summary>
+    /// <remarks>
+    /// How many parcels wait for a person and how many are tied, from every upload, and how many uploads were made —
+    /// whatever the list's filter. Refused while the owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlCounts(ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetDhlCountsQuery(), ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>List the tenant's DHL uploads</summary>
+    /// <remarks>
+    /// The upload journal, newest first: when and by whom each report was uploaded, the days it covered and what became
+    /// of its rows. Refused while the owner has the export off.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlUploads(
+        ISender sender,
+        [AsParameters] GetDhlUploadsQuery query,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(query, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Rank the orders to offer for a DHL parcel</summary>
+    /// <remarks>
+    /// The ten best: an order, or two of one customer's whose amounts add up to DHL's, with what agrees. Only orders
+    /// without a parcel, not cancelled, placed on or before the ship day and within 120 days of it.
+    /// </remarks>
+    internal static async Task<IResult> GetDhlParcelSuggestions(ISender sender, int id, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetDhlParcelSuggestionsQuery(id), ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Read the last DHL upload's summary</summary>
+    /// <remarks>What the latest upload held and what became of its rows; empty before the first upload.</remarks>
+    /// <returns>The summary, or no content before the first upload.</returns>
+    internal static async Task<IResult> GetLastDhlUpload(ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetLastDhlUploadQuery(), ct);
+        return result.Match(upload => upload is null ? Results.NoContent() : Results.Ok(upload), CustomResults.Problem);
+    }
+
+    /// <summary>Tie a DHL parcel to orders by hand</summary>
+    /// <remarks>
+    /// One to ten orders of the tenant's, none holding another parcel. A parcel already tied leaves its old orders first.
+    /// With TakeDhlAmount, the one bank-transfer WhatsApp order takes DHL's door amount as its amount left to collect.
+    /// </remarks>
+    internal static async Task<IResult> TieDhlParcel(
+        ISender sender,
+        int id,
+        TieDhlParcelRequest request,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(new TieDhlParcelCommand(id, request.OrderIds, request.TakeDhlAmount), ct);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Undo a DHL parcel's match</summary>
+    /// <remarks>
+    /// The parcel leaves every order holding it, each going back to where it stood before, and returns to the waiting
+    /// list, where only a person ties it again.
+    /// </remarks>
+    internal static async Task<IResult> UntieDhlParcel(ISender sender, int id, CancellationToken ct)
+    {
+        var result = await sender.Send(new UntieDhlParcelCommand(id), ct);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Set DHL parcels aside</summary>
+    /// <remarks>
+    /// "Yok say": the waiting parcels a person picked, or everything the Bekleyen list's filter shows, leave the waiting
+    /// list for a list of their own. No upload ties them again; the table keeps them so the next upload does not bring them
+    /// back as waiting. A tied parcel is untied first. With ExpectedCount, a list that changed since it was shown is refused
+    /// whole. Answers how many were set aside.
+    /// </remarks>
+    /// <returns>How many parcels were set aside.</returns>
+    internal static async Task<IResult> DismissDhlParcels(
+        ISender sender,
+        DismissDhlParcelsCommand command,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(command, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Take set-aside DHL parcels back</summary>
+    /// <remarks>
+    /// "Geri al": the set-aside parcels a person picked, or everything the Yok sayılanlar list's filter shows, wait for an
+    /// order again; the next upload tries its rules on them. With ExpectedCount, a list that changed since it was shown is
+    /// refused whole. Answers how many were taken back.
+    /// </remarks>
+    /// <returns>How many parcels were taken back.</returns>
+    internal static async Task<IResult> RestoreDhlParcels(
+        ISender sender,
+        RestoreDhlParcelsCommand command,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(command, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Set the tenant's ready-made choices</summary>
     /// <remarks>The platings and the notes the order forms offer, each list whole. The forms still take any text.</remarks>
     internal static async Task<IResult> SetOrderChoices(ISender sender, SetOrderChoicesCommand command)
     {
@@ -638,8 +1032,15 @@ public class OrderTracking : IEndpointGroup
     }
 }
 
+/// <summary>The orders a DHL parcel is tied to, and whether the one bank-transfer order takes DHL's amount as what is left to collect.</summary>
+public sealed record TieDhlParcelRequest(IReadOnlyList<int> OrderIds, bool TakeDhlAmount);
+
 /// <summary>The stage to move a piece to; none clears it.</summary>
 public sealed record SetTrackedOrderLineStageRequest(int? StageId);
+
+/// <summary>Why the order is cancelled: one of the tenant's ready-made reasons, and an optional note beside
+/// it.</summary>
+public sealed record CancelTrackedOrderRequest(string Reason, string? Note);
 
 /// <summary>The line column a variant type fills.</summary>
 public sealed record SetVariantMappingRequest(LineField Field);

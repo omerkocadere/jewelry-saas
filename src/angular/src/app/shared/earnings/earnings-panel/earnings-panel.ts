@@ -31,7 +31,7 @@ import { rankByUnit, unitName } from './earning-units';
  *
  * <p><b>What is not here</b>, deliberately: a ranking of products (a piece earns nothing on its own —
  * the fiş it went out on does), and the old splits by drawer, tender, target and milyem, which
- * measured a model the shop no longer keeps.</p>
+ * measured a model the tenant no longer keeps.</p>
  */
 @Component({
   selector: 'app-earnings-panel',

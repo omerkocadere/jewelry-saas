@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Messaging;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetLivePrices;
 using KuyumSmart.Application.PriceScreens.GetScreen;
@@ -16,12 +17,14 @@ namespace KuyumSmart.Api.Common;
 /// <para><b>A signal, then a fallback.</b> The prices come from a table an outside job writes;
 /// <c>RateFeedWatcher</c> notices a new row within a second and every open stream wakes on it. With no
 /// new row a stream still asks every five seconds, for what a row does not announce. The board is
-/// cached per shop and rate copy, so ten TVs in a shop cost one count.</para>
+/// cached per tenant and rate copy, so ten TVs of one tenant cost one count.</para>
 ///
-/// <para><b>A fresh scope per tick.</b> The stream lives for hours; a DbContext must not. Each tick opens
-/// its own scope. The request's <see cref="HttpContext"/> flows with the async call chain, so the scope
-/// still sees the stream's principal — a screen's, or a person's — and the tenant filter narrows every
-/// query to its shop.</para>
+/// <para><b>A fresh scope per tick, in the stream's tenant.</b> The stream lives for hours; a DbContext must
+/// not. Each tick opens its own scope through <see cref="IDataScopeRunner.InTenantAsync{T}"/>, in the tenant the
+/// <see cref="Source"/> names, so the tenant filter narrows every query to it. A new scope has no data scope
+/// of its own, and a TV's principal reaches the request only at authorization, after the request's was set.
+/// The request's <see cref="HttpContext"/> still flows with the async call chain, so the handlers see the
+/// stream's principal — a screen's, or a person's — when they ask who is asking.</para>
 ///
 /// <para><b>Silence means something.</b> A board is sent when it changes, and a <c>ping</c> when nothing
 /// has been sent for thirty seconds — so a board that hears nothing for a minute knows it is cut off, and
@@ -31,30 +34,32 @@ namespace KuyumSmart.Api.Common;
 ///
 /// <para><b>One bad tick is not a dead board.</b> A tick that throws is skipped; the next one tries
 /// again. The first failure of a run is a warning, the rest of the run debug — an outage is one line per
-/// board, not one every few seconds. Only the board's own answer — a TV's screen removed, or its shop
+/// board, not one every few seconds. Only the board's own answer — a TV's screen removed, or its tenant
 /// paused — ends the stream, with a <c>screen-closed</c> event that sends the client back to ask again.</para>
 /// </remarks>
 internal static partial class PriceScreenStream
 {
     /// <summary>
     /// How long a stream waits with no rate change before it asks anyway — for everything a new row does not
-    /// announce: the board's settings, the shop's subscription, midnight, a rate ageing out, a watcher that stopped.
+    /// announce: the board's settings, the tenant's subscription, midnight, a rate ageing out, a watcher that stopped.
     /// </summary>
     internal static readonly TimeSpan Fallback = TimeSpan.FromSeconds(5);
 
     /// <summary>What one stream carries: the question it asks every tick, and the TV it keeps present, if it is one.</summary>
     /// <param name="Name">How the stream names itself in the logs.</param>
     /// <param name="Query">Asked again on every tick, in a fresh scope.</param>
+    /// <param name="TenantId">The tenant whose rows every question reads: the TV's, or the person's.</param>
     /// <param name="ScreenId">
     /// The TV whose <c>LastSeenAt</c> the stream stamps once a minute, or <c>null</c> for a person's board in
     /// the app — which is no screen, and must not mark a closed TV online while someone watches from a desk.
     /// </param>
-    internal sealed record Source(string Name, IQuery<PriceScreenDto> Query, int? ScreenId)
+    internal sealed record Source(string Name, IQuery<PriceScreenDto> Query, int TenantId, int? ScreenId)
     {
-        public static Source Screen(int screenId) =>
-            new($"price-screen {screenId}", new GetPriceScreenQuery(screenId), screenId);
+        public static Source Screen(int tenantId, int screenId) =>
+            new($"price-screen {screenId}", new GetPriceScreenQuery(screenId), tenantId, screenId);
 
-        public static Source Shop(int userId) => new($"live-prices user {userId}", new GetLivePricesQuery(), ScreenId: null);
+        public static Source Tenant(int tenantId, int userId) =>
+            new($"live-prices user {userId}", new GetLivePricesQuery(), tenantId, ScreenId: null);
     }
 
     /// <summary>A stream's first board, and the rate feed's signal taken before it was asked — what <see cref="Run"/> waits on first.</summary>
@@ -74,7 +79,7 @@ internal static partial class PriceScreenStream
     /// taken only once the loop starts, it would leave that row to the five-second fallback.</para>
     /// </remarks>
     public static async Task<Opening> AskFirstAsync(
-        IServiceScopeFactory scopes,
+        IDataScopeRunner scopes,
         IRateFeed feed,
         Source source,
         CancellationToken ct
@@ -82,27 +87,43 @@ internal static partial class PriceScreenStream
     {
         var changed = feed.ChangedAsync(ct);
 
-        await using var scope = scopes.CreateAsyncScope();
-        return new Opening(await scope.ServiceProvider.GetRequiredService<ISender>().Send(source.Query, ct), changed);
+        return new Opening(await AskInTenantAsync(scopes, source, ct), changed);
     }
 
     /// <summary>
     /// Stamps a TV present in a scope of its own (<see cref="PriceScreenTouch"/>), so a locked screen row
     /// holds no lock a price query took out, and the stream's request keeps nothing the stamp resolved.
     /// </summary>
-    public static async Task<bool> TouchAsync(
-        IServiceScopeFactory scopes,
+    public static Task<bool> TouchAsync(
+        IDataScopeRunner scopes,
+        int tenantId,
         int screenId,
         bool alreadyFailing,
         ILogger logger,
         CancellationToken ct
-    )
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+    ) =>
+        scopes.InTenantAsync(
+            tenantId,
+            services =>
+                PriceScreenTouch.BestEffortAsync(
+                    services.GetRequiredService<ISender>(),
+                    screenId,
+                    alreadyFailing,
+                    logger,
+                    ct
+                )
+        );
 
-        return await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing, logger, ct);
-    }
+    /// <summary>The source's question, in a scope of its own, in the source's tenant.</summary>
+    private static Task<Result<PriceScreenDto>> AskInTenantAsync(
+        IDataScopeRunner scopes,
+        Source source,
+        CancellationToken ct
+    ) =>
+        scopes.InTenantAsync(
+            source.TenantId,
+            services => services.GetRequiredService<ISender>().Send(source.Query, ct)
+        );
 
     /// <summary>
     /// The stream itself, from the <see cref="Opening"/> <see cref="AskFirstAsync"/> returned: its first board,
@@ -112,7 +133,7 @@ internal static partial class PriceScreenStream
         PriceScreenDto first,
         Task changed,
         Source source,
-        IServiceScopeFactory scopes,
+        IDataScopeRunner scopes,
         IRateFeed feed,
         TimeProvider time,
         JsonSerializerOptions json,
@@ -184,12 +205,15 @@ internal static partial class PriceScreenStream
                 // been answered — sent as a board, a ping, or neither if quiet and not yet due for one — before
                 // this is even considered. lastTouchAt advances whether the write succeeds or fails, so a
                 // failing stamp is retried a minute later, not on every following tick.
-                if (source.ScreenId is not { } screenId || time.GetUtcNow() - lastTouchAt < PriceScreenPresence.TouchEvery)
+                if (
+                    source.ScreenId is not { } screenId
+                    || time.GetUtcNow() - lastTouchAt < PriceScreenPresence.TouchEvery
+                )
                     continue;
 
                 try
                 {
-                    touchFailing = !await TouchAsync(scopes, screenId, touchFailing, logger, ct);
+                    touchFailing = !await TouchAsync(scopes, source.TenantId, screenId, touchFailing, logger, ct);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -213,7 +237,7 @@ internal static partial class PriceScreenStream
     /// best-effort step the caller takes after a tick answers.
     /// </returns>
     private static async Task<Result<PriceScreenDto>?> AskAsync(
-        IServiceScopeFactory scopes,
+        IDataScopeRunner scopes,
         Source source,
         bool alreadyFailing,
         ILogger logger,
@@ -222,10 +246,7 @@ internal static partial class PriceScreenStream
     {
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-
-            return await sender.Send(source.Query, ct);
+            return await AskInTenantAsync(scopes, source, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -262,7 +283,8 @@ internal static partial class PriceScreenStream
     /// values, field by field and row by row, rather than serialized on every tick of every board.
     /// </summary>
     private static bool SameBoard(PriceScreenDto a, PriceScreenDto b) =>
-        a with { ServerTime = default, Rows = b.Rows } == b with { ServerTime = default } && a.Rows.SequenceEqual(b.Rows);
+        a with { ServerTime = default, Rows = b.Rows } == b with { ServerTime = default }
+        && a.Rows.SequenceEqual(b.Rows);
 
     [LoggerMessage(LogLevel.Debug, "SSE connection opened: {Board}")]
     private static partial void LogOpened(ILogger logger, string board);

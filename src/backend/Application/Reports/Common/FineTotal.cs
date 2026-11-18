@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Reports.Common;
 /// and the sold side are read against each other all over the dashboard, so the rounding they agree on
 /// is owned by neither of them. It was a private one-liner on each, and <c>Math.Round</c> — banker's
 /// rounding — on a third handful of lines before that, which rounds a has ending in 5 the other way from
-/// every fiş in the shop.</para>
+/// every fiş in the tenant.</para>
 /// </remarks>
 internal static class FineTotal
 {

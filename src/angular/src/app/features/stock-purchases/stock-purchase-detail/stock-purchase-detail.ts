@@ -99,7 +99,7 @@ export class StockPurchaseDetail {
   protected readonly isLoading = this.resource.isLoading;
 
   /**
-   * The purchase is not there: no such number, another shop's, or one this account may not read —
+   * The purchase is not there: no such number, another tenant's, or one this account may not read —
    * the server answers all three alike. Retrying cannot help, so it gets the way back to the list
    * instead of the retry every other failure gets.
    */
@@ -153,7 +153,7 @@ export class StockPurchaseDetail {
    * A line's labour the way it was said across the counter.
    *
    * <p>Money goes through `formatRate`, not the two decimals of a price: a rate keeps four, and
-   * 2,4975 printed as 2,50 is not what the shop agreed to pay.</p>
+   * 2,4975 printed as 2,50 is not what the tenant agreed to pay.</p>
    */
   private labourAsQuoted({ labourRate, labourUnit }: StockPurchaseLineDto): string {
     return isMetalUnit(labourUnit)

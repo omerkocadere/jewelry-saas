@@ -79,6 +79,24 @@ public static class QueryableExtensions
         if (string.IsNullOrWhiteSpace(orderBy))
             return query;
 
+        return DynamicQueryableExtensions.OrderBy(query, TotalSort(orderBy, columns, uniqueKey));
+    }
+
+    /// <summary>
+    /// <see cref="OrderBy{T}(IQueryable{T}, string?, SortColumns, string)"/> after a key of the list's own: the rows
+    /// <paramref name="query"/> already ranks — the exact letters first, say — each run in the order the client asked for,
+    /// made total the same way.
+    /// </summary>
+    public static IOrderedQueryable<T> ThenBy<T>(
+        this IOrderedQueryable<T> query,
+        string orderBy,
+        SortColumns columns,
+        string uniqueKey = "Id"
+    ) => DynamicQueryableExtensions.ThenBy(query, TotalSort(orderBy, columns, uniqueKey));
+
+    /// <summary><paramref name="orderBy"/> in the list's own paths, the unique key last unless it names it already.</summary>
+    private static string TotalSort(string orderBy, SortColumns columns, string uniqueKey)
+    {
         var sort =
             columns.Translate(orderBy)
             ?? throw new ArgumentException($"'{orderBy}' is not a sort this list offers.", nameof(orderBy));
@@ -91,7 +109,7 @@ public static class QueryableExtensions
         if (!namesUniqueKey)
             sort += keys[^1].EndsWith(" desc", StringComparison.Ordinal) ? $", {uniqueKey} desc" : $", {uniqueKey}";
 
-        return DynamicQueryableExtensions.OrderBy(query, sort);
+        return sort;
     }
 
     // Applies pagination with AsNoTracking for better performance

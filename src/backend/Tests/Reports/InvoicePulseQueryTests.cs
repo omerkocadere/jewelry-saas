@@ -2,7 +2,6 @@ using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Application.Reports.GetInvoicePulse;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
@@ -10,7 +9,7 @@ using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 namespace KuyumSmart.Tests.Reports;
 
 /// <summary>
-/// What the dashboard says the shop invoiced today, this week and this month: issued invoices only, one a sale, cut
+/// What the dashboard says the tenant invoiced today, this week and this month: issued invoices only, one a sale, cut
 /// on the windows the sales figures beside it are cut on.
 /// </summary>
 /// <remarks>
@@ -20,7 +19,7 @@ namespace KuyumSmart.Tests.Reports;
 [Collection(SqlServerCollection.Name)]
 public class InvoicePulseQueryTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     /// <summary>Thursday 1 October 2026, noon: the week opened on Monday the 28th, the month this morning.</summary>
     private static readonly DateTimeOffset Today = Now;
@@ -38,15 +37,9 @@ public class InvoicePulseQueryTests(SqlServerFixture fixture) : IAsyncLifetime
         {
             await db.Invoices.IgnoreQueryFilters().ExecuteDeleteAsync();
 
-            // No settings row, so the shop invoices in the demo — the mode a shop that never opened the
+            // No settings row, so the tenant invoices in the demo — the mode a tenant that never opened the
             // settings is in.
             await db.InvoicingSettings.IgnoreQueryFilters().Where(s => s.TenantId == Tenant).ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
         }
 
         _fis = await FisSeed.BareAsync(fixture, Tenant, "2026-91001", Today);
@@ -143,7 +136,7 @@ public class InvoicePulseQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ASaleInvoicedInTheDemoAndThenForReal_IsOneInvoice_TheRealOne()
     {
-        // The shop is back in the demo. Both rows stand for it — its own mode's, and the real one that is
+        // The tenant is back in the demo. Both rows stand for it — its own mode's, and the real one that is
         // a legal document whatever it switches to — and the sale still has one invoice.
         await SeedAsync(Claim(Order("o-both"), 10_000m), Today);
         await SeedAsync(Claim(Order("o-both"), 10_250m, InvoicingMode.PayFlexLive), Today);
@@ -155,7 +148,7 @@ public class InvoicePulseQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnotherModesInvoice_IsNothingOnceTheShopHasLeftThatMode()
+    public async Task AnotherModesInvoice_IsNothingOnceTheTenantHasLeftThatMode()
     {
         await SeedAsync(Claim(Order("o-test"), 10_000m, InvoicingMode.PayFlexTest), Today);
 
@@ -189,7 +182,7 @@ public class InvoicePulseQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AShopThatIssuedNothing_ReadsNoughtInEveryPeriod()
+    public async Task ATenantThatIssuedNothing_ReadsNoughtInEveryPeriod()
     {
         var pulse = await ReadAsync();
 

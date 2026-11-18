@@ -1,5 +1,6 @@
 using KuyumSmart.Application.AiStudio.Credits.Common;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Infrastructure.Data;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,18 +13,20 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// concurrent double-spend by the lots' <c>rowversion</c> token with bounded retry-on-conflict.
 /// </summary>
 /// <remarks>
-/// Each operation runs against its OWN short-lived <see cref="ApplicationDbContext"/>, resolved from a fresh DI
+/// <para>Each operation runs against its OWN short-lived <see cref="ApplicationDbContext"/>, resolved from a fresh DI
 /// scope. That isolation is deliberate: the wallet is a self-contained transactional boundary, so its
-/// <c>SaveChanges</c> persists only wallet entities — never whatever the caller happens to be tracking — and its
-/// retry path can <see cref="Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.Clear"/> a stale snapshot
-/// between attempts (the house retry-on-concurrency idiom, shared with <c>CreditExpirySweeper</c> and
-/// <c>ExecuteInTransactionAsync</c>) without ever detaching a caller's entities (e.g. the background runner's job).
-/// Queries use <see cref="EntityFrameworkQueryableExtensions.IgnoreQueryFilters"/> with an explicit
-/// <c>TenantId</c> predicate so the wallet behaves identically from a request scope or a background job
-/// (which has no ambient tenant context).
+/// <c>SaveChanges</c> persists only wallet entities — never whatever the caller happens to be tracking — and its retry
+/// path can <see cref="Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.Clear"/> a stale snapshot between
+/// attempts (the house retry-on-concurrency idiom, shared with <c>CreditExpirySweeper</c> and
+/// <c>ExecuteInTransactionAsync</c>) without ever detaching a caller's entities (e.g. the background runner's
+/// job).</para>
+///
+/// <para><b>Whose rows.</b> That scope is the tenant whose wallet it is
+/// (<see cref="IDataScopeRunner.InTenantAsync{T}"/>), whoever asks — the tenant's own request, its render, or a
+/// platform admin reading its balance — so every read goes through the tenant filter set to it.</para>
 /// </remarks>
 public sealed partial class CreditWalletService(
-    IServiceScopeFactory scopeFactory,
+    IDataScopeRunner scopes,
     TimeProvider timeProvider,
     ILogger<CreditWalletService> logger
 ) : IAiStudioCreditService
@@ -52,7 +55,7 @@ public sealed partial class CreditWalletService(
             amount,
             async (db, ct) =>
             {
-                var lots = await UsableLots(db, tenantId).ToListAsync(ct);
+                var lots = await UsableLots(db).ToListAsync(ct);
 
                 var available = lots.Sum(l => l.RemainingCredits);
                 if (available < amount)
@@ -108,10 +111,7 @@ public sealed partial class CreditWalletService(
                 // refund). Both post under refundReference, the same reference either shape reads — so a later
                 // call always sees what an earlier one already refunded and only nets the remainder.
                 var net = await db
-                    .CreditTransactions.IgnoreQueryFilters()
-                    .Where(t =>
-                        t.TenantId == tenantId && (t.Reference == consumeReference || t.Reference == refundReference)
-                    )
+                    .CreditTransactions.Where(t => t.Reference == consumeReference || t.Reference == refundReference)
                     .SumAsync(t => t.Amount, ct);
                 var outstanding = Math.Max(-net, 0);
                 var toRefund = Math.Min(amount ?? outstanding, outstanding);
@@ -121,7 +121,7 @@ public sealed partial class CreditWalletService(
                 // Credits land on the soonest-expiring usable lot so they stay first in line (FIFO-consistent);
                 // if none remain, a fresh refund lot is minted carrying the amount. Depleted/Expired lots are
                 // never resurrected.
-                var lot = await ActiveLots(db, tenantId).FirstOrDefaultAsync(ct);
+                var lot = await ActiveLots(db).FirstOrDefaultAsync(ct);
                 if (lot is null)
                 {
                     lot = CreditLot.CreateRefundLot(tenantId, toRefund, timeProvider.GetUtcNow());
@@ -150,10 +150,9 @@ public sealed partial class CreditWalletService(
     public async Task<CreditBalanceDto> GetBalanceAsync(int tenantId, CancellationToken cancellationToken = default)
     {
         var lots = await WithContextAsync(
+            tenantId,
             (db, ct) =>
-                UsableLots(db, tenantId)
-                    .Select(l => new CreditLotSummaryDto(l.RemainingCredits, l.ExpiresAt))
-                    .ToListAsync(ct),
+                UsableLots(db).Select(l => new CreditLotSummaryDto(l.RemainingCredits, l.ExpiresAt)).ToListAsync(ct),
             cancellationToken
         );
 
@@ -169,7 +168,8 @@ public sealed partial class CreditWalletService(
         // A single SQL SUM — this fail-fast check only needs the total, not GetBalanceAsync's per-lot
         // CreditLotSummaryDto projection (that shape exists for the balance display, not this comparison).
         var total = await WithContextAsync(
-            (db, ct) => UsableLots(db, tenantId).SumAsync(l => l.RemainingCredits, ct),
+            tenantId,
+            (db, ct) => UsableLots(db).SumAsync(l => l.RemainingCredits, ct),
             cancellationToken
         );
 
@@ -196,6 +196,7 @@ public sealed partial class CreditWalletService(
         CancellationToken cancellationToken
     ) =>
         WithContextAsync(
+            tenantId,
             async (db, ct) =>
             {
                 for (var i = 0; i < MaxConcurrencyRetries; i++)
@@ -217,33 +218,32 @@ public sealed partial class CreditWalletService(
         );
 
     /// <summary>Runs <paramref name="work"/> against a fresh, wallet-owned <see cref="ApplicationDbContext"/> from its
-    /// own DI scope — the single isolation seam every operation shares.</summary>
-    private async Task<T> WithContextAsync<T>(
+    /// own DI scope, in <paramref name="tenantId"/>'s tenant — the single isolation seam every operation
+    /// shares.</summary>
+    private Task<T> WithContextAsync<T>(
+        int tenantId,
         Func<ApplicationDbContext, CancellationToken, Task<T>> work,
         CancellationToken cancellationToken
-    )
-    {
-        // CreateAsyncScope + await using: ApplicationDbContext is IAsyncDisposable, so the scope must dispose
-        // asynchronously (a sync `using` would force the context's synchronous Dispose path).
-        await using var scope = scopeFactory.CreateAsyncScope();
-        return await work(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), cancellationToken);
-    }
+    ) =>
+        scopes.InTenantAsync(
+            tenantId,
+            services => work(services.GetRequiredService<ApplicationDbContext>(), cancellationToken)
+        );
 
     // ============================================================
     // Lot queries
     // ============================================================
 
     /// <summary>
-    /// Tenant-scoped, expiry-ordered lots that are <see cref="CreditLotStatus.Active"/> and not yet expired.
+    /// The tenant's expiry-ordered lots that are <see cref="CreditLotStatus.Active"/> and not yet expired.
     /// Refund takes the soonest-expiring lot from this set to top up (restoring the original FIFO expiry), or mints a
     /// fresh refund lot when none is active — it does not resurrect Depleted/Expired lots.
     /// </summary>
-    private IQueryable<CreditLot> ActiveLots(ApplicationDbContext db, int tenantId)
+    private IQueryable<CreditLot> ActiveLots(ApplicationDbContext db)
     {
         var now = timeProvider.GetUtcNow();
         return db
-            .CreditLots.IgnoreQueryFilters()
-            .Where(l => l.TenantId == tenantId && l.Status == CreditLotStatus.Active && l.ExpiresAt > now)
+            .CreditLots.Where(l => l.Status == CreditLotStatus.Active && l.ExpiresAt > now)
             .OrderBy(l => l.ExpiresAt)
             .ThenBy(l => l.Id);
     }
@@ -255,8 +255,8 @@ public sealed partial class CreditWalletService(
     /// <c>RemainingCredits &gt; 0</c> — the predicate is belt-and-braces against that invariant ever loosening,
     /// spelled once here instead of at every query site.
     /// </summary>
-    private IQueryable<CreditLot> UsableLots(ApplicationDbContext db, int tenantId) =>
-        ActiveLots(db, tenantId).Where(l => l.RemainingCredits > 0);
+    private IQueryable<CreditLot> UsableLots(ApplicationDbContext db) =>
+        ActiveLots(db).Where(l => l.RemainingCredits > 0);
 
     // ============================================================
     // Logging

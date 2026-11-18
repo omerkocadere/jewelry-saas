@@ -13,7 +13,7 @@ public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaym
             .WithName(localizer["PropertyName.TenantId"]);
 
         // The amount is the admin's to say, for both kinds — see RecordPaymentCommand. A period may be opened at
-        // 0 (a shop that pays nothing), but the 0 is said; a supplementary payment is more than nothing.
+        // 0 (a tenant that pays nothing), but the 0 is said; a supplementary payment is more than nothing.
         RuleFor(x => x.Amount)
             .NotNull()
             .GreaterThanOrEqualTo(0)

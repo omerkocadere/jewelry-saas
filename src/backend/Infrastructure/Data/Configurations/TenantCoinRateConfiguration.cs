@@ -18,12 +18,10 @@ public sealed class TenantCoinRateConfiguration : IEntityTypeConfiguration<Tenan
         builder.Property(r => r.SellPureGoldGrams).HasPrecision(9, 3);
 
         // Restrict: a coin that any tenant has priced cannot be deleted out from under it.
-        builder
-            .HasOne(r => r.GoldCoin)
-            .WithMany()
-            .HasForeignKey(r => r.GoldCoinId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(r => r.GoldCoin).WithMany().HasForeignKey(r => r.GoldCoinId).OnDelete(DeleteBehavior.Restrict);
 
-        // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
+        // NOTE: no standalone TenantId index. EntityIndexConventions skips it when a non-filtered
+        // composite already leads with TenantId, which the unique index above does — it serves a bare
+        // WHERE TenantId = @t as a left prefix, so a second index would be write cost for no read.
     }
 }

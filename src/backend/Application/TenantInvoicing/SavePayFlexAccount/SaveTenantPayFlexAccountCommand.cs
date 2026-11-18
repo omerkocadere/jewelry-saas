@@ -7,12 +7,12 @@ using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.TenantInvoicing.SavePayFlexAccount;
 
-/// <summary>Saves a shop's PayFlex account — or replaces the one saved.</summary>
-/// <param name="TenantId">The shop. Taken from the route.</param>
+/// <summary>Saves a tenant's PayFlex account — or replaces the one saved.</summary>
+/// <param name="TenantId">The tenant. Taken from the route.</param>
 /// <param name="InstitutionId">PayFlex's institution code (<i>kurum kodu</i>).</param>
 /// <param name="Password">Stored encrypted; never read back to a screen.</param>
-/// <param name="OnlineEArchivePrefix">The three characters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Empty for a shop with no online orders.</param>
-/// <param name="CounterEArchivePrefix">The three characters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Empty for a shop that invoices no fiş.</param>
+/// <param name="OnlineEArchivePrefix">The three characters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Empty for a tenant with no online orders.</param>
+/// <param name="CounterEArchivePrefix">The three characters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Empty for a tenant that invoices no fiş.</param>
 /// <param name="EInvoicePrefix">The three characters e-Fatura invoice numbers start with.</param>
 /// <param name="EInvoiceSenderAlias">The sender unit (<i>gönderici birim</i>) e-Fatura invoices go out under.</param>
 /// <param name="EArchiveSenderAlias">The sender unit e-Arşiv invoices go out under. Not the e-Fatura one: PayFlex refuses an invoice sent under the other kind's.</param>
@@ -43,12 +43,12 @@ internal sealed class SaveTenantPayFlexAccountCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        // Before anything is asked of PayFlex: a wrong shop is no reason to send it a password.
+        // Before anything is asked of PayFlex: a wrong tenant is no reason to send it a password.
         if (await tenants.EnsureExistsAsync(request.TenantId, cancellationToken) is { IsFailure: true } missing)
             return Result.Failure<TenantInvoicingDto>(missing.Error);
 
         // A live account is not even checked on a server that does not issue live invoices: checking is a call to the
-        // shop's real PayFlex account.
+        // tenant's real PayFlex account.
         if (
             request.Environment == PayFlexEnvironment.Live
             && settings.EnsureAllowed(InvoicingMode.PayFlexLive) is { IsFailure: true } locked
@@ -74,7 +74,7 @@ internal sealed class SaveTenantPayFlexAccountCommandHandler(
         if (verified.IsFailure)
             return Result.Failure<TenantInvoicingDto>(verified.Error);
 
-        // Sealed for the shop it will be opened for: the same ciphertext copied into another shop's row will not open there.
+        // Sealed for the tenant it will be opened for: the same ciphertext copied into another tenant's row will not open there.
         var protectedPassword = protector.Protect(
             credentials.Password,
             InvoicingSettings.SecretPurpose(request.TenantId)

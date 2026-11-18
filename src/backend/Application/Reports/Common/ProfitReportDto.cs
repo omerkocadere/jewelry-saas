@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.Reports.Common;
 
 /// <summary>
-/// What the shop earned over a period — işlem kârı, summed per unit.
+/// What the tenant earned over a period — işlem kârı, summed per unit.
 /// </summary>
 /// <remarks>
 /// <para><b>Per unit, and never across units.</b> A gold fiş earns has altın, a silver one has gümüş,

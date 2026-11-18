@@ -24,8 +24,10 @@ public sealed class CreateSubscriptionCommandHandler(
     public async Task<Result<int>> Handle(CreateSubscriptionCommand request, CancellationToken cancellationToken)
     {
         // The unique constraint on Subscriptions(TenantId) enforces one subscription per tenant.
+        // The platform's request: the tenant it names, read across tenants.
         var subscriptionExists = await dbContext
-            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.None)
+            .Subscriptions.AcrossTenants()
+            .ForTenant(request.TenantId, PeriodIncludeStrategy.None)
             .AnyAsync(cancellationToken);
 
         if (subscriptionExists)

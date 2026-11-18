@@ -15,7 +15,7 @@ namespace KuyumSmart.Application.Reports.GetTenantReport;
 /// this response be the <i>valuation</i> has — net weight times milyem <i>plus işçilik</i>, the figure a
 /// fiş counts a piece at. İşçilik beside a purity and a weight <i>is</i> the cost
 /// (<c>ProductConfidentiality</c>), so a response carrying it may only reach the roles that may read what
-/// the shop paid. A seller reaches the dashboard through no route at all; were one ever opened, this
+/// the tenant paid. A seller reaches the dashboard through no route at all; were one ever opened, this
 /// figure would have to be recomputed at the nominal hallmark rather than merely hidden in a template.
 /// <para>
 /// See <c>StockValuation</c> for the rule itself and for why it is deliberately not the physical metal
@@ -65,20 +65,20 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     /// </summary>
     /// <remarks>
     /// <para><b>The rate is a per-month figure, so a window under a month has to be scaled up to
-    /// produce one — and scaling up is what turns a young shop's noise into a page of red.</b> A
+    /// produce one — and scaling up is what turns a young tenant's noise into a page of red.</b> A
     /// tenant that imported its catalogue three days ago would otherwise divide by 0.1 months:
     /// six sales become sixty a month, and a category holding forty pieces reads 0.67 months of
     /// cover and lands in the supply table as <c>Kritik</c>. Every category does, at once.</para>
     ///
     /// <para>Thirty is the floor because thirty is the unit — clamped here the window can only ever
-    /// be scaled <i>down</i>, never up, so a shop younger than a month reads as having more cover
+    /// be scaled <i>down</i>, never up, so a tenant younger than a month reads as having more cover
     /// than it has rather than less. That is the direction to err in: an unnecessary "you have
     /// plenty" is ignorable, an unnecessary "you run out next week" on every line teaches the reader
     /// to stop reading the column.</para>
     ///
     /// <para>Note this is the opposite failure to the one <see cref="MaxRecentSalesDays"/>'s clamp
     /// was added for. Capping at the tenant's age fixes a rate that reads ~20% low on a 71-day-old
-    /// shop; without a floor the same clamp over-corrects hardest on exactly the tenants it was
+    /// tenant; without a floor the same clamp over-corrects hardest on exactly the tenants it was
     /// meant to help.</para>
     /// </remarks>
     private const int MinRecentSalesDays = 30;
@@ -87,9 +87,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     {
         var now = timeProvider.GetUtcNow();
 
-        // Base query: Active products only. Tenant filter is auto-applied by EF Core global filter.
-        var baseQuery = dbContext
-            .Products.AsNoTracking()
+        // Whose pieces every figure below counts: the tenant's own through the tenant filter, or every tenant's for the
+        // platform, whose dashboard is the whole platform's stock on purpose.
+        var products = dbContext.Products.WithinScope();
+
+        // Base query: Active products only.
+        var baseQuery = products
+            .AsNoTracking()
             .Where(p => p.State == ProductState.Active)
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
@@ -97,7 +101,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // here, so no two cards on the page can count a piece differently.
         var stock = StockValuation.Measure(baseQuery);
 
-        // The rate's denominator has to be a window the shop actually traded in. A tenant whose first
+        // The rate's denominator has to be a window the tenant actually traded in. A tenant whose first
         // product was stocked 71 days ago has not had 90 days of selling history, and dividing by 90
         // invents 19 empty days: every per-category rate lands ~20% low and every months-of-cover
         // figure ~25% optimistic — on precisely the young tenants a stock warning is most worth
@@ -105,8 +109,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // days between stocking and the opening sale are real days of no demand and belong in the
         // denominator. Floored at MinRecentSalesDays — see there for why narrowing without a floor
         // fails harder than not narrowing at all.
-        var firstStockedAt = await dbContext
-            .Products.AsNoTracking()
+        var firstStockedAt = await products
+            .AsNoTracking()
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
             .Select(p => (DateTimeOffset?)p.Created)
             .MinAsync(cancellationToken);
@@ -123,8 +127,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // IX_Products_TenantId_SoldAt, not the active set, so it is deliberately not derived from
         // `baseQuery`. Filtered on SoldAt rather than State: trashing a product must not retroactively
         // erase the sale that set this rate.
-        var recentSalesQuery = dbContext
-            .Products.AsNoTracking()
+        var recentSalesQuery = products
+            .AsNoTracking()
             .Where(p => p.SoldAt >= now.AddDays(-recentSalesDays))
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
@@ -414,8 +418,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // UTC. See `ReportWindows.EpochDay`.
         var intakeData = await StockValuation
             .Measure(
-                dbContext
-                    .Products.AsNoTracking()
+                products
+                    .AsNoTracking()
                     .Where(p => p.Created >= intakeFrom)
                     .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
             )

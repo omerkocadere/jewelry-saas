@@ -18,8 +18,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { PriceScreenEditDialog } from './price-screen-edit-dialog';
 
 /**
- * A dollar shop's screen. Its board draws no notes, so the checklist offers none — but the screen still
- * holds the dollar note it was paired with, ready for the day the shop prices in lira.
+ * A dollar tenant's screen. Its board draws no notes, so the checklist offers none — but the screen still
+ * holds the dollar note it was paired with, ready for the day the tenant prices in lira.
  */
 const SCREEN: PriceScreenSummaryDto = {
   id: 3,
@@ -40,7 +40,11 @@ const OFFERED: PriceScreenAssetDto[] = [
 
 @Component({
   imports: [PriceScreenEditDialog],
-  template: `<app-price-screen-edit-dialog [(visible)]="open" [screen]="screen" [assets]="assets" />`,
+  template: `<app-price-screen-edit-dialog
+    [(visible)]="open"
+    [screen]="screen"
+    [assets]="assets"
+  />`,
 })
 class HostComponent {
   readonly open = signal(true);
@@ -55,9 +59,8 @@ interface DialogSeams {
 }
 
 async function render(answer: () => Observable<void> = () => of(undefined)) {
-  const updatePriceScreen = vi.fn<(id: number, command: UpdatePriceScreenCommand) => Observable<void>>(
-    answer,
-  );
+  const updatePriceScreen =
+    vi.fn<(id: number, command: UpdatePriceScreenCommand) => Observable<void>>(answer);
 
   await TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -124,8 +127,11 @@ describe('PriceScreenEditDialog', () => {
 
     await submit(dialog.editForm);
 
-    expect(dialog.editForm().errors().map((error) => error.message)).toContain(
-      'No board quotes COIN:9 any more.',
-    );
+    expect(
+      dialog
+        .editForm()
+        .errors()
+        .map((error) => error.message),
+    ).toContain('No board quotes COIN:9 any more.');
   });
 });

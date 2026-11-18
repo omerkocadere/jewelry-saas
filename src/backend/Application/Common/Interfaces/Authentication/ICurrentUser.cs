@@ -27,10 +27,10 @@ public interface ICurrentUser
     /// </summary>
     bool CanManageStore => IsTenantAdmin || IsStockOfficer;
 
-    // ── What a role may see of the shop's money ───────────────────────────────
+    // ── What a role may see of the tenant's money ───────────────────────────────
     //
     // Named rules rather than a role test at each site, because "is this person an admin" is not the
-    // question and answering it is how both of these went wrong. A field that says what the shop paid
+    // question and answering it is how both of these went wrong. A field that says what the tenant paid
     // or made goes behind one of these two, and choosing between them is the whole of the decision.
     //
     // Scope ("which store, which drawer") and authority ("may overrule someone else's transfer") stay
@@ -45,16 +45,16 @@ public interface ICurrentUser
     /// margin in when they add a piece, and the edit form loads what it will save — gating this on
     /// <see cref="IsAnyAdmin"/> hid nothing from them and silently wiped both fields on their next
     /// save. The seller at the counter is the one who never sees them; what they negotiate with is the
-    /// shop's stated latitude.
+    /// tenant's stated latitude.
     /// </remarks>
     bool CanSeeProductCost => IsAnyAdmin || IsStockOfficer;
 
     /// <summary>
-    /// What the shop made: a fiş's profit columns, a drawer's cost basis, the profit report.
+    /// What the tenant made: a fiş's profit columns, a drawer's cost basis, the profit report.
     /// </summary>
     /// <remarks>
     /// Narrower than <see cref="CanSeeProductCost"/> on purpose. Knowing what a piece cost is part of
-    /// putting it on the shelf; knowing what the shop earned on it is not part of any job but the
+    /// putting it on the shelf; knowing what the tenant earned on it is not part of any job but the
     /// owner's.
     /// </remarks>
     bool CanSeeEarnings => IsAnyAdmin;

@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Users.Common;
+
 namespace KuyumSmart.Application.Users.Register;
 
 /// <summary>
@@ -13,7 +15,7 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
 
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256).WithName(localizer["PropertyName.Email"]);
 
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.Password"]);
+        RuleFor(x => x.Password).NewPassword(localizer).WithName(localizer["PropertyName.Password"]);
 
         RuleFor(x => x.PreferredCurrency)
             .IsInEnum()

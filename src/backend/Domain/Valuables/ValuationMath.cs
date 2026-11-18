@@ -12,7 +12,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// </param>
 /// <param name="Amount">
 /// <paramref name="UnitPrice"/> × quantity, in the display currency — the figure the counter is quoted,
-/// and the shop's standard a fiş line's price is judged against. <c>null</c> whenever
+/// and the tenant's standard a fiş line's price is judged against. <c>null</c> whenever
 /// <paramref name="UnitPrice"/> is.
 /// </param>
 /// <param name="PureGoldGrams">
@@ -44,9 +44,9 @@ public sealed record ValuationResult(decimal? UnitPrice, decimal? Amount, decima
 /// Turns a quantity of a valuable into money and into fine metal.
 /// </summary>
 /// <remarks>
-/// <para><b>What a shop pays for metal and what the metal is are two different numbers.</b> A
+/// <para><b>What a tenant pays for metal and what the metal is are two different numbers.</b> A
 /// jeweler buys 22K scrap at around 890‰ rather than its 916‰ hallmark, and that gap is the margin.
-/// Price the scrap at 916 and the shop buys at a loss; book the stock at 890 and the vault's has
+/// Price the scrap at 916 and the tenant buys at a loss; book the stock at 890 and the vault's has
 /// total drifts below the metal actually in the drawer. Every method here keeps the two apart:
 /// <see cref="ValuationResult.Amount"/> follows the payable rate, <see cref="ValuationResult.PureGoldGrams"/>
 /// follows physics.</para>
@@ -61,7 +61,7 @@ public static class ValuationMath
     /// </summary>
     /// <param name="money">
     /// Signed. A residual owed one way or the other keeps its direction through the conversion —
-    /// dropping the sign here would turn a debt the shop owes into one it is owed, and the result is
+    /// dropping the sign here would turn a debt the tenant owes into one it is owed, and the result is
     /// a perfectly valid number that nothing downstream can catch.
     /// </param>
     /// <param name="gramRate">Market price of one gram of fine metal, in that same money.</param>
@@ -96,8 +96,7 @@ public static class ValuationMath
     /// <para><b>The rounding happens on the product, never on the factor.</b> A milyem rounded before it
     /// is multiplied loses its fourth digit on every gram of the piece.</para>
     /// </remarks>
-    public static decimal RoundFineGrams(decimal fineGrams) =>
-        Math.Round(fineGrams, 3, MidpointRounding.AwayFromZero);
+    public static decimal RoundFineGrams(decimal fineGrams) => Math.Round(fineGrams, 3, MidpointRounding.AwayFromZero);
 
     /// <summary>
     /// Money's minor unit: two decimals, away from zero — the rounding the till mirrors with
@@ -145,12 +144,12 @@ public static class ValuationMath
     }
 
     /// <summary>
-    /// Values gold or a silver bar held by weight, priced per gram against the shop's own milyem.
+    /// Values gold or a silver bar held by weight, priced per gram against the tenant's own milyem.
     /// </summary>
     /// <param name="grams">Weight on the scale.</param>
     /// <param name="payableFineness">
     /// Fineness actually paid for — the tenant's alış or satış milyemi for this hallmark, or the hallmark
-    /// itself when the shop has set none. A silver bar's may pass 1: a certified bar trades above its metal.
+    /// itself when the tenant has set none. A silver bar's may pass 1: a certified bar trades above its metal.
     /// </param>
     /// <param name="gramRate">
     /// Live price of one gram of the metal's fine form — has altın for gold, has gümüş for a silver bar — in the
@@ -158,7 +157,7 @@ public static class ValuationMath
     /// </param>
     /// <param name="pureGoldGrams">
     /// Fine gold this line carries, from <see cref="PureMetal.GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/>
-    /// — zero for silver, which carries none: a silver line that said otherwise would overstate the shop's gold
+    /// — zero for silver, which carries none: a silver line that said otherwise would overstate the tenant's gold
     /// position by the whole silver drawer.
     /// </param>
     /// <remarks>
@@ -171,30 +170,24 @@ public static class ValuationMath
     /// <para>Same shape as <see cref="Coin"/>, which takes the coin's fine gold from the catalog for
     /// the same reason — price and metal are two independent facts and neither may be inferred from
     /// the other. <c>PureGoldGrams</c> answers in gold only; what a silver bar counts for in has gümüş is
-    /// <see cref="FineValuation.Of"/>, on the shop's own board.</para>
+    /// <see cref="FineValuation.Of"/>, on the tenant's own board.</para>
     /// </remarks>
     public static ValuationResult Metal(
         decimal grams,
         decimal payableFineness,
         decimal gramRate,
         decimal pureGoldGrams
-    ) =>
-        Line(
-            unitPrice: payableFineness * gramRate,
-            quantity: grams,
-            pureGrams: pureGoldGrams,
-            rateUsed: gramRate
-        );
+    ) => Line(unitPrice: payableFineness * gramRate, quantity: grams, pureGrams: pureGoldGrams, rateUsed: gramRate);
 
     /// <summary>
-    /// Values minted coins (sarrafiye) off the shop's own has multiplier for the piece.
+    /// Values minted coins (sarrafiye) off the tenant's own has multiplier for the piece.
     /// </summary>
     /// <param name="pureGoldGramsPerCoin">
     /// Has grams one piece counts for — the tenant's has çarpanı, or the catalog convention when it has
     /// set none. Books the drawer, and takes no part in the price.
     /// </param>
     /// <param name="payablePureGoldGramsPerCoin">
-    /// Has grams one piece is priced against on this side: the alış çarpanı when the shop is buying,
+    /// Has grams one piece is priced against on this side: the alış çarpanı when the tenant is buying,
     /// the satış çarpanı when it is selling.
     /// </param>
     /// <param name="count">Number of pieces.</param>
@@ -202,11 +195,11 @@ public static class ValuationMath
     /// <remarks>
     /// <para><b>A sarraf quotes coins in has, not in lira.</b> A çeyrek is "1,605 has", bought at 1,585
     /// and sold at 1,625, and the price is whatever that many grams cost today. Reading a provider's
-    /// lira quote for the piece instead meant the shop could not price a coin nobody quoted — reşat,
+    /// lira quote for the piece instead meant the tenant could not price a coin nobody quoted — reşat,
     /// hamit, anything it added itself — and could not price any coin at all during an outage.</para>
     ///
     /// <para><b>Exactly the shape of <see cref="Metal"/>, and for the same reason.</b> One figure prices
-    /// the line and a different one books the metal, so the shop's margin never becomes gold in a
+    /// the line and a different one books the metal, so the tenant's margin never becomes gold in a
     /// drawer and the drawer never quietly pays for the margin.</para>
     /// </remarks>
     public static ValuationResult Coin(

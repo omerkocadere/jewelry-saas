@@ -65,7 +65,7 @@ export class ExchangeRateBar {
   /**
    * Every pill is a rate — a gram of has or silver, a note, EUR/USD — never a has figure, so it is
    * printed as a rate: two places at least, up to the four a rate is held to (`(18,4)`). Two at most
-   * left a USD shop reading EUR/USD 1.08 and XAG/USD 1.20, about a cent's resolution on a figure the
+   * left a USD tenant reading EUR/USD 1.08 and XAG/USD 1.20, about a cent's resolution on a figure the
    * counter prints to four.
    */
   protected readonly rateDigits = `1.2-${UNIT_PRICE_DECIMALS}`;

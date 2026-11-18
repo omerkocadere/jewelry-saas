@@ -7,7 +7,13 @@ namespace KuyumSmart.Tests.PriceScreens;
 public class PriceScreenDefaultsTests
 {
     private static GoldCoin Coin(int id, string code, bool active = true) =>
-        new() { Id = id, Code = code, IsActive = active, PureGoldGrams = 1m };
+        new()
+        {
+            Id = id,
+            Code = code,
+            IsActive = active,
+            PureGoldGrams = 1m,
+        };
 
     [Fact]
     public void ANewScreen_ShowsGramAltin_TwentyTwoAndFourteenAyar_Silver_AndBothNotes()
@@ -28,7 +34,9 @@ public class PriceScreenDefaultsTests
     {
         var assets = PriceScreenDefaults.VisibleAssets([]);
 
-        foreach (var karat in KaratFineness.GoldKarats.Where(karat => !PriceScreenLines.DefaultGoldKarats.Contains(karat)))
+        foreach (
+            var karat in KaratFineness.GoldKarats.Where(karat => !PriceScreenLines.DefaultGoldKarats.Contains(karat))
+        )
             Assert.DoesNotContain(ValuableRef.Gold(karat).AssetKey, assets);
     }
 
@@ -42,22 +50,20 @@ public class PriceScreenDefaultsTests
     }
 
     /// <summary>
-    /// Every coin a board carries, eski and yeni — the shop switches off the ones it does not want, rather
+    /// Every coin a board carries, eski and yeni — the tenant switches off the ones it does not want, rather
     /// than finding half of them missing. Reşat and Hamit are not on a board at all, and a retired coin is
     /// nobody's to show.
     /// </summary>
     [Fact]
     public void ANewScreen_ShowsEveryCoinABoardCarries_AndOnlyActiveOnes()
     {
-        var assets = PriceScreenDefaults.VisibleAssets(
-            [
-                Coin(1, GoldCoinCatalog.CeyrekYeni),
-                Coin(2, GoldCoinCatalog.CeyrekEski),
-                Coin(3, GoldCoinCatalog.BesibirlikYeni, active: false),
-                Coin(4, GoldCoinCatalog.Resat),
-                Coin(5, GoldCoinCatalog.Hamit),
-            ]
-        );
+        var assets = PriceScreenDefaults.VisibleAssets([
+            Coin(1, GoldCoinCatalog.CeyrekYeni),
+            Coin(2, GoldCoinCatalog.CeyrekEski),
+            Coin(3, GoldCoinCatalog.BesibirlikYeni, active: false),
+            Coin(4, GoldCoinCatalog.Resat),
+            Coin(5, GoldCoinCatalog.Hamit),
+        ]);
 
         Assert.Contains(ValuableRef.Coin(1).AssetKey, assets);
         Assert.Contains(ValuableRef.Coin(2).AssetKey, assets);

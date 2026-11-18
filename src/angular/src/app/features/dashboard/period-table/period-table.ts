@@ -15,7 +15,14 @@ import {
   periodRows,
 } from '../period-report';
 import { RATE_DAYS } from '../pulse-metrics';
-import { DailyPoint, PeriodMetric, PulsePeriod, toDate, toDayNumber, Totals } from '../sales-calendar';
+import {
+  DailyPoint,
+  PeriodMetric,
+  PulsePeriod,
+  toDate,
+  toDayNumber,
+  Totals,
+} from '../sales-calendar';
 
 /**
  * The explanation behind each column heading's "?".
@@ -83,7 +90,7 @@ interface TableRow {
  * **This replaces a headline with three percentages around it.** That card said "-%90 against your
  * normal pace" without printing the pace, "-%57" on a tile below it against a different thirty days,
  * and two more changes against yesterday and last week. Four baselines, one of them visible. The
- * shop owner's verdict — "çok fazla sayı var ve sayılar birbirini tutmuyor" — was accurate: the
+ * owner's verdict — "çok fazla sayı var ve sayılar birbirini tutmuyor" — was accurate: the
  * figures did agree, and nothing on the screen let a reader check that they did.
  *
  * **So every percentage sits under the figure it was measured against, and every line says what it
@@ -119,7 +126,7 @@ export class PeriodTable {
 
   readonly period = input.required<PulsePeriod>();
 
-  /** Whether the shop deals in each metal — a column of noughts is dropped rather than drawn. */
+  /** Whether the tenant deals in each metal — a column of noughts is dropped rather than drawn. */
   readonly metals = input.required<MetalsTraded>();
 
   /**
@@ -140,7 +147,7 @@ export class PeriodTable {
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  /** Revenue and the piece count always; a has column for each metal the shop sells. */
+  /** Revenue and the piece count always; a has column for each metal the tenant sells. */
   private readonly metrics = computed<PeriodMetric[]>(() => [
     'revenue',
     ...(this.metals().gold ? (['gold'] as const) : []),
@@ -161,7 +168,7 @@ export class PeriodTable {
   );
 
   /**
-   * The measure the pace's own trend is quoted in: the metal the shop sells, as a jeweler counts —
+   * The measure the pace's own trend is quoted in: the metal the tenant sells, as a jeweler counts —
    * and what the pieces sold for where it sells neither.
    */
   private readonly trendMetric = computed<PeriodMetric>(() => {
@@ -173,7 +180,9 @@ export class PeriodTable {
   });
 
   /** The table's lines and the days each reads — what its figures, and the note under them, cover. */
-  private readonly lines = computed(() => periodRows(this.soldPoints(), this.period(), this.sales().periodStarts));
+  private readonly lines = computed(() =>
+    periodRows(this.soldPoints(), this.period(), this.sales().periodStarts),
+  );
 
   protected readonly rows = computed<TableRow[]>(() => {
     const period = this.period();
@@ -197,10 +206,10 @@ export class PeriodTable {
 
   /**
    * What the percentages are, in one sentence — then the first of them worked through on the
-   * shop's own figures.
+   * tenant's own figures.
    *
    * **The rule alone did not land.** "Percentages: how far today is ahead of or behind the figure
-   * above" was read by the shop owner and meant nothing to him; the same sentence with "Bu ay 22.310 ₺,
+   * above" was read by the owner and meant nothing to him; the same sentence with "Bu ay 22.310 ₺,
    * Geçen ay 700.005 ₺ → -97%" under it is the thing he can check against the table above. The
    * example is the first line whose revenue differs from the period's — an equal pair is no example.
    */
@@ -229,7 +238,7 @@ export class PeriodTable {
   });
 
   /**
-   * "3 adet · 12,40 gr has altın" — what the shop took in over the period, in the units its columns
+   * "3 adet · 12,40 gr has altın" — what the tenant took in over the period, in the units its columns
    * are in. Null while the inventory half has not arrived.
    */
   protected readonly intakeLine = computed(() => {
@@ -254,7 +263,7 @@ export class PeriodTable {
 
   /**
    * Sales the revenue column cannot include, formatted here because Transloco interpolates raw
-   * values. Nought in a shop that never changed its currency, which is nearly every shop.
+   * values. Nought in a tenant that never changed its currency, which is nearly every tenant.
    *
    * Counted over the days the lines read and no others: a currency change months ago leaves every
    * figure on a day, week or month table complete, and a note under it would say otherwise.
@@ -264,7 +273,9 @@ export class PeriodTable {
     const count = this.sales().daily.reduce((sum, day) => {
       const n = toDayNumber(day.date);
 
-      return ranges.some((range) => n >= range.from && n <= range.to) ? sum + day.otherCurrencySaleCount : sum;
+      return ranges.some((range) => n >= range.from && n <= range.to)
+        ? sum + day.otherCurrencySaleCount
+        : sum;
     }, 0);
 
     return count > 0

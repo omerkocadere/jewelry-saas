@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Stores;
 
 namespace KuyumSmart.Application.PriceScreens.Pair;
 
-/// <summary>A shop admin types the code a TV shows, and the TV becomes one of the shop's screens.</summary>
+/// <summary>A tenant admin types the code a TV shows, and the TV becomes one of the tenant's screens.</summary>
 /// <remarks>
 /// <para><b>The screen is made before the code is claimed</b>, because the claim has to name it. If the
 /// code slipped away in between — expired, or another admin claimed it a heartbeat earlier — the new
@@ -36,13 +36,13 @@ internal sealed class PairPriceScreenCommandHandler(
         if (!pairings.IsPending(request.Code))
             return Result.Failure<int>(PriceScreenErrors.PairingCodeNotFound);
 
-        // The tenant filter narrows Stores to this shop, so another shop's store id finds nothing.
+        // The tenant filter narrows Stores to this tenant, so another tenant's store id finds nothing.
         if (!await context.Stores.AnyAsync(store => store.Id == request.StoreId, cancellationToken))
             return Result.Failure<int>(StoreErrors.NotFound(request.StoreId));
 
         var coins = await coinCatalog.AllAsync(cancellationToken);
 
-        // TenantId is stamped by TenantEntityInterceptor, as on every tenant row.
+        // TenantId is the data scope's, stamped when the row is added (ApplicationDbContext), as on every tenant row.
         var screen = new PriceScreen
         {
             StoreId = request.StoreId,

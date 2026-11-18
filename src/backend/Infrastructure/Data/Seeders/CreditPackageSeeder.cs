@@ -26,7 +26,7 @@ public static partial class CreditPackageSeeder
         // it was really 3.3x of a different vendor's price.
         //
         // Deliberately aggressive, because the product is new and nobody knows it works: the entry ticket
-        // matters more than the unit price to someone who has never seen a render. $20 is a decision a shop
+        // matters more than the unit price to someone who has never seen a render. $20 is a decision an
         // owner makes without a meeting. Gross margin lands at 70% / 60% / 50%.
         //
         // The curve stays KINKED, not linear — the middle drops the unit price 25% off entry, the top a

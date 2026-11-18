@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace KuyumSmart.Application.Valuables.Common;
 
-/// <summary>Each shop's margin version: a new one at every save.</summary>
+/// <summary>Each tenant's margin version: a new one at every save.</summary>
 /// <remarks>
 /// <para>The margin cache keys on it, so a save makes a new key rather than deleting an old one: a read that
 /// began before the save can only ever write the old key, and cannot put yesterday's margin back in front
@@ -10,8 +10,8 @@ namespace KuyumSmart.Application.Valuables.Common;
 ///
 /// <para><b>Counted from where no earlier process counted.</b> A count from zero would start again at every
 /// restart, and the keys with it: an entry a distributed cache kept across the restart — written before
-/// the shop's last save — would be read as current for as long as it lives. Each process starts every
-/// shop at a random origin of its own instead, so its keys are ones no earlier process wrote.</para>
+/// the tenant's last save — would be read as current for as long as it lives. Each process starts every
+/// tenant at a random origin of its own instead, so its keys are ones no earlier process wrote.</para>
 /// </remarks>
 public sealed class TenantRatesVersion
 {

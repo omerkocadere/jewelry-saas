@@ -36,7 +36,8 @@ internal static class OptionsServiceExtensions
             .AddValidatedOptions<SecretProtectionOptions>(SecretProtectionOptions.SectionName)
             .AddValidatedOptions<IkasOptions>(IkasOptions.SectionName)
             .AddValidatedOptions<InvoicingOptions>(InvoicingOptions.SectionName)
-            .AddValidatedOptions<ProxyHeadersOptions>(ProxyHeadersOptions.SectionName);
+            .AddValidatedOptions<ProxyHeadersOptions>(ProxyHeadersOptions.SectionName)
+            .AddValidatedOptions<DhlExportOptions>(DhlExportOptions.SectionName);
 
         return services;
     }

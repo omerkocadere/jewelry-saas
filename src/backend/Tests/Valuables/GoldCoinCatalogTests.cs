@@ -20,7 +20,7 @@ public class GoldCoinCatalogTests
 
     [Theory]
     // Every coin the Nasip call names, in the order the jeweler listed them. Both mintages, because
-    // the shop buys and sells both.
+    // the tenant buys and sells both.
     [InlineData(GoldCoinCatalog.CeyrekEski)]
     [InlineData(GoldCoinCatalog.CeyrekYeni)]
     [InlineData(GoldCoinCatalog.YarimEski)]
@@ -46,7 +46,7 @@ public class GoldCoinCatalogTests
     public void TheTwoMintages_WeighExactlyTheSame(string eski, string yeni)
     {
         // Eski and yeni are the same coin from a different striking. They are separate rows because the
-        // market trades them 0.3%–1.9% apart, so a shop sets its own multipliers per mintage. What they
+        // market trades them 0.3%–1.9% apart, so a tenant sets its own multipliers per mintage. What they
         // must never differ on is the metal: a weight or a has difference here is a claim about gold
         // that is not there.
         Assert.Equal(Coin(eski).GramWeight, Coin(yeni).GramWeight);
@@ -93,8 +93,8 @@ public class GoldCoinCatalogTests
     public void Ceyrek_CountsForWhatTheBoardSaysItDoes()
     {
         // 1,605 — the market's figure, and deliberately not the 1.606664 g its metal assays to. Every
-        // shop counts, quotes and settles a çeyrek on the board; a drawer that booked the assay would
-        // disagree with the shop's own sarrafiye sheet on every piece it holds.
+        // tenant counts, quotes and settles a çeyrek on the board; a drawer that booked the assay would
+        // disagree with the tenant's own sarrafiye sheet on every piece it holds.
         Assert.Equal(1.605m, Coin(GoldCoinCatalog.CeyrekYeni).PureGoldGrams);
     }
 
@@ -114,7 +114,10 @@ public class GoldCoinCatalogTests
         // 33,049 rather than the 33,050 five ata would give. A one-milyem quirk of the board, and the
         // reason the has figures are a table rather than arithmetic over the weights.
         Assert.Equal(33.049m, Coin(GoldCoinCatalog.BesibirlikYeni).PureGoldGrams);
-        Assert.NotEqual(Coin(GoldCoinCatalog.AtaYeni).PureGoldGrams * 5, Coin(GoldCoinCatalog.BesibirlikYeni).PureGoldGrams);
+        Assert.NotEqual(
+            Coin(GoldCoinCatalog.AtaYeni).PureGoldGrams * 5,
+            Coin(GoldCoinCatalog.BesibirlikYeni).PureGoldGrams
+        );
     }
 
     [Fact]

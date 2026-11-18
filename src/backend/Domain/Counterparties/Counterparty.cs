@@ -3,7 +3,7 @@ using KuyumSmart.Domain.CurrentAccounts;
 namespace KuyumSmart.Domain.Counterparties;
 
 /// <summary>
-/// A person or company the shop deals with.
+/// A person or company the tenant deals with.
 /// </summary>
 /// <remarks>
 /// <para>The contact card. Everything that accumulates around it lives in its own table — the
@@ -16,15 +16,31 @@ namespace KuyumSmart.Domain.Counterparties;
 /// </remarks>
 public class Counterparty : FullAuditableEntity<int>, ITenantEntity
 {
+    public const int FullNameMaxLength = 200;
+
     public int TenantId { get; set; }
 
     /// <summary>Person's full name, or the company's trading name.</summary>
-    public string FullName { get; set; } = string.Empty;
+    public string FullName
+    {
+        get;
+        set
+        {
+            field = value;
+            NameSearchKey = NameSearchKeyOf(value);
+        }
+    } = string.Empty;
+
+    /// <summary>
+    /// <see cref="FullName"/> as the search box reads it, case and marks aside (<see cref="NameSearchKeyOf"/>): "yilmaz",
+    /// "YILMAZ" and "Yılmaz" all find Ahmet Yılmaz. Kept with every change of the name.
+    /// </summary>
+    public string NameSearchKey { get; private set; } = string.Empty;
 
     public CounterpartyType Type { get; set; }
 
     /// <summary>
-    /// Whether the shop sells to this card or buys its goods from it. See <see cref="CounterpartyRole"/>
+    /// Whether the tenant sells to this card or buys its goods from it. See <see cref="CounterpartyRole"/>
     /// for why a supplier is a card rather than an entity of its own.
     /// </summary>
     public CounterpartyRole Role { get; set; }
@@ -74,7 +90,7 @@ public class Counterparty : FullAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public bool MarketingConsent { get; set; }
 
-    /// <summary>When consent was given, so the shop can show what it relied on.</summary>
+    /// <summary>When consent was given, so the tenant can show what it relied on.</summary>
     public DateTimeOffset? MarketingConsentAt { get; set; }
 
     // ── Relationships ─────────────────────────────────────────────────────────
@@ -88,4 +104,15 @@ public class Counterparty : FullAuditableEntity<int>, ITenantEntity
     public virtual ICollection<CounterpartyNote> CounterpartyNotes { get; set; } = [];
 
     public virtual ICollection<CounterpartyTagLink> TagLinks { get; set; } = [];
+
+    /// <summary>
+    /// A name, or a typed term, as <see cref="NameSearchKey"/> holds it: <see cref="TextFolding.FoldDiacritics"/>, clipped
+    /// to the name's length.
+    /// </summary>
+    /// <remarks>The clip is for a script whose letters come apart into more than one (a Hangul syllable into its jamo).</remarks>
+    public static string NameSearchKeyOf(string name)
+    {
+        var folded = name.FoldDiacritics();
+        return folded.Length > FullNameMaxLength ? folded[..FullNameMaxLength] : folded;
+    }
 }

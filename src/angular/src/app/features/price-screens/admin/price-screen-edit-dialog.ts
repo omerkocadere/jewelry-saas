@@ -40,8 +40,8 @@ const ANNOUNCEMENT_MAX = 280;
  * box writes the set. A server refusal about it (an item no board quotes any more) names no field of
  * the form, so it lands on the form root.</p>
  *
- * <p>The checklist offers only what this shop's boards draw today. A line it does not offer — the
- * notes, on a shop that prices in dollars — is kept exactly as it was, never dropped by the first
+ * <p>The checklist offers only what this tenant's boards draw today. A line it does not offer — the
+ * notes, on a tenant that prices in dollars — is kept exactly as it was, never dropped by the first
  * box ticked.</p>
  */
 @Component({
@@ -63,7 +63,7 @@ export class PriceScreenEditDialog {
   readonly visible = model(false);
   /** The screen being edited; the dialog opens only with one. */
   readonly screen = input<PriceScreenSummaryDto | null>(null);
-  /** Everything a screen of this shop can show, in a board's order. */
+  /** Everything a screen of this tenant can show, in a board's order. */
   readonly assets = input<readonly PriceScreenAssetDto[]>([]);
   readonly saved = output<void>();
 

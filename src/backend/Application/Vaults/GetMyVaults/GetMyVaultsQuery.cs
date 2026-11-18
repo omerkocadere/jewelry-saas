@@ -18,11 +18,8 @@ namespace KuyumSmart.Application.Vaults.GetMyVaults;
 /// </remarks>
 public sealed record GetMyVaultsQuery : IQuery<IReadOnlyList<VaultSummaryDto>>, ITenantScoped;
 
-internal sealed class GetMyVaultsQueryHandler(
-    IApplicationDbContext context,
-    ICurrentUser currentUser,
-    Valuer valuer
-) : IQueryHandler<GetMyVaultsQuery, IReadOnlyList<VaultSummaryDto>>
+internal sealed class GetMyVaultsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser, Valuer valuer)
+    : IQueryHandler<GetMyVaultsQuery, IReadOnlyList<VaultSummaryDto>>
 {
     public async Task<Result<IReadOnlyList<VaultSummaryDto>>> Handle(
         GetMyVaultsQuery request,
@@ -33,7 +30,7 @@ internal sealed class GetMyVaultsQueryHandler(
             .Vaults.AsNoTracking()
             .Accessible(currentUser)
             // "Kasamda ne var" is a question about what a person can open and count, and an admin —
-            // who reaches every vault in the tenant — would otherwise find the shop's bank balances on
+            // who reaches every vault in the tenant — would otherwise find the tenant's bank balances on
             // the counter screen, beside the çeyrek. What is at the bank has its own screen.
             .Drawers()
             .Where(v => v.IsActive)

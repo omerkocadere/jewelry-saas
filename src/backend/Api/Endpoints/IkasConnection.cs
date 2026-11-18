@@ -7,7 +7,7 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// The shop's ikas store connection — one per shop, read by both the online orders and the order-tracking panel.
+/// The tenant's ikas store connection — one per tenant, read by both the online orders and the order-tracking panel.
 /// Route prefix: /api/integrations/ikas
 /// </summary>
 public class IkasConnection : IEndpointGroup
@@ -26,8 +26,8 @@ public class IkasConnection : IEndpointGroup
 
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
-        // Every attempt calls ikas with what was typed, so it is budgeted per shop: a secret tried over and over
-        // would both probe through us and trip ikas's error-rate block on the shop's app.
+        // Every attempt calls ikas with what was typed, so it is budgeted per tenant: a secret tried over and over
+        // would both probe through us and trip ikas's error-rate block on the tenant's app.
         owner
             .MapPut(ConnectIkas, "connection")
             .Produces<IkasConnectionDto>(StatusCodes.Status200OK)
@@ -39,7 +39,7 @@ public class IkasConnection : IEndpointGroup
         owner.MapDelete(DisconnectIkas, "connection").Produces(StatusCodes.Status204NoContent);
     }
 
-    /// <summary>Get the shop's ikas connection</summary>
+    /// <summary>Get the tenant's ikas connection</summary>
     /// <remarks>Whether an ikas store is connected and usable on this server. Never carries the secret.</remarks>
     internal static async Task<IResult> GetIkasConnection(ISender sender)
     {
@@ -47,7 +47,7 @@ public class IkasConnection : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Connect the shop's ikas store</summary>
+    /// <summary>Connect the tenant's ikas store</summary>
     /// <remarks>
     /// Checks the client ID and secret against ikas first and saves them only if ikas accepts them. Replaces the
     /// credentials of a store already connected.
@@ -58,7 +58,7 @@ public class IkasConnection : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Disconnect the shop's ikas store</summary>
+    /// <summary>Disconnect the tenant's ikas store</summary>
     internal static async Task<IResult> DisconnectIkas(ISender sender)
     {
         var result = await sender.Send(new DisconnectIkasCommand());

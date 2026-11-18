@@ -226,8 +226,8 @@ public class NotificationListTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheBellsList_AndTheLivePush_HandBackEachRowsPayload_Typed()
     {
-        // A shop of its own, so the rows listed are the ones written here.
-        var owner = FakeCurrentUser.AShop();
+        // A tenant of its own, so the rows listed are the ones written here.
+        var owner = FakeCurrentUser.ATenant();
         var me = owner.UserId!.Value;
         const int someoneElse = 99;
 

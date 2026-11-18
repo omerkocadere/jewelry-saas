@@ -1,6 +1,6 @@
 ﻿using KuyumSmart.Application.Confidentiality;
-using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Sales;
@@ -12,7 +12,9 @@ namespace KuyumSmart.Application.Counterparties.GetCounterparty360;
 /// The 360 header on a customer card: what this customer has been worth, and where they stand today.
 /// </summary>
 /// <param name="UpcomingDays">How far ahead the "yaklaşan tarihler" strip looks.</param>
-public sealed record GetCounterparty360Query(int CounterpartyId, int UpcomingDays = 90) : IQuery<Counterparty360Dto>, ITenantScoped;
+public sealed record GetCounterparty360Query(int CounterpartyId, int UpcomingDays = 90)
+    : IQuery<Counterparty360Dto>,
+        ITenantScoped;
 
 internal sealed class GetCounterparty360QueryHandler(
     IApplicationDbContext context,
@@ -20,7 +22,10 @@ internal sealed class GetCounterparty360QueryHandler(
     TimeProvider timeProvider
 ) : IQueryHandler<GetCounterparty360Query, Counterparty360Dto>
 {
-    public async Task<Result<Counterparty360Dto>> Handle(GetCounterparty360Query request, CancellationToken cancellationToken)
+    public async Task<Result<Counterparty360Dto>> Handle(
+        GetCounterparty360Query request,
+        CancellationToken cancellationToken
+    )
     {
         // A supplier's card reads as not found to a seller — see CounterpartyAccess.
         var counterparty = await context
@@ -59,7 +64,7 @@ internal sealed class GetCounterparty360QueryHandler(
         // one currency's symbol on it made the wrong magnitude look authoritative. The DTO names the
         // currency so the label cannot lie. The has, the count and the last date still span every
         // document — has is counted in metal, and "how many times / how recently" has no currency.
-        var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var currency = await context.GetPreferredCurrencyAsync(cancellationToken);
 
         var trade = await context
             .SaleDocuments.AsNoTracking()
@@ -77,8 +82,8 @@ internal sealed class GetCounterparty360QueryHandler(
         var documentCount = trade?.Count ?? 0;
         var lastPurchaseAt = trade?.LastAt;
 
-        // What left the shop to them, as goods: the fişler' own item lines, money handed back excluded,
-        // per register. Metal they sold *to* the shop arrives as tenders — the opposite trade — and
+        // What went out to them, as goods: the fişler' own item lines, money handed back excluded,
+        // per register. Metal they sold *to* the tenant arrives as tenders — the opposite trade — and
         // must not add to what they bought. A watch carries no has, so fixed-cost fişler are out. One
         // unvalued line leaves its register unknown rather than partly summed.
         var goods = await context

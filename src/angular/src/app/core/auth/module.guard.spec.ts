@@ -51,7 +51,7 @@ async function landings(
 }
 
 describe('moduleGuard', () => {
-  it('sends an online-orders-only shop from the counter, and from the fallback, to its orders', async () => {
+  it('sends an online-orders-only tenant from the counter, and from the fallback, to its orders', async () => {
     expect(
       await landings(
         AppRoles.StoreStaff,
@@ -65,17 +65,17 @@ describe('moduleGuard', () => {
   });
 
   /** The counter's guard redirects; the screens every plan keeps match before it is asked. */
-  it('leaves an online-orders-only shop its profile', async () => {
+  it('leaves an online-orders-only tenant its profile', async () => {
     expect(await landings(AppRoles.StoreStaff, ['Marketplace'], '/profile')).toEqual(['/profile']);
   });
 
-  it('sends a counter-only shop from the online orders home', async () => {
+  it('sends a counter-only tenant from the online orders home', async () => {
     expect(
       await landings(AppRoles.TenantAdmin, ['Core'], '/marketplace/ikas', '/products'),
     ).toEqual(['/home', '/products']);
   });
 
-  it('sends a shop with no plan to its profile, never round in a loop', async () => {
+  it('sends a tenant with no plan to its profile, never round in a loop', async () => {
     expect(await landings(AppRoles.TenantAdmin, [], '/home', '/marketplace/ikas')).toEqual([
       '/profile',
       '/profile',

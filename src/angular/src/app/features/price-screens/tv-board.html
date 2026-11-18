@@ -1,13 +1,13 @@
 @let current = board();
 
 <div class="tv-board">
-  <!-- The shop: its logo, or its name set large where it has none; the branch beside it, if a TV's; the time. -->
+  <!-- The tenant: its logo, or its name set large where it has none; the branch beside it, if a TV's; the time. -->
   <header class="tv-header">
     <div class="tv-brand">
       @if (current.logoUrl; as logo) {
         <img class="tv-logo" [src]="logo" [alt]="current.tenantName" />
       } @else {
-        <span class="tv-shop text-tender-gold">{{ current.tenantName }}</span>
+        <span class="tv-tenant text-tender-gold">{{ current.tenantName }}</span>
       }
       @if (current.storeName; as store) {
         <span class="tv-store text-muted-color">{{ store }}</span>

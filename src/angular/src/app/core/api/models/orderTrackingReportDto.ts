@@ -14,6 +14,7 @@ import type { ReportHourDto } from './reportHourDto';
 import type { ReportNowDto } from './reportNowDto';
 import type { ReportPaymentDto } from './reportPaymentDto';
 import type { ReportProductDto } from './reportProductDto';
+import type { ReportReasonDto } from './reportReasonDto';
 import type { ReportRecordsDto } from './reportRecordsDto';
 import type { ReportShareDto } from './reportShareDto';
 import type { ReportShippingDto } from './reportShippingDto';
@@ -42,6 +43,7 @@ export interface OrderTrackingReportDto {
   plating: ReportShareDto[];
   products: ReportProductDto[];
   cities: ReportCityDto[];
+  cancelReasons: ReportReasonDto[];
   customers: ReportCustomersDto;
   records: ReportRecordsDto;
 }

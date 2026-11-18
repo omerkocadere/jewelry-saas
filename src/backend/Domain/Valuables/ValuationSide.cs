@@ -8,9 +8,9 @@ namespace KuyumSmart.Domain.Valuables;
 /// </remarks>
 public enum ValuationSide
 {
-    /// <summary>The shop is taking the valuable in — buying scrap, accepting coins as payment.</summary>
+    /// <summary>The tenant is taking the valuable in — buying scrap, accepting coins as payment.</summary>
     Buy = 1,
 
-    /// <summary>The shop is handing the valuable out — selling coins or bullion over the counter.</summary>
+    /// <summary>The tenant is handing the valuable out — selling coins or bullion over the counter.</summary>
     Sell = 2,
 }

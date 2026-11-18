@@ -152,7 +152,7 @@ export class PriceScreensService {
   }
   /**
    * The screen's cookie decides which screen. 401 means the TV is not paired; 404 means its screen was
-   * removed, and clears the cookie; 403 means the shop's subscription is paused.
+   * removed, and clears the cookie; 403 means the tenant's subscription is paused.
    * @summary What this TV shows right now
    */
   getPriceScreen<TData = PriceScreenDto>(options?: HttpClientBodyOptions): Observable<TData>;
@@ -185,9 +185,9 @@ export class PriceScreensService {
     });
   }
   /**
-   * Every line the counter prices, buy and sell, as the shop's TVs show them — foreign notes once the
+   * Every line the counter prices, buy and sell, as the tenant's TVs show them — foreign notes once the
    * owner has accepted the currency notice. Any tenant role.
-   * @summary The shop's live prices
+   * @summary The tenant's live prices
    */
   getLivePrices<TData = PriceScreenDto>(options?: HttpClientBodyOptions): Observable<TData>;
   getLivePrices<TData = PriceScreenDto>(
@@ -220,8 +220,8 @@ export class PriceScreensService {
   }
   /**
    * With each screen's store, look and chosen items, when its TV last connected, everything a screen can
-   * show (for the edit checklist), and the shop's logo. Requires TenantAdmin.
-   * @summary List the shop's price screens
+   * show (for the edit checklist), and the tenant's logo. Requires TenantAdmin.
+   * @summary List the tenant's price screens
    */
   getPriceScreens<TData = PriceScreenListDto>(options?: HttpClientBodyOptions): Observable<TData>;
   getPriceScreens<TData = PriceScreenListDto>(

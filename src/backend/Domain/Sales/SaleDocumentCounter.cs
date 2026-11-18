@@ -8,7 +8,7 @@ namespace KuyumSmart.Domain.Sales;
 /// same second would both read the same maximum and both be handed the same number. The counter is
 /// bumped through a single <c>MERGE … WITH (HOLDLOCK)</c>, the same way <c>ProductCodeCounter</c> is.
 /// </remarks>
-public class SaleDocumentCounter
+public class SaleDocumentCounter : ITenantEntity
 {
     public int TenantId { get; set; }
 

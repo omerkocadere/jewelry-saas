@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Identity;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
@@ -63,6 +64,16 @@ public static partial class SuperAdminSeeder
             }
             return;
         }
+
+        // The one password the app sets from configuration is held to the rule every other one is: past the login's
+        // ceiling the account could never sign in, and under the floor Identity would refuse it with only a log line.
+        // Startup stops instead, naming the setting and never the password.
+        if (config.Password.Length is < PasswordRules.MinLength or > PasswordRules.MaxLength)
+            throw new InvalidOperationException(
+                $"SuperAdmin:Password must be {PasswordRules.MinLength} to {PasswordRules.MaxLength} characters long "
+                    + $"(PasswordRules, the rule every password the app sets is held to); the configured one is "
+                    + $"{config.Password.Length}."
+            );
 
         // Create new SuperAdmin user
         var superAdmin = new ApplicationUser

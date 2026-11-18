@@ -5,7 +5,7 @@ using KuyumSmart.Application.Vaults.Common;
 namespace KuyumSmart.Application.Confidentiality;
 
 /// <summary>
-/// What the shop earned and what it valued its goods at, and who may read either.
+/// What the tenant earned and what it valued its goods at, and who may read either.
 /// </summary>
 /// <remarks>
 /// <para><b>One component per role gate, every read path.</b> This is the one place that decides what
@@ -40,7 +40,7 @@ namespace KuyumSmart.Application.Confidentiality;
 ///
 /// <para><b>A rate is not withheld, and withholding one never was a boundary.</b> The gold and silver
 /// rates a fiş was sealed at stay on it for every role. They are what the counter quoted out loud, the
-/// shop's rate bar prints them to everybody all day, and the customer's copy of the fiş is the only
+/// tenant's rate bar prints them to everybody all day, and the customer's copy of the fiş is the only
 /// record of what the metal cost at that minute — a seller who could not read it could not date their
 /// own fiş. Nulling them here would also hide nothing: a hurda, sarrafiye or bar leg carries that same
 /// gram rate as <see cref="LegDto.RateUsed"/>, which a seller reads by name, so one of the two would
@@ -51,8 +51,8 @@ namespace KuyumSmart.Application.Confidentiality;
 /// <c>PureGoldOut</c> and <c>PureGoldIn</c>, which drive its direction chip), the counter's own
 /// negotiating figures (<see cref="LegDto.StandardAmount"/>, <see cref="LegDto.RateUsed"/>) and the
 /// rates the fiş was sealed at — is enough to rebuild the profit of a sarrafiye, hurda or money-only fiş: a
-/// coin's nominal has is its has çarpanı unless the shop has set its own, hurda is weighed at its
-/// hallmark, and money converts at a rate every screen in the shop prints. The trade reads those
+/// coin's nominal has is its has çarpanı unless the tenant has set its own, hurda is weighed at its
+/// hallmark, and money converts at a rate every screen of the tenant prints. The trade reads those
 /// margins off its price board anyway, and the owner chose to accept that rather than hide more:
 /// sellers do not see a profit or a valued has anywhere, and the Kasa screen keeps showing has values
 /// to every role.</para>
@@ -78,14 +78,7 @@ public static class EarningsConfidentiality
     /// a pure function over a DTO.
     /// </param>
     public static SaleDocumentDto Redact(SaleDocumentDto dto, bool showsEarnings) =>
-        showsEarnings
-            ? dto
-            : dto with
-            {
-                Profits = [],
-                IsProfitUncomputed = null,
-                Legs = [.. dto.Legs.Select(Redact)],
-            };
+        showsEarnings ? dto : dto with { Profits = [], IsProfitUncomputed = null, Legs = [.. dto.Legs.Select(Redact)] };
 
     /// <summary>
     /// The same strip over a list row — the second read path onto the same document.
@@ -97,9 +90,7 @@ public static class EarningsConfidentiality
     /// </remarks>
     /// <param name="showsEarnings"><c>currentUser.CanSeeEarnings</c>, as everywhere.</param>
     public static SaleDocumentListItemDto Redact(SaleDocumentListItemDto dto, bool showsEarnings) =>
-        showsEarnings
-            ? dto
-            : dto with { Profits = [], IsProfitUncomputed = null };
+        showsEarnings ? dto : dto with { Profits = [], IsProfitUncomputed = null };
 
     /// <summary>
     /// A period's takings with the money and the counts intact, and no has anywhere in its goods.
@@ -115,12 +106,7 @@ public static class EarningsConfidentiality
             ? dto
             : dto with
             {
-                Goods = dto.Goods with
-                {
-                    Sold = Redact(dto.Goods.Sold),
-                    Bought = Redact(dto.Goods.Bought),
-                    Net = [],
-                },
+                Goods = dto.Goods with { Sold = Redact(dto.Goods.Sold), Bought = Redact(dto.Goods.Bought), Net = [] },
             };
 
     /// <summary>
@@ -157,7 +143,7 @@ public static class EarningsConfidentiality
         };
     }
 
-    /// <summary>One leg, without what it was worth to the shop.</summary>
+    /// <summary>One leg, without what it was worth to the tenant.</summary>
     private static LegDto Redact(LegDto leg) =>
         leg with
         {

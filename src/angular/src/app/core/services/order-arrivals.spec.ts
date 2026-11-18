@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { OrderArrival, UserProfileDto } from '@core/api/models';
+import type { OrderArrival, OrdersChanged, UserProfileDto } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,7 +92,7 @@ class FakeLocks {
 
 const arrival: OrderArrival = { orderId: 41, enteredBy: null };
 
-const shopUser = {
+const tenantUser = {
   id: 7,
   email: 'user7@example.com',
   roles: ['TenantAdmin'],
@@ -127,10 +127,10 @@ describe('OrderArrivals', () => {
     localStorage.clear();
   });
 
-  /** Signs a shop user in and answers the stream the bell opens — the one this tab holds. */
+  /** Signs a tenant user in and answers the stream the bell opens — the one this tab holds. */
   const signIn = () => {
     const arrivals = TestBed.inject(OrderArrivals);
-    TestBed.inject(SessionStore).setUser(shopUser);
+    TestBed.inject(SessionStore).setUser(tenantUser);
     TestBed.tick();
     return { arrivals, stream: FakeEventSource.opened[0] };
   };
@@ -155,16 +155,17 @@ describe('OrderArrivals', () => {
     expect(seen).toEqual([arrival]);
   });
 
-  // ikas shipped an order, a colleague cancelled one: the list asks again, and nothing rings — no order is new.
-  it('passes a change to the shop’s orders on to the pages, with no ring', async () => {
+  // ikas shipped an order, a colleague cancelled one: the list asks again, and nothing rings — no order is new. The
+  // change comes as the server said it, so the duplicate count can tell whether it is its business.
+  it('passes a change to the tenant’s orders on to the pages as the server said it, with no ring', async () => {
     const { arrivals, stream } = signIn();
-    let changes = 0;
-    arrivals.changed$.subscribe(() => changes++);
+    const seen: OrdersChanged[] = [];
+    arrivals.changed$.subscribe((change) => seen.push(change));
 
-    stream.send('order-changed', { orderIds: [41, 42] });
+    stream.send('order-changed', { orderIds: [41, 42], duplicatesMayChange: true });
     await settle();
 
-    expect(changes).toBe(1);
+    expect(seen).toEqual([{ orderIds: [41, 42], duplicatesMayChange: true }]);
     expect(FakeAudioContext.tones).toBe(0);
   });
 
@@ -220,7 +221,7 @@ describe('OrderArrivals', () => {
       const seen: number[] = [];
       arrivals.arrived$.subscribe((order) => seen.push(order.orderId));
 
-      stream.send('order-arrived', { ...arrival, enteredBy: shopUser.id });
+      stream.send('order-arrived', { ...arrival, enteredBy: tenantUser.id });
       await settle();
 
       expect(seen).toEqual([41]);
@@ -229,7 +230,7 @@ describe('OrderArrivals', () => {
     });
 
     it('rings for an order a colleague typed', async () => {
-      signIn().stream.send('order-arrived', { ...arrival, enteredBy: shopUser.id + 1 });
+      signIn().stream.send('order-arrived', { ...arrival, enteredBy: tenantUser.id + 1 });
       await settle();
 
       expect(FakeAudioContext.tones).toBe(2);

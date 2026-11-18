@@ -5,7 +5,7 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// <summary>
 /// Where ikas lives and how long to trust what it hands out. Bound from the <c>"Ikas"</c> section; the defaults
 /// are the production endpoints, verified against a live store on 2026-09-30. Credentials are not here — each
-/// shop brings its own, stored encrypted per tenant.
+/// tenant brings its own, stored encrypted per tenant.
 /// </summary>
 public sealed class IkasOptions : IValidatableObject
 {
@@ -27,7 +27,7 @@ public sealed class IkasOptions : IValidatableObject
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20);
 
     /// <summary>
-    /// How long a shop's access token is reused. ikas issues them for four hours (<c>expires_in: 14400</c>); ten
+    /// How long a tenant's access token is reused. ikas issues them for four hours (<c>expires_in: 14400</c>); ten
     /// minutes short of that, so a token never dies mid-use. If ikas ever shortens it, <c>LOGIN_REQUIRED</c>
     /// refreshes the token once and the call goes through.
     /// </summary>
@@ -54,9 +54,10 @@ public sealed class IkasOptions : IValidatableObject
     public int MaxInvoiceBytes { get; init; } = 10 * 1024 * 1024;
 
     /// <summary>
-    /// The most calls one shop's app makes in any <see cref="CallWindow"/> (<see cref="IkasCallBudget"/>). ikas allows
-    /// 50 in ten seconds and refuses the rest with a 429 that counts toward the error rate at which it blocks the app for
-    /// an hour; 40 leaves room for a call that ikas's window and this one place on different sides of an edge.
+    /// The most calls one tenant's app makes in any <see cref="CallWindow"/> (<see cref="IkasCallBudget"/>). ikas
+    /// allows 50 in ten seconds and refuses the rest with a 429 that counts toward the error rate at which it blocks
+    /// the app for an hour; 40 leaves room for a call that ikas's window and this one place on different sides of an
+    /// edge.
     /// </summary>
     [Range(2, 50)]
     public int CallBudget { get; init; } = 40;

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.OrderTracking.Common;
+using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
@@ -7,8 +8,11 @@ namespace KuyumSmart.Application.OrderTracking.Orders.GetTrackedOrder;
 /// <summary>One order in full — its address, notes, parcel, calls and timeline, with who did each step.</summary>
 public sealed record GetTrackedOrderQuery(int Id) : IQuery<TrackedOrderDetailDto>, ITenantScoped;
 
-internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetTrackedOrderQuery, TrackedOrderDetailDto>
+internal sealed class GetTrackedOrderQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : IQueryHandler<GetTrackedOrderQuery, TrackedOrderDetailDto>
 {
     public async Task<Result<TrackedOrderDetailDto>> Handle(
         GetTrackedOrderQuery request,
@@ -30,11 +34,12 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             [order],
             timeProvider,
             await OrderDuplicates.WindowAsync(context, cancellationToken),
+            latestSteps: true,
             cancellationToken
         );
         // A web order's customer has no record; the WhatsApp customer of the same phone and name is the same person.
         var customerId = read.CustomerIdOf(order);
-        var shopNote = customerId is { } id
+        var tenantNote = customerId is { } id
             ? await context
                 .WhatsAppCustomers.Where(c => c.Id == id)
                 .Select(c => c.Note)
@@ -58,12 +63,11 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             order.AddressLine,
             order.CustomerNote,
             order.ShippingFee,
+            order.RemainingCollection,
             order.Carrier,
-            order.ShippedAt,
             order.DeliveredAt,
             order.ReturnedAt,
             order.CancelledAt,
-            order.ChannelStatus,
             order.DuplicateDismissedAt,
             [
                 .. order
@@ -73,7 +77,7 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                         c.Id,
                         c.CalledAt,
                         c.Note,
-                        c.CallBackOn,
+                        currentUser.MayDelete(c),
                         names.GetOrNull(c.CreatedBy)
                     )),
             ],
@@ -84,9 +88,9 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
                     .Select(e => new TrackedOrderEventDto(e.Kind, e.At, e.Detail, names.GetOrNull(e.CreatedBy))),
             ],
             await CustomerHistory.ReturnsAsync(context, customerId, order.CustomerKey, order.Id, cancellationToken),
-            await CustomerHistory.NewSalesAsync(context, customerId, cancellationToken),
+            await CustomerHistory.PurchasesAsync(context, customerId, order.CustomerKey, cancellationToken),
             await CustomerHistory.OtherOrdersAsync(context, order.CustomerId, order.Id, cancellationToken),
-            shopNote,
+            tenantNote,
             order.SourceOrderId is not { } sourceId
                 ? null
                 : await context
@@ -96,7 +100,11 @@ internal sealed class GetTrackedOrderQueryHandler(IApplicationDbContext context,
             copies,
             order.CanResend().IsSuccess && !resent,
             order.CanRepair().IsSuccess,
-            order.CanDelete().IsSuccess && copies.Count == 0
+            order.CanDelete().IsSuccess && copies.Count == 0,
+            order.CanReopen().IsSuccess,
+            order.DhlParcelId is { } parcelId
+                ? await DhlDoorGaps.OfParcelAsync(context, parcelId, cancellationToken)
+                : null
         );
     }
 }

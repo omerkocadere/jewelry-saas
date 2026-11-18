@@ -8,14 +8,19 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.GetProducts;
 
 /// <summary>
-/// Returns a paginated, filtered list of products for the current tenant.
-/// SuperAdmins see all tenants; regular users are scoped by the global tenant filter.
+/// Returns a paginated, filtered list of products: a tenant's own through the tenant filter, or every tenant's for the
+/// platform, narrowable to one by <see cref="TenantId"/>.
 /// </summary>
 /// <remarks>
 /// Price-based sorting (<c>OrderBy = "price"</c>) evaluates the full pricing formula in SQL
 /// to keep pagination correct. Every other sort is a column of <see cref="GetProductsQuery.SortableBy"/>.
 /// </remarks>
-public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<ProductSummaryDto>>, IProductFilter
+public sealed record GetProductsQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<ProductSummaryDto>>,
+        IProductFilter,
+        ITenantScoped,
+        IOpenToSuperAdmin
 {
     /// <summary>
     /// What anyone may sort the list by — see <see cref="SortableBy"/>. The price is an expression, not a
@@ -119,7 +124,7 @@ internal sealed class GetProductsQueryHandler(
         // Fetch all rates at once — used for both price sorting and per-item enrichment.
         // Metal rates are already in the display currency (e.g. HAS_USD when display=USD).
         // Conversion rates are multipliers: sourcePrice × factor = displayPrice.
-        var displayCurrency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var displayCurrency = await context.GetPreferredCurrencyAsync(cancellationToken);
 
         var metalRates = await exchangeRateService.GetMetalRatesAsync(displayCurrency, cancellationToken);
         var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);
@@ -144,10 +149,11 @@ internal sealed class GetProductsQueryHandler(
         var usdRateVal = usdRate.GetValueOrDefault();
         var eurRateVal = eurRate.GetValueOrDefault();
 
-        // Note: TenantId filtering handled by global query filter (ApplicationDbContext)
-        // SuperAdmin (currentUser.TenantId = null) sees all products automatically
+        // A tenant's own pieces through the tenant filter; every tenant's for the platform, narrowed by the filter's
+        // TenantId when it names one. A tenant that names another reads nothing: the filter and the name are ANDed.
         var filteredQuery = context
-            .Products.ExcludeTrashed()
+            .Products.WithinScope()
+            .ExcludeTrashed()
             .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal);
 
         // An order this caller is not offered never gets here: SortValidationBehaviour refused it.
@@ -194,8 +200,8 @@ internal sealed class GetProductsQueryHandler(
         // ProfitMargin used to stay visible to store staff, on the reasoning that they negotiate with
         // it. That was a considered decision and it is deliberately reversed: the margin, the
         // workmanship and the cost are one fact wearing three faces, and leaving any of them redacts
-        // none of them. What a seller negotiates with now is the shop's own latitude, which says how
-        // far they may go without saying what the shop makes.
+        // none of them. What a seller negotiates with now is the tenant's own latitude, which says how
+        // far they may go without saying what the tenant makes.
         var showsCost = currentUser.CanSeeProductCost;
 
         foreach (var dto in paginatedProducts.Items)

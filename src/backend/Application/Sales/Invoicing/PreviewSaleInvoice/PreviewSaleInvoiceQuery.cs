@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
 
 /// <summary>The invoice a fiş would get — figured from the fiş and its customer's card as they are now, not issued.</summary>
-/// <param name="LaborSharePercent">The workmanship share to figure it at; left empty, the shop's own.</param>
+/// <param name="LaborSharePercent">The workmanship share to figure it at; left empty, the tenant's own.</param>
 /// <param name="VatPercent">The VAT rate to figure it at; left empty, the law's ordinary one.</param>
 /// <remarks>
 /// Asked again as the issuer changes the share or the rate: the figures are always the server's. Refused with the reason

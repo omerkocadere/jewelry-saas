@@ -16,11 +16,14 @@ public sealed record UndoOrderInvoicedElsewhereCommand(string OrderId) : IComman
 internal sealed class UndoOrderInvoicedElsewhereCommandHandler(OrderInvoiceIssuer orders, ICurrentUser currentUser)
     : ICommandHandler<UndoOrderInvoicedElsewhereCommand, InvoiceStateDto>
 {
-    public async Task<Result<InvoiceStateDto>> Handle(UndoOrderInvoicedElsewhereCommand request, CancellationToken cancellationToken)
+    public async Task<Result<InvoiceStateDto>> Handle(
+        UndoOrderInvoicedElsewhereCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var tenantId = currentUser.TenantId!.Value;
 
-        var invoice = await orders.FindInShopModeAsync(tenantId, request.OrderId, cancellationToken);
+        var invoice = await orders.FindInTenantModeAsync(tenantId, request.OrderId, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
         if (invoice.Status != InvoiceStatus.InvoicedElsewhere)

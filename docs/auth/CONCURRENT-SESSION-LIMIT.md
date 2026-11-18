@@ -7,7 +7,7 @@
 
 ## Overview
 
-A subscription caps a shop's active users at its `SeatCount`. Without this feature, tenants could bypass that cap by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
+A subscription caps a tenant's active users at its `SeatCount`. Without this feature, tenants could bypass that cap by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
 
 > **One account = one active session at any moment.**
 
@@ -107,10 +107,11 @@ Because `SignInAsync` calls this factory, the cookie always carries the value th
 
 ### 3. Login flow (atomic increment)
 
-**File:** `src/backend/Infrastructure/Authentication/UserManagerService.cs` → `LoginAsync`
+**File:** `src/backend/Infrastructure/Authentication/UserAuthService.cs` → `LoginAsync`
 
 ```
-1. FindByEmailAsync(email)
+1. IdentityDirectory.FindForSignInAsync(normalized user name)
+   — the request is anonymous and has no tenant, so the account is found in a platform scope of the directory's own
    — if not found: dummy PBKDF2 verify to equalize timing (prevents user enumeration)
    — return InvalidCredentials
 
@@ -118,8 +119,9 @@ Because `SignInAsync` calls this factory, the cookie always carries the value th
    — respects Identity lockout policy (5 attempts / 5 min lockout)
    — does NOT set the auth cookie
 
-3. IncrementSessionVersionAsync(userId)
+3. IdentityDirectory.IncrementSessionVersionAsync(user)
    — atomically increments and returns the new value (see §Atomic Increment)
+   — in the account's own scope: its tenant's, or the platform's for an account without one
    — assigns user.SessionVersion = returnedValue
 
 4. SignInAsync(user, isPersistent: true)
@@ -134,16 +136,21 @@ if (user is null)
     // A missing account returns in ~1ms (DB lookup only).
     // A bad password takes ~100ms (PBKDF2 hash work).
     // Performing a dummy verify equalizes both paths.
-    userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), _dummyPasswordHash, password);
+    _ = userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), s_dummyHash, password);
     return Result.Failure(UserErrors.InvalidCredentials);
 }
 ```
 
-`_dummyPasswordHash` is pre-computed once during DI construction from the same `IPasswordHasher<TUser>` instance, matching the configured `PasswordHasherOptions.IterationCount`.
+`s_dummyHash` is pre-computed once, at class load, by a default `PasswordHasher<ApplicationUser>`. The app sets no
+`PasswordHasherOptions`, so its iteration count is the real hashes' count; configuring one would need the dummy built
+the same way.
 
 ### 4. Atomic increment — `ApplicationDbContext.IncrementSessionVersionAsync`
 
 **File:** `src/backend/Infrastructure/Data/ApplicationDbContextExtensions.cs`
+
+It runs on a context in the bumped account's own scope, which `IdentityDirectory.IncrementSessionVersionAsync` opens:
+neither caller stands there (a login is anonymous, and an impersonation's exit runs in the tenant).
 
 Prevents the race window where two concurrent logins could both receive the same `sv` value:
 
@@ -174,30 +181,24 @@ RETURNING "SessionVersion"
 
 Both branches throw `InvalidOperationException` if the UPDATE matches no row (concurrent delete scenario).
 
-### 5. Blocking the old `MapIdentityApi` login endpoint
+### 5. The only way in
 
-**File:** `src/backend/Api/Endpoints/Users.cs`
-
-The endpoint registered by `MapIdentityApi` at `POST /identity/login` does not increment `SessionVersion`. It is blocked with an `AddEndpointFilter` that returns **410 Gone**:
-
-```csharp
-if (path?.EndsWith("/login", StringComparison.OrdinalIgnoreCase) == true)
-    return Results.Problem(title: "Endpoint Disabled",
-                           detail: "Use POST /api/Users/login instead.",
-                           statusCode: StatusCodes.Status410Gone);
-```
-
-The custom endpoint is at `POST /api/Users/login` (anonymous, rate-limited).
+`POST /api/Users/login` (anonymous, rate-limited) is the only sign-in, so every session carries a version this flow
+wrote. ASP.NET Identity's own endpoints (`MapIdentityApi`), whose login never bumped `SessionVersion`, are not mapped;
+`AccountRoutesTests` fails if any route appears under `/api/Users/identity`.
 
 ### 6. Session validation — `SessionVersionStampValidator`
 
 **File:** `src/backend/Infrastructure/Identity/SessionVersionStampValidator.cs`
 
-Subclass of `SecurityStampValidator<ApplicationUser>`. Overrides `VerifySecurityStamp`:
+Subclass of `SecurityStampValidator<ApplicationUser>`. Overrides `VerifySecurityStamp`. It runs inside
+authentication, before `DataScopeMiddleware` has set the request's data scope, so it opens a child scope of the
+principal's own by the middleware's rule (`PrincipalScope`): the tenant its claim names, or the platform for a
+SuperAdmin. A principal with neither has no scope; the check finds no user and rejects the cookie.
 
 ```
-1. base.VerifySecurityStamp(principal)
-   — validates SecurityStamp as usual
+1. SignInManager.ValidateSecurityStampAsync(principal), in that child scope
+   — validates SecurityStamp as the base class does
    — returns null (reject) on stamp mismatch or user not found
 
 2. Impersonation bypass:
@@ -242,7 +243,7 @@ The default ASP.NET Core value is 30 minutes. 3 minutes was chosen as the balanc
 
 **File:** `src/angular/src/app/core/auth/auth.interceptor.ts`
 
-On a 401 response from any non-identity endpoint:
+On a 401 response from any endpoint but the two credential ones (`isCredentialEndpoint()`):
 
 ```typescript
 if (error.headers.get("X-Session-Takeover") === "true") {
@@ -251,7 +252,7 @@ if (error.headers.get("X-Session-Takeover") === "true") {
 authService.logout();
 ```
 
-The `isCredentialEndpoint()` guard (`@core/constants`, used by `auth.interceptor` only) covers `/api/Users/identity/*`, `/api/Users/login` and `/api/Users/register` so that credential errors from the login form are not misinterpreted as session expiry and do not trigger automatic logout.
+The `isCredentialEndpoint()` guard (`@core/constants`, used by `auth.interceptor` only) covers `/api/Users/login` and `/api/Users/register` so that credential errors from the login form are not misinterpreted as session expiry and do not trigger automatic logout.
 
 ### Auth manager login call
 
@@ -289,7 +290,12 @@ async login(request: LoginCommand): Promise<UserProfileDto> {
 
 ### Password / email change
 
-`UserManager` updates `SecurityStamp` on these operations. The changed stamp causes the existing cookie to be rejected on the next validation cycle independent of `SessionVersion`. The two mechanisms do not interfere.
+Both rotate `SecurityStamp`: the profile's password change (`POST /api/Users/change-password`, through
+`UserManager.ChangePasswordAsync`) and an email change. Every session of the account, the one that asked included, is
+rejected at its next validation, independent of `SessionVersion`, which does not move. A stamp mismatch is rejected
+before the version is compared, so it carries no `X-Session-Takeover`: an ended session, not a displaced one. The SPA
+signs the asking device out at once. A wrong current password is a 400 on `currentPassword`, never a 401, which the
+interceptor would read as a session that ended.
 
 ### Impersonation sessions
 
@@ -317,10 +323,10 @@ Sessions issued before `SessionVersion` was deployed do not carry the `"sv"` cla
 | `src/backend/Infrastructure/Data/ApplicationDbContextExtensions.cs`            | Extension method: provider-aware atomic SessionVersion increment |
 | `src/backend/Infrastructure/Authentication/ClaimsPrincipalExtensions.cs`       | Added `SessionVersionClaimType`, `GetSessionVersion()`           |
 | `src/backend/Infrastructure/Identity/ApplicationUserClaimsPrincipalFactory.cs` | Embeds `"sv"` claim in every principal                           |
-| `src/backend/Infrastructure/Authentication/UserManagerService.cs`              | `LoginAsync` — atomic increment + timing equalization            |
+| `src/backend/Infrastructure/Authentication/UserAuthService.cs`                 | `LoginAsync` — atomic increment + timing equalization            |
 | `src/backend/Infrastructure/Identity/SessionVersionStampValidator.cs`          | New class — overrides stamp validation with version check        |
 | `src/backend/Infrastructure/Identity/IdentityServiceExtensions.cs`             | Replaces default validator; sets `ValidationInterval = 3 min`    |
-| `src/backend/Api/Endpoints/Users.cs`                                           | Blocks `POST /identity/login` with 410 Gone                      |
+| `src/backend/Api/Endpoints/Users.cs`                                           | `POST /api/Users/login`, the only sign-in                        |
 | `src/angular/src/app/core/auth/auth.interceptor.ts`                            | Handles `X-Session-Takeover` header, shows takeover toast        |
 | `src/angular/src/app/core/auth/auth-manager.ts`                                | Uses the generated `UsersService` for login                      |
 | `src/backend/Infrastructure/Data/Migrations/`                                  | `AddSessionVersionToApplicationUser`                             |

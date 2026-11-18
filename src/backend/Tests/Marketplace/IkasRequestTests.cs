@@ -133,15 +133,15 @@ public class IkasRequestValidationTests
             .ShouldHaveValidationErrorFor(x => x.Periods);
 
     /// <summary>
-    /// A day no shop has orders on is refused where it enters. The calendar's last day has no "day after" to close the
-    /// range at, and its first has no Istanbul midnight — either would be a 500 rather than a 400.
+    /// A day no tenant has orders on is refused where it enters. The calendar's last day has no "day after" to close
+    /// the range at, and its first has no Istanbul midnight — either would be a 500 rather than a 400.
     /// </summary>
     [Theory]
     [InlineData("9999-12-31", "9999-12-31")]
     [InlineData("0001-01-01", "0001-01-01")]
     [InlineData("1999-12-31", "2000-01-02")]
     [InlineData("2099-12-30", "2100-01-01")]
-    public void ADayOutsideTheShopsYears_IsRefused(string from, string to)
+    public void ADayOutsideTheTenantsYears_IsRefused(string from, string to)
     {
         var days = Days($"{from}/{to}");
 
@@ -152,7 +152,7 @@ public class IkasRequestValidationTests
     [Theory]
     [InlineData("2000-01-01/2000-01-01")]
     [InlineData("2099-12-31/2099-12-31")]
-    public void TheShopsFirstAndLastDays_AreAsked(string interval)
+    public void TheTenantsFirstAndLastDays_AreAsked(string interval)
     {
         var days = Days(interval);
 
@@ -223,7 +223,7 @@ public class IkasRequestValidationTests
 
 /// <summary>
 /// Connecting, reading the connection and querying orders against a real database. The secret goes in
-/// encrypted and bound to this shop, is saved only once ikas has accepted it, and comes back out only to call ikas.
+/// encrypted and bound to this tenant, is saved only once ikas has accepted it, and comes back out only to call ikas.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class IkasRequestTests(SqlServerFixture fixture)
@@ -362,7 +362,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ConnectingAgain_RestartsTheOrderPanelsStoppedSync()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await using (var db = fixture.CreateContext(admin))
         {
             var tracking = OrderTrackingSettings.Start(Now.AddDays(-30));
@@ -380,7 +380,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task CredentialsIkasRefuses_AreNeverSaved()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
 
         var result = await ConnectAsync(
             admin,
@@ -393,9 +393,9 @@ public class IkasRequestTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AcceptedCredentials_AreSavedEncrypted_AndBoundToTheShop()
+    public async Task AcceptedCredentials_AreSavedEncrypted_AndBoundToTheTenant()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         var ikas = new FakeIkas();
 
         var result = await ConnectAsync(admin, ikas, secret: "s_secret\r\n");
@@ -420,7 +420,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Reconnecting_ReplacesTheCredentials_RatherThanAddingASecondConnection()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await ConnectAsync(admin, new FakeIkas());
 
         await ConnectAsync(admin, new FakeIkas(), secret: "s_rotated");
@@ -435,7 +435,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.Equal("s_rotated", secret);
     }
 
-    /// <summary>Plays the other tab: connects the same shop in the instant between this handler's read and its insert.</summary>
+    /// <summary>Plays the other tab: connects the same tenant in the instant between this handler's read and its insert.</summary>
     private sealed class OtherTabConnectsFirst(SqlServerFixture fixture, FakeCurrentUser admin) : SaveChangesInterceptor
     {
         private bool _done;
@@ -463,12 +463,12 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TwoTabsConnectingAtOnce_EndWithOneConnection_TheLastOne_NotAnError()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
-            .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabConnectsFirst(fixture, admin))
+            .AddInterceptors(new OtherTabConnectsFirst(fixture, admin))
             .Options;
-        await using var db = new ApplicationDbContext(options, admin);
+        await using var db = new ApplicationDbContext(options, TestDataScope.Of(admin));
 
         var result = await new ConnectIkasCommandHandler(
             db,
@@ -484,7 +484,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.Equal("client-1", row.ClientId);
     }
 
-    /// <summary>Plays the other tab: disconnects the shop in the instant between this handler's read and its update.</summary>
+    /// <summary>Plays the other tab: disconnects the tenant in the instant between this handler's read and its update.</summary>
     private sealed class OtherTabDisconnectsFirst(SqlServerFixture fixture, FakeCurrentUser admin)
         : SaveChangesInterceptor
     {
@@ -514,13 +514,13 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ReconnectingWhileAnotherTabDisconnects_EndsConnected_NotAnError()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await ConnectAsync(admin, new FakeIkas());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
-            .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabDisconnectsFirst(fixture, admin))
+            .AddInterceptors(new OtherTabDisconnectsFirst(fixture, admin))
             .Options;
-        await using var db = new ApplicationDbContext(options, admin);
+        await using var db = new ApplicationDbContext(options, TestDataScope.Of(admin));
 
         var result = await new ConnectIkasCommandHandler(
             db,
@@ -537,36 +537,36 @@ public class IkasRequestTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task DeletingAShop_TakesItsIkasCredentialsWithIt()
+    public async Task DeletingATenant_TakesItsIkasCredentialsWithIt()
     {
-        // The one thing kept about a shop's ikas store is a third party's secret, and a shop that is gone has no
+        // The one thing kept about a tenant's ikas store is a third party's secret, and a tenant that is gone has no
         // use for it — the same way its TVs are taken down with it.
-        int shopId;
+        int tenantId;
         await using (var db = fixture.CreateContext())
         {
-            var shop = new Domain.Tenants.Tenant { Name = "Goldman" };
-            db.Tenants.Add(shop);
+            var tenant = new Domain.Tenants.Tenant { Name = "Goldman" };
+            db.Tenants.Add(tenant);
             await db.SaveChangesAsync();
-            shopId = shop.Id;
+            tenantId = tenant.Id;
         }
 
-        var admin = FakeCurrentUser.OnTenant(shopId);
+        var admin = FakeCurrentUser.OnTenant(tenantId);
         Assert.True((await ConnectAsync(admin, new FakeIkas())).IsSuccess);
 
         await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
         {
-            db.Tenants.Remove(await db.Tenants.SingleAsync(t => t.Id == shopId));
+            db.Tenants.Remove(await db.Tenants.SingleAsync(t => t.Id == tenantId));
             await db.SaveChangesAsync();
         }
 
         await using var read = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
-        Assert.False(await read.MarketplaceConnections.IgnoreQueryFilters().AnyAsync(c => c.TenantId == shopId));
+        Assert.False(await read.MarketplaceConnections.IgnoreQueryFilters().AnyAsync(c => c.TenantId == tenantId));
     }
 
     [RequiresDockerFact]
-    public async Task AShopThatNeverConnected_IsToldSo()
+    public async Task ATenantThatNeverConnected_IsToldSo()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await using var db = fixture.CreateContext(admin);
 
         var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(
@@ -580,7 +580,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASecretThisServerCannotOpen_AsksForAReconnect()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await using (var seed = fixture.CreateContext(admin))
         {
             // Written under another environment's key — a test database restored from production.
@@ -619,7 +619,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task QueryingBeforeConnecting_IsNotConnected()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await using var db = fixture.CreateContext(admin);
 
         var result = await new GetIkasOrdersQueryHandler(
@@ -635,11 +635,11 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.Equal(MarketplaceErrors.NotConnected, result.Error);
     }
 
-    /// <summary>The picked days are the shop's days: they open and close at Istanbul midnight, the last one included.</summary>
+    /// <summary>The picked days are the tenant's days: they open and close at Istanbul midnight, the last one included.</summary>
     [RequiresDockerFact]
-    public async Task AQuery_AsksIkasForTheShopsDays_AndPagesAsIkasCounted()
+    public async Task AQuery_AsksIkasForTheTenantsDays_AndPagesAsIkasCounted()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await ConnectAsync(admin, new FakeIkas());
         var ikas = new FakeIkas();
 
@@ -679,7 +679,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASearch_ReadsEveryDay_WhateverTheDaysSay()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await ConnectAsync(admin, new FakeIkas());
         var ikas = new FakeIkas();
 
@@ -708,7 +708,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASearchBroaderThanWhatIsRead_ReachesTheScreen()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await ConnectAsync(admin, new FakeIkas());
 
         await using var db = fixture.CreateContext(admin);
@@ -730,11 +730,11 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.Equal(200, result.Value.SearchScanLimit);
     }
 
-    /// <summary>Each period is the shop's days, as a list question would be — and the counts come back in its order.</summary>
+    /// <summary>Each period is the tenant's days, as a list question would be — and the counts come back in its order.</summary>
     [RequiresDockerFact]
-    public async Task Counting_AsksIkasForTheShopsDays_PeriodByPeriod()
+    public async Task Counting_AsksIkasForTheTenantsDays_PeriodByPeriod()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await ConnectAsync(admin, new FakeIkas());
         var ikas = new FakeIkas();
 
@@ -778,7 +778,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Disconnecting_ForgetsTheCredentials()
     {
-        var admin = FakeCurrentUser.AShop();
+        var admin = FakeCurrentUser.ATenant();
         await ConnectAsync(admin, new FakeIkas());
 
         await using (var db = fixture.CreateContext(admin))
@@ -795,13 +795,13 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.False(await check.MarketplaceConnections.AnyAsync());
     }
 
-    /// <summary>One shop's connection is invisible to another's session.</summary>
+    /// <summary>One tenant's connection is invisible to another's session.</summary>
     [RequiresDockerFact]
-    public async Task AnotherShop_NeverSeesThisShopsConnection()
+    public async Task AnotherTenant_NeverSeesThisTenantsConnection()
     {
-        var ours = FakeCurrentUser.AShop();
+        var ours = FakeCurrentUser.ATenant();
         await ConnectAsync(ours, new FakeIkas());
-        var theirs = FakeCurrentUser.AShop();
+        var theirs = FakeCurrentUser.ATenant();
 
         await using var db = fixture.CreateContext(theirs);
         var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), theirs).Handle(

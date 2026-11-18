@@ -32,7 +32,7 @@ const ADDED_LABEL: Record<RankingMetric, string> = {
 };
 
 /**
- * How fast the shop is selling, and what came into the case — the baselines the analysis opens on.
+ * How fast the tenant is selling, and what came into the case — the baselines the analysis opens on.
  *
  * **A pace, measured over thirty days and quoted per day, week or month.** The selector picks the
  * unit and the window the intake tile covers; it never shortens the measurement. A "daily rate"
@@ -46,7 +46,7 @@ const ADDED_LABEL: Record<RankingMetric, string> = {
  *
  * **Rendered above the twelve-month section and outside its `isCollecting` gate.** That gate exists
  * because a trend line and a year-over-year percentage are lies under ten sales — but a pace is true
- * from a shop's first month, and it is the only figure on this page a new tenant could read at all.
+ * from a tenant's first month, and it is the only figure on this page a new tenant could read at all.
  *
  * **Everything here is arithmetic on data already in hand**, so switching the unit issues no request.
  */
@@ -94,7 +94,7 @@ export class RateStrip {
 
   /**
    * A plain signal, not a `linkedSignal`: unlike the metric and dimension below, all three periods
-   * are always valid. A shop with no sales this week still has a "this week" — it is zero.
+   * are always valid. A tenant with no sales this week still has a "this week" — it is zero.
    */
   readonly period = signal<PulsePeriod>('day');
 
@@ -112,9 +112,9 @@ export class RateStrip {
   private readonly rate = computed(() => sellingRate(this.soldPoints(), this.today()));
 
   /**
-   * Everything on the wire, summed — a shop-level reading that does not move with the selector.
+   * Everything on the wire, summed — a tenant-level reading that does not move with the selector.
    *
-   * Both of its uses need "what is true of this shop", not "what is true of this week": whether it
+   * Both of its uses need "what is true of this tenant", not "what is true of this week": whether it
    * has ever traded at all, and which metal it actually deals in.
    */
   private readonly lifetime = computed(() => sumTotals(this.soldPoints()));
@@ -130,10 +130,10 @@ export class RateStrip {
     return [
       // Dropped entirely before the first sale, when there is no rate yet — but never dropped for
       // the *metric*: a jeweler counting pieces still wants to know what a month weighs, so under
-      // the count metric the weight tile stays and falls back to whichever metal this shop actually
+      // the count metric the weight tile stays and falls back to whichever metal this tenant actually
       // holds.
       //
-      // Gated on whether the shop has ever traded, not on anything period-scoped: these two tiles
+      // Gated on whether the tenant has ever traded, not on anything period-scoped: these two tiles
       // measure the same thirty days at every grain, and a control that only renames their unit
       // must not make them appear and vanish.
       ...(lifetime.count === 0
@@ -172,7 +172,7 @@ export class RateStrip {
   }
 
   /**
-   * A rate tile: what the shop is selling per day, week or month at the moment, against the same
+   * A rate tile: what the tenant is selling per day, week or month at the moment, against the same
    * stretch before it.
    *
    * **The selector picks the unit; the window stays at {@link RATE_DAYS}.** So the percentage is
@@ -208,7 +208,7 @@ export class RateStrip {
 
   /**
    * Which weight the rate pair reports: the selected metric, or — when that is the piece count —
-   * whichever metal this shop actually deals in, so a silver-only jeweler is never shown a column of
+   * whichever metal this tenant actually deals in, so a silver-only jeweler is never shown a column of
    * zero grams of gold.
    */
   private weightMetric(totals: Totals): RankingMetric {

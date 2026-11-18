@@ -6,7 +6,7 @@ public sealed class GetCashRateQueryValidator : AbstractValidator<GetCashRateQue
 {
     public GetCashRateQueryValidator(ILocalizer localizer)
     {
-        // A note the shop trades against lira — the pairs a spread is set on.
+        // A note the tenant trades against lira — the pairs a spread is set on.
         RuleFor(x => x.Currency)
             .Must(unit => ValuationRates.SpreadCurrencies.Contains(unit))
             .WithMessage(localizer["ExchangeRate.CashRate.NoteOnly"]);

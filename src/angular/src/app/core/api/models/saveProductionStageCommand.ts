@@ -5,12 +5,13 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { StageColor } from './stageColor';
 
 export interface SaveProductionStageCommand {
   /** @nullable */
   id: number | null;
   name: string;
   sortOrder: number;
-  isReadyToShip: boolean;
+  color: StageColor;
   isActive: boolean;
 }

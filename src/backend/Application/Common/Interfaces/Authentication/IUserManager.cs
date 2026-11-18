@@ -7,11 +7,6 @@ namespace KuyumSmart.Application.Common.Interfaces.Authentication;
 public interface IUserManager
 {
     /// <summary>
-    /// Find user by email address.
-    /// </summary>
-    Task<IUser?> FindByEmailAsync(string email);
-
-    /// <summary>
     /// Find user by ID.
     /// </summary>
     Task<IUser?> FindByIdAsync(int userId);
@@ -132,6 +127,13 @@ public interface IUserManager
     Task<Result> AdminResetPasswordAsync(IUser user, string newPassword);
 
     /// <summary>
+    /// The account changes its own password, naming the current one. The security stamp rotates, so every session of
+    /// the account fails its next check; the session version does not move. Fails with
+    /// <c>UserErrors.CurrentPasswordIncorrect</c> when <paramref name="currentPassword"/> is not the account's.
+    /// </summary>
+    Task<Result> ChangePasswordAsync(IUser user, string currentPassword, string newPassword);
+
+    /// <summary>
     /// Update user's role using an already loaded user instance.
     /// Avoids redundant database lookup when user is already fetched.
     /// Removes all current roles and assigns new role.
@@ -144,15 +146,4 @@ public interface IUserManager
     /// Used by Update and Delete commands to enforce the last-admin protection rule.
     /// </summary>
     Task<bool> IsLastTenantAdminAsync(int? tenantId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Returns true if the email address is already registered (including soft-deleted accounts).
-    /// Soft-deleted users' email addresses remain reserved to prevent re-registration.
-    /// Pass excludeUserId to allow the current user to keep their own email during updates.
-    /// </summary>
-    Task<bool> IsEmailTakenAsync(
-        string email,
-        int? excludeUserId = null,
-        CancellationToken cancellationToken = default
-    );
 }

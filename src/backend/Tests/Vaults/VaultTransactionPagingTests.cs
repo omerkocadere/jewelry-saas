@@ -9,7 +9,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -43,7 +42,7 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class VaultTransactionPagingTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset ReadAt = new(2026, 9, 14, 9, 0, 0, TimeSpan.Zero);
 
@@ -194,12 +193,6 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var seller = await CounterSeller.EnsureAsync(db);
 
@@ -740,7 +733,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             Assert.Equal(0.054m, owner.Items.Single(t => t.Id == seeded["A"]).Profits!.Single().Amount);
             Assert.Contains(owner.Items.SelectMany(t => t.Legs), leg => leg.FineValue is not null);
 
-            // The drawer is theirs, so they read every block — and nothing the shop earned on any.
+            // The drawer is theirs, so they read every block — and nothing the tenant earned on any.
             Assert.Equal(Names(seeded, owner.Items), Names(seeded, seller.Items));
             Assert.All(
                 seller.Items.Where(t => t.SourceKind == VaultSourceKind.SaleDocument),

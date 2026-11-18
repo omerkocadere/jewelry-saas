@@ -5,13 +5,16 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CarrierStep } from './carrierStep';
 import type { DuplicateOrderDto } from './duplicateOrderDto';
+import type { OrderActivityDto } from './orderActivityDto';
 import type { OrderChannel } from './orderChannel';
 import type { OrderKind } from './orderKind';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
 import type { TrackedOrderLineDto } from './trackedOrderLineDto';
 import type { TrackedOrderStatus } from './trackedOrderStatus';
+import type { UserDisplay } from './userDisplay';
 
 export interface TrackedOrderListItemDto {
   id: number;
@@ -35,6 +38,8 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   paymentNote: string | null;
   /** @nullable */
+  paymentNoteId: number | null;
+  /** @nullable */
   note: string | null;
   /** @nullable */
   giftNote: string | null;
@@ -43,9 +48,16 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   trackingLink: string | null;
   /** @nullable */
+  shippedAt: string | null;
+  /** @nullable */
   delayDays: number | null;
   lines: TrackedOrderLineDto[];
-  callBackDue: boolean;
+  /** @nullable */
+  callBackOn: string | null;
+  /** @nullable */
+  callBackInDays: number | null;
+  /** @nullable */
+  callBackNote: string | null;
   paymentStatus: null | OrderPaymentStatus;
   customerKey: string;
   /** @nullable */
@@ -53,4 +65,21 @@ export interface TrackedOrderListItemDto {
   /** @nullable */
   markedUpdatedAt: string | null;
   duplicates: DuplicateOrderDto[];
+  created: string;
+  createdBy: null | UserDisplay;
+  lastActivity: OrderActivityDto;
+  hasChannelConflict: boolean;
+  hasDhlConflict: boolean;
+  channelStatus: null | TrackedOrderStatus;
+  /** @nullable */
+  cancelReason: string | null;
+  /** @nullable */
+  cancelNote: string | null;
+  carrierStep: null | CarrierStep;
+  /** @nullable */
+  carrierStatusText: string | null;
+  /** @nullable */
+  carrierStatusAt: string | null;
+  /** @nullable */
+  dhlParcelId: number | null;
 }

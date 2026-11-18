@@ -23,18 +23,21 @@ public static class RateLimitPolicies
     /// <summary>AI Studio render-job creation, per tenant.</summary>
     public const string AiGeneration = "ai-generation";
 
-    /// <summary>The email-sending Identity endpoints (forgotPassword, resendConfirmationEmail), per client IP.</summary>
-    public const string SensitiveEmail = "sensitive-email";
+    /// <summary>A signed-in account changing its own password, per user.</summary>
+    public const string PasswordChange = "password-change";
+
+    /// <summary>An admin resetting another account's password, per user.</summary>
+    public const string PasswordReset = "password-reset";
 
     /// <summary>A TV opening a pairing code — anonymous, per client network.</summary>
     public const string PriceScreenCode = "price-screen-code";
 
-    /// <summary>A shop admin typing a TV's code, per user — guessing another shop's waiting code.</summary>
+    /// <summary>A tenant admin typing a TV's code, per user — guessing another tenant's waiting code.</summary>
     public const string PriceScreenClaim = "price-screen-claim";
 
-    /// <summary>A shop admin saving an integration's credentials (ikas), per tenant.</summary>
+    /// <summary>A tenant admin saving an integration's credentials (ikas), per tenant.</summary>
     public const string IntegrationCredentials = "integration-credentials";
 
-    /// <summary>A platform admin saving a shop's third-party credentials (its PayFlex account), per user.</summary>
+    /// <summary>A platform admin saving a tenant's third-party credentials (its PayFlex account), per user.</summary>
     public const string PlatformCredentials = "platform-credentials";
 }

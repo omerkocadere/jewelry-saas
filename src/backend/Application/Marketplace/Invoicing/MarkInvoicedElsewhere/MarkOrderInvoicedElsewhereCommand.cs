@@ -16,10 +16,13 @@ public sealed record MarkOrderInvoicedElsewhereCommand(string OrderId) : IComman
 internal sealed class MarkOrderInvoicedElsewhereCommandHandler(OrderInvoiceIssuer orders, ICurrentUser currentUser)
     : ICommandHandler<MarkOrderInvoicedElsewhereCommand, InvoiceStateDto>
 {
-    public async Task<Result<InvoiceStateDto>> Handle(MarkOrderInvoicedElsewhereCommand request, CancellationToken cancellationToken)
+    public async Task<Result<InvoiceStateDto>> Handle(
+        MarkOrderInvoicedElsewhereCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var tenantId = currentUser.TenantId!.Value;
-        var invoice = await orders.FindInShopModeAsync(tenantId, request.OrderId, cancellationToken);
+        var invoice = await orders.FindInTenantModeAsync(tenantId, request.OrderId, cancellationToken);
         if (invoice is null)
         {
             var recorded = await orders.RecordPartlyClosedAsync(tenantId, request.OrderId, cancellationToken);

@@ -33,8 +33,8 @@ const purchase = (over: Partial<StockPurchaseListItemDto> = {}): StockPurchaseLi
     { unit: 'PureGoldGram', amount: 702 },
     { unit: 'USD', amount: 3600 },
   ],
-  // Where the account stands today, not what this purchase came to: the workshop owes the shop 2.200
-  // grams of has (paid past its debt) and the shop owes the workshop 300 dollars.
+  // Where the account stands today, not what this purchase came to: the workshop owes the tenant 2.200
+  // grams of has (paid past its debt) and the tenant owes the workshop 300 dollars.
   counterpartyBalances: [
     { unit: 'PureGoldGram', balance: 2200 },
     { unit: 'USD', balance: -300 },
@@ -185,11 +185,11 @@ describe('StockPurchaseList', () => {
     );
     expect(lines).toEqual([
       'currentAccount.counterpartyOwes 2,200.00 gr',
-      'currentAccount.shopOwes $300.00',
+      'currentAccount.tenantOwes $300.00',
     ]);
     // The direction is the word's; a minus beside "we owe" would say it twice.
     expect(owing!.textContent).not.toContain('-');
-    // The tone follows the direction: red for what is owed to the shop, green for what the shop owes.
+    // The tone follows the direction: red for what is owed to the tenant, green for what the tenant owes.
     expect(owing!.querySelector('.text-accent-error')?.textContent).toContain('2,200.00 gr');
     expect(owing!.querySelector('.text-accent-success')?.textContent).toContain('$300.00');
     // A square account says so rather than leaving a gap that reads as "not loaded".

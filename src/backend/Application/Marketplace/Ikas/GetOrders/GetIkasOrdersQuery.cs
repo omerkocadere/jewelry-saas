@@ -5,9 +5,9 @@ using KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 
-/// <summary>The shop's ikas orders placed in the picked days, newest first — read live from ikas.</summary>
+/// <summary>The tenant's ikas orders placed in the picked days, newest first — read live from ikas.</summary>
 /// <remarks>
-/// <para><b>A search looks for an order, not for days:</b> with one typed, every order the shop has is searched, and
+/// <para><b>A search looks for an order, not for days:</b> with one typed, every order the tenant has is searched, and
 /// the days are neither needed nor read — the owner's rule (2026-10-20): an order number typed is that order, whenever
 /// it was placed.</para>
 /// <para>Not cached through the pipeline: the owner asked ikas a question and expects today's answer, and the rows carry
@@ -18,13 +18,13 @@ namespace KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 /// </remarks>
 public sealed record GetIkasOrdersQuery : QueryParamsBase, IQuery<IkasOrderList>, IIkasOrderFilter, ITenantScoped
 {
-    /// <summary>First day, the shop's calendar day. Required but while searching, which reads every day.</summary>
+    /// <summary>First day, the tenant's calendar day. Required but while searching, which reads every day.</summary>
     public DateOnly? From { get; init; }
 
     /// <summary>Last day, included. Required but while searching, which reads every day.</summary>
     public DateOnly? To { get; init; }
 
-    /// <summary>A search is typed: every order the shop has is searched, whatever the days say.</summary>
+    /// <summary>A search is typed: every order the tenant has is searched, whatever the days say.</summary>
     internal bool IsSearch => !string.IsNullOrWhiteSpace(SearchTerm);
 
     /// <summary>ikas <c>OrderPackageStatusEnum</c> — where the parcel is. Null for every status.</summary>
@@ -46,7 +46,7 @@ internal sealed class GetIkasOrdersQueryHandler(
             return Result.Failure<IkasOrderList>(credentials.Error);
 
         var search = new IkasOrderSearch(
-            request.IsSearch ? null : IkasOrderPeriod.OfShopDays(request.From!.Value, request.To!.Value),
+            request.IsSearch ? null : IkasOrderPeriod.OfTenantDays(request.From!.Value, request.To!.Value),
             request.PackageStatus,
             request.SearchTerm,
             request.PageNumberValue,

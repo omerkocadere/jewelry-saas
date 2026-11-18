@@ -1,6 +1,6 @@
 <p-card>
   <div class="flex flex-col gap-4">
-    <!-- Nothing at all for a reader who may not see what the shop paid — the figure spends each
+    <!-- Nothing at all for a reader who may not see what the tenant paid — the figure spends each
          piece's işçilik. The rows keep their pieces and grams. -->
     <app-register-heading
       [title]="t('assets.onShelf')"
@@ -15,7 +15,7 @@
       <app-holdings-table [holdings]="holdings()" [heading]="t('assets.column.hallmark')" />
     }
 
-    <!-- Stock priced by the piece — a watch, a strap. On the shelf and the shop's; it simply has no
+    <!-- Stock priced by the piece — a watch, a strap. On the shelf and the tenant's; it simply has no
          gram to contribute. One line per currency: two currencies do not add here either. -->
     @if (fixed().productCount > 0) {
       <div class="border-surface flex items-start gap-3 border-t pt-4">

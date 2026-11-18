@@ -1,5 +1,6 @@
 import {
   maxError,
+  maxLength,
   metadata,
   minError,
   minLength,
@@ -8,6 +9,7 @@ import {
   SchemaPath,
   validate,
 } from '@angular/forms/signals';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@core/constants';
 
 /** Angular's own emptiness test for `required`, which it does not export (`signals.mjs:85`). */
 function isEmpty(value: unknown): boolean {
@@ -123,9 +125,10 @@ export function atMost<T extends number | null>(
 }
 
 /**
- * The rules for a password the user is *authoring* — registration, and the new half of a password
- * change. Mirrors `IdentityServiceExtensions`, whose only active constraint is `RequiredLength = 6`;
- * digits, uppercase and symbols are all switched off there, so no rule for them belongs here.
+ * The rules for a password the user is *authoring* — every form that sets one. The server's
+ * `PasswordRules`, through `password.constants`: at least the floor (Identity's only active
+ * constraint; digits, uppercase and symbols are all switched off, so no rule for them belongs here)
+ * and at most the longest the login accepts, so no form sets a password nobody could sign in with.
  *
  * Deliberately not used on a sign-in password: there the value is being matched, not authored, so a
  * length rule would reject a valid older password and advertise the current policy to anyone
@@ -133,7 +136,8 @@ export function atMost<T extends number | null>(
  */
 export function newPassword(path: SchemaPath<string>): void {
   requiredWhenTouched(path);
-  minLength(path, 6);
+  minLength(path, PASSWORD_MIN_LENGTH);
+  maxLength(path, PASSWORD_MAX_LENGTH);
 }
 
 /**

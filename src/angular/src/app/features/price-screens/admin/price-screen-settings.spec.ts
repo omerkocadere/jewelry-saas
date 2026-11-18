@@ -84,7 +84,7 @@ describe('PriceScreenSettings', () => {
   }
 
   /**
-   * Showing a kur on a shop's screen is the evidence the ministry fines for, so the switch is never a
+   * Showing a kur on a tenant's screen is the evidence the ministry fines for, so the switch is never a
    * plain toggle: the notice comes first, and the consent is only sent once it is accepted.
    */
   it('asks for the legal notice before showing currencies, and sends nothing until it is accepted', async () => {

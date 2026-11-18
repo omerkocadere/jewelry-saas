@@ -12,7 +12,7 @@ namespace KuyumSmart.Tests.Products;
 /// The dashboard values a piece exactly as a fiş does.
 /// </summary>
 /// <remarks>
-/// <para><b>What this pins.</b> The tenant report counts the case in has, and since the shop asked for
+/// <para><b>What this pins.</b> The tenant report counts the case in has, and since the tenant asked for
 /// işçilik to travel with the metal that has is the <i>valuation</i> has — the same
 /// <c>NetGram × (Milyem + İşçilik)</c> <see cref="ProductCost"/> answers with and
 /// <c>FineValuation.OfProduct</c> puts on a fiş leg. The report cannot call
@@ -107,7 +107,7 @@ public class StockValuationTests
     }
 
     [Fact]
-    public void TheWorkedExample_ReadsAsTheShopReadsIt()
+    public void TheWorkedExample_ReadsAsTheTenantReadsIt()
     {
         // (0,272 + 0,585) × 2,00 = 1,714 — the figure on the product card, on the fiş leg, and now in
         // the dashboard's headline. The same ring contributed 1,170 before işçilik travelled with it,

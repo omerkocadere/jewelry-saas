@@ -1,6 +1,10 @@
 -- =============================================================================
 -- QR Inventory Scan Stored Procedures
 -- =============================================================================
+-- Deployed by the migrations, not by hand: this file holds each procedure's current text, and the migration
+-- that changes a procedure CREATE OR ALTERs it with that text (TenantOwnedChildTables deploys all of them;
+-- TenantPairKeys redeploys QR_FinalizeInventoryStock).
+-- A change here is a new migration carrying the new text; ProcedureScriptsTests fails while the two differ.
 
 
 -- =============================================================================
@@ -13,7 +17,9 @@
 --
 -- Parameters:
 --   @ScanId   — InventoryStocks.Id of the session to close
---   @TenantId — tenant scope guard (prevents cross-tenant Surplus inserts)
+--   @TenantId — the count's tenant: every statement names it, so a close asked under another tenant
+--               freezes, adds and closes nothing; the Surplus rows are written under it, and the key to
+--               the count, (TenantId, InventoryStockId), refuses one if the count is not this tenant's
 --   @UserId   — operator closing the session (written to LastModifiedBy)
 --
 -- ProductState:   1=Active, 2=Archived, 3=Deleted, 4=Sold
@@ -27,6 +33,9 @@ CREATE OR ALTER PROCEDURE [dbo].[QR_FinalizeInventoryStock]
 AS
 BEGIN
     SET NOCOUNT ON;
+    -- A failed statement rolls the whole close back: a Surplus row the key to the count refuses leaves the scan open,
+    -- never closed with its Surplus bucket empty.
+    SET XACT_ABORT ON;
 
     BEGIN TRANSACTION;
 
@@ -39,16 +48,18 @@ BEGIN
     FROM   dbo.InventoryStockProductSnapshots ips
     LEFT JOIN dbo.Products p ON p.Id = ips.ProductId AND p.IsDeleted = 0
     WHERE  ips.InventoryStockId = @ScanId
+      AND  ips.TenantId         = @TenantId
       AND  ips.Kind             = 1;  -- SnapshotKind.Stock
 
     -- Pass 2: Materialise Surplus snapshot rows for scanned products absent from
     --   the Stock baseline. Soft-deleted products are allowed so stale physical
     --   codes still surface as Surplus.
     INSERT INTO dbo.InventoryStockProductSnapshots
-        (InventoryStockId, ProductId, StoreId, StoreName, Kind,
+        (TenantId, InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
          MetalType, Purity, GrossWeight, NetWeight, State, ImageKey)
     SELECT DISTINCT
+        @TenantId,
         @ScanId,
         p.Id, p.StoreId, ISNULL(s.Name, N''), 2,  -- Kind = 2 = SnapshotKind.Surplus
         p.Code, p.CustomBarcode, p.ShortCode,
@@ -113,7 +124,8 @@ BEGIN
            i.LastModifiedBy               = @UserId
     FROM   dbo.InventoryStocks i
     CROSS APPLY Stats ss
-    WHERE  i.Id = @ScanId;
+    WHERE  i.Id       = @ScanId
+      AND  i.TenantId = @TenantId;  -- closed only under its own tenant
 
     COMMIT TRANSACTION;
 END;

@@ -6,7 +6,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -23,14 +22,14 @@ namespace KuyumSmart.Tests.Reports;
 /// write and invisible on a screen with one kind of fiş — an uncomputed document dropping out of the
 /// count because it has no rows to join, and a document earning in two units being counted twice.</para>
 ///
-/// <para>Fişler are built through <see cref="SaleDocument.Complete"/> from real legs, on the shop
+/// <para>Fişler are built through <see cref="SaleDocument.Complete"/> from real legs, on the
 /// owner's own board: has altın 7.000 ₺, 14K counted at 570, has gümüş 60 ₺, € at 45 ₺.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class ProfitReportQueryTests(SqlServerFixture fixture)
 {
     /// <summary><see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.</summary>
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateOnly Monday = new(2026, 9, 14);
     private static readonly DateOnly Tuesday = new(2026, 9, 15);
@@ -53,13 +52,13 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             FineConversions = Boards.Conversions(scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }),
         };
 
-    private sealed record Shop(int StoreId, int VaultId, Product Watch, Product Strap);
+    private sealed record Seeded(int StoreId, int VaultId, Product Watch, Product Strap);
 
     /// <summary>
     /// A hurda bought: 2,60 gr of 14K in (1,482 has) for <paramref name="paid"/> lira counted out.
     /// </summary>
     private static SaleDocument ScrapPurchase(
-        Shop shop,
+        Seeded tenant,
         string no,
         DateOnly day,
         string seller,
@@ -71,7 +70,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         var cash = ValuableRef.Cash(SettlementUnit.TRY);
 
         return Close(
-            shop,
+            tenant,
             no,
             day,
             seller,
@@ -91,13 +90,13 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     }
 
     /// <summary>50 gr of 999 silver bar in (49,950 has gümüş) for ₺2.697 out (44,950): +5,000.</summary>
-    private static SaleDocument SilverPurchase(Shop shop, string no, DateOnly day, string seller)
+    private static SaleDocument SilverPurchase(Seeded tenant, string no, DateOnly day, string seller)
     {
         var silver = new FineSettlement(FineMetal.Silver, Board());
         var cash = ValuableRef.Cash(SettlementUnit.TRY);
 
         return Close(
-            shop,
+            tenant,
             no,
             day,
             seller,
@@ -127,12 +126,12 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     /// A watch bought for 100 € and sold for ₺9.000 at 45 (+100 €), and a strap bought for ₺500 and
     /// sold for ₺800 (+₺300) — one fiş earning in two currencies.
     /// </summary>
-    private static SaleDocument WatchSale(Shop shop, string no, DateOnly day, string seller)
+    private static SaleDocument WatchSale(Seeded tenant, string no, DateOnly day, string seller)
     {
         var none = new FineSettlement(null, Board());
 
         return Close(
-            shop,
+            tenant,
             no,
             day,
             seller,
@@ -140,13 +139,13 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             none,
             [
                 SaleDocumentItem.ForFixedCostProduct(
-                    shop.Watch,
+                    tenant.Watch,
                     9_000m,
                     DisplayCurrency.TRY,
                     new Dictionary<DisplayCurrency, decimal?> { [DisplayCurrency.TRY] = 1m / 45m }
                 ),
                 SaleDocumentItem.ForFixedCostProduct(
-                    shop.Strap,
+                    tenant.Strap,
                     800m,
                     DisplayCurrency.TRY,
                     new Dictionary<DisplayCurrency, decimal?>()
@@ -165,7 +164,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     }
 
     private static SaleDocument Close(
-        Shop shop,
+        Seeded tenant,
         string no,
         DateOnly day,
         string seller,
@@ -177,8 +176,8 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     {
         var fis = SaleDocument.Complete(
             no,
-            shop.StoreId,
-            shop.VaultId,
+            tenant.StoreId,
+            tenant.VaultId,
             counterpartyId: null,
             DisplayCurrency.TRY,
             kind,
@@ -204,7 +203,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// One shop and a Monday–Tuesday of fişler, then the report over both days.
+    /// One tenant and a Monday–Tuesday of fişler, then the report over both days.
     /// </summary>
     /// <remarks>
     /// Monday: Ayşe buys hurda for ₺10.000 (+0,053) and sells a watch and a strap on one fiş (+100 €,
@@ -212,7 +211,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     /// hurda for ₺10.234 (+0,020), buys a silver bar (+5,000 has gümüş), and buys hurda during a gold
     /// outage (uncomputed); a fourth fiş of his, +0,053, was cancelled.
     /// </remarks>
-    /// <param name="narrowTo">The store to narrow to, given the id of the one the shop has; null asks for the whole shop.</param>
+    /// <param name="narrowTo">The store to narrow to, given the id of the one the tenant has; null asks for the whole tenant.</param>
     private async Task<ProfitReportDto> ReportAsync(Func<int, int?>? narrowTo = null)
     {
         int storeId;
@@ -220,21 +219,13 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext())
         {
             // Each test owns the tables it reads: a document left behind by a neighbour would be a
-            // fiş this shop never wrote.
+            // fiş this tenant never wrote.
             await db.SaleDocuments.ExecuteDeleteAsync();
             await db.Products.ExecuteDeleteAsync();
             await db.Vaults.ExecuteDeleteAsync();
             await db.Categories.ExecuteDeleteAsync();
             await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.ExecuteDeleteAsync();
-
-            // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a
-            // real foreign key to it.
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
 
             var store = new Store { TenantId = Tenant, Name = "Avcılar" };
             var category = new Category { Code = "SAT", Name = "Saat" };
@@ -267,18 +258,18 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             db.Products.AddRange(watch, strap);
             await db.SaveChangesAsync();
 
-            var shop = new Shop(store.Id, vault.Id, watch, strap);
+            var tenant = new Seeded(store.Id, vault.Id, watch, strap);
             storeId = store.Id;
 
-            var cancelled = ScrapPurchase(shop, "2026-00006", Tuesday, "Mehmet", 10_000m);
+            var cancelled = ScrapPurchase(tenant, "2026-00006", Tuesday, "Mehmet", 10_000m);
             cancelled.Cancel(DateTimeOffset.UtcNow, null, "Mehmet");
 
             db.SaleDocuments.AddRange(
-                ScrapPurchase(shop, "2026-00001", Monday, "Ayşe", 10_000m),
-                WatchSale(shop, "2026-00002", Monday, "Ayşe"),
-                ScrapPurchase(shop, "2026-00003", Tuesday, "Mehmet", 10_234m),
-                SilverPurchase(shop, "2026-00004", Tuesday, "Mehmet"),
-                ScrapPurchase(shop, "2026-00005", Tuesday, "Mehmet", 10_000m, goldQuoted: false),
+                ScrapPurchase(tenant, "2026-00001", Monday, "Ayşe", 10_000m),
+                WatchSale(tenant, "2026-00002", Monday, "Ayşe"),
+                ScrapPurchase(tenant, "2026-00003", Tuesday, "Mehmet", 10_234m),
+                SilverPurchase(tenant, "2026-00004", Tuesday, "Mehmet"),
+                ScrapPurchase(tenant, "2026-00005", Tuesday, "Mehmet", 10_000m, goldQuoted: false),
                 cancelled
             );
             await db.SaveChangesAsync();
@@ -418,8 +409,8 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task NarrowedToAStore_OnlyThatStoresFislerEarn()
     {
-        // The shop has one store, so its figures are the shop's — and a store that rang up nothing has
-        // earned nothing, rather than being handed the shop's total.
+        // The tenant has one store, so its figures are the tenant's — and a store that rang up nothing has
+        // earned nothing, rather than being handed the tenant's total.
         var store = await ReportAsync(id => id);
         var elsewhere = await ReportAsync(id => id + 1_000_000);
 

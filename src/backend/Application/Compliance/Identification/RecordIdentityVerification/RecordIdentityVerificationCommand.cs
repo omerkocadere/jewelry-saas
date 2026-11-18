@@ -112,7 +112,7 @@ internal sealed class RecordIdentityVerificationCommandHandler(
         await context.SaveChangesAsync(cancellationToken);
 
         if (identityChanged)
-            await CardScreening.ScreenQuietlyAsync(screening, logger, tenantId, card.Id, cancellationToken);
+            await CardScreening.ScreenQuietlyAsync(screening, logger, card.Id, cancellationToken);
 
         return verification.Id;
     }

@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { InventoryStocksService } from '@core/api/inventory-stocks/inventory-stocks.service';
@@ -14,7 +14,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
-import { TableState, TableStateDirective } from '@core/ui';
+import { TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { LabeledOption } from '@shared/types';
 import {
@@ -83,11 +83,16 @@ const QUIET_OUTCOME: ScanOutcome = {
     Tooltip,
     UserFilter,
     UserName,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-list.html',
+  host: { class: 'block' },
 })
 export class InventoryScanList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(InventoryStocksService);
   protected readonly lookupData = inject(LookupData);
   protected readonly sessionStore = inject(SessionStore);

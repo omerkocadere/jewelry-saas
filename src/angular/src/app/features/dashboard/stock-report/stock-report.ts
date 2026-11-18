@@ -30,7 +30,7 @@ import { computeCoverage } from '../stock-coverage';
 import { SupplyTable } from '../supply-table/supply-table';
 
 /**
- * The stock report: what the shop holds, what has been sitting, and how it is spread.
+ * The stock report: what the tenant holds, what has been sitting, and how it is spread.
  *
  * A screen of its own under Raporlar. It was the lower half of the owner's panel, under a day's
  * sales — two questions asked at two different moments, on one page long enough that neither was

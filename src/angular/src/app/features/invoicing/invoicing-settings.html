@@ -1,4 +1,4 @@
-<!-- Fatura Ayarları. One column on a phone; from a wide container the rule form takes the left and, for a shop
+<!-- Fatura Ayarları. One column on a phone; from a wide container the rule form takes the left and, for a tenant
      with online orders, the automatic run the right. `@container`, because the open sidebar takes ~224px a
      viewport breakpoint would not see. Each card saves on its own — no page-level save bar; the long rule form
      keeps its Save in reach while it is on screen (`STICKY_CARD_FOOTER`). Where the invoices go and the PayFlex
@@ -25,7 +25,7 @@
       class="grid items-start gap-4"
       [class]="online() ? '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''"
     >
-      <!-- ── The rule and the seller — and, for a shop with online orders, the carrier: one form, one
+      <!-- ── The rule and the seller — and, for a tenant with online orders, the carrier: one form, one
            save. ────────────────────────────────────────────────────────────────────────────── -->
       <form [formRoot]="ruleForm" class="flex min-w-0 flex-col">
         <p-card [pt]="stickyFooter">
@@ -38,7 +38,7 @@
                 <p-floatlabel variant="on">
                   <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound.
                        The share's bounds are the form's (`laborShareBounds`): told them, the box moved
-                       a typed 150 to the bound and saved that as the shop's rule. -->
+                       a typed 150 to the bound and saved that as the tenant's rule. -->
                   <p-inputnumber
                     inputId="laborSharePercent"
                     [formField]="ruleForm.laborSharePercent"
@@ -118,7 +118,7 @@
                         />
                       </section>
 
-                      <!-- The law's part, not the shop's: shown so the owner can see what each invoice will say. -->
+                      <!-- The law's part, not the tenant's: shown so the owner can see what each invoice will say. -->
                       <p-message severity="secondary" variant="simple" data-testid="online-law">
                         {{
                           t('invoicing.rule.lawOnline', {
@@ -156,7 +156,7 @@
       </form>
 
       <!-- ── Automatic invoicing — the online orders'. A fiş is invoiced by its button and by nothing
-           else, so a shop without online orders has no run to switch on. ───────────────────── -->
+           else, so a tenant without online orders has no run to switch on. ───────────────────── -->
       @if (online()) {
         <div class="flex min-w-0 flex-col gap-4">
           <p-card>

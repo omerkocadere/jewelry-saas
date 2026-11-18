@@ -22,13 +22,13 @@ public interface IVaultScope
 /// <para><b>Three scopes, one rule.</b> Asked for a vault by id, the read covers that one, and says
 /// "no such vault" or "not yours" the way every single-vault read does (<see cref="VaultAccess.EnsureReadableAsync"/>).
 /// Asked for none, it covers <b>the drawers the reader may work</b> — <see cref="VaultAccess.Accessible"/>,
-/// so an admin reaches the shop's lot and a seller their own store's kasa and whatever they are
+/// so an admin reaches the tenant's lot and a seller their own store's kasa and whatever they are
 /// assigned to — narrowed to one store when a store is named. The list never asks "which drawers
 /// exist": a handler that forgot the access rule here would hand every seller the run of every
 /// branch's till, with nothing in the response to say so.</para>
 ///
 /// <para><b>Drawers only, when no vault is named.</b> A bank account is a vault in the model and not a
-/// kasa at the counter, so "every kasa" does not sweep in the shop's bank balances — what is at the
+/// kasa at the counter, so "every kasa" does not sweep in the tenant's bank balances — what is at the
 /// bank has its own screen, which names its account (<see cref="VaultKinds"/>). A read that names the
 /// vault has no kind to be wrong about and reaches either.</para>
 ///
@@ -58,7 +58,9 @@ internal static class VaultScope
             // — it clears the vault when the store changes — but the contract says what it would mean.
             var inTheStore =
                 storeId is null
-                || await context.Vaults.AsNoTracking().AnyAsync(v => v.Id == vaultId && v.StoreId == storeId, cancellationToken);
+                || await context
+                    .Vaults.AsNoTracking()
+                    .AnyAsync(v => v.Id == vaultId && v.StoreId == storeId, cancellationToken);
 
             return Result.Success<IReadOnlyList<int>>(inTheStore ? [vaultId] : []);
         }

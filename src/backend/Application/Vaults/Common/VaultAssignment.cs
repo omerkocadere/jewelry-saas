@@ -10,20 +10,20 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// <para>Two screens set assignments — creating a drawer and editing its staff — and this table
 /// <b>is</b> the authorization rule for every drawer operation (see <see cref="VaultAccess"/>). A
 /// second copy would be the one that forgot to check the users belong to the tenant, which hands a
-/// drawer to somebody in another shop.</para>
+/// drawer to somebody in another tenant.</para>
+///
+/// <para><b>Whose staff is the tenant filter's answer.</b> Both callers are <c>ITenantScoped</c>, so the
+/// data scope names the caller's tenant, and the accounts read through it are that tenant's alone: another
+/// tenant's member and a platform account (<c>TenantId IS NULL</c>) are both outside it, and are refused
+/// as not found.</para>
 ///
 /// <para><c>null</c> means "leave the assignments alone"; an empty list means "remove them all". The
 /// distinction matters: an edit form that does not show staff must not silently clear them.</para>
 /// </remarks>
 internal static class VaultAssignment
 {
-    /// <param name="tenantId">
-    /// The caller's own tenant, from auth claims. Never from the request — this is the value that
-    /// decides whose staff may be handed a drawer.
-    /// </param>
     public static async Task<Result> ApplyAsync(
         IApplicationDbContext context,
-        int tenantId,
         int vaultId,
         IReadOnlyList<int>? userIds,
         TimeProvider timeProvider,
@@ -43,11 +43,8 @@ internal static class VaultAssignment
         // could not so much as rename it. The leaver stays until someone unticks them.
         var newcomers = requested.Except(existing.Select(vu => vu.UserId)).ToList();
 
-        // Matched by hand as well as by the global filter, which ApplicationUser does carry but which
-        // turns into a bypass for a session with no tenant. A well-formed id from another shop that
-        // slipped through would get a drawer they can read, write and empty.
         var valid = await context
-            .Users.Where(u => newcomers.Contains(u.Id) && u.TenantId == tenantId)
+            .Users.Where(u => newcomers.Contains(u.Id))
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 

@@ -4,8 +4,8 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// "Sevk gecikme": the days an order has waited to go, counted in shop days — from the day it was due to leave, which a
-/// ship-after date the customer asked for pushes later than the day it was placed.
+/// "Sevk gecikme": the days an order has waited to go, counted in tenant days — from the day it was due to leave, which
+/// a ship-after date the customer asked for pushes later than the day it was placed.
 /// </summary>
 public class TrackedOrderDelayDaysTests
 {
@@ -60,7 +60,7 @@ public class TrackedOrderDelayDaysTests
     }
 
     [Fact]
-    public void AnOrderStillHere_CountsTheShopDaysSinceItWasPlaced()
+    public void AnOrderStillHere_CountsTheTenantDaysSinceItWasPlaced()
     {
         var order = Order(NoonOn(12));
 
@@ -75,9 +75,9 @@ public class TrackedOrderDelayDaysTests
         Assert.Equal(0, TrackedOrderReadModel.DelayDays(order, Today));
     }
 
-    /// <summary>The shop day turns at midnight on the counter's clock: 01:30 on the 15th is the 15th, not the 14th UTC.</summary>
+    /// <summary>The tenant day turns at midnight on the counter's clock: 01:30 on the 15th is the 15th, not the 14th UTC.</summary>
     [Fact]
-    public void TheDayTurnsAtMidnightInTheShop_NotInUtc()
+    public void TheDayTurnsAtMidnightInTheTenant_NotInUtc()
     {
         var order = Order(new DateTimeOffset(2026, 10, 14, 22, 30, 0, TimeSpan.Zero));
 

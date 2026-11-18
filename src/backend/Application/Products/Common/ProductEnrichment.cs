@@ -79,7 +79,7 @@ public static class ProductEnrichment
     /// <para><b>One route, rate-free, the fiş's own.</b> A gold piece is costed straight from its milyem —
     /// <c>(0.100 + 0.585) × 2.00 = 1.370</c> has — and a silver one the same way in has gümüş. A
     /// fixed-cost piece gets nothing: it has no has, and dividing its money cost (or a silver piece's) by
-    /// the gold rate printed gold the shop never owned, a has no fiş would ever count.</para>
+    /// the gold rate printed gold the tenant never owned, a has no fiş would ever count.</para>
     ///
     /// <para>Fills unconditionally. Who may read the result is <see cref="ProductConfidentiality"/>'s
     /// question and is asked once, after every enrichment: the price calculation needs the margin

@@ -5,25 +5,23 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// <summary>What the invoicing settings are asked, beyond what the domain row can answer on its own.</summary>
 public static class InvoicingSettingsExtensions
 {
-    /// <summary>The one shop's row, whoever is asking — the tenant filter set aside, the shop named instead.</summary>
+    /// <summary>The one tenant's row, as the caller's scope reads it.</summary>
     /// <remarks>
-    /// <b>Every read of one shop's settings starts here</b>: the whole row (<see cref="InvoicingSettingsService"/>),
-    /// its mode alone (<see cref="GetInvoicingModeAsync"/>), the automatic run's own change. A platform admin has no
-    /// shop and the run no session, so the tenant filter narrows neither; a read that named the shop without setting
-    /// the filter aside — or the other way round — would be right for an owner and wrong for both of them, and it was
-    /// spelled once at each of the three.
+    /// <b>Every read of one tenant's settings starts here</b>: the whole row (<see cref="InvoicingSettingsService"/>)
+    /// and its mode alone (<see cref="GetInvoicingModeAsync"/>). A tenant — its owner's request, or the automatic run's
+    /// turn for it — reads through the tenant filter, so another tenant's row is never found. The platform admin, who
+    /// manages other tenants' settings and stands in none, reads across tenants narrowed to the one named.
     /// </remarks>
-    public static IQueryable<InvoicingSettings> OfShop(this IQueryable<InvoicingSettings> settings, int tenantId) =>
-        settings.IgnoreQueryFilters([QueryFilters.Tenant]).Where(s => s.TenantId == tenantId);
+    public static IQueryable<InvoicingSettings> InvoicingSettingsOf(this IApplicationDbContext context, int tenantId) =>
+        context.InvoicingSettings.WithinScope().Where(s => s.TenantId == tenantId);
 
     /// <summary>
-    /// The shop's invoicing mode — the demo when it never saved any settings. The shop is named, not read from a session:
-    /// the automatic run has none, and the tenant filter does not narrow a request without one.
+    /// The tenant's invoicing mode — the demo when it never saved any settings (<see cref="InvoicingSettingsOf"/>).
     /// </summary>
     /// <remarks>
     /// One column, for a list or a badge that asks nothing else of the settings — as
-    /// <c>TenantSettingsExtensions.GetPreferredCurrencyAsync</c> reads a shop's currency. Whoever needs the row itself,
-    /// or anything asked of it, asks <see cref="InvoicingSettingsService"/>.
+    /// <c>TenantSettingsExtensions.GetPreferredCurrencyAsync</c> reads a tenant's currency. Whoever needs the row
+    /// itself, or anything asked of it, asks <see cref="InvoicingSettingsService"/>.
     /// </remarks>
     public static async Task<InvoicingMode> GetInvoicingModeAsync(
         this IApplicationDbContext context,
@@ -31,7 +29,7 @@ public static class InvoicingSettingsExtensions
         CancellationToken cancellationToken
     ) =>
         await context
-            .InvoicingSettings.OfShop(tenantId)
+            .InvoicingSettingsOf(tenantId)
             .Select(s => (InvoicingMode?)s.Mode)
             .FirstOrDefaultAsync(cancellationToken)
         ?? InvoicingMode.Simulation;

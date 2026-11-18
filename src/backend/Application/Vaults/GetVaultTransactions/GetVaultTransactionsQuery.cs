@@ -198,7 +198,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     /// <para><b>Headers are selected, ordered, counted and paged — never movements.</b> A page is a
     /// range of <c>(VaultId, OccurredAt, Id)</c> read in either direction, and nothing is grouped. It is
     /// offset paging: the count and the skip walk the scope's headers along the index — one seek a
-    /// drawer, merged by time, and a shop has a handful — which a shop's volume keeps cheap, but no
+    /// drawer, merged by time, and a tenant has a handful — which a tenant's volume keeps cheap, but no
     /// movement is read until the page is chosen. A block comes back whole because the handler loads it
     /// by its header afterwards.</para>
     ///
@@ -348,7 +348,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             transfers,
             counterparties,
             vaultNames,
-            // A purchase says what the shop paid for its goods, and its screen is the owner's and the
+            // A purchase says what the tenant paid for its goods, and its screen is the owner's and the
             // stock officer's. A seller working the drawer still sees the grams arrive; the row just
             // leads nowhere for them.
             OpensStockPurchases: currentUser.CanManageStore

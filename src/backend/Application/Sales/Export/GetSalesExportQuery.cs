@@ -144,7 +144,7 @@ internal sealed class SaleExportRow
     /// <summary>What the terminals were charged on this fiş, or null when no card was used.</summary>
     public decimal? CardCharged { get; init; }
 
-    /// <summary>The bank's cut on this fiş — charged less what reached the shop.</summary>
+    /// <summary>The bank's cut on this fiş — charged less what reached the tenant.</summary>
     public decimal? CardCommission { get; init; }
     public string SellerFullName { get; init; } = string.Empty;
 }

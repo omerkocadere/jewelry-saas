@@ -7,11 +7,11 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Guards the three numbers the shop's margin on metal is made of.
+/// Guards the three numbers the tenant's margin on metal is made of.
 /// </summary>
 /// <remarks>
-/// <para><b>No setting that loses the shop metal is saved: alış ≤ hasa dönüşüm çarpanı ≤ satış, on every
-/// row of every family.</b> A buying figure over the çarpan pays a customer for more has than the shop
+/// <para><b>No setting that loses the tenant metal is saved: alış ≤ hasa dönüşüm çarpanı ≤ satış, on every
+/// row of every family.</b> A buying figure over the çarpan pays a customer for more has than the tenant
 /// then counts — every purchase books a loss. A selling figure under it takes in less has than the piece
 /// counted for — every sale books one. Both used to be allowed as "a commercial decision"; the owner's
 /// rule is that the board may not be set to lose, and a one-off concession belongs on the fiş, where the
@@ -30,7 +30,7 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 ///
 /// <para><b>A milyem is a whole number: three decimals.</b> The sheet types 890, not 0,890 — the way a
 /// product's işçilik is typed — so a fourth decimal is half a milyem the box cannot show and would round
-/// away on the next save, the shop pricing against a figure it never typed. The column still holds four;
+/// away on the next save, the tenant pricing against a figure it never typed. The column still holds four;
 /// the validator is the narrower door. The floor follows from it: the smallest positive figure is one
 /// milyem (0,001), which is also what a jeweler's old "0,89" would otherwise become in a box that reads
 /// thousandths.</para>
@@ -110,7 +110,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             });
 
         // The catalog read is cached process-wide and the sheet is fourteen rows, so this costs nothing
-        // and catches the two ways an id can be wrong: a coin nobody defined, and one the shop retired.
+        // and catches the two ways an id can be wrong: a coin nobody defined, and one the tenant retired.
         // Both would store a multiplier no screen lists and no price reads.
         RuleFor(x => x.CoinRates)
             .Cascade(CascadeMode.Stop)
@@ -132,7 +132,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .ChildRules(rate =>
             {
                 // The silver bar exists at 999 and nowhere else. A figure for anything else would be a setting
-                // for an instrument the shop cannot hold.
+                // for an instrument the tenant cannot hold.
                 rate.RuleFor(r => r.Purity)
                     .Cascade(CascadeMode.Stop)
                     .IsInEnum()
@@ -205,7 +205,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                     .WithName(localizer["PropertyName.Currency"]);
 
                 // Zero is allowed and means "the market's own side". Negative is not: under the bid on
-                // the way in means paying more than the market, a loss on every note the shop takes.
+                // the way in means paying more than the market, a loss on every note the tenant takes.
                 rate.RuleFor(r => r.BuyMargin)
                     .InclusiveBetween(0m, MaxCurrencySpread)
                     .PrecisionScale(18, 4, ignoreTrailingZeros: true)
@@ -237,7 +237,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
     /// of which is the floor.
     /// </summary>
     /// <remarks>
-    /// Above zero: a fineness of nothing prices metal at nothing, and a shop that typed it would pay a
+    /// Above zero: a fineness of nothing prices metal at nothing, and a tenant that typed it would pay a
     /// customer zero for their gold. The ceilings are the one thing gold and the silver bar disagree on.
     /// </remarks>
     private static void FinenessFigures(
@@ -301,7 +301,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
 /// </summary>
 /// <remarks>
 /// <para><b>A cleared pair is valid and is the whole of "follow the feed".</b> Every rule below is
-/// skipped for a <c>null</c> price, so a shop can hand back a row it no longer wants without reaching for
+/// skipped for a <c>null</c> price, so a tenant can hand back a row it no longer wants without reaching for
 /// a second endpoint.</para>
 ///
 /// <para>A child validator because the digit-slip bound is measured against <i>this</i> pair's own last
@@ -314,8 +314,8 @@ internal sealed class FineRateInputValidator : AbstractValidator<Common.FineRate
         RuleFor(x => x.Metal).IsInEnum().WithName(localizer["PropertyName.Metal"]);
         RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
 
-        // Zero is refused rather than read as "clear this" — clearing is null, and a shop that typed a zero
-        // meant something else. The digit-slip bound matters more here than on a fiş: a shop figure wins
+        // Zero is refused rather than read as "clear this" — clearing is null, and a tenant that typed a zero
+        // meant something else. The digit-slip bound matters more here than on a fiş: a tenant figure wins
         // over the feed and stays in force, so a slip misprices every document until somebody notices.
         this.ApplyTypedGramRateRules(
             x => x.GramPrice,

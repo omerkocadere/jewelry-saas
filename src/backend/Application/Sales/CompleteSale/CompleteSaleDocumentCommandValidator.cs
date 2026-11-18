@@ -217,7 +217,7 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 /// has been bounded by <see cref="ValidationLimits.MaxTypedAmount"/> all along. The fiş is the only
 /// place a rate can be typed — a movement and a cari entry earn nothing and ask for none.</para>
 ///
-/// <para>The rules are <see cref="TypedGramRateRules"/>, shared with the shop's own has fiyatı. The
+/// <para>The rules are <see cref="TypedGramRateRules"/>, shared with the tenant's own has fiyatı. The
 /// last-known figure they measure against is the same one the counter is shown under the field, so the
 /// client's ±10% notice and the server's refusal are measured against one number.</para>
 /// </remarks>

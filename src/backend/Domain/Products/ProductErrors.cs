@@ -150,7 +150,7 @@ public static class ProductErrors
     /// <para><b>Conflict, not validation.</b> Nothing about the request is malformed — the piece is
     /// sold and the caller is looking at it. What is wrong is the door: reverting here would put the
     /// ring on the shelf while the document stayed completed, leaving the drawer holding money for
-    /// stock the shop is free to sell again. The same shape <c>SaleErrors.ProductNotSellable</c>
+    /// stock the tenant is free to sell again. The same shape <c>SaleErrors.ProductNotSellable</c>
     /// uses at the other end of the same journey.</para>
     ///
     /// <para>The fiş number rides along because a refusal without a next step leaves the seller

@@ -60,8 +60,8 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class TenantInvoicingService {
   private readonly http = inject(HttpClient);
   /**
-   * Never carries the PayFlex password. A shop that never saved any reads the defaults: the demo, no account.
-   * @summary Get a shop's invoicing
+   * Never carries the PayFlex password. A tenant that never saved any reads the defaults: the demo, no account.
+   * @summary Get a tenant's invoicing
    */
   getTenantInvoicing<TData = TenantInvoicingDto>(
     tenantId: number,
@@ -99,8 +99,8 @@ export class TenantInvoicingService {
     });
   }
   /**
-   * The demo, PayFlex's test environment, or live invoicing. Always switches the shop's automatic invoicing off.
-   * @summary Change where a shop's invoices go
+   * The demo, PayFlex's test environment, or live invoicing. Always switches the tenant's automatic invoicing off.
+   * @summary Change where a tenant's invoices go
    */
   changeTenantInvoicingMode<TData = TenantInvoicingDto>(
     tenantId: number,
@@ -155,7 +155,7 @@ export class TenantInvoicingService {
   }
   /**
    * Checked against PayFlex first, prefixes included, and saved only if PayFlex accepts it.
-   * @summary Save a shop's PayFlex account
+   * @summary Save a tenant's PayFlex account
    */
   saveTenantPayFlexAccount<TData = TenantInvoicingDto>(
     tenantId: number,
@@ -209,8 +209,8 @@ export class TenantInvoicingService {
     );
   }
   /**
-   * A shop invoicing through it goes back to the demo.
-   * @summary Remove a shop's PayFlex account
+   * A tenant invoicing through it goes back to the demo.
+   * @summary Remove a tenant's PayFlex account
    */
   removeTenantPayFlexAccount<TData = TenantInvoicingDto>(
     tenantId: number,

@@ -45,7 +45,7 @@ describe('invoice labels', () => {
     );
   });
 
-  it('is coloured by what it asks of the shop: amber under way, red refused', () => {
+  it('is coloured by what it asks of the tenant: amber under way, red refused', () => {
     expect(invoiceTag({ status: 'Pending', mode: 'PayFlexLive' }, t)?.severity).toBe('warn');
     expect(invoiceTag({ status: 'Failed', mode: 'PayFlexLive' }, t)?.severity).toBe('danger');
     expect(invoiceTag({ status: 'Unissuable', mode: 'PayFlexLive' }, t)?.severity).toBe('danger');

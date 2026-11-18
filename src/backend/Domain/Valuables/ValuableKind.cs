@@ -9,7 +9,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// <c>Product</c> and stays with its store; it never appears here — the goods it is labelled out of
 /// do, as <see cref="GoldJewelry"/>, until they are.</para>
 ///
-/// <para>Gold is one valuable, held by karat. What a customer brings in and the gram altın the shop hands
+/// <para>Gold is one valuable, held by karat. What a customer brings in and the gram altın the tenant hands
 /// out are the same metal at different karats — 24 ayar is gram altın — so there is one row per ayar and one
 /// set of figures for it (see <see cref="TenantGoldRate"/>), not a hurda and a külçe that disagree about the
 /// same ten grams.</para>
@@ -31,7 +31,7 @@ public enum ValuableKind
 
     /// <summary>
     /// Gold by weight, held by karat — altın. What a customer brings in at any karat, and at 24 ayar
-    /// (<see cref="KaratFineness.GramGoldKarat"/>) the gram altın the shop hands out. Quantity is grams.
+    /// (<see cref="KaratFineness.GramGoldKarat"/>) the gram altın the tenant hands out. Quantity is grams.
     /// </summary>
     Gold = 3,
 
@@ -42,7 +42,7 @@ public enum ValuableKind
     /// </summary>
     /// <remarks>
     /// The one silver a drawer holds. Silver otherwise reaches the counter as finished pieces, which
-    /// are barcoded stock and never a valuable; the shops this serves do not buy silver by weight to
+    /// are barcoded stock and never a valuable; the tenants this serves do not buy silver by weight to
     /// melt, so there is no silver counterpart to <see cref="Gold"/> taken in by weight and no milyem to price one
     /// under. A stamped bar is priced off the market's own silver quote.
     /// </remarks>
@@ -59,8 +59,8 @@ public enum ValuableKind
     /// unlabelled, and a count weighs it like anything else in the drawer.</para>
     ///
     /// <para><b>Not <see cref="Gold"/>, though both are grams of gold at a karat.</b> Taken in, gold is
-    /// valued under its hallmark, at the milyem the shop buys it for; new goods are worth their hallmark in
-    /// full. Booked as gold, a kilo of 18 ayar bracelets would read on the Assets screen as the shop's
+    /// valued under its hallmark, at the milyem the tenant buys it for; new goods are worth their hallmark in
+    /// full. Booked as gold, a kilo of 18 ayar bracelets would read on the Assets screen as the tenant's
     /// discount on old gold.</para>
     ///
     /// <para><b>Never at 24 ayar</b> (<see cref="KaratFineness.AlloyedGoldKarats"/>): gold that pure is

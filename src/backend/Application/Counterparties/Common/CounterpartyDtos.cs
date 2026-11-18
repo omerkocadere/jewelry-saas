@@ -1,5 +1,5 @@
-﻿using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.CounterpartyTags.Common;
+﻿using KuyumSmart.Application.CounterpartyTags.Common;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Products;
@@ -57,7 +57,13 @@ public sealed record CounterpartyDto(
 /// Computed server-side from the same window the reminder list uses, so a card and the home-screen
 /// card can never disagree about how far away a birthday is.
 /// </param>
-public sealed record CounterpartySpecialDateDto(int Id, SpecialDateKind Kind, DateOnly Date, string? Label, int DaysUntil);
+public sealed record CounterpartySpecialDateDto(
+    int Id,
+    SpecialDateKind Kind,
+    DateOnly Date,
+    string? Label,
+    int DaysUntil
+);
 
 /// <summary>A measurement kept on a customer card — ring size, bracelet length.</summary>
 public sealed record CounterpartyMeasurementDto(
@@ -70,7 +76,7 @@ public sealed record CounterpartyMeasurementDto(
 /// <summary>One recorded conversation.</summary>
 /// <param name="AuthorFullName">
 /// Resolved after paging against a user query that ignores the soft-delete filter — a note whose
-/// author has left the shop still has to say who wrote it.
+/// author has left the tenant still has to say who wrote it.
 /// </param>
 public sealed record CounterpartyNoteDto(
     int Id,
@@ -86,7 +92,7 @@ public sealed record CounterpartyNoteDto(
 /// <param name="Balances">
 /// Every open balance, each in its own unit, shown beside the name. A seller choosing a customer
 /// mid-sale needs to see that they already owe 40,000 — or $1,500 — <i>before</i> the goods leave
-/// the counter, not after. This was a lira-only column once, and a USD-preferring shop's dollar
+/// the counter, not after. This was a lira-only column once, and a USD-preferring tenant's dollar
 /// debts were simply invisible in the search list.
 /// </param>
 public sealed record CounterpartyOptionDto(
@@ -101,7 +107,7 @@ public sealed record CounterpartyOptionDto(
 /// The 360 view — what this customer has been worth, and where they stand.
 /// </summary>
 /// <param name="HasBought">
-/// The has of the goods that left the shop to this customer — has altın off gold fişler, has gümüş off
+/// The has of the goods that went out to this customer — has altın off gold fişler, has gümüş off
 /// silver ones — as those fişler valued them, which is the has their profit was worked out from. The
 /// figure a jeweler actually thinks in: lira totals across three years of gold prices do not compare,
 /// has does. Empty when they never bought metal goods.

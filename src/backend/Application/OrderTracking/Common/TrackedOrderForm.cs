@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Domain.OrderTracking;
 
@@ -29,7 +30,7 @@ public sealed record TrackedOrderLineRequest(
 );
 
 /// <summary>One value chosen for a piece in the form.</summary>
-/// <param name="Option">The web-shop option it is picked under; none for a plating from the shop's own list.</param>
+/// <param name="Option">The web-shop option it is picked under; none for a plating from the tenant's own list.</param>
 public sealed record TrackedOrderLineChoiceRequest(LineField Field, string? Option, string? Value);
 
 /// <summary>A customer's name and phone as a form sends them — an order's, and a customer record's.</summary>
@@ -48,6 +49,12 @@ public interface ITrackedOrderForm : ICustomerNameAndPhone
     OrderPaymentMethod? PaymentMethod { get; }
     OrderPaymentStatus? PaymentStatus { get; }
     string? PaymentNote { get; }
+
+    /// <summary>
+    /// What is left to collect at the door of a WhatsApp order paid by bank transfer — "kalan tahsilat". None keeps what the
+    /// order holds (0 when it has just become a transfer); only a bank-transfer order may name one.
+    /// </summary>
+    decimal? RemainingCollection { get; }
     decimal ShippingFee { get; }
     string? GiftNote { get; }
     string? Note { get; }
@@ -60,8 +67,8 @@ public interface ITrackedOrderForm : ICustomerNameAndPhone
 /// <remarks>
 /// <b>On an edit, a customer field left as the order holds it passes as it stands</b> (<see cref="HoldCustomer{T}"/>),
 /// and is saved as it stands (<see cref="CustomerOf"/>). A web order's is what ikas sent, which these rules never read: a
-/// foreign city, a district the list spells otherwise, no phone. Only a field the shop changed is checked and respelt,
-/// so a save of the urgency alone neither fails on ikas's data nor rewrites it, which would mark the order.
+/// foreign city, a district the list spells otherwise, no phone. Only a field the tenant changed is checked and
+/// respelt, so a save of the urgency alone neither fails on ikas's data nor rewrites it, which would mark the order.
 /// </remarks>
 internal static class TrackedOrderFormRules
 {
@@ -126,6 +133,7 @@ internal static class TrackedOrderFormRules
             .RuleFor(x => x.PaymentNote)
             .MaximumLength(TrackedOrder.NoteMaxLength)
             .WithName(localizer["PropertyName.PaymentNote"]);
+        ApplyRemainingCollection(validator, localizer, x => x.RemainingCollection, x => x.PaymentMethod);
         validator
             .RuleFor(x => x.GiftNote)
             .MaximumLength(TrackedOrder.NoteMaxLength)
@@ -183,6 +191,26 @@ internal static class TrackedOrderFormRules
                             .WithName(localizer["PropertyName.Choice"]);
                     });
             });
+    }
+
+    /// <summary>
+    /// What is left to collect at the door: money, and only of an order paid by bank transfer. That it is no more than the
+    /// order's total, and that the order is a WhatsApp one, is the order's own rule (<see cref="TrackedOrder"/>).
+    /// </summary>
+    public static void ApplyRemainingCollection<T>(
+        AbstractValidator<T> validator,
+        ILocalizer localizer,
+        Expression<Func<T, decimal?>> remaining,
+        Func<T, OrderPaymentMethod?> method
+    )
+    {
+        validator.RuleFor(remaining).InclusiveBetween(0m, MaxMoney).WithName(localizer["PropertyName.RemainingCollection"]);
+        validator
+            .RuleFor(remaining)
+            .Null()
+            .WithMessage(localizer["Validation.OrderTracking.RemainingCollection.OnlyForTransfer"])
+            .WithName(localizer["PropertyName.RemainingCollection"])
+            .When(x => method(x) != OrderPaymentMethod.BankTransfer);
     }
 
     /// <summary>The customer's name, and a phone the carrier's label can take — an order's and a customer record's alike.</summary>
@@ -257,6 +285,7 @@ internal static class TrackedOrderFormRules
         return international.Length is >= 8 and <= 15 ? "+" + international : null;
     }
 
-    public static OrderTerms TermsOf(ITrackedOrderForm form) =>
-        new(form.SpecialShipDate, form.IsUrgent, form.Note, form.PaymentNote);
+    /// <param name="paymentNoteId">The entry the form's payment note names, resolved by the handler (<see cref="PaymentNotes"/>).</param>
+    public static OrderTerms TermsOf(ITrackedOrderForm form, int? paymentNoteId) =>
+        new(form.SpecialShipDate, form.IsUrgent, form.Note, paymentNoteId);
 }

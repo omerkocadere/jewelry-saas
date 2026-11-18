@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.Counterparties.CreateCounterparty;
 /// given — an edit form that quietly carried the flag along would date it to the last address change.
 /// </param>
 /// <param name="Role">
-/// Whether the shop sells to the card or buys its goods from it. Left out it is a customer, which is
+/// Whether the tenant sells to the card or buys its goods from it. Left out it is a customer, which is
 /// what the counter's quick-add makes; a wholesaler or a workshop is the owner's or a stock officer's
 /// to add.
 /// </param>
@@ -90,13 +90,7 @@ internal sealed class CreateCounterpartyCommandHandler(
         );
 
         if (created.IsSuccess)
-            await CardScreening.ScreenQuietlyAsync(
-                screening,
-                logger,
-                currentUser.TenantId!.Value,
-                created.Value,
-                cancellationToken
-            );
+            await CardScreening.ScreenQuietlyAsync(screening, logger, created.Value, cancellationToken);
 
         return created;
     }

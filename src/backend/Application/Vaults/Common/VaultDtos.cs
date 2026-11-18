@@ -50,16 +50,16 @@ public sealed record VaultHoldingDto(
 
 /// <summary>A has altın gram rate a drawer's cash was valued at.</summary>
 /// <param name="AsOf">
-/// When the quote was read, or when the shop set its own figure — so the card can say how old the
+/// When the quote was read, or when the tenant set its own figure — so the card can say how old the
 /// number its cash is measured by is. <c>null</c> only for a figure somebody typed on a fiş, which
 /// this read never uses.
 /// </param>
 /// <param name="Source">
-/// Which board answered: the market, or the shop's own has fiyatı.
+/// Which board answered: the market, or the tenant's own has fiyatı.
 /// </param>
 /// <remarks>
 /// <b>The source is on the card because one of the two can go stale.</b> A feed quote is as old as its
-/// <see cref="AsOf"/> and no older; a shop figure outranks the feed and stays in force until its owner
+/// <see cref="AsOf"/> and no older; a tenant figure outranks the feed and stays in force until its owner
 /// changes it, so a drawer measured by one is measured by a decision rather than by a reading. Printed
 /// without saying which, the two look identical and only one of them is a number somebody has to
 /// revisit.
@@ -85,7 +85,12 @@ public sealed record PureGoldRateQuoteDto(
             .. board
                 .GoldRates.Where(rate => wanted.Contains(rate.Key))
                 .OrderBy(rate => rate.Key)
-                .Select(rate => new PureGoldRateQuoteDto(rate.Key, rate.Value.Price, rate.Value.AsOf, rate.Value.Source)),
+                .Select(rate => new PureGoldRateQuoteDto(
+                    rate.Key,
+                    rate.Value.Price,
+                    rate.Value.AsOf,
+                    rate.Value.Source
+                )),
         ];
     }
 }

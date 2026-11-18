@@ -1,4 +1,6 @@
 using System.Reflection;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
@@ -30,6 +32,7 @@ using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Infrastructure.Data;
@@ -43,18 +46,27 @@ namespace KuyumSmart.Infrastructure.Data;
 /// improved performance, and easier migration from legacy systems that use integer keys.
 /// </para>
 /// <para>
-/// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="ICurrentUser"/> provides the current
-/// tenant context from JWT claims or SuperAdmin impersonation. When TenantId is null (SuperAdmin bypass mode), tenant filters are disabled.
+/// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="IDataScope"/> of the unit of
+/// work it belongs to says whose rows those are: set by the request pipeline from the principal, or by <see cref="IDataScopeRunner"/>
+/// for work of its own. A scope that names no tenant reads no tenant's rows; a cross-tenant read says so with <c>AcrossTenants()</c>.
 /// </para>
 /// <para>
 /// <b>Architectural Note:</b> Inheriting from <see cref="IdentityDbContext"/> is a significant architectural decision that tightly couples
 /// the application's data model to ASP.NET Core Identity. All migrations and schema changes will include Identity tables.
 /// </para>
 /// </summary>
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ICurrentUser currentUser)
-    : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
-        IApplicationDbContext
+public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>, IApplicationDbContext
 {
+    private readonly IDataScope dataScope;
+
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IDataScope dataScope)
+        : base(options)
+    {
+        this.dataScope = dataScope;
+        ChangeTracker.Tracked += (_, e) => TakeTheScopesTenant(e.Entry);
+        ChangeTracker.StateChanged += (_, e) => TakeTheScopesTenant(e.Entry);
+    }
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
@@ -104,7 +116,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantPureGoldRate> TenantPureGoldRates => Set<TenantPureGoldRate>();
     public DbSet<PriceScreen> PriceScreens => Set<PriceScreen>();
 
-    // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
+    // Marketplace — a tenant's credentials for its online channels (ikas); the orders themselves are read live
     public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
 
     public DbSet<TrackedOrder> TrackedOrders => Set<TrackedOrder>();
@@ -115,10 +127,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<OrderProductGroup> OrderProductGroups => Set<OrderProductGroup>();
     public DbSet<VariantFieldMapping> VariantFieldMappings => Set<VariantFieldMapping>();
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
+    public DbSet<OrderCancelReason> OrderCancelReasons => Set<OrderCancelReason>();
+    public DbSet<OrderPaymentNote> OrderPaymentNotes => Set<OrderPaymentNote>();
     public DbSet<OrderTrackingSettings> OrderTrackingSettings => Set<OrderTrackingSettings>();
     public DbSet<TrackedOrderCounter> TrackedOrderCounters => Set<TrackedOrderCounter>();
+    public DbSet<DhlParcel> DhlParcels => Set<DhlParcel>();
+    public DbSet<DhlUpload> DhlUploads => Set<DhlUpload>();
 
-    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
+    // Invoicing — how a tenant invoices its sales, and the one record kept of each invoice: an online order's, or a
+    // fiş's
     public DbSet<InvoicingSettings> InvoicingSettings => Set<InvoicingSettings>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
 
@@ -168,12 +185,36 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// </summary>
     IQueryable<IUser> IApplicationDbContext.Users => Set<ApplicationUser>();
 
+    /// <inheritdoc />
+    public DataScope DataScope => dataScope.Current;
+
     /// <summary>
-    /// Current tenant ID from the current user. Consumed by the global query filters
-    /// registered in <see cref="OnModelCreating"/>. <c>null</c> means SuperAdmin bypass mode
-    /// (no tenant filtering).
+    /// A tenant's row added without a tenant takes the data scope's the moment it is tracked as added. A row given one
+    /// keeps it; a scope that names no tenant — the platform's, or none — gives none, so a platform write of a tenant's
+    /// row sets it. The scope is read for every new tenant row, so work nobody scoped adds none (DataScopeHolder).
     /// </summary>
-    private int? CurrentTenantId => currentUser?.TenantId;
+    /// <remarks>
+    /// Before anything is saved, not at the save: the save first looks for changes, and copies each new parent's key —
+    /// its tenant with it — into the rows that point at it. A saved row's tenant is part of its key to a parent and
+    /// cannot change, so a saved order moved to a customer record made in the same save would take tenant 0 and throw.
+    /// Such a parent is added (<c>Add</c>): one EF finds only through a saved row's navigation has its key copied
+    /// before EF raises any event (TenantStampTests).
+    /// </remarks>
+    private void TakeTheScopesTenant(EntityEntry entry)
+    {
+        if (entry is not { State: EntityState.Added, Entity: ITenantEntity row })
+            return;
+
+        var scopesTenant = dataScope.Current.TenantId;
+        if (row.TenantId == 0 && scopesTenant is { } tenantId)
+            entry.Property(nameof(ITenantEntity.TenantId)).CurrentValue = tenantId;
+    }
+
+    /// <summary>
+    /// The tenant the data scope names. Consumed by the global query filters registered in
+    /// <see cref="OnModelCreating"/>. <c>null</c> names no tenant: no tenant's row matches it.
+    /// </summary>
+    private int? CurrentTenantId => DataScope.TenantId;
 
     /// <summary>
     /// The house default for money: <c>decimal(18,2)</c>, lira to the kuruş.
@@ -203,7 +244,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         // Apply per-entity IEntityTypeConfiguration<T> classes from this assembly.
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
-        // Add framework-wide indexes (IsDeleted, TenantId) based on marker interfaces.
+        // The TenantId index every tenant entity needs and no key or index already gives it.
         builder.ApplyAutomaticIndexes();
 
         // Add named global query filters (SoftDelete, TenantFilter) for soft-delete + multi-tenancy.
@@ -217,6 +258,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// </remarks>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        // A unit of work that never named whose rows it touches saves nothing, whatever it writes (DataScopeHolder).
+        _ = dataScope.Current;
         try
         {
             return base.SaveChanges(acceptAllChangesOnSuccess);
@@ -233,6 +276,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         CancellationToken cancellationToken = default
     )
     {
+        _ = dataScope.Current;
         try
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

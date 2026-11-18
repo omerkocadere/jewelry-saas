@@ -2,7 +2,7 @@ using KuyumSmart.Application.Marketplace.Ikas.Common;
 
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
-/// <summary>What the shop typed into the search box, made into a question ikas can answer.</summary>
+/// <summary>What the tenant typed into the search box, made into a question ikas can answer.</summary>
 /// <remarks>
 /// <para><b>Measured against the live store, 2026-10-01.</b> ikas matches a folded, lower-case text and any part of a
 /// word: "basak" and "BASAK" find "Başak", "kunal" finds "Kunalı", and the order number, the e-mail and the phone are
@@ -25,7 +25,10 @@ internal sealed class IkasSearchText
         Words = words;
         // The longest, because a word of one or two letters is in nearly every order and never the rarest; in the order
         // typed, so the count call reads the way the search was written.
-        var longest = words.OrderByDescending(word => word.Length).Take(MaxCountedWords).ToHashSet(StringComparer.Ordinal);
+        var longest = words
+            .OrderByDescending(word => word.Length)
+            .Take(MaxCountedWords)
+            .ToHashSet(StringComparer.Ordinal);
         CountedWords = [.. words.Where(longest.Contains)];
     }
 
@@ -45,7 +48,9 @@ internal sealed class IkasSearchText
             return null;
 
         // "#3943" is how an order number is written on every screen, ikas's included; ikas stores the digits.
-        var words = typed.Replace("#", " ", StringComparison.Ordinal).FoldDiacritics()
+        var words = typed
+            .Replace("#", " ", StringComparison.Ordinal)
+            .FoldDiacritics()
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.Ordinal)
             .ToList();

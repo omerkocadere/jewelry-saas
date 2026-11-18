@@ -24,7 +24,7 @@ public sealed record PairingPoll(PairedScreen? Screen)
 /// anonymous caller could create.</para>
 ///
 /// <para><b>The code is not the key.</b> Anyone who reads the six digits off the TV can claim it for
-/// their shop only by being that shop's admin; nobody but the TV that opened it can collect the screen,
+/// their tenant only by being that tenant's admin; nobody but the TV that opened it can collect the screen,
 /// because only the TV holds the secret.</para>
 /// </remarks>
 public interface IPriceScreenPairings

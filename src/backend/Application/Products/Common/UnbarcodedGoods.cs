@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para><b>What keeps "how much is still unlabelled" true.</b> Goods bought by weight sit in a drawer
 /// as <see cref="ValuableKind.GoldJewelry"/>. A piece barcoded out of them is the same metal under a
-/// new name, so its weight leaves the drawer in the transaction that creates it — otherwise the shop
+/// new name, so its weight leaves the drawer in the transaction that creates it — otherwise the tenant
 /// would be counting those grams twice, once on the shelf and once in the drawer, and the first count
 /// of the drawer would come up short by every label printed since the delivery.</para>
 ///

@@ -169,7 +169,7 @@ describe('OrderTermsPanel', () => {
     expect(saved).not.toHaveBeenCalled();
   });
 
-  // Off on a web order hands it back to ikas, whose next change of it rewrites what the shop set right: the shop is
+  // Off on a web order hands it back to ikas, whose next change of it rewrites what the tenant set right: the tenant is
   // told before it is sent. Declined, nothing is sent and the switch is on again.
   it('asks before taking a web order’s mark off, and keeps it when declined', async () => {
     const confirm = vi.fn<Confirm>((_, options) => options.onDismiss?.());
@@ -190,7 +190,7 @@ describe('OrderTermsPanel', () => {
     expect(panel.shown().marked).toBe(true);
   });
 
-  it('takes a web order’s mark off once the shop confirms it', async () => {
+  it('takes a web order’s mark off once the tenant confirms it', async () => {
     const confirm = vi.fn<Confirm>((operation, options) =>
       operation().subscribe(() => options.onSuccess?.()),
     );

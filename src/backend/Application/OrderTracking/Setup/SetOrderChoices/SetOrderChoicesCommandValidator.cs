@@ -8,7 +8,6 @@ public sealed class SetOrderChoicesCommandValidator : AbstractValidator<SetOrder
     public SetOrderChoicesCommandValidator(ILocalizer localizer)
     {
         List(x => x.PlatingChoices, localizer["PropertyName.PlatingChoices"], localizer);
-        List(x => x.PaymentNoteChoices, localizer["PropertyName.PaymentNoteChoices"], localizer);
         List(x => x.OrderNoteChoices, localizer["PropertyName.OrderNoteChoices"], localizer);
 
         RuleFor(x => x.DuplicateWindowDays)

@@ -15,7 +15,7 @@ namespace KuyumSmart.Application.Products.RestoreProduct;
 /// <para>
 /// <b>Restore Actions:</b>
 /// - Sets State = Draft (user can activate when ready)
-/// - Clears DeletedAt and DeletedBy timestamps
+/// - Clears TrashedAt
 /// - Images remain in S3 (already preserved)
 /// </para>
 /// </remarks>
@@ -29,9 +29,10 @@ internal sealed class RestoreProductCommandHandler(
 {
     public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
     {
-        // Global tenant filter scopes results to the calling user's tenant automatically.
+        // The id is the boundary: a tenant finds its own piece through the tenant filter, the platform any tenant's.
         var product = await context
-            .Products.Where(p => p.Id == request.Id && p.State == ProductState.Deleted)
+            .Products.WithinScope()
+            .Where(p => p.Id == request.Id && p.State == ProductState.Deleted)
             .FirstOrDefaultAsync(cancellationToken);
 
         // Single error: Product not found in trash (covers all error cases)
@@ -67,9 +68,9 @@ internal sealed class RestoreProductCommandHandler(
             return Result.Failure(ProductErrors.StateChanged);
         }
 
-        // Invalidate the product's tenant cache directly using product.TenantId.
-        // ICacheInvalidatingBehaviour is NOT used here because it derives TenantId from
-        // the current user — which is null for SuperAdmin, causing invalidation to be skipped.
+        // Invalidate the product's tenant cache directly using product.TenantId. CacheInvalidationBehaviour is
+        // NOT used here because it prefixes the tags with the data scope's tenant, and a SuperAdmin restores
+        // in the platform scope, which names none, so the behaviour would skip the invalidation.
         await cacheService.RemoveByTagAsync(
             CacheTags.ForTenant(product.TenantId, CacheTags.TenantReport),
             cancellationToken

@@ -11,7 +11,7 @@ namespace KuyumSmart.Tests.Sales;
 /// <para><c>Net</c> was once dropped from this contract on the reasoning that it always equalled
 /// <c>Amount</c>. That held only while the fiş settled at the net; once a store-borne card began
 /// settling at the goods price the customer agreed to, the gap between them became exactly the fee the
-/// shop absorbed — and the reconciliation screens lost the ability to say what a terminal had cost.
+/// tenant absorbed — and the reconciliation screens lost the ability to say what a terminal had cost.
 /// The first three tests are that premise, written down so it cannot be assumed again.</para>
 ///
 /// <para>The last of them is why no fourth "commission borne" column rides beside these: it would be
@@ -53,8 +53,8 @@ public class TenderBreakdownTests
     [Fact]
     public void AStoreBorneCard_KeepsNetBelowTheAmountItSettled()
     {
-        // 1.000 of goods at 2,5% the shop bears: the terminal is given the goods price, the customer
-        // owes nothing more, and 975 arrives. Amount − Net is the shop's own cost — the figure that
+        // 1.000 of goods at 2,5% the tenant bears: the terminal is given the goods price, the customer
+        // owes nothing more, and 975 arrives. Amount − Net is the tenant's own cost — the figure that
         // vanished while this contract carried only Amount and Charged, because those two are equal
         // here and their gap says nothing at all.
         var total = TenderBreakdown.Fold([StoreBorne(Garanti)], Banks).Single();
@@ -68,10 +68,10 @@ public class TenderBreakdownTests
     }
 
     [Fact]
-    public void ACustomerBorneCard_CostsTheShopNothingAndSaysSo()
+    public void ACustomerBorneCard_CostsTheTenantNothingAndSaysSo()
     {
-        // The mirror: the terminal is given more than the goods came to, and the shop still banks the
-        // goods price. Amount − Net is zero because the money was never the shop's to lose.
+        // The mirror: the terminal is given more than the goods came to, and the tenant still banks the
+        // goods price. Amount − Net is zero because the money was never the tenant's to lose.
         var total = TenderBreakdown.Fold([CustomerBorne(Garanti)], Banks).Single();
 
         Assert.Equal(1_000m, total.Net);
@@ -97,7 +97,7 @@ public class TenderBreakdownTests
     }
 
     [Fact]
-    public void WhatTheShopBore_IsTheGapBetweenAmountAndNet_WhateverTheMixOfBearers()
+    public void WhatTheTenantBore_IsTheGapBetweenAmountAndNet_WhateverTheMixOfBearers()
     {
         // The identity that earns the contract its third figure and denies it a fourth.
         //
@@ -114,7 +114,7 @@ public class TenderBreakdownTests
         Assert.Equal(18m + 90m, total.Amount - total.Net);
 
         // And per account, which is the grain the commission sheets are written at: two terminals on
-        // different rates, and the shop can see which one is the expensive one.
+        // different rates, and the tenant can see which one is the expensive one.
         var byBank = total.ByBank.ToDictionary(b => b.SettlementVaultId!.Value);
 
         Assert.Equal(18m, byBank[Garanti].Amount - byBank[Garanti].Net);

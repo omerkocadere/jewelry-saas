@@ -7,7 +7,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
@@ -27,13 +26,13 @@ namespace KuyumSmart.Tests.Vaults;
 /// cancellation must move the stored balances back by exactly what the fiş moved them, inside the
 /// fiş's own transaction.</para>
 ///
-/// <para>The fiş: the shop buys two lots of 22-ayar hurda, 2,60 g for ₺10.000 and 1,30 g for ₺5.000,
+/// <para>The fiş: the tenant buys two lots of 22-ayar hurda, 2,60 g for ₺10.000 and 1,30 g for ₺5.000,
 /// and pays ₺15.000 out of Kasa, which opened the day with ₺20.000.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class VaultPostingTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly ValuableRef Scrap22 = ValuableRef.Gold(Karat.Karat22);
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
@@ -57,12 +56,6 @@ public class VaultPostingTests(SqlServerFixture fixture)
         await db.Vaults.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         db.Stores.Add(store);

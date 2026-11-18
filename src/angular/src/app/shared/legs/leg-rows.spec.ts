@@ -127,7 +127,7 @@ describe('toLegRows', () => {
     });
   });
 
-  it('prints gold taken in by weight and the price per gram, and the shop standard beside it', () => {
+  it('prints gold taken in by weight and the price per gram, and the tenant standard beside it', () => {
     const [row] = toLegRows([scrap], context);
 
     expect(row).toMatchObject({
@@ -276,7 +276,7 @@ describe('toLegRows', () => {
     ]);
   });
 
-  it('states the charge of a store-borne card, and never prints the shop rate', () => {
+  it('states the charge of a store-borne card, and never prints the tenant rate', () => {
     // The server's shape: a card leg's amount is the tender's LineAmount, which is the net.
     const [row] = toLegRows(
       [
@@ -311,7 +311,7 @@ describe('toLegRows', () => {
     expect(row.place).toBe('legs.place.unknown');
   });
 
-  it('reads what the customer still owes as CA, and what the shop owes as CB, both on account', () => {
+  it('reads what the customer still owes as CA, and what the tenant owes as CB, both on account', () => {
     const [owed, owing] = toLegRows(
       [
         leg({

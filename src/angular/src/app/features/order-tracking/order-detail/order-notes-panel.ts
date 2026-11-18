@@ -20,25 +20,25 @@ import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { listedOptions, NoteChoices, withNote } from '../note-choices';
+import { activeNames, listedOptions, NoteChoices, withNote } from '../note-choices';
 import { termsBody } from './order-terms-body';
 
 const NOTE_MAX_LENGTH = 1000;
 
-/** One note as the drawer lists it: what it is called, what it says, and whether the shop wrote it. */
+/** One note as the drawer lists it: what it is called, what it says, and whether the tenant wrote it. */
 interface Note {
   label: string;
   text: string;
-  isShops: boolean;
+  isTenants: boolean;
 }
 
 /**
- * Every note of an order in one place, each under its short name: the shop's two — how it is paid, picked from
+ * Every note of an order in one place, each under its short name: the tenant's two — how it is paid, picked from
  * its list, and what to do before it ships — the gift note, and the customer's own from the web shop. Always there,
  * said empty when it is, so the first note never pushes the pieces down.
  *
- * <p><b>The shop's notes are edited in place.</b> The pencil turns them into boxes, each named for what it is for,
- * under the same heading — a WhatsApp order's gift note with them, typed by the shop. A web order's gift note and the
+ * <p><b>The tenant's notes are edited in place.</b> The pencil turns them into boxes, each named for what it is for,
+ * under the same heading — a WhatsApp order's gift note with them, typed by the tenant. A web order's gift note and the
  * customer's note are what the customer wrote in the web shop, and stay read-only beneath. No dialog over the
  * drawer: it is already an overlay, and on a phone a second one is a screen on top of a screen.</p>
  */
@@ -72,7 +72,7 @@ interface Note {
             <label for="ot-notes-payment" class="text-sm font-medium">{{
               t('orderTracking.field.paymentNote')
             }}</label>
-            <!-- Picked from the shop's list, never typed: the order list filters by it exactly. -->
+            <!-- Picked from the tenant's list, never typed: the order list filters by it exactly. -->
             <p-select
               inputId="ot-notes-payment"
               [formField]="notesForm.paymentNote"
@@ -107,7 +107,7 @@ interface Note {
             />
             <app-field-error [field]="notesForm.note" [label]="t('orderTracking.field.note')" />
           </div>
-          <!-- A WhatsApp order's gift note is the shop's, edited here with the others; a web order's is what the
+          <!-- A WhatsApp order's gift note is the tenant's, edited here with the others; a web order's is what the
                customer wrote in the web shop, and stays read-only below. -->
           @if (detail().isManual) {
             <div class="flex flex-col gap-1">
@@ -171,7 +171,7 @@ export class OrderNotesPanel {
 
   readonly detail = input.required<TrackedOrderDetailDto>();
 
-  /** The shop's ready-made notes, offered under each box. */
+  /** The tenant's ready-made notes, offered under each box. */
   readonly choices = input<OrderChoicesDto>();
 
   /** The order is being read again — a save is still on its way back. */
@@ -201,36 +201,33 @@ export class OrderNotesPanel {
 
   private readonly firstBox = viewChild<ElementRef<HTMLTextAreaElement>>('first');
 
-  /** The payment note's choices: the shop's list, alphabetical — and the note the order holds, kept. */
+  /** The payment note's choices: the tenant's list, alphabetical — and the note the order holds, kept. */
   protected readonly paymentNoteOptions = computed(() =>
-    listedOptions(
-      this.choices()?.paymentNoteChoices ?? [],
-      this.detail().order.paymentNote ?? null,
-    ),
+    listedOptions(activeNames(this.choices()?.paymentNotes), this.detail().order.paymentNote ?? null),
   );
 
-  /** Every note that holds something, the shop's own first. */
+  /** Every note that holds something, the tenant's own first. */
   private readonly notes = computed<Note[]>(() => {
     const d = this.detail();
     return [
       {
         label: this.t('orderTracking.field.paymentNote'),
         text: d.order.paymentNote,
-        isShops: true,
+        isTenants: true,
       },
-      { label: this.t('orderTracking.field.note'), text: d.order.note, isShops: true },
-      { label: this.t('orderTracking.field.customerNote'), text: d.customerNote, isShops: false },
+      { label: this.t('orderTracking.field.note'), text: d.order.note, isTenants: true },
+      { label: this.t('orderTracking.field.customerNote'), text: d.customerNote, isTenants: false },
       {
         label: this.t('orderTracking.field.giftNote'),
         text: d.order.giftNote,
-        isShops: d.isManual,
+        isTenants: d.isManual,
       },
     ].filter((note): note is Note => !!note.text?.trim());
   });
 
-  /** What the list under the heading holds: all of it, or — while the shop's two are boxes — the customer's. */
+  /** What the list under the heading holds: all of it, or — while the tenant's two are boxes — the customer's. */
   protected readonly shown = computed(() =>
-    this.editing() ? this.notes().filter((note) => !note.isShops) : this.notes(),
+    this.editing() ? this.notes().filter((note) => !note.isTenants) : this.notes(),
   );
 
   /**

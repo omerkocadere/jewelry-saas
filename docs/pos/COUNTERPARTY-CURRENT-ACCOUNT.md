@@ -3,10 +3,10 @@
 **Last Updated**: October 8, 2026
 
 The counterparty card, the relationship kept around it, and the running account — cari hesap — that
-records what the counterparty owes the shop or the shop owes them, in lira and in grams of fine gold
+records what the counterparty owes the tenant or the tenant owes them, in lira and in grams of fine gold
 at the same time.
 
-**A counterparty is whoever the shop keeps an account with: a customer it sells to, or a wholesaler or
+**A counterparty is whoever the tenant keeps an account with: a customer it sells to, or a wholesaler or
 a workshop it buys from.** `Counterparty` is the aggregate and `CounterpartyRole` says which. The screens
 say *Müşteri*, *Tedarikçi* (a *Toptancı* or an *Atölye*) and *Cari* — the word for either — and the code
 says counterparty. Below, "the customer" is the party on the other side of the account, whichever role
@@ -37,11 +37,11 @@ the card has: the ledger, the ageing and the statement work the same for all thr
 
 ## How the parts fit
 
-Veresiye — selling on credit and settling later — is ordinary in Turkish jewelry retail, and a shop
+Veresiye — selling on credit and settling later — is ordinary in Turkish jewelry retail, and a tenant
 that cannot say what a customer owes cannot trade that way.
 
 **Two aggregates, not one.** `Counterparty` is a contact card. `CurrentAccount` owns a set of balances,
-an immutable ledger behind them, and the shop's risk limit — a card with five embedded lists is a
+an immutable ledger behind them, and the tenant's risk limit — a card with five embedded lists is a
 card nobody can query. The account is opened **with** the card, not on the first debt: the POS
 has to be able to check a limit before there is any history to check it against.
 
@@ -144,7 +144,7 @@ yesterday and the other stopped paying in March.
   anything to owe is ordinary here.
 - **Order-independent** — the movements arrive from a query, and FIFO that depends on arrival order
   is not FIFO.
-- **Only debt is aged.** When the shop owes, every bucket is zero and the credit balance is reported
+- **Only debt is aged.** When the tenant owes, every bucket is zero and the credit balance is reported
   as a balance instead.
 - Buckets are `0–30 / 31–60 / 61–90 / 90+`, **edges belonging to the younger side**: a 30-day term is
   not overdue on its last day.
@@ -200,7 +200,7 @@ fold, so the list and its badge cannot disagree.
 ## Phone Numbers
 
 The unique index compares stored text, so without a canonical form `0532 111 22 33`, `05321112233`
-and `+90 532 111 22 33` are three customers with a third of the history each — and the shop finds out
+and `+90 532 111 22 33` are three customers with a third of the history each — and the tenant finds out
 when someone denies a debt sitting on another card.
 
 That form is **E.164** — `+905321112233` — and it is canonical for every country rather than for
@@ -214,11 +214,16 @@ frees up when its card is removed.
 **Text that is a real number nowhere is rejected, not stored.** `CounterpartyCardRules` turns the
 rejection into a field error. The trap it catches is a foreign number typed without its country code:
 `07911 123456` is read against Turkey, where no such number exists, so the message names the `+`
-rather than the shop keeping a number it cannot dial.
+rather than the tenant keeping a number it cannot dial.
 
 **Search works on digits, not on E.164** — half a number will not parse.
 `CounterpartyPhoneNumber.ToSearchDigits` drops a leading zero because the stored form has none; left in,
 a counter typing the number the way they dictate it would match nothing.
+
+**The name search reads one tenant's cards, not an index prefix.** The list, the picker and the balances
+search through `WhereMatchesSearch`, the order list's way: a substring of the pre-folded, binary-collated
+`Counterparty.NameSearchKey`, which the name index carries. A term that matches nothing reads 259–380 pages
+at 20,000 cards. It is an exception to **Search boxes** in `.claude/rules/backend.md`.
 
 On screen the number is the international format with the country code taken off — `532 111 22 33`.
 `formatPhone` in `shared/phone/phone.ts` (the `phone` pipe beside it) renders a row and seeds the edit box, so the two cannot
@@ -239,7 +244,7 @@ carries the country code. `whatsappSupportUrl` is one caller of it, not a second
 
 Consent is its own command, never a field on the edit form, so `MarketingConsentAt` records when
 consent was actually given rather than when someone last corrected an address. Withdrawing keeps the
-previous stamp: the shop has to be able to show what it relied on and when that stopped being true.
+previous stamp: the tenant has to be able to show what it relied on and when that stopped being true.
 
 **When bulk messaging arrives it must exclude non-consenting customers in the query.** Hiding a button
 is not a legal boundary.
@@ -292,7 +297,7 @@ borç and alacak columns and never prints a minus in either.
 | Tahsilat | | 100.000,00 | **−83.743,30** |
 
 `0 + 37.362,35 − 121.105,65 = −83.743,30`. The page closes, which is the whole point of printing it:
-the customer checks it by hand. Negative means the shop owes — they paid in more than they owed.
+the customer checks it by hand. Negative means the tenant owes — they paid in more than they owed.
 
 The gram page, for the same customer, is a different document. Fiş `2026-00004` left its residual in
 fine gold, so it appears here and nowhere on the page above:
@@ -329,9 +334,10 @@ nobody has agreed. That is why `Unit` is a required parameter and not a filter.
   whole. The card is asked as well as the flag: a card deleted before the delete closed accounts left its
   account open. The balance list and its totals both narrow through the live cards (`BalanceFilters`), so
   a balance stranded there by older data is in neither, and the totals still add up the rows.
-- **`CounterpartyTagLink` carries no `TenantId`.** Both ends do, so the global filter reaches it either
-  way; the relationships are marked optional at the model level purely to silence the mismatched-filter
-  warning, exactly as `TransferRequestItem` does.
+- **`CounterpartyTagLink` carries the tenant of both ends.** Its `TenantId` is held by the pair
+  `(TenantId, CounterpartyId)` to the card and `(TenantId, CounterpartyTagId)` to the tag, so a tag cannot
+  be put on another tenant's card. The relationships are optional at the model level because both ends
+  carry the soft-delete filter and the link does not, as `TransferRequestItem` is to its request.
 - **`CounterpartyMeasurement` is unique on `(CounterpartyId, MeasurementType)`.** A second ring size is a
   correction, not a new fact — the write is keyed by kind for that reason.
 - **Nothing in this module is cached.** Every customer list, balance, statement and movement carries

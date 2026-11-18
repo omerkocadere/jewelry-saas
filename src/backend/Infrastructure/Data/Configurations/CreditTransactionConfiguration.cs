@@ -23,6 +23,11 @@ public sealed class CreditTransactionConfiguration : IEntityTypeConfiguration<Cr
         // The one-way Lot navigation exists only so a not-yet-saved lot can be referenced by entity
         // (CreditTransaction.Create(tenantId, lot, ...)), letting EF resolve the FK after a single SaveChanges
         // instead of requiring a round-trip to read back the lot's generated Id first.
-        builder.HasOne(t => t.Lot).WithMany().HasForeignKey(t => t.LotId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(t => t.Lot)
+            .WithMany()
+            .HasForeignKey(t => new { t.TenantId, t.LotId })
+            .HasPrincipalKey(l => new { l.TenantId, l.Id })
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

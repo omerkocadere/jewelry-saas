@@ -15,7 +15,7 @@ import { SelectButton } from 'primeng/selectbutton';
 
 /**
  * What the line's fields read of its quote: the four readings said under the price box, the market
- * figure behind the price, the shop's own figure the line is measured against, and the way to ask
+ * figure behind the price, the tenant's own figure the line is measured against, and the way to ask
  * again. Each is `ValuableQuote`'s own member, and says what it means there.
  *
  * <p>Narrower than the quote on purpose. The label a line is saved with is the dialog's to read,
@@ -28,19 +28,19 @@ export type LineQuote = Pick<
 
 /** What a line is being measured against, and what the counter has put in the box. */
 export interface StandardAgainstInput {
-  /** What one unit is worth at the shop's own rates, or null when nothing quotes it. */
+  /** What one unit is worth at the tenant's own rates, or null when nothing quotes it. */
   readonly unitPrice: number | null;
   readonly quantity: number | null;
   /** The line's money as the box currently reads, or null while the box is empty. */
   readonly agreed: number | null;
   /** Whether the box means the whole line rather than one unit. */
   readonly isLot: boolean;
-  /** True when the shop is taking this in rather than handing it out — the gain's sign. */
+  /** True when the tenant is taking this in rather than handing it out — the gain's sign. */
   readonly buying: boolean;
 }
 
 /**
- * The shop's own money for a line, the gap the counter agreed instead, and the figure a tap puts
+ * The tenant's own money for a line, the gap the counter agreed instead, and the figure a tap puts
  * back in the box — or `null` when there is nothing to say.
  *
  * <p>Null while the box already holds it, which is the ordinary case and the one where printing
@@ -49,10 +49,10 @@ export interface StandardAgainstInput {
  *
  * <p><b>Answered over an empty box.</b> `agreed` is null there, so there is no gain to state and
  * every reason to still offer the way back: clearing the price marks the field dirty, a dirty field
- * is never refilled from the feed, and without this the shop's own number was unreachable short of
+ * is never refilled from the feed, and without this the tenant's own number was unreachable short of
  * closing the dialog and starting the line again.</p>
  *
- * <p>The shop's own figure is always a <i>rate</i> times a quantity, whatever basis the counter
+ * <p>The tenant's own figure is always a <i>rate</i> times a quantity, whatever basis the counter
  * settled on: a milyem is a price per gram and never a price for the lot. `offer` is that same money
  * said the way the box means it — the lot's total under `Lot`, one unit's price under `PerUnit` — so
  * a tap makes the printed figure come true rather than merely near.</p>
@@ -159,15 +159,15 @@ export class ValuableLineFields {
    * read, said as that with the way to ask again, and, none of those, the market figure or the
    * plain fact that nothing quotes this. Par money hides the price altogether.</p>
    *
-   * <p><b>The shop's own figure for one unit is read here too</b>, and not in a note component of
+   * <p><b>The tenant's own figure for one unit is read here too</b>, and not in a note component of
    * its own, because both dialogs already share this one: the sell side asks the same question
-   * from the other end — a çeyrek let go under the shop's asking price loses exactly what a hurda
+   * from the other end — a çeyrek let go under the tenant's asking price loses exactly what a hurda
    * taken under its milyem gains.</p>
    */
   readonly quote = input.required<LineQuote>();
 
   /**
-   * True when the shop is taking this in rather than handing it out.
+   * True when the tenant is taking this in rather than handing it out.
    *
    * <p>Only the gain's sign depends on it, and only that. Getting it wrong would print a hurda bought
    * cheaply as a loss — a figure that looks like a mistake in the arithmetic rather than in the flag,
@@ -192,7 +192,7 @@ export class ValuableLineFields {
   /**
    * Whether to print the figure the line resolves to.
    *
-   * <p>On by default, and off for a card: there the bank takes its cut before the shop sees the
+   * <p>On by default, and off for a card: there the bank takes its cut before the tenant sees the
    * money, so this row is neither of the two figures that matter and naming it "satır tutarı" would
    * name it after a number the fiş will not use. The card block prints the pair itself.</p>
    */
@@ -315,13 +315,13 @@ export class ValuableLineFields {
   );
 
   /**
-   * Puts the shop's own figure back in the price box.
+   * Puts the tenant's own figure back in the price box.
    *
    * <p>Marked dirty for the reason {@link convertPrice} gives, and for one more: an untouched price
    * is the quote's to fill whenever its answer lands, and under `Lot` what it would write is a unit
    * price into a box that means the whole line. Dirty also keeps this a one-shot — the counter
    * pressed a button to set a number, and a number that moved by itself afterwards would not be the
-   * one they pressed for. The offer comes back the moment the shop's own figure leaves it — a rate
+   * one they pressed for. The offer comes back the moment the tenant's own figure leaves it — a rate
    * renewed — which is this same block saying so again.</p>
    */
   protected useStandard(price: number): void {
@@ -330,11 +330,11 @@ export class ValuableLineFields {
   }
 
   /**
-   * What the shop's own figure is called here — the same word the fiş uses under a hurda.
+   * What the tenant's own figure is called here — the same word the fiş uses under a hurda.
    *
    * <p>It was "Standart değer" on both sides, which is a third name for a thing already called
    * "Standart alışın" one screen later. The figure is not one concept anyway: buying, it is the most
-   * the shop will pay; selling, it is what its own board asks.</p>
+   * the tenant will pay; selling, it is what its own board asks.</p>
    */
   protected readonly standardLabel = computed(() =>
     this.t(this.buying() ? 'sale.standardBuy' : 'sale.standardSell'),
@@ -345,7 +345,7 @@ export class ValuableLineFields {
   /**
    * The most this line may be taken in for, and whether the counter has gone past it.
    *
-   * <p>Buying only. On the sell side the shop's figure is the label and the limit is a floor, which
+   * <p>Buying only. On the sell side the tenant's figure is the label and the limit is a floor, which
    * the product dialog owns — a valuable let go is priced off a live quote and has no label to be
    * under.</p>
    *

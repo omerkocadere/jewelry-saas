@@ -1,14 +1,16 @@
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.OrderTracking.Orders.SetLinesStage;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// A stage added by mistake goes; one a piece stands on stays — the shop turns it off ("Kullanımda") instead, so the
+/// A stage added by mistake goes; one a piece stands on stays — the tenant turns it off ("Kullanımda") instead, so the
 /// piece still reads where it is.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
@@ -35,11 +37,11 @@ public class DeleteProductionStageTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AStageNoPieceStandsOn_IsDeleted()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("Deneme", 1, false, true);
+            var stage = ProductionStage.Create("Deneme", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             await db.SaveChangesAsync();
             stageId = stage.Id;
@@ -61,11 +63,11 @@ public class DeleteProductionStageTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AStageAPieceStandsOn_IsRefused_AndStays()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("P18", 1, false, true);
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             var order = Order(1);
             db.TrackedOrders.Add(order);
@@ -95,21 +97,25 @@ public class DeleteProductionStageTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheSetup_ListsTheStagesAlphabetically()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         await using (var db = fixture.CreateContext(user))
         {
             db.ProductionStages.AddRange(
-                ProductionStage.Create("P18", 0, false, true),
-                ProductionStage.Create("Çizimde", 1, false, true),
-                ProductionStage.Create("Gecikti aranıp onay alınacak", 2, false, true),
-                ProductionStage.Create("Cilada", 3, false, true)
+                ProductionStage.Create("P18", 0, StageColor.Orange, true),
+                ProductionStage.Create("Çizimde", 1, StageColor.Orange, true),
+                ProductionStage.Create("Gecikti aranıp onay alınacak", 2, StageColor.Orange, true),
+                ProductionStage.Create("Cilada", 3, StageColor.Orange, true)
             );
             await db.SaveChangesAsync();
         }
 
         await using var read = fixture.CreateContext(user);
         var setup = (
-            await new GetOrderTrackingSetupQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            await new GetOrderTrackingSetupQueryHandler(
+                read,
+                new FixedTimeProvider(Now),
+                Options.Create(new DhlExportOptions())
+            ).Handle(
                 new GetOrderTrackingSetupQuery(),
                 CancellationToken.None
             )

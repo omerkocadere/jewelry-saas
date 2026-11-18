@@ -51,7 +51,7 @@ const OTHER_REPORTS = [
  * component, so a StoreStaff or StockOfficer never downloads it.
  *
  * **One question, answered whole.** It used to be every report the owner has, top to bottom on one
- * page — a day's pulse, twelve months of trends, the whole stock — and the shop owner's verdict was
+ * page — a day's pulse, twelve months of trends, the whole stock — and the owner's verdict was
  * that everything was there and none of it could be read. The long views are screens of their own
  * under Raporlar now (`SalesAnalysis`, `StockReport`); this page keeps the question it is opened
  * with, and links to the rest.
@@ -63,7 +63,7 @@ const OTHER_REPORTS = [
  * since is counted.
  *
  * **Two reports are still fetched**, though only the sales one is drawn: the to-do strip names stock
- * that is running out, and the period table needs the intake series and to know which metal a shop
+ * that is running out, and the period table needs the intake series and to know which metal a tenant
  * that has sold nothing yet holds. Both are cached server-side and shared with the screens that draw
  * them in full.
  */
@@ -158,7 +158,7 @@ export class TenantDashboard {
   // inline state, and without it the to-do strip loses its stock rows and can read "nothing urgent"
   // over a report that never arrived — so the interceptor's toast is the one thing that says so.
   //
-  // The inventory report is always the shop as it stands: what is on the shelf has no "as of". Its
+  // The inventory report is always the tenant as it stands: what is on the shelf has no "as of". Its
   // intake series is by the day each piece was taken in, which is what lets a past day read its own.
   private readonly reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.storeId() }),

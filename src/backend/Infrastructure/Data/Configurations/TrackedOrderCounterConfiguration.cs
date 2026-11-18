@@ -7,8 +7,8 @@ public sealed class TrackedOrderCounterConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<TrackedOrderCounter> builder)
     {
-        // One row per shop, keyed by the shop: a single int key is an identity column by convention, and this one is
-        // the tenant's id, written by the MERGE that bumps it.
+        // One row per tenant, keyed by the tenant: a single int key is an identity column by convention, and this one
+        // is the tenant's id, written by the MERGE that bumps it.
         builder.HasKey(c => c.TenantId);
         builder.Property(c => c.TenantId).ValueGeneratedNever();
     }

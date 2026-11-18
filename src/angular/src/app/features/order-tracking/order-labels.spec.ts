@@ -1,6 +1,69 @@
 import type { CatalogVariant, TrackedOrderLineDto, VariantMappingDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
-import { choiceOf, choiceSlots, setAttributes, type ChoiceSlot } from './order-labels';
+import {
+  choiceOf,
+  choiceSlots,
+  conflictIsUrgent,
+  dhlConflictIsUrgent,
+  kindSeverity,
+  parcelHasLeft,
+  setAttributes,
+  type ChoiceSlot,
+} from './order-labels';
+
+// A resend after a return is the sale taken again: grey. A repair is work still owed: orange.
+describe('kindSeverity', () => {
+  it('is grey for a resend after a return and orange for a repair', () => {
+    expect(kindSeverity('ResendAfterReturn')).toBe('secondary');
+    expect(kindSeverity('Repair')).toBe('warn');
+  });
+});
+
+// What makes a conflict urgent: ikas's parcel has left. Open there is only the cancel to make; an unread status is no parcel.
+describe('parcelHasLeft', () => {
+  it('is true for a parcel on its way or delivered, and for nothing else', () => {
+    expect(parcelHasLeft('Shipped')).toBe(true);
+    expect(parcelHasLeft('Delivered')).toBe(true);
+    for (const status of ['Open', 'Returned', 'Cancelled', null, undefined] as const)
+      expect(parcelHasLeft(status), `${status}`).toBe(false);
+  });
+});
+
+// Red is a parcel to stop: a cancelled order whose parcel has left in ikas. A returned order's parcel is already back,
+// whatever ikas shows, so what is left there is only the return to be made — amber.
+describe('conflictIsUrgent', () => {
+  it('is red for a cancelled order whose parcel has left, and for nothing else', () => {
+    expect(conflictIsUrgent('Cancelled', 'Shipped')).toBe(true);
+    expect(conflictIsUrgent('Cancelled', 'Delivered')).toBe(true);
+    expect(conflictIsUrgent('Cancelled', 'Open')).toBe(false);
+    expect(conflictIsUrgent('Cancelled', null)).toBe(false);
+    for (const ikas of ['Open', 'Shipped', 'Delivered', null] as const)
+      expect(conflictIsUrgent('Returned', ikas), `Returned / ${ikas}`).toBe(false);
+  });
+
+  // ikas's conflict reads ikas's word alone: a DHL parcel is the other conflict, coloured by its own rule below.
+  it('reads ikas’s status alone, whatever DHL holds of the order', () => {
+    expect(conflictIsUrgent('Cancelled', 'Open')).toBe(false);
+    expect(conflictIsUrgent('Cancelled', null)).toBe(false);
+    expect(conflictIsUrgent('Cancelled', 'Shipped')).toBe(true);
+  });
+});
+
+// The DHL conflict is a cancelled order holding DHL's parcel. Red while the parcel is still out — on the road, with the
+// courier, undelivered, delivered or coming back: a parcel to stop — and amber once DHL has brought it back, when only the
+// match is left to take off.
+describe('dhlConflictIsUrgent', () => {
+  it('is red while DHL’s parcel is still out', () => {
+    for (const step of ['InTransit', 'Undelivered', 'Delivered', 'ComingBack'] as const)
+      expect(dhlConflictIsUrgent(step), step).toBe(true);
+  });
+
+  it('is amber once DHL has brought the parcel back, and for an order holding none', () => {
+    expect(dhlConflictIsUrgent('Returned')).toBe(false);
+    expect(dhlConflictIsUrgent(null)).toBe(false);
+    expect(dhlConflictIsUrgent(undefined)).toBe(false);
+  });
+});
 
 const piece = (choices: TrackedOrderLineDto['choices']): TrackedOrderLineDto =>
   ({ choices }) as unknown as TrackedOrderLineDto;
@@ -22,9 +85,9 @@ const mappings = [
 ] as VariantMappingDto[];
 
 describe('choiceSlots', () => {
-  // One list an option, in the columns' order: the two charms, the chain, and the shop's own platings, since the web
+  // One list an option, in the columns' order: the two charms, the chain, and the tenant's own platings, since the web
   // shop sells the necklace in none. An option no column takes draws no list.
-  it('lays one slot per option a column takes, and a plating from the shop’s list when the product has none', () =>
+  it('lays one slot per option a column takes, and a plating from the tenant’s list when the product has none', () =>
     expect(choiceSlots(necklace, mappings, [])).toEqual([
       { field: 'Figure', option: '1. CHARM', value: null },
       { field: 'Figure', option: '2. CHARM', value: null },
@@ -66,7 +129,7 @@ describe('choiceSlots', () => {
     ]);
   });
 
-  // A piece has one plating, shown in the one plating box however it came: picked from the shop's list before the web
+  // A piece has one plating, shown in the one plating box however it came: picked from the tenant's list before the web
   // shop sold the product in platings, or under a web-shop option the product no longer has (or never had, on a piece
   // the catalogue never knew). The box remembers where it came from.
   it('shows a plating with no list of its own in the plating list, remembering its option', () => {

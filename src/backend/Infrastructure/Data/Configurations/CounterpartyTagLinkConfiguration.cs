@@ -12,10 +12,22 @@ public sealed class CounterpartyTagLinkConfiguration : IEntityTypeConfiguration<
         // Filtering a customer list by tag reads this way round.
         builder.HasIndex(l => l.CounterpartyTagId);
 
-        // The link row carries no TenantId of its own, so it gets no global filter — both ends do.
-        // Marking the relationships optional at the model level suppresses the EF startup warning
-        // about mismatched filters without any schema change (same call as TransferRequestItem).
-        builder.HasOne(l => l.Counterparty).WithMany(c => c.TagLinks).HasForeignKey(l => l.CounterpartyId).IsRequired(false);
-        builder.HasOne(l => l.Tag).WithMany(t => t.Links).HasForeignKey(l => l.CounterpartyTagId).IsRequired(false);
+        // A link carries one tenant, held by the pair to the customer and to the tag alike: a tag cannot be put on
+        // another tenant's customer. Optional at the EF model level only: both ends carry the soft-delete filter, and
+        // an optional relationship keeps an Include from the link a LEFT JOIN, so the links of a deleted card or tag
+        // are not dropped. The columns stay NOT NULL. → docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md
+        builder
+            .HasOne(l => l.Counterparty)
+            .WithMany(c => c.TagLinks)
+            .HasForeignKey(l => new { l.TenantId, l.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasOne(l => l.Tag)
+            .WithMany(t => t.Links)
+            .HasForeignKey(l => new { l.TenantId, l.CounterpartyTagId })
+            .HasPrincipalKey(t => new { t.TenantId, t.Id })
+            .IsRequired(false);
     }
 }

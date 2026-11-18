@@ -4,6 +4,8 @@ using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Localization;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.ScanProduct;
@@ -140,6 +142,7 @@ public class RateLockWiringTests
             .AddTransient<IPipelineBehavior<ScanProductQuery, Result<ProductDto>>, ForScansOnly>()
             .AddLogging()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser())
+            .AddSingleton<IDataScope>(TestDataScope.Of(DataScope.Tenant(1)))
             .AddSingleton<ILocalizer>(new FakeLocalizer())
             .AddSingleton<IExchangeRateService>(new StubExchangeRateService(gramRate: null))
             .AddSingleton<ICacheService>(new RecordingCache())

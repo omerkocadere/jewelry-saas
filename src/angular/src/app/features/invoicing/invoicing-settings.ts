@@ -92,19 +92,19 @@ function draftOf(settings: InvoicingSettingsDto | null): RuleDraft {
 const orNull = (text: string): string | null => text.trim() || null;
 
 /**
- * Fatura Ayarları — how the shop invoices what it sells, at the counter and online. The owner's alone.
+ * Fatura Ayarları — how the tenant invoices what it sells, at the counter and online. The owner's alone.
  *
- * <p>Two things, each saved on its own: <b>the rule</b> with the seller every invoice names, and — for a shop
+ * <p>Two things, each saved on its own: <b>the rule</b> with the seller every invoice names, and — for a tenant
  * with online orders — <b>automatic invoicing</b>.</p>
  *
- * <p><b>Where the invoices go and the PayFlex account behind them are not here.</b> The account is the shop's
- * own at PayFlex, opened through Innova and handed to us, and whether its invoices are real is not the shop's
+ * <p><b>Where the invoices go and the PayFlex account behind them are not here.</b> The account is the tenant's
+ * own at PayFlex, opened through Innova and handed to us, and whether its invoices are real is not the tenant's
  * to decide: both are set by the platform, per tenant (<code>TenantInvoicingDialog</code>). The owner is told only
  * what it can act on — that a fiş cannot be invoiced yet, and why the automatic run stopped.</p>
  *
- * <p><b>What only an online order's invoice needs is asked only of a shop that has online orders</b>: the
+ * <p><b>What only an online order's invoice needs is asked only of a tenant that has online orders</b>: the
  * web address, the carrier, the workmanship share as a must, the internet-sale prefix, the automatic run.
- * A counter-only shop is shown none of them — it has no site and ships nothing — and one with only the
+ * A counter-only tenant is shown none of them — it has no site and ships nothing — and one with only the
  * online orders is not asked for the counter's prefix. The server takes either shape; which fields this
  * screen insists on is the plan's question, and the plan is the client's to read.</p>
  *
@@ -143,11 +143,11 @@ export class InvoicingSettings {
   protected readonly locale = inject(LOCALE_ID);
   protected readonly stickyFooter = STICKY_CARD_FOOTER;
 
-  /** The shop takes online orders: their invoices name a site and a carrier, and may be issued by a run. */
+  /** The tenant takes online orders: their invoices name a site and a carrier, and may be issued by a run. */
   protected readonly online = computed(() => this.session.canUseModule('Marketplace'));
 
   /**
-   * The ikas section is folded: most shops never touch it. It opens by itself while the product name
+   * The ikas section is folded: most tenants never touch it. It opens by itself while the product name
    * or the carrier is still empty, because a required box hidden inside a folded panel would refuse the
    * save with no error in sight. Re-derived only when whether those three are saved changes — read off
    * {@link onlineComplete}, a boolean — never while they are typed, and never because another card's
@@ -166,7 +166,7 @@ export class InvoicingSettings {
     return !!settings?.onlineItemName && !!settings.carrier.title && !!settings.carrier.taxNumber;
   });
 
-  /** The shop sells at the counter: its fişler are invoiced from here too. */
+  /** The tenant sells at the counter: its fişler are invoiced from here too. */
   protected readonly counter = computed(() => this.session.canUseModule('Core'));
 
   /** Suppressed: the page draws its own load error, with its retry. */
@@ -204,9 +204,9 @@ export class InvoicingSettings {
   protected readonly ruleForm = form(
     this.ruleDraft,
     (path) => {
-      // What every invoice prints is required of every shop, as `UpdateInvoicingSettingsCommandValidator`
+      // What every invoice prints is required of every tenant, as `UpdateInvoicingSettingsCommandValidator`
       // requires it. What only an online order's invoice needs, the server leaves open — a counter-only
-      // shop has none of it — and is required here of a shop that takes online orders. The tax numbers'
+      // tenant has none of it — and is required here of a tenant that takes online orders. The tax numbers'
       // digits and the web address's shape are the server's to police. The share's bounds are said here
       // as well: they were the box's own, and a box moves a figure to its bound instead of refusing it.
       laborShareBounds(path.laborSharePercent);
@@ -314,7 +314,7 @@ export class InvoicingSettings {
     wide: true,
   };
 
-  /** The seller's boxes — and, for a shop with online orders, its site. */
+  /** The seller's boxes — and, for a tenant with online orders, its site. */
   protected readonly sellerBoxes = computed<readonly PartyField[]>(() =>
     this.online() ? [...this.sellerFields, this.webAddressField] : this.sellerFields,
   );
@@ -365,9 +365,10 @@ export class InvoicingSettings {
       : this.t('invoicing.auto.confirm.from.now');
     this.confirm.confirmAction(
       () =>
-        this.onlineApi
-          .setInvoiceAutoIssue({ enabled: true, fromDay: formatDay(from) })
-          .pipe(tap(this.keep), tap(() => this.autoFrom.set(null))),
+        this.onlineApi.setInvoiceAutoIssue({ enabled: true, fromDay: formatDay(from) }).pipe(
+          tap(this.keep),
+          tap(() => this.autoFrom.set(null)),
+        ),
       {
         header: this.t('invoicing.auto.confirm.title'),
         message: `${starts} ${this.t(`invoicing.auto.confirm.message.${this.settings()?.mode ?? 'Simulation'}`)}`,

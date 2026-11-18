@@ -9,8 +9,9 @@ import { Explain } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputTags } from 'primeng/inputtags';
+import { ChoiceList, type ChoiceCommand, type SubmitOptions } from './choice-list';
 
-/** How many choices one list holds — `OrderTrackingSettings.ChoicesMax`. */
+/** How many ready-made choices one list holds — `OrderTrackingSettings.ChoicesMax`. */
 const CHOICES_MAX = 30;
 
 /** One choice's length — `OrderTrackingSettings.ChoiceMaxLength`. */
@@ -21,18 +22,17 @@ const DUPLICATE_WINDOW_MIN = 1;
 const DUPLICATE_WINDOW_MAX = 60;
 
 /** The tab as the owner edits it: an emptied number box is no number until it is typed again. */
-type ChoicesDraft = Omit<OrderChoicesDto, 'duplicateWindowDays'> & {
+type ChoicesDraft = Pick<OrderChoicesDto, 'platingChoices' | 'orderNoteChoices'> & {
   duplicateWindowDays: number | null;
 };
 
-/** The three lists, in the order the tab shows them, with the translation key each one is named by. */
+/** The two shortcut lists, in the order the tab shows them, with the translation key each one is named by. */
 const LISTS = [
   { key: 'platingChoices', name: 'plating' },
-  { key: 'paymentNoteChoices', name: 'paymentNotes' },
   { key: 'orderNoteChoices', name: 'orderNotes' },
-] as const satisfies readonly { key: keyof OrderChoicesDto; name: string }[];
+] as const satisfies readonly { key: keyof ChoicesDraft; name: string }[];
 
-/** The same choices in the same order, list by list, and the same duplicate window. */
+/** The same shortcuts in the same order, list by list, and the same duplicate window. */
 function sameChoices(a: OrderChoicesDto, b: OrderChoicesDto): boolean {
   return (
     a.duplicateWindowDays === b.duplicateWindowDays &&
@@ -44,82 +44,109 @@ function sameChoices(a: OrderChoicesDto, b: OrderChoicesDto): boolean {
 }
 
 /**
- * What the order forms offer to pick instead of typing: the shop's platings ("14K altın 0,10 mikron") and the notes it
- * writes again and again ("Görselden sonra havale bekleniyor"). Each list is a row of tags — Enter, or leaving the
- * box, adds what was typed — and the three are saved together. A choice is a shortcut, never a rule: the forms still
- * take any text.
+ * What the order forms offer to pick instead of typing. Two kinds, and the tab keeps them apart:
  *
- * <p>Saved with them, one number: how many days apart two orders of the same name, phone and product may be and still
- * be offered as "Mükerrer olabilir". Its "?" says the rule with the number typed.</p>
+ * <p><b>Lists an order is picked from</b> — the payment notes and the cancel reasons. Each is a table of entries
+ * (<c>app-choice-list</c>): an order holds an entry by its id, so a rename reaches every order, and one an order holds is
+ * turned off instead of deleted. They save as they are changed.</p>
+ *
+ * <p><b>Shortcuts</b> — the platings and the order notes. Each is a row of tags — Enter, or leaving the box, adds what was
+ * typed — and they are saved together with the duplicate window by "Kaydet". The forms still take any text: nothing
+ * holds an order to them.</p>
+ *
+ * <p>Saved with the shortcuts, one number: how many days apart two orders of the same name, phone and product may be and
+ * still be offered as "Mükerrer olabilir". Its "?" says the rule with the number typed.</p>
  */
 @Component({
   selector: 'app-choices-tab',
-  imports: [ButtonDirective, Explain, InputNumber, InputTags, SIGNAL_FORM],
+  imports: [ButtonDirective, ChoiceList, Explain, InputNumber, InputTags, SIGNAL_FORM],
   template: `
-    <form class="flex max-w-3xl flex-col gap-4" [formRoot]="choicesForm">
+    <div class="flex max-w-3xl flex-col gap-6">
       <p class="text-muted-color text-sm">{{ t('orderTracking.choices.help') }}</p>
-      @for (list of lists; track list.key) {
-        <div class="flex flex-col gap-1">
-          <label [for]="'ot-choices-' + list.key" class="font-medium">
-            {{ t('orderTracking.choices.' + list.name + '.label') }}
-          </label>
-          <!-- The box inside takes the label's id and the length limit by pass-through: this PrimeNG's InputTags
-               hands neither to its input. -->
-          <p-inputtags
-            [formField]="choicesForm[list.key]"
-            [max]="choicesMax"
-            [addOnBlur]="true"
-            [pt]="{
-              pcAutoComplete: {
-                pcInputText: {
-                  root: { id: 'ot-choices-' + list.key, maxlength: choiceMaxLength },
+
+      <app-choice-list
+        idPrefix="ot-payment-note"
+        [label]="t('orderTracking.choices.paymentNotes.label')"
+        [placeholder]="t('orderTracking.choices.paymentNotes.new')"
+        [entries]="choices().paymentNotes"
+        [saveEntry]="savePaymentNote"
+        [deleteEntry]="deletePaymentNote"
+        (changed)="changed.emit()"
+      />
+      <app-choice-list
+        idPrefix="ot-cancel-reason"
+        [label]="t('orderTracking.choices.cancelReasons.label')"
+        [placeholder]="t('orderTracking.choices.cancelReasons.new')"
+        [entries]="choices().cancelReasons"
+        [saveEntry]="saveCancelReason"
+        [deleteEntry]="deleteCancelReason"
+        (changed)="changed.emit()"
+      />
+
+      <form class="flex flex-col gap-4" [formRoot]="choicesForm">
+        @for (list of lists; track list.key) {
+          <div class="flex flex-col gap-1">
+            <label [for]="'ot-choices-' + list.key" class="font-medium">
+              {{ t('orderTracking.choices.' + list.name + '.label') }}
+            </label>
+            <!-- The box inside takes the label's id and the length limit by pass-through: this PrimeNG's InputTags
+                 hands neither to its input. -->
+            <p-inputtags
+              [formField]="choicesForm[list.key]"
+              [max]="choicesMax"
+              [addOnBlur]="true"
+              [pt]="{
+                pcAutoComplete: {
+                  pcInputText: {
+                    root: { id: 'ot-choices-' + list.key, maxlength: choiceMaxLength },
+                  },
                 },
-              },
-            }"
-            [placeholder]="t('orderTracking.choices.' + list.name + '.hint')"
+              }"
+              [placeholder]="t('orderTracking.choices.' + list.name + '.hint')"
+              fluid
+            />
+            <app-field-error
+              [field]="choicesForm[list.key]"
+              [label]="t('orderTracking.choices.' + list.name + '.label')"
+            />
+          </div>
+        }
+        <div class="flex flex-col gap-1">
+          <!-- The "?" beside the label, not inside it: a tap on it opens the words, and a label would also focus the box. -->
+          <div class="flex items-center gap-1">
+            <label for="ot-choices-window" class="font-medium">
+              {{ t('orderTracking.settings.duplicateWindow') }}
+            </label>
+            <app-explain key="orderTracking.duplicate.explain" [params]="{ days: explainDays() }" />
+          </div>
+          <!-- Bound by the form (atLeast / atMost), never by the box: PrimeNG would move a 61 to 60 as focus leaves. -->
+          <p-inputnumber
+            inputId="ot-choices-window"
+            [formField]="choicesForm.duplicateWindowDays"
+            [min]="0"
+            [useGrouping]="false"
+            [maxFractionDigits]="0"
+            class="w-40"
             fluid
           />
           <app-field-error
-            [field]="choicesForm[list.key]"
-            [label]="t('orderTracking.choices.' + list.name + '.label')"
+            [field]="choicesForm.duplicateWindowDays"
+            [label]="t('orderTracking.settings.duplicateWindow')"
           />
         </div>
-      }
-      <div class="flex flex-col gap-1">
-        <!-- The "?" beside the label, not inside it: a tap on it opens the words, and a label would also focus the box. -->
-        <div class="flex items-center gap-1">
-          <label for="ot-choices-window" class="font-medium">
-            {{ t('orderTracking.settings.duplicateWindow') }}
-          </label>
-          <app-explain key="orderTracking.duplicate.explain" [params]="{ days: explainDays() }" />
+        <app-field-error [field]="choicesForm" />
+        <div>
+          <!-- A window outside 1–60 is refused here, before the server does. -->
+          <button
+            pButton
+            type="submit"
+            [disabled]="choicesForm().submitting() || choicesForm().invalid()"
+          >
+            {{ t('common.save') }}
+          </button>
         </div>
-        <!-- Bound by the form (atLeast / atMost), never by the box: PrimeNG would move a 61 to 60 as focus leaves. -->
-        <p-inputnumber
-          inputId="ot-choices-window"
-          [formField]="choicesForm.duplicateWindowDays"
-          [min]="0"
-          [useGrouping]="false"
-          [maxFractionDigits]="0"
-          class="w-40"
-          fluid
-        />
-        <app-field-error
-          [field]="choicesForm.duplicateWindowDays"
-          [label]="t('orderTracking.settings.duplicateWindow')"
-        />
-      </div>
-      <app-field-error [field]="choicesForm" />
-      <div>
-        <!-- A window outside 1–60 is refused here, before the server does. -->
-        <button
-          pButton
-          type="submit"
-          [disabled]="choicesForm().submitting() || choicesForm().invalid()"
-        >
-          {{ t('common.save') }}
-        </button>
-      </div>
-    </form>
+      </form>
+    </div>
   `,
 })
 export class ChoicesTab {
@@ -136,18 +163,25 @@ export class ChoicesTab {
   /** Saved: the page reads the setup again, so the order forms opened next offer the new lists. */
   readonly changed = output();
 
+  // The two lists an order is picked from, each one's own calls — handed to the table that edits it.
+  protected readonly saveCancelReason = (command: ChoiceCommand, options?: SubmitOptions) =>
+    this.api.saveCancelReason(command, options);
+  protected readonly deleteCancelReason = (id: number) => this.api.deleteCancelReason(id);
+  protected readonly savePaymentNote = (command: ChoiceCommand, options?: SubmitOptions) =>
+    this.api.savePaymentNote(command, options);
+  protected readonly deletePaymentNote = (id: number) => this.api.deletePaymentNote(id);
+
   /**
-   * The stored lists, compared by value — so the setup read again unchanged (after a sync, or a save on another tab)
-   * is no change to what reads it, and what is being typed here stays.
+   * The stored shortcuts, compared by value — so the setup read again unchanged (after a sync, or a save on another tab,
+   * or a change to one of the tables) is no change to what reads it, and what is being typed here stays.
    */
   private readonly stored = computed(() => this.choices(), { equal: sameChoices });
 
-  /** The lists as the owner edits them, starting over only when other lists are stored. */
+  /** The shortcuts as the owner edits them, starting over only when other lists are stored. */
   private readonly draft = linkedSignal<ChoicesDraft>(() => {
     const stored = this.stored();
     return {
       platingChoices: [...stored.platingChoices],
-      paymentNoteChoices: [...stored.paymentNoteChoices],
       orderNoteChoices: [...stored.orderNoteChoices],
       duplicateWindowDays: stored.duplicateWindowDays,
     };
@@ -165,7 +199,7 @@ export class ChoicesTab {
 
   /**
    * The days the "?" names: the number being typed once the form takes it — the stored one while the box is empty or
-   * holds a number outside 1–60, which is no rule the shop can have.
+   * holds a number outside 1–60, which is no rule the tenant can have.
    */
   protected readonly explainDays = computed(() => {
     const typed = this.draft().duplicateWindowDays;

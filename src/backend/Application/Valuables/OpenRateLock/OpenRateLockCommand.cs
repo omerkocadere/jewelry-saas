@@ -22,7 +22,7 @@ public sealed record RateLockDto(Guid Id, DateTimeOffset ExpiresAt, int Lifetime
 /// pinned to an old lock that opened a new one would renew a rate past its lifetime, and the service
 /// refuses that.</para>
 ///
-/// <para>Tenant-scoped for who may ask, not for what is held: the rates are the same for every shop and
+/// <para>Tenant-scoped for who may ask, not for what is held: the rates are the same for every tenant and
 /// the lock stores nothing of this one's.</para>
 /// </remarks>
 public sealed record OpenRateLockCommand : ICommand<RateLockDto>, ITenantScoped;

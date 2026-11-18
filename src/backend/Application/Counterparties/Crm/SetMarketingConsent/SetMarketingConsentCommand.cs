@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Counterparties.Crm.SetMarketingConsent;
 /// consent was actually given — a form carrying the flag along would date it to the last address
 /// correction, which is the one thing the stamp exists to disprove.</para>
 ///
-/// <para>Withdrawing consent keeps the previous stamp: the shop has to be able to show what it relied
+/// <para>Withdrawing consent keeps the previous stamp: the tenant has to be able to show what it relied
 /// on, and when that stopped being true.</para>
 /// </remarks>
 public sealed record SetMarketingConsentCommand(int CounterpartyId, bool Consent) : ICommand, ITenantScoped;

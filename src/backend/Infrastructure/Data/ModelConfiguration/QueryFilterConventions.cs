@@ -8,8 +8,15 @@ namespace KuyumSmart.Infrastructure.Data.ModelConfiguration;
 ///   <item><description><see cref="QueryFilters.SoftDelete"/> for every <see cref="ISoftDeletable"/> entity.</description></item>
 ///   <item><description><see cref="QueryFilters.Tenant"/> for every <see cref="ITenantEntity"/> / <see cref="IMayBelongToTenant"/> entity.</description></item>
 /// </list>
-/// Named filters allow selective bypass via <c>IgnoreQueryFilters([QueryFilters.Tenant])</c>.
 /// </summary>
+/// <remarks>
+/// <para><b>The tenant filter is one equality, <c>e.TenantId == TenantId</c>.</b> Its SQL is <c>[TenantId] =
+/// @tenant</c>, which every index that starts with <c>TenantId</c> can seek. A scope that names no tenant matches no
+/// tenant's row; the one read across tenants is <c>AcrossTenants()</c>, in the platform scope.</para>
+///
+/// <para><b>The accounts take the same comparison</b> on their nullable column, and EF's null semantics turn a null
+/// tenant into <c>TenantId IS NULL</c>: a scope with no tenant reads the platform's accounts, and no tenant's.</para>
+/// </remarks>
 internal static class QueryFilterConventions
 {
     /// <summary>
@@ -25,7 +32,7 @@ internal static class QueryFilterConventions
     /// owning <c>DbContext</c>, e.g. <c>() =&gt; CurrentTenantId</c>. Anything else (a static
     /// method call, a captured local, a <c>HttpContext</c> dereference) will be inlined into the
     /// model at build time and freeze for the lifetime of the context type, silently breaking
-    /// per-request tenant isolation. A <c>null</c> result means SuperAdmin bypass mode.
+    /// per-request tenant isolation. A <c>null</c> result names no tenant, so a tenant's row never matches it.
     /// </param>
     public static ModelBuilder ApplyGlobalQueryFilters(
         this ModelBuilder modelBuilder,
@@ -76,27 +83,13 @@ internal static class QueryFilterConventions
 
         if ((isTenantEntity || isMayBelongToTenant) && !hasTenantFilter)
         {
-            // Filter: CurrentTenantId == null || e.TenantId == CurrentTenantId
-            var superAdminBypass = Expression.Equal(currentTenantIdExpression, Expression.Constant(null, typeof(int?)));
+            // Filter: e.TenantId == TenantId. A required column is widened to int? to meet the accessor.
+            Expression tenantId = Expression.Property(parameter, nameof(ITenantEntity.TenantId));
+            if (tenantId.Type != typeof(int?))
+                tenantId = Expression.Convert(tenantId, typeof(int?));
 
-            Expression tenantIdMatch;
-            if (isTenantEntity)
-            {
-                // Required int → cast to int? for comparison with the nullable accessor.
-                var tenantIdProperty = Expression.Property(parameter, nameof(ITenantEntity.TenantId));
-                tenantIdMatch = Expression.Equal(
-                    Expression.Convert(tenantIdProperty, typeof(int?)),
-                    currentTenantIdExpression
-                );
-            }
-            else
-            {
-                var tenantIdProperty = Expression.Property(parameter, nameof(IMayBelongToTenant.TenantId));
-                tenantIdMatch = Expression.Equal(tenantIdProperty, currentTenantIdExpression);
-            }
-
-            var tenantFilter = Expression.OrElse(superAdminBypass, tenantIdMatch);
-            entityBuilder.HasQueryFilter(QueryFilters.Tenant, Expression.Lambda(tenantFilter, parameter));
+            var sameTenant = Expression.Equal(tenantId, currentTenantIdExpression);
+            entityBuilder.HasQueryFilter(QueryFilters.Tenant, Expression.Lambda(sameTenant, parameter));
         }
     }
 }

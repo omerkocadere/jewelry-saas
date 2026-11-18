@@ -17,7 +17,7 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// "WhatsApp müşterileri": a customer added without an order, edited in one place — their orders follow — two records
-/// of one person merged on the shop's word, and a record opened by mistake deleted while it has no order.
+/// of one person merged on the tenant's word, and a record opened by mistake deleted while it has no order.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
@@ -33,24 +33,24 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         public void Publish(int tenantId, OrderArrival arrival) { }
     }
 
-    private async Task<FakeCurrentUser> ShopAsync()
+    private async Task<FakeCurrentUser> TenantAsync()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         var product = OrderCatalogProduct.FromChannel("p-1");
         product.TakeChannel("Harf Kolye", null, 1000m, null, true, []);
         db.OrderCatalogProducts.Add(product);
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
-    private async Task<int> EnterAsync(FakeCurrentUser shop, string name, string phone, DateTimeOffset at)
+    private async Task<int> EnterAsync(FakeCurrentUser tenant, string name, string phone, DateTimeOffset at)
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         var product = await write.OrderCatalogProducts.FirstAsync();
         var created = await new CreateTrackedOrderCommandHandler(
             write,
-            shop,
+            tenant,
             new Bus(),
             new FakeLocalizer(),
             new FixedTimeProvider(Now)
@@ -71,9 +71,9 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         return created.Value;
     }
 
-    private async Task<Result<int>> AddAsync(FakeCurrentUser shop, string name, string phone, string? city = null)
+    private async Task<Result<int>> AddAsync(FakeCurrentUser tenant, string name, string phone, string? city = null)
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         return await new AddWhatsAppCustomerCommandHandler(write, new FixedTimeProvider(Now)).Handle(
             new AddWhatsAppCustomerCommand
             {
@@ -88,7 +88,7 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     }
 
     private async Task<Result> UpdateAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         int id,
         string name,
         string phone,
@@ -97,7 +97,7 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         string? note = null
     )
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         var saved = await write.WhatsAppCustomers.AsNoTracking().SingleAsync(c => c.Id == id);
         return await new UpdateWhatsAppCustomerCommandHandler(write, new FixedTimeProvider(Now.AddHours(1))).Handle(
             new UpdateWhatsAppCustomerCommand
@@ -115,20 +115,20 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         );
     }
 
-    private async Task<int> CustomerOfAsync(FakeCurrentUser shop, int orderId)
+    private async Task<int> CustomerOfAsync(FakeCurrentUser tenant, int orderId)
     {
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         return (await read.TrackedOrders.SingleAsync(o => o.Id == orderId)).CustomerId!.Value;
     }
 
     [RequiresDockerFact]
     public async Task Add_WithoutAnAddress_IsACustomerWithNoOrder()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        var added = await AddAsync(shop, "Ayşe Yılmaz", "0532 000 11 22");
+        var added = await AddAsync(tenant, "Ayşe Yılmaz", "0532 000 11 22");
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var page = await new GetOrderCustomersQueryHandler(read).Handle(
             new GetOrderCustomersQuery(),
             CancellationToken.None
@@ -144,10 +144,10 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Add_RefusesAKnownCustomer()
     {
-        var shop = await ShopAsync();
-        await AddAsync(shop, "Ayşe Yılmaz", "0532 000 11 22");
+        var tenant = await TenantAsync();
+        await AddAsync(tenant, "Ayşe Yılmaz", "0532 000 11 22");
 
-        var again = await AddAsync(shop, "AYŞE  YILMAZ", "+905320001122");
+        var again = await AddAsync(tenant, "AYŞE  YILMAZ", "+905320001122");
 
         Assert.Equal(OrderTrackingErrors.CustomerExists, again.Error);
     }
@@ -155,13 +155,13 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Update_SpellingFix_FollowsOnOrders_EachKeepingItsAddress()
     {
-        var shop = await ShopAsync();
-        var order = await EnterAsync(shop, "Ahmet ornek", "0532 111 22 33", Now);
-        var id = await CustomerOfAsync(shop, order);
+        var tenant = await TenantAsync();
+        var order = await EnterAsync(tenant, "Ahmet ornek", "0532 111 22 33", Now);
+        var id = await CustomerOfAsync(tenant, order);
 
-        Assert.True((await UpdateAsync(shop, id, "Ahmet Örnek", "0532 111 22 33")).IsSuccess);
+        Assert.True((await UpdateAsync(tenant, id, "Ahmet Örnek", "0532 111 22 33")).IsSuccess);
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var saved = await read.TrackedOrders.SingleAsync(o => o.Id == order);
         Assert.Equal(("Ahmet Örnek", "Sipariş kapısı"), (saved.CustomerName, saved.AddressLine));
     }
@@ -169,14 +169,14 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Update_ToAnotherCustomer_AsksFirst()
     {
-        var shop = await ShopAsync();
-        var mehmet = await AddAsync(shop, "Mehmet Yılmaz", "0533 444 55 66");
-        var memet = await AddAsync(shop, "Memet Yilmaz", "0533 444 55 67");
+        var tenant = await TenantAsync();
+        var mehmet = await AddAsync(tenant, "Mehmet Yılmaz", "0533 444 55 66");
+        var memet = await AddAsync(tenant, "Memet Yilmaz", "0533 444 55 67");
 
-        var result = await UpdateAsync(shop, memet.Value, "Mehmet Yılmaz", "0533 444 55 66");
+        var result = await UpdateAsync(tenant, memet.Value, "Mehmet Yılmaz", "0533 444 55 66");
 
         Assert.Equal(OrderTrackingErrors.CustomerExists, result.Error);
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.Equal(2, await read.WhatsAppCustomers.CountAsync());
         Assert.True(mehmet.IsSuccess);
     }
@@ -184,15 +184,15 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Update_Merge_JoinsTheOrders_AndCountsThemAgain()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Mehmet Yılmaz", "0533 444 55 66", Now);
-        var second = await EnterAsync(shop, "Memet Yilmaz", "0533 444 55 67", Now.AddDays(1));
-        var mehmet = await CustomerOfAsync(shop, first);
-        var memet = await CustomerOfAsync(shop, second);
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Mehmet Yılmaz", "0533 444 55 66", Now);
+        var second = await EnterAsync(tenant, "Memet Yilmaz", "0533 444 55 67", Now.AddDays(1));
+        var mehmet = await CustomerOfAsync(tenant, first);
+        var memet = await CustomerOfAsync(tenant, second);
 
-        Assert.True((await UpdateAsync(shop, memet, "Mehmet Yılmaz", "0533 444 55 66", merge: true)).IsSuccess);
+        Assert.True((await UpdateAsync(tenant, memet, "Mehmet Yılmaz", "0533 444 55 66", merge: true)).IsSuccess);
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.Equal(mehmet, (await read.WhatsAppCustomers.SingleAsync()).Id);
         var orders = await read.TrackedOrders.OrderBy(o => o.OrderedAt).ToListAsync();
         Assert.All(orders, o => Assert.Equal(mehmet, o.CustomerId));
@@ -203,13 +203,15 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Update_Address_LeavesOrdersAlone()
     {
-        var shop = await ShopAsync();
-        var order = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", Now);
-        var id = await CustomerOfAsync(shop, order);
+        var tenant = await TenantAsync();
+        var order = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", Now);
+        var id = await CustomerOfAsync(tenant, order);
 
-        Assert.True((await UpdateAsync(shop, id, "Ahmet Örnek", "0532 111 22 33", addressLine: "Yeni kapı")).IsSuccess);
+        Assert.True(
+            (await UpdateAsync(tenant, id, "Ahmet Örnek", "0532 111 22 33", addressLine: "Yeni kapı")).IsSuccess
+        );
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.Equal("Yeni kapı", (await read.WhatsAppCustomers.SingleAsync()).AddressLine);
         Assert.Equal("Sipariş kapısı", (await read.TrackedOrders.SingleAsync()).AddressLine);
     }
@@ -217,16 +219,17 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Delete_RefusesACustomerWithACancelledOrder()
     {
-        var shop = await ShopAsync();
-        var order = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", Now);
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var order = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", Now);
+        var reason = await fixture.CancelReasonAsync(tenant);
+        await using (var db = fixture.CreateContext(tenant))
         {
-            (await db.TrackedOrders.SingleAsync()).Cancel(Now);
+            (await db.TrackedOrders.SingleAsync()).Cancel(Now, reason);
             await db.SaveChangesAsync();
         }
-        var id = await CustomerOfAsync(shop, order);
+        var id = await CustomerOfAsync(tenant, order);
 
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         var result = await new DeleteWhatsAppCustomerCommandHandler(write).Handle(
             new DeleteWhatsAppCustomerCommand(id),
             CancellationToken.None
@@ -238,10 +241,10 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Delete_RemovesAnEmptyRecord()
     {
-        var shop = await ShopAsync();
-        var added = await AddAsync(shop, "Yanlış Kayıt", "0532 999 88 77");
+        var tenant = await TenantAsync();
+        var added = await AddAsync(tenant, "Yanlış Kayıt", "0532 999 88 77");
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
             var result = await new DeleteWhatsAppCustomerCommandHandler(write).Handle(
                 new DeleteWhatsAppCustomerCommand(added.Value),
@@ -250,18 +253,18 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
             Assert.True(result.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.False(await read.WhatsAppCustomers.AnyAsync());
     }
 
     [RequiresDockerFact]
     public async Task Get_IsTheDialogsCustomer_AndTheListFindsOneByNameAndPhone()
     {
-        var shop = await ShopAsync();
-        var added = await AddAsync(shop, "Ayşe Yılmaz", "0532 000 11 22", "İstanbul");
-        await AddAsync(shop, "Başka Biri", "0532 000 11 23");
+        var tenant = await TenantAsync();
+        var added = await AddAsync(tenant, "Ayşe Yılmaz", "0532 000 11 22", "İstanbul");
+        await AddAsync(tenant, "Başka Biri", "0532 000 11 23");
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var one = await new GetWhatsAppCustomerQueryHandler(read).Handle(
             new GetWhatsAppCustomerQuery(added.Value),
             CancellationToken.None
@@ -282,12 +285,12 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task List_FiltersByCityAndDistrict()
     {
-        var shop = await ShopAsync();
-        await EnterAsync(shop, "Kocaelili", "0532 111 22 33", Now);
-        await AddAsync(shop, "İstanbullu", "0532 111 22 34", "İstanbul");
-        await AddAsync(shop, "Adressiz", "0532 111 22 35");
+        var tenant = await TenantAsync();
+        await EnterAsync(tenant, "Kocaelili", "0532 111 22 33", Now);
+        await AddAsync(tenant, "İstanbullu", "0532 111 22 34", "İstanbul");
+        await AddAsync(tenant, "Adressiz", "0532 111 22 35");
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var handler = new GetOrderCustomersQueryHandler(read);
         var kocaeli = await handler.Handle(new GetOrderCustomersQuery { City = "Kocaeli" }, CancellationToken.None);
         var avcilar = await handler.Handle(
@@ -303,11 +306,11 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task List_SortsByOrders_Returns_AndLastOrder()
     {
-        var shop = await ShopAsync();
-        var returned = await EnterAsync(shop, "Çok Alan", "0532 111 22 33", Now);
-        await EnterAsync(shop, "Çok Alan", "0532 111 22 33", Now.AddDays(1));
-        await EnterAsync(shop, "Son Alan", "0532 111 22 34", Now.AddDays(2));
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var returned = await EnterAsync(tenant, "Çok Alan", "0532 111 22 33", Now);
+        await EnterAsync(tenant, "Çok Alan", "0532 111 22 33", Now.AddDays(1));
+        await EnterAsync(tenant, "Son Alan", "0532 111 22 34", Now.AddDays(2));
+        await using (var db = fixture.CreateContext(tenant))
         {
             (await db.TrackedOrders.SingleAsync(o => o.Id == returned)).RecordShipment(
                 new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)),
@@ -316,7 +319,7 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         async Task<string[]> NamesAsync(string orderBy) =>
             [
                 .. (
@@ -334,17 +337,17 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         Assert.Equal(["Çok Alan", "Son Alan"], await NamesAsync("lastOrderedAt"));
     }
 
-    /// <summary>"Kapıda ödeme istemez, havale ister": the shop's note on the customer, read with their counts.</summary>
+    /// <summary>"Kapıda ödeme istemez, havale ister": the tenant's note on the customer, read with their counts.</summary>
     [RequiresDockerFact]
     public async Task Update_KeepsTheNote_AndGetShowsItWithTheCounts()
     {
-        var shop = await ShopAsync();
-        var order = await EnterAsync(shop, "Ahmet Örnek", "0532 111 22 33", Now);
-        var id = await CustomerOfAsync(shop, order);
+        var tenant = await TenantAsync();
+        var order = await EnterAsync(tenant, "Ahmet Örnek", "0532 111 22 33", Now);
+        var id = await CustomerOfAsync(tenant, order);
 
-        Assert.True((await UpdateAsync(shop, id, "Ahmet Örnek", "0532 111 22 33", note: "Havale ister")).IsSuccess);
+        Assert.True((await UpdateAsync(tenant, id, "Ahmet Örnek", "0532 111 22 33", note: "Havale ister")).IsSuccess);
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var one = (
             await new GetWhatsAppCustomerQueryHandler(read).Handle(
                 new GetWhatsAppCustomerQuery(id),
@@ -356,19 +359,19 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         Assert.Equal((await read.TrackedOrders.SingleAsync()).CustomerKey, one.Key);
     }
 
-    /// <summary>Two records of one person merged: what the shop wrote on either stays.</summary>
+    /// <summary>Two records of one person merged: what the tenant wrote on either stays.</summary>
     [RequiresDockerFact]
     public async Task Update_Merge_JoinsTheNotes()
     {
-        var shop = await ShopAsync();
-        var mehmet = await AddAsync(shop, "Mehmet Yılmaz", "0533 444 55 66");
-        var memet = await AddAsync(shop, "Memet Yilmaz", "0533 444 55 67");
-        await UpdateAsync(shop, mehmet.Value, "Mehmet Yılmaz", "0533 444 55 66", note: "Havale ister");
+        var tenant = await TenantAsync();
+        var mehmet = await AddAsync(tenant, "Mehmet Yılmaz", "0533 444 55 66");
+        var memet = await AddAsync(tenant, "Memet Yilmaz", "0533 444 55 67");
+        await UpdateAsync(tenant, mehmet.Value, "Mehmet Yılmaz", "0533 444 55 66", note: "Havale ister");
 
         Assert.True(
             (
                 await UpdateAsync(
-                    shop,
+                    tenant,
                     memet.Value,
                     "Mehmet Yılmaz",
                     "0533 444 55 66",
@@ -378,21 +381,21 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
             ).IsSuccess
         );
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.Equal("Havale ister\nYüzük ölçüsü 14", (await read.WhatsAppCustomers.SingleAsync()).Note);
     }
 
-    /// <summary>Two notes that do not fit together are never cut: the merge waits for the shop to shorten one.</summary>
+    /// <summary>Two notes that do not fit together are never cut: the merge waits for the tenant to shorten one.</summary>
     [RequiresDockerFact]
     public async Task Update_Merge_NotesTooLongTogether_IsRefused_AndNothingMoves()
     {
-        var shop = await ShopAsync();
-        var mehmet = await AddAsync(shop, "Mehmet Yılmaz", "0533 444 55 66");
-        var memet = await AddAsync(shop, "Memet Yilmaz", "0533 444 55 67");
-        await UpdateAsync(shop, mehmet.Value, "Mehmet Yılmaz", "0533 444 55 66", note: new string('a', 1500));
+        var tenant = await TenantAsync();
+        var mehmet = await AddAsync(tenant, "Mehmet Yılmaz", "0533 444 55 66");
+        var memet = await AddAsync(tenant, "Memet Yilmaz", "0533 444 55 67");
+        await UpdateAsync(tenant, mehmet.Value, "Mehmet Yılmaz", "0533 444 55 66", note: new string('a', 1500));
 
         var merged = await UpdateAsync(
-            shop,
+            tenant,
             memet.Value,
             "Mehmet Yılmaz",
             "0533 444 55 66",
@@ -401,7 +404,7 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
         );
 
         Assert.Equal(OrderTrackingErrors.NotesTooLongToMerge, merged.Error);
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.Equal(2, await read.WhatsAppCustomers.CountAsync());
         Assert.Equal(1500, (await read.WhatsAppCustomers.SingleAsync(c => c.Id == mehmet.Value)).Note!.Length);
     }
@@ -410,8 +413,8 @@ public class WhatsAppCustomerCommandsTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ARecordWithoutAPhone_IsRefusedByTheTable()
     {
-        var shop = await ShopAsync();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = await TenantAsync();
+        await using var db = fixture.CreateContext(tenant);
         db.WhatsAppCustomers.Add(WhatsAppCustomer.Create("Nilgün Kalkan", ""));
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }

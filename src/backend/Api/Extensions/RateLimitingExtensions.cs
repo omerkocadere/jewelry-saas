@@ -69,46 +69,39 @@ public static class RateLimitingExtensions
         );
         options.AddPolicy(
             RateLimitPolicies.PriceScreenClaim,
-            context =>
-                TokenBucket(
-                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
-                    limits.PriceScreenClaim
-                )
+            context => TokenBucket(UserOrNetwork(context), limits.PriceScreenClaim)
         );
 
         // Per tenant, the billing unit, spent by the roles the CanManageStore endpoints carrying it admit.
         options.AddPolicy(
             RateLimitPolicies.AiGeneration,
-            context => ShopBucket(context, limits.AiGeneration, SecurityExtensions.CanManageStoreRoles)
+            context => TenantBucket(context, limits.AiGeneration, SecurityExtensions.CanManageStoreRoles)
         );
 
-        // Per tenant: the shop's credentials, and the channel's error-rate block, are per shop. Spent by the owner only,
-        // whom the TenantAdmin endpoints carrying it admit.
+        // Per tenant: the tenant's credentials, and the channel's error-rate block, are per tenant. Spent by the owner
+        // only, whom the TenantAdmin endpoints carrying it admit.
         options.AddPolicy(
             RateLimitPolicies.IntegrationCredentials,
-            context => ShopBucket(context, limits.IntegrationCredentials, SecurityExtensions.TenantAdminRoles)
+            context => TenantBucket(context, limits.IntegrationCredentials, SecurityExtensions.TenantAdminRoles)
         );
 
-        // Per user: a platform admin has no shop for ShopBucket to key on, and the caller is who to slow down. Anyone
-        // else reaching the SuperAdmin endpoint spends only their own bucket before authorization refuses them.
+        // Per user: a platform admin has no tenant for TenantBucket to key on, and the caller is who to slow down.
+        // Anyone else reaching the SuperAdmin endpoint spends only their own bucket before authorization refuses them.
         options.AddPolicy(
             RateLimitPolicies.PlatformCredentials,
-            context =>
-                TokenBucket(
-                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
-                    limits.PlatformCredentials
-                )
+            context => TokenBucket(UserOrNetwork(context), limits.PlatformCredentials)
         );
 
-        // Path-aware: the policy rides the whole Identity group (MapIdentityApi is one builder), but only the two
-        // email-sending paths are throttled. The rest pass a no-op limiter, so a shared office IP can't lock a user out
-        // of account management through a password reset elsewhere.
+        // Per user, both: the account whose password is being guessed, and the admin whose resets take accounts over.
+        // The limiter runs before authorization, so a caller with no session spends its network's bucket until
+        // authorization refuses it.
         options.AddPolicy(
-            RateLimitPolicies.SensitiveEmail,
-            context =>
-                IsEmailSendingIdentityPath(context.Request.Path.Value)
-                    ? TokenBucket(context.GetClientNetwork(), limits.SensitiveEmail)
-                    : RateLimitPartition.GetNoLimiter<string>("identity-unthrottled")
+            RateLimitPolicies.PasswordChange,
+            context => TokenBucket(UserOrNetwork(context), limits.PasswordChange)
+        );
+        options.AddPolicy(
+            RateLimitPolicies.PasswordReset,
+            context => TokenBucket(UserOrNetwork(context), limits.PasswordReset)
         );
 
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -169,37 +162,37 @@ public static class RateLimitingExtensions
         );
 
     /// <summary>
-    /// A budget the whole shop shares, spent only by a caller in <paramref name="admittedRoles"/> — the roles the
+    /// A budget the whole tenant shares, spent only by a caller in <paramref name="admittedRoles"/> — the roles the
     /// endpoint's authorization policy lets through.
     /// </summary>
     /// <remarks>
     /// The limiter runs before authorization (Microsoft's order: shed a flood before doing any work), so a bucket keyed by
-    /// the tenant alone is one any member of the shop can drain: a StoreStaff's call that authorization is about to refuse
+    /// the tenant alone is one any member of the tenant can drain: a StoreStaff's call that authorization is about to refuse
     /// would still spend the owner's permits, and five of them would lock the owner out of connecting the store. Any other
     /// caller — another role, a platform admin, a stranger — is refused by authorization one step later and is counted by
     /// the global budget meanwhile, so it takes no permit here.
     /// </remarks>
-    internal static RateLimitPartition<string> ShopBucket(
+    internal static RateLimitPartition<string> TenantBucket(
         HttpContext context,
         RateLimit limit,
         IReadOnlyList<string> admittedRoles
     ) =>
         context.User.GetTenantId() is int tenantId && admittedRoles.Any(context.User.IsInRole)
             ? TokenBucket($"tenant:{tenantId}", limit)
-            : RateLimitPartition.GetNoLimiter("shop-budget-not-admitted");
+            : RateLimitPartition.GetNoLimiter("tenant-budget-not-admitted");
 
     /// <summary>
-    /// The product scan's budget: a counter's own for a signed-in seller reading the shop's pieces, the public one for
-    /// everyone else.
+    /// The product scan's budget: a counter's own for a signed-in seller reading the tenant's pieces, the public one
+    /// for everyone else.
     /// </summary>
     /// <remarks>
     /// The endpoint is anonymous for the public QR page, and the till reads every swept barcode through it too. A whole
-    /// shop sits behind one address, so counting its tills by network would pool them with every customer on its Wi-Fi
-    /// into the thirty a minute meant for scraping. A signed-in own-tenant read is counted per user (the global limiter's
-    /// key), so two sellers do not share a bucket, and a seller and a stranger on one network do not either.
+    /// tenant sits behind one address, so counting its tills by network would pool them with every customer on its
+    /// Wi-Fi into the thirty a minute meant for scraping. A signed-in own-tenant read is counted per user (the global
+    /// limiter's key), so two sellers do not share a bucket, and a seller and a stranger on one network do not either.
     /// <para>
     /// A request that could resolve another tenant's code stays on the public per-network budget, signed in or not: the
-    /// higher rate is for the shop's own catalogue, never for enumerating a stranger's. The limiter runs before model
+    /// higher rate is for the tenant's own catalogue, never for enumerating a stranger's. The limiter runs before model
     /// binding, so the query value is read raw, and only an absent <c>codeType</c> (the endpoint's default,
     /// <see cref="ScanCodeType.OwnTenant"/>) or one value that parses to <see cref="ScanCodeType.OwnTenant"/> counts as
     /// own-tenant, parsed as the binder parses (case-sensitive, surrounding whitespace trimmed). Anything else — <c>AnyTenant</c>, a repeated or empty value, one that does not parse — takes the public
@@ -211,7 +204,18 @@ public static class RateLimitingExtensions
             ? TokenBucket($"user:{userId}", limits.StaffScan)
             : TokenBucket(context.GetClientNetwork(), limits.PublicScan);
 
-    /// <summary>True when the request leaves <c>codeType</c> at its own-tenant default, or names exactly that.</summary>
+    /// <summary>
+    /// The bucket of the person sending the request: an impersonating SuperAdmin's own (the attempts are theirs, and the
+    /// user whose session they wear keeps their budget), else the signed-in user's, else the network's when there is
+    /// no session.
+    /// </summary>
+    private static string UserOrNetwork(HttpContext context) =>
+        (context.User.GetImpersonatorId() ?? context.User.GetUserId()) is int userId
+            ? $"user:{userId}"
+            : context.GetClientNetwork();
+
+    /// <summary>True when the request leaves <c>codeType</c> at its own-tenant default, or names exactly
+    /// that.</summary>
     private static bool ReadsOwnTenantOnly(HttpRequest request) =>
         request.Query["codeType"] is var values
         && (
@@ -221,13 +225,5 @@ public static class RateLimitingExtensions
                 && Enum.TryParse(values[0], ignoreCase: false, out ScanCodeType codeType)
                 && codeType == ScanCodeType.OwnTenant
             )
-        );
-
-    /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
-    private static bool IsEmailSendingIdentityPath(string? path) =>
-        path is not null
-        && (
-            path.EndsWith("/forgotPassword", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/resendConfirmationEmail", StringComparison.OrdinalIgnoreCase)
         );
 }

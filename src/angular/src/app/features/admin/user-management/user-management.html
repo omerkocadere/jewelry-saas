@@ -91,30 +91,33 @@
             >
               <i class="pi pi-pencil"></i>
             </button>
-            <button
-              pButton
-              iconOnly
-              size="small"
-              text
-              rounded
-              severity="warn"
-              (click)="openResetPasswordDialog(user)"
-              [attr.aria-label]="t('users.resetPasswordTooltip')"
-            >
-              <i class="pi pi-key"></i>
-            </button>
-            <button
-              pButton
-              iconOnly
-              size="small"
-              text
-              rounded
-              severity="danger"
-              (click)="deleteUser(user)"
-              [attr.aria-label]="t('users.deleteTooltip')"
-            >
-              <i class="pi pi-trash"></i>
-            </button>
+            <!-- Not on your own row: the server refuses both there. -->
+            @if (!user.isSelf) {
+              <button
+                pButton
+                iconOnly
+                size="small"
+                text
+                rounded
+                severity="warn"
+                (click)="openResetPasswordDialog(user)"
+                [attr.aria-label]="t('users.resetPasswordTooltip')"
+              >
+                <i class="pi pi-key"></i>
+              </button>
+              <button
+                pButton
+                iconOnly
+                size="small"
+                text
+                rounded
+                severity="danger"
+                (click)="deleteUser(user)"
+                [attr.aria-label]="t('users.deleteTooltip')"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
+            }
           </div>
         </td>
       </tr>

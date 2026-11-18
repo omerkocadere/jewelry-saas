@@ -1,11 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import type { GetAllUsersParams, UserProfileDto } from '@core/api/models';
 import { UsersService } from '@core/api/users/users.service';
 import { ImpersonationManager } from '@core/auth';
 import { AppRoles, ROLE_DISPLAY, roleDisplayOf } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
+import { SessionStore } from '@core/state';
+import { ConfirmDialogHelper, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { ResetPasswordDialog } from '@features/admin/user-management/reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -24,6 +25,8 @@ type EnrichedUser = UserProfileDto & {
   roleLabel: string;
   roleSeverity: TagSeverity;
   isSuperAdmin: boolean;
+  /** The signed-in SuperAdmin's own row: the server refuses a reset of one's own password there. */
+  isSelf: boolean;
 };
 
 @Component({
@@ -45,14 +48,20 @@ type EnrichedUser = UserProfileDto & {
     TableStateDirective,
     Card,
     FilterPanel,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './platform-user-management.html',
+  host: { class: 'block' },
 })
 export class PlatformUserManagement {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly usersClient = inject(UsersService);
   private readonly impersonationService = inject(ImpersonationManager);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  private readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
   readonly usersTable = inject(TableState<UserProfileDto>);
@@ -84,8 +93,10 @@ export class PlatformUserManagement {
     ROLE_DISPLAY.map((entry) => ({ label: this.t(entry.labelKey), value: entry.role })),
   );
 
-  readonly enrichedUsers = computed<EnrichedUser[]>(() =>
-    this.usersTable.items().map((user) => {
+  readonly enrichedUsers = computed<EnrichedUser[]>(() => {
+    const self = this.sessionStore.user()?.id;
+
+    return this.usersTable.items().map((user) => {
       const roles = user.roles ?? [];
       const display = roleDisplayOf(roles);
       return {
@@ -93,9 +104,10 @@ export class PlatformUserManagement {
         roleLabel: this.t(display.labelKey),
         roleSeverity: display.severity,
         isSuperAdmin: roles.includes(AppRoles.SuperAdmin),
+        isSelf: user.id === self,
       };
-    }),
-  );
+    });
+  });
 
   constructor() {
     this.usersTable.connectSource({

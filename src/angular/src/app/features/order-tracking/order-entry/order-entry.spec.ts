@@ -1,21 +1,46 @@
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import type { CatalogProductDto, TrackedOrderDetailDto, UserProfileDto } from '@core/api/models';
+import type {
+  CatalogProductDto,
+  OrderPaymentMethod,
+  TrackedOrderDetailDto,
+  UserProfileDto,
+} from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { of, type Observable } from 'rxjs';
+import { TranslocoService } from '@jsverse/transloco';
+import { providePrimeNG } from 'primeng/config';
+import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { CustomerDrawer } from '../customer-drawer/customer-drawer';
+import { OrderDetail } from '../order-detail/order-detail';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { OrderEntry } from './order-entry';
+import { ProductPicker } from './product-picker/product-picker';
 
 /** The form's own members, which its template reaches and a spec has to as well. */
 interface Internals {
-  orderForm: FieldTree<{ markUpdated: boolean; orderedAt: Date | null }>;
+  orderForm: FieldTree<{
+    markUpdated: boolean;
+    orderedAt: Date | null;
+    total: number | null;
+    paymentMethod: OrderPaymentMethod | null;
+    remainingCollection: number | null;
+    lines: { unitPrice: number | null }[];
+  }>;
   onPicked(product: CatalogProductDto): void;
   choiceLists(): { label: string; options: { name: string }[] | null }[][];
+  heading(): string;
+  subheading(): string | undefined;
+  amountKept(): boolean;
+  piecesTotal(): number;
+  showsRemaining(): boolean;
+  onPaymentMethodChange(): void;
 }
 
 type Ask = (options: { header: string; message: string }) => Promise<boolean>;
@@ -70,6 +95,8 @@ async function render(
   api: Partial<Record<keyof OrderTrackingService, unknown>> = {},
   /** The address: an edit of order 7 unless said — `{ query: { repairOf: '7' } }` is a repair of it. */
   route: { id?: string; query?: Record<string, string> } = { id: '7' },
+  /** What the translator says, where a spec reads the words and not the keys. */
+  translations: Record<string, string> = {},
 ) {
   const update = vi.fn<(id: number, body: unknown) => Observable<undefined>>(() => of(undefined));
   const create = vi.fn<(body: unknown) => Observable<number>>(() => of(42));
@@ -79,7 +106,7 @@ async function render(
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      provideTranslocoTesting(),
+      provideTranslocoTesting(translations),
       {
         provide: ActivatedRoute,
         useValue: {
@@ -106,14 +133,15 @@ async function render(
       { provide: NavigationStore, useValue: {} },
     ],
   });
-  // A shop's owner whose plan holds the panel: the panel's setup is read for no one else.
+  // A tenant's owner whose plan holds the panel: the panel's setup is read for no one else.
   TestBed.inject(SessionStore).setUser({
     id: 1,
-    email: 'owner@shop.test',
+    email: 'owner@tenant.test',
     roles: ['TenantAdmin'],
     tenantId: 7,
     enabledModules: ['OrderTracking'],
   } as unknown as UserProfileDto);
+  await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
   const fixture = TestBed.createComponent(OrderEntry);
   fixture.detectChanges();
   await fixture.whenStable();
@@ -126,7 +154,7 @@ const sentMark = (update: ReturnType<typeof vi.fn>) =>
   (update.mock.calls[0]?.[1] as { markUpdated: boolean } | undefined)?.markUpdated;
 
 describe('OrderEntry — taking the mark off', () => {
-  // Off on a marked web order hands it back to ikas, whose next change of it rewrites what the shop set right: asked
+  // Off on a marked web order hands it back to ikas, whose next change of it rewrites what the tenant set right: asked
   // on the save, not on every turn of the switch.
   it('asks before a save takes a web order’s mark off, and saves on a yes', async () => {
     const { form, update, ask } = await render(detail(MARKED), true);
@@ -247,6 +275,7 @@ const setupOf = (filed: Record<string, string> = {}) => ({
   choices: { platingChoices: ['22 K', 'GOLD'], orderNoteChoices: [], paymentNoteChoices: [] },
   kinds: [],
   stages: [],
+  dhl: { on: false, lastRefusedShipDay: '', matchWindowDays: 3 },
 });
 
 /** A web order of one piece holding `choices` — of `product`, or of one the catalogue never knew. */
@@ -286,7 +315,7 @@ describe('OrderEntry — a necklace with two charms', () => {
   const api = apiOf();
 
   // Each charm is a list of its own, holding the charm the piece has under it, in the product's order; the chain and
-  // the shop's platings are lists too, blank.
+  // the tenant's platings are lists too, blank.
   it('lays the two charms out under their options, a list for each other column the product has', async () => {
     const { form } = await render(order(), true, api);
 
@@ -301,7 +330,7 @@ describe('OrderEntry — a necklace with two charms', () => {
   });
 
   // Two lists in a column read under their options, a column's one list under the column; the plating of a product
-  // sold in none is picked from the shop's own list. What has no list of its own is shown as it is, under its option.
+  // sold in none is picked from the tenant's own list. What has no list of its own is shown as it is, under its option.
   it('labels each list, and shows a choice with no list as it is held', async () => {
     const { component } = await render(order(), true, api);
 
@@ -316,7 +345,7 @@ describe('OrderEntry — a necklace with two charms', () => {
   });
 
   // The web shop has dropped "Halat" from the chain's option since the order: the list still holds it, so the box shows
-  // what the piece is, and the shop can leave it or pick another.
+  // what the piece is, and the tenant can leave it or pick another.
   it('keeps a value the web shop has dropped in its option’s list', async () => {
     const { component } = await render(
       orderOf([{ field: 'ChainType', option: 'Zincir Çeşidi', value: 'Halat' }]),
@@ -385,7 +414,7 @@ describe('OrderEntry — a necklace with two charms', () => {
     ]);
   });
 
-  // A new piece starts on GOLD (Ünal Bey): from the shop's own list when the web shop sells the product in no plating,
+  // A new piece starts on GOLD (Ünal Bey): from the tenant's own list when the web shop sells the product in no plating,
   // else from the web shop's option, written its way.
   it('starts a picked piece on GOLD, in the list it is picked from', async () => {
     const { form, component, fixture } = await render(order(), true, api);
@@ -399,8 +428,8 @@ describe('OrderEntry — a necklace with two charms', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const [, fromShop, fromWeb] = (form as unknown as Pieces)().value().lines;
-    expect(plain(fromShop.choices).filter((c) => c.field === 'Plating')).toEqual([
+    const [, fromTenant, fromWeb] = (form as unknown as Pieces)().value().lines;
+    expect(plain(fromTenant.choices).filter((c) => c.field === 'Plating')).toEqual([
       { field: 'Plating', option: null, value: 'GOLD' },
     ]);
     expect(plain(fromWeb.choices)).toEqual([
@@ -408,7 +437,7 @@ describe('OrderEntry — a necklace with two charms', () => {
     ]);
   });
 
-  // A new piece holds nothing on the server: its GOLD from the shop's list, moved into the web shop's plating box when
+  // A new piece holds nothing on the server: its GOLD from the tenant's list, moved into the web shop's plating box when
   // the owner files that option in another tab, goes under the box's option — sent under none, the server would refuse
   // a value the box shows picked, and picking it again would send the same.
   it('sends a new piece’s plating under the box it shows in, after the filing changed', async () => {
@@ -438,7 +467,7 @@ describe('OrderEntry — a necklace with two charms', () => {
 
 describe('OrderEntry — a piece’s one plating', () => {
   // Wherever the piece's plating came from, it shows in the one plating box. Left alone it goes back under its own
-  // option, so the server keeps it; a pick replaces it, under the box's list's option — none for the shop's own.
+  // option, so the server keeps it; a pick replaces it, under the box's list's option — none for the tenant's own.
   it.each([
     {
       when: 'a web piece the catalogue never knew',
@@ -457,7 +486,7 @@ describe('OrderEntry — a piece’s one plating', () => {
       picked: { field: 'Plating', option: null, value: '22 K' },
     },
     {
-      when: 'a piece plated from the shop’s list whose product the web shop now sells in platings',
+      when: 'a piece plated from the tenant’s list whose product the web shop now sells in platings',
       order: orderOf([{ field: 'Plating', option: null, value: 'GOLD' }], plated),
       api: apiOf(plated),
       held: { field: 'Plating', option: null, value: 'GOLD' },
@@ -490,22 +519,22 @@ describe('OrderEntry — a piece’s one plating', () => {
 
 describe('OrderEntry — a repair’s lists', () => {
   // A repair is a new piece: the server checks every choice of it as a new pick. A list keeps only a value it offers,
-  // under its own option, so the first save is not refused on a box that looks right; the shop picks the rest anew.
+  // under its own option, so the first save is not refused on a box that looks right; the tenant picks the rest anew.
   it.each([
     {
-      when: 'a plating under an option the product is no longer sold in, the shop’s list lacking it',
+      when: 'a plating under an option the product is no longer sold in, the tenant’s list lacking it',
       order: orderOf([{ field: 'Plating', option: 'Kaplama', value: 'Gold' }]),
       api: apiOf(necklace),
       sent: { field: 'Plating', option: null, value: null },
     },
     {
-      when: 'a plating under an option the product is no longer sold in, the shop’s list holding it',
+      when: 'a plating under an option the product is no longer sold in, the tenant’s list holding it',
       order: orderOf([{ field: 'Plating', option: 'Kaplama', value: 'GOLD' }]),
       api: apiOf(necklace),
       sent: { field: 'Plating', option: null, value: 'GOLD' },
     },
     {
-      when: 'a plating from the shop’s list, the product now sold in platings without it',
+      when: 'a plating from the tenant’s list, the product now sold in platings without it',
       order: orderOf([{ field: 'Plating', option: null, value: 'GOLD' }], plated),
       api: apiOf(plated),
       sent: { field: 'Plating', option: 'Kaplama', value: null },
@@ -522,5 +551,279 @@ describe('OrderEntry — a repair’s lists', () => {
     await submit(form);
 
     expect(plain(sentChoices(create)!).filter((s) => s.field === c.sent.field)).toEqual([c.sent]);
+  });
+});
+
+describe('OrderEntry — which order is being changed', () => {
+  const words = {
+    'orderTracking.entry.newTitle': 'Yeni sipariş',
+    'orderTracking.entry.editTitle': 'Siparişi güncelle',
+    'orderTracking.entry.editTitleOf': 'Sipariş #{{number}} güncelle',
+    'orderTracking.entry.subtitle': 'WhatsApp’tan gelen siparişi girin',
+    'orderTracking.channel.Web': 'Web',
+    'orderTracking.channel.WhatsApp': 'WhatsApp',
+  };
+
+  /** The order as read, from the channel it came by. */
+  const from = (
+    channel: 'Web' | 'WhatsApp',
+    externalOrderNumber: string | null,
+  ): TrackedOrderDetailDto => {
+    const read = detail(null, channel === 'WhatsApp');
+    return { ...read, order: { ...read.order, channel, externalOrderNumber } };
+  };
+
+  // The form holds no number of its own: the heading says which order it is, and who it is for.
+  it('names a web order by its number, its customer and the web shop’s own number', async () => {
+    const { component } = await render(from('Web', '2706'), true, {}, { id: '7' }, words);
+
+    expect(component.heading()).toBe('Sipariş #1006 güncelle');
+    expect(component.subheading()).toBe('Ayşe Yılmaz · Web 2706');
+  });
+
+  it('names a WhatsApp order by its number, its customer and its channel', async () => {
+    const { component } = await render(from('WhatsApp', null), true, {}, { id: '7' }, words);
+
+    expect(component.heading()).toBe('Sipariş #1006 güncelle');
+    expect(component.subheading()).toBe('Ayşe Yılmaz · WhatsApp');
+  });
+
+  it('keeps the new order’s words on a new order', async () => {
+    const { component } = await render(from('Web', null), true, {}, {}, words);
+
+    expect(component.heading()).toBe('Yeni sipariş');
+    expect(component.subheading()).toBe('WhatsApp’tan gelen siparişi girin');
+  });
+});
+
+describe('OrderEntry — a piece’s price', () => {
+  // The web shop's figure is the order's amount, typed whole; the piece's own price is the tenant's to set right as well,
+  // and what the server stores and marks (`TrackedOrder.Edit`).
+  it('is sent as set by hand on a web order', async () => {
+    const { component, form, update } = await render(detail(MARKED));
+
+    form.lines[0].unitPrice().value.set(1500);
+    await submit(form);
+
+    expect(component.orderForm.lines[0].unitPrice().value()).toBe(1500);
+    const sent = update.mock.calls[0][1] as { lines: { unitPrice: number }[] };
+    expect(sent.lines[0].unitPrice).toBe(1500);
+  });
+
+  // The web shop's figure carries a discount no piece price does, so the amount does not follow the pieces: the form says
+  // so while the pieces differ from what was read and the amount is still ikas's figure, and what they now come to.
+  it('says a web order’s amount did not follow its pieces, until the amount is set too', async () => {
+    const { component, form } = await render(detail(MARKED));
+    expect(component.amountKept()).toBe(false);
+
+    form.lines[0].unitPrice().value.set(1500);
+    expect(component.amountKept()).toBe(true);
+    expect(component.piecesTotal()).toBe(1500);
+
+    form.total().value.set(1500);
+    expect(component.amountKept()).toBe(false);
+  });
+
+  it('says nothing on a WhatsApp order, whose total is its pieces', async () => {
+    const { component, form } = await render(detail(null, true));
+
+    form.lines[0].unitPrice().value.set(1500);
+
+    expect(component.amountKept()).toBe(false);
+  });
+
+  it('says it under the amount, in words', async () => {
+    const { fixture } = await renderDrawn(detail(null));
+    const entry = fixture.componentInstance as unknown as Internals;
+    expect(document.body.textContent).not.toContain('orderTracking.web.amountKept');
+
+    entry.orderForm.lines[0].unitPrice().value.set(1500);
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('orderTracking.web.amountKept');
+  });
+
+  it('has its box on a web order’s piece, as on a WhatsApp order’s', async () => {
+    const web = await renderDrawn(detail(null));
+    expect(document.getElementById('ot-price-0')).not.toBeNull();
+    web.fixture.destroy();
+
+    TestBed.resetTestingModule();
+    await renderDrawn(detail(null, true));
+    expect(document.getElementById('ot-price-0')).not.toBeNull();
+  });
+});
+
+/**
+ * The form from its real template, with the three drawers it opens left out: one web order, or a WhatsApp one with
+ * `isManual`. The panels place themselves with media queries, which jsdom has none of.
+ */
+async function renderDrawn(held: TrackedOrderDetailDto) {
+  Object.defineProperty(document.defaultView, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+  TestBed.overrideComponent(OrderEntry, {
+    remove: { imports: [ProductPicker, CustomerDrawer, OrderDetail] },
+    add: { schemas: [NO_ERRORS_SCHEMA] },
+  });
+  TestBed.configureTestingModule({
+    providers: [
+      providePrimeNG({}),
+      provideRouter([]),
+      provideTranslocoTesting(),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: convertToParamMap({ id: '7' }),
+            queryParamMap: convertToParamMap({}),
+          },
+        },
+      },
+      {
+        provide: OrderTrackingService,
+        useValue: {
+          getTrackedOrder: () => of(held),
+          getTurkeyPlaces: () => of([]),
+          getOrderTrackingSetup: () => of(null),
+          getCustomerHistory: () => of({ orderCount: 0, returnCount: 0 }),
+        },
+      },
+      { provide: ConfirmDialogHelper, useValue: { ask: vi.fn() } },
+      { provide: ToastHelper, useValue: { success: vi.fn() } },
+      { provide: NavigationStore, useValue: { isMobile: signal(false) } },
+    ],
+  });
+  TestBed.inject(SessionStore).setUser({
+    id: 1,
+    email: 'owner@tenant.test',
+    roles: ['TenantAdmin'],
+    tenantId: 7,
+    enabledModules: ['OrderTracking'],
+  } as unknown as UserProfileDto);
+  const fixture = TestBed.createComponent(OrderEntry);
+  await vi.waitFor(async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(document.getElementById('ot-qty-0')).not.toBeNull();
+  });
+  return { fixture };
+}
+
+describe('OrderEntry — Kalan tahsilat', () => {
+  /** A bank-transfer order of one piece at 1.000 ₺ — a WhatsApp one unless `web` — with `remaining` left to collect. */
+  const transfer = (web = false, remaining: number | null = null): TrackedOrderDetailDto => {
+    const held = detail(null, !web);
+    held.order.paymentMethod = 'BankTransfer';
+    held.remainingCollection = remaining;
+    return held;
+  };
+  const dhl = (on: boolean) => ({
+    getOrderTrackingSetup: () =>
+      of({ ...setupOf(), dhl: { on, lastRefusedShipDay: '', matchWindowDays: 3 } }),
+  });
+  const sentRemaining = (update: ReturnType<typeof vi.fn>) =>
+    (update.mock.calls[0]?.[1] as { remainingCollection: number | null } | undefined)
+      ?.remainingCollection;
+
+  it('shows Kalan tahsilat only for a bank-transfer WhatsApp order while DHL is on', async () => {
+    const { component, form } = await render(detail(null, true), true, dhl(true));
+    expect(component.showsRemaining()).toBe(false);
+
+    form.paymentMethod().value.set('BankTransfer');
+    expect(component.showsRemaining()).toBe(true);
+
+    TestBed.resetTestingModule();
+    const web = await render(transfer(true), true, dhl(true));
+    expect(web.component.showsRemaining()).toBe(false);
+
+    TestBed.resetTestingModule();
+    const off = await render(transfer(), true, dhl(false));
+    expect(off.component.showsRemaining()).toBe(false);
+  });
+
+  it('sends remainingCollection 0 by default', async () => {
+    const { form, update } = await render(transfer(), true, dhl(true));
+
+    await submit(form);
+
+    expect(sentRemaining(update)).toBe(0);
+  });
+
+  it('sends what was typed, and keeps what the order holds', async () => {
+    const typed = await render(transfer(), true, dhl(true));
+    typed.form.remainingCollection().value.set(400);
+    await submit(typed.form);
+    expect(sentRemaining(typed.update)).toBe(400);
+
+    TestBed.resetTestingModule();
+    const held = await render(transfer(false, 250), true, dhl(true));
+    await submit(held.form);
+    expect(sentRemaining(held.update)).toBe(250);
+  });
+
+  it('sends none for an order that is not a WhatsApp bank transfer', async () => {
+    const cash = await render(detail(null, true), true, dhl(true));
+    cash.form.remainingCollection().value.set(400);
+    await submit(cash.form);
+    expect(sentRemaining(cash.update)).toBeNull();
+
+    TestBed.resetTestingModule();
+    const web = await render(transfer(true), true, dhl(true));
+    await submit(web.form);
+    expect(sentRemaining(web.update)).toBeNull();
+  });
+
+  it('starts over at 0 when the method is changed to bank transfer', async () => {
+    const { component, form } = await render(detail(null, true), true, dhl(true));
+    form.remainingCollection().value.set(400);
+
+    component.onPaymentMethodChange();
+
+    expect(form.remainingCollection().value()).toBe(0);
+  });
+
+  // A box that is not drawn can never block the save: a figure left in it, over the total, is no one's to correct.
+  it('is not held to its limits while its box is hidden', async () => {
+    const { form, update } = await render(detail(null, true), true, dhl(true));
+    form.remainingCollection().value.set(5000);
+    expect(form.remainingCollection().errors()).toHaveLength(0);
+
+    await submit(form);
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(sentRemaining(update)).toBeNull();
+
+    TestBed.resetTestingModule();
+    const off = await render(transfer(), true, dhl(false));
+    off.form.remainingCollection().value.set(-5);
+    await submit(off.form);
+    expect(off.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a figure over the total, or under nothing, or none', async () => {
+    const { form, update } = await render(transfer(), true, dhl(true));
+
+    form.remainingCollection().value.set(1000.01);
+    await submit(form);
+    expect(form.remainingCollection().errors()).not.toHaveLength(0);
+    expect(update).not.toHaveBeenCalled();
+
+    form.remainingCollection().value.set(-1);
+    expect(form.remainingCollection().errors()).not.toHaveLength(0);
+
+    form.remainingCollection().value.set(1000);
+    expect(form.remainingCollection().errors()).toHaveLength(0);
+
+    form.remainingCollection().markAsTouched();
+    form.remainingCollection().value.set(null);
+    expect(form.remainingCollection().errors()).not.toHaveLength(0);
   });
 });

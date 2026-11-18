@@ -14,4 +14,5 @@ export const OrderSearchScope = {
   Customer: 'Customer',
   Phone: 'Phone',
   Number: 'Number',
+  Letters: 'Letters',
 } as const;

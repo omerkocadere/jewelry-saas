@@ -10,7 +10,7 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// </summary>
 public sealed class SystemHealth : IEndpointGroup
 {
-    /// <summary>The platform's own screens: a platform admin has no shop and no plan.</summary>
+    /// <summary>The platform's own screens: a platform admin has no tenant and no plan.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)
@@ -62,7 +62,8 @@ public sealed record SystemHealthDto(
                     ToStatus(entry.Value.Status),
                     // A thrown exception's message already is the description, and every check here writes its
                     // own; a check that hands back only an exception would show nothing without this.
-                    entry.Value.Description ?? entry.Value.Exception?.Message,
+                    entry.Value.Description
+                        ?? entry.Value.Exception?.Message,
                     Milliseconds(entry.Value.Duration),
                     entry.Value.Tags.Contains(HealthCheckExtensions.ReadyTag)
                 )),

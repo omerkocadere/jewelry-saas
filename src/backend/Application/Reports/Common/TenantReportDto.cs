@@ -16,11 +16,11 @@ public record TenantReportDto
     public int TotalProducts { get; init; }
 
     /// <summary>
-    /// Has altın the shop's gold stock counts for, in grams — the sum of every valued gold GramBased
+    /// Has altın the tenant's gold stock counts for, in grams — the sum of every valued gold GramBased
     /// product's own has.
     /// </summary>
     /// <remarks>
-    /// <para><b>İşçilik is in it, and that is the shop's decision:</b> <i>"stoğumuzdaki ürünler için
+    /// <para><b>İşçilik is in it, and that is the tenant's decision:</b> <i>"stoğumuzdaki ürünler için
     /// işçilik, ürünün fiziksel hasıyla birlikte hareket eden yapıdadır — stoğumuzda ne kadar Has var
     /// diye bakarken bu işçiliği de dahil edip görmek isteriz."</i> A 14K ring of 2,00 g carrying 272
     /// milyem of labour counts for <c>(0,272 + 0,585) × 2,00 = 1,714</c> g, which is what a fiş will
@@ -28,7 +28,7 @@ public record TenantReportDto
     /// <b>no screen asks it</b> — Varlıklarım counts the shelves in this same valuation has
     /// (<c>AssetsDto.FineGoldGrams</c>) so that its drawer half, which carries no işçilik, may be added
     /// to them under one heading. The two figures are deliberately never printed side by side: the
-    /// difference is the shop's own labour, and beside each other it reads as a standing loss on every
+    /// difference is the tenant's own labour, and beside each other it reads as a standing loss on every
     /// piece.</para>
     ///
     /// <para><b>Short by whatever could not be valued.</b> A card missing a purity, a weight or an
@@ -38,7 +38,7 @@ public record TenantReportDto
     public decimal TotalFineCostGoldGrams { get; init; }
 
     /// <summary>
-    /// Has gümüş the shop's silver stock counts for, in grams — the silver twin of
+    /// Has gümüş the tenant's silver stock counts for, in grams — the silver twin of
     /// <see cref="TotalFineCostGoldGrams"/>, and never converted into it.
     /// </summary>
     /// <remarks>
@@ -66,7 +66,7 @@ public record TenantReportDto
     /// <remarks>
     /// <para><b>A fault, and only a fault.</b> This used to count FixedCost products too, which put a
     /// watch and a half-filled product record behind one apologetic sentence: the note read the same
-    /// whether the shop owned something that legitimately has no gold in it or had forgotten an ayar,
+    /// whether the tenant owned something that legitimately has no gold in it or had forgotten an ayar,
     /// and only one of those is worth walking to the shelf for. A watch is stock and says so through
     /// <see cref="TotalFixedCostProducts"/> and its own card; what is left here is a record somebody
     /// has to finish.</para>
@@ -103,7 +103,7 @@ public record TenantReportDto
     /// <summary>
     /// The window <see cref="CategoryDistributionDto.RecentSaleCount"/> was counted over, in days.
     /// Ninety for an established tenant, and the tenant's own age where that is shorter — but never
-    /// below thirty, so a shop open a week is not measured over a week.
+    /// below thirty, so a tenant open a week is not measured over a week.
     /// </summary>
     /// <remarks>
     /// On the wire because the client divides that count into a per-month selling rate, and a rate
@@ -113,7 +113,7 @@ public record TenantReportDto
     /// <para>
     /// Which is exactly what happened while this was pinned at 90 on the server too. A tenant
     /// trading for 73 days had its rates divided by three months, so every category read about a
-    /// quarter more cover than it had — the shop's most critical line showed 1.4 months against a
+    /// quarter more cover than it had — the tenant's most critical line showed 1.4 months against a
     /// true 1.16.
     /// </para>
     /// </remarks>
@@ -147,7 +147,7 @@ public record TenantReportDto
     /// <para><b>The valuation has, like everything else here, because of what it is drawn against.</b> The
     /// client plots it opposite <see cref="SalesDayDto"/> in one "what came in against what went out"
     /// chart, and that series carries what each fiş sealed its pieces at. Two bars in one pair have to be
-    /// the same substance: nominal on the intake side only, a shop that took in exactly what it sold would
+    /// the same substance: nominal on the intake side only, a tenant that took in exactly what it sold would
     /// read as emptying out by its own labour bill every week. Pinned by <c>StockFlowPairingTests</c>.</para>
     ///
     /// <para><b>Why this lives on the inventory report and not the sales one.</b> Taking stock in is an

@@ -27,7 +27,8 @@ public sealed class FreezeListMatchConfiguration : IEntityTypeConfiguration<Free
         builder
             .HasOne<Counterparty>()
             .WithMany()
-            .HasForeignKey(m => m.CounterpartyId)
+            .HasForeignKey(m => new { m.TenantId, m.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // One review per (card as it read, entry as it read — by content, never by MASAK's positional row number): two

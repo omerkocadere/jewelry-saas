@@ -1,5 +1,5 @@
-using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 namespace KuyumSmart.Tests.Marketplace;
@@ -18,7 +18,8 @@ public class IkasSearchTextTests
     [InlineData("Ahıska", "ahiska")]
     [InlineData("İrem Öztürk", "irem ozturk")]
     [InlineData("Hâle", "hale")]
-    public void Folding_LeavesWhatIkasMatches(string typed, string folded) => Assert.Equal(folded, typed.FoldDiacritics());
+    public void Folding_LeavesWhatIkasMatches(string typed, string folded) =>
+        Assert.Equal(folded, typed.FoldDiacritics());
 
     [Fact]
     public void AnOrderNumber_LosesItsHash() => Assert.Equal(["3943"], IkasSearchText.Parse("#3943")!.Words);
@@ -101,7 +102,9 @@ public class IkasSearchTextTests
     /// <summary>A number typed the way a phone is written — a plus, a bracket, a dash — is its digits.</summary>
     [Fact]
     public void ANumberTypedAsAPhone_IsReadByItsDigits() =>
-        Assert.NotNull(IkasSearchText.Parse("ayse +90532")!.Rank("ayse", "3943", "Ayşe Yılmaz", null, "+90 (532) 320 07 41"));
+        Assert.NotNull(
+            IkasSearchText.Parse("ayse +90532")!.Rank("ayse", "3943", "Ayşe Yılmaz", null, "+90 (532) 320 07 41")
+        );
 
     /// <summary>A word with a letter in it is never a phone's, however many digits it holds.</summary>
     [Fact]
@@ -124,8 +127,12 @@ public class IkasSearchTextTests
 
     // ─── what a row cannot show ───────────────────────────────────────────────
 
-    private static IkasSearchMatch? HiddenMatch(string typed, string number = "3943", string? phone = "05323200741", string? email = "customer1@yahoo.com") =>
-        IkasSearchText.Parse(typed)!.HiddenMatch(number, "Başak Kunalı", phone, email);
+    private static IkasSearchMatch? HiddenMatch(
+        string typed,
+        string number = "3943",
+        string? phone = "05323200741",
+        string? email = "customer1@yahoo.com"
+    ) => IkasSearchText.Parse(typed)!.HiddenMatch(number, "Başak Kunalı", phone, email);
 
     /// <summary>ikas found "20" in the phone of an order whose number and name hold none — the row says so.</summary>
     [Fact]
@@ -152,8 +159,10 @@ public class IkasSearchTextTests
 
     /// <summary>A name and a number: the name is on the row, the number is in the phone.</summary>
     [Fact]
-    public void TheWordTheRowDoesNotShow_IsTheOnePointedAt() => Assert.Equal(IkasSearchMatch.Phone, HiddenMatch("Başak 3200"));
+    public void TheWordTheRowDoesNotShow_IsTheOnePointedAt() =>
+        Assert.Equal(IkasSearchMatch.Phone, HiddenMatch("Başak 3200"));
 
     [Fact]
-    public void AMatchInNothingThisSideReads_PointsAtNothing() => Assert.Null(HiddenMatch("20", phone: null, email: null));
+    public void AMatchInNothingThisSideReads_PointsAtNothing() =>
+        Assert.Null(HiddenMatch("20", phone: null, email: null));
 }

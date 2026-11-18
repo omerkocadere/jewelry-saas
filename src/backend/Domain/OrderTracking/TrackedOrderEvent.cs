@@ -5,9 +5,12 @@ namespace KuyumSmart.Domain.OrderTracking;
 /// <see cref="Detail"/> is data, not prose: a stage name, a status, a note. The screen words each
 /// <see cref="Kind"/> in the reader's language.
 /// </remarks>
-public sealed class TrackedOrderEvent : BaseAuditableEntity<int>
+public sealed class TrackedOrderEvent : BaseAuditableEntity<int>, ITenantEntity
 {
     public const int DetailMaxLength = 500;
+
+    /// <summary>The tenant of the order it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
 
     public int TrackedOrderId { get; init; }
 

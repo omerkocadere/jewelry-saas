@@ -13,19 +13,21 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// <para><b>It knows an invoice, not a sale.</b> What is being invoiced arrives as an <see cref="InvoiceSource"/> and
 /// an <see cref="InvoiceDraft"/>, figured by whoever knows the sale. The one thing it does on a sale's own account —
 /// telling the order's sales channel its invoice exists — goes through <see cref="IChannelInvoiceRecorder"/>.</para>
-/// <para><b>The shop is always named</b>, never read from a session: the automatic run has none. Every query asks for
-/// that shop's rows outright rather than leaning on the tenant filter, which a run without a session does not narrow.</para>
+/// <para><b>Asked in the tenant's own scope</b> — its owner's request, or the automatic run's turn for it: the tenant
+/// filter narrows every read to the tenant. The tenant is named only where it is more than a filter: the source an
+/// invoice is claimed for, and the PayFlex password sealed for it.</para>
 /// <para><b>The claim before the call.</b> The invoice row is saved before PayFlex hears of it; its unique index is what
 /// stops a second invoice for the sale (<see cref="Invoice"/>). PayFlex's answer is saved after — and with no
 /// answer, the row stays pending until PayFlex is asked, never sent again.</para>
-/// <para><b>A real invoice binds every mode</b> (<see cref="InvoiceQueries"/>): a shop that leaves live is still shown
-/// what it issued there, and issues nothing beside it — not a demo either.</para>
+/// <para><b>A real invoice binds every mode</b> (<see cref="InvoiceQueries"/>): a tenant that leaves live is still
+/// shown what it issued there, and issues nothing beside it — not a demo either.</para>
 /// <para><b>One conversation about an invoice at a time</b> (<see cref="IInvoiceLock"/>): the send and every question
 /// after it hold the invoice, so a button and the automatic run never answer for it at once.</para>
-/// <para><b>Live invoicing is checked here as well</b> as where the shop picks its mode: the test database is restored
-/// from production, and a shop's live mode — or a live invoice — arrives with it.</para>
-/// <para><b>The settings are not its own.</b> The shop's row is read by whoever calls, and what this server allows and
-/// the account's password are asked of <see cref="InvoicingSettingsService"/>, where every other reader asks them.</para>
+/// <para><b>Live invoicing is checked here as well</b> as where the tenant picks its mode: the test database is
+/// restored from production, and a tenant's live mode — or a live invoice — arrives with it.</para>
+/// <para><b>The settings are not its own.</b> The tenant's row is read by whoever calls, and what this server allows
+/// and the account's password are asked of <see cref="InvoicingSettingsService"/>, where every other reader asks
+/// them.</para>
 /// </remarks>
 public sealed class InvoiceIssuer(
     IApplicationDbContext context,
@@ -45,7 +47,7 @@ public sealed class InvoiceIssuer(
     /// <summary>
     /// An invoice asked after: as it now stands — and, when it was to be recorded on its order in the sales channel and
     /// was not, why. The owner's button leaves that to the next look; the automatic run stops over one no other invoice
-    /// of the shop would get past either.
+    /// of the tenant would get past either.
     /// </summary>
     public sealed record Refreshed(Invoice Invoice, Error? ChannelError);
 
@@ -58,16 +60,15 @@ public sealed class InvoiceIssuer(
     public TimeSpan ArrivalGrace => options.Value.PayFlexTimeout + FilingTime;
 
     /// <summary>
-    /// The order's invoice for a shop in <paramref name="mode"/> (<see cref="InvoiceQueries"/>), tracked — for whoever
-    /// goes on to change it — or null.
+    /// The order's invoice for a tenant in <paramref name="mode"/> (<see cref="InvoiceQueries"/>), tracked — for
+    /// whoever goes on to change it — or null.
     /// </summary>
     public Task<Invoice?> FindForOrderAsync(
-        int tenantId,
         MarketplaceChannel channel,
         string orderId,
         InvoicingMode mode,
         CancellationToken cancellationToken
-    ) => context.Invoices.OfShop(tenantId, mode).OfOrder(channel, orderId).FirstOrDefaultAsync(cancellationToken);
+    ) => context.Invoices.StandingIn(mode).RealFirst().OfOrder(channel, orderId).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// Refuses a sale that has its invoice, or one on its way — what <see cref="IssueAsync"/> would answer, for whoever
@@ -84,7 +85,7 @@ public sealed class InvoiceIssuer(
     }
 
     /// <summary>
-    /// Invoices <paramref name="source"/> in the shop's mode. A refusal comes back as an error and is kept on the row. No
+    /// Invoices <paramref name="source"/> in the tenant's mode. A refusal comes back as an error and is kept on the row. No
     /// answer from PayFlex comes back as unavailable, and an answer that takes no stand as the invoice still pending: the
     /// row is left pending either way, for the next look.
     /// </summary>
@@ -145,7 +146,7 @@ public sealed class InvoiceIssuer(
 
         if (credentials is null)
         {
-            invoice.IssueAsDemo(claimedAt, timeProvider.GetShopToday().Year);
+            invoice.IssueAsDemo(claimedAt, timeProvider.GetTenantToday().Year);
             await context.SaveChangesAsync(cancellationToken);
             return invoice;
         }
@@ -367,9 +368,7 @@ public sealed class InvoiceIssuer(
         // trusted. Not reloaded in place — EF's reload leaves the JSON products unread, and the invoice then never saves.
         if (context.ChangeTracker.Entries<Invoice>().FirstOrDefault(e => e.Entity.Id == invoiceId) is { } seen)
             seen.State = EntityState.Detached;
-        var invoice = await context
-            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .FirstOrDefaultAsync(i => i.Id == invoiceId && i.TenantId == tenantId, cancellationToken);
+        var invoice = await context.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId, cancellationToken);
         if (invoice is null)
             return Result.Failure<Refreshed>(InvoicingErrors.NotInvoiced);
 
@@ -386,9 +385,9 @@ public sealed class InvoiceIssuer(
         return new Refreshed(invoice, recorded.IsFailure ? recorded.Error : null);
     }
 
-    /// <summary>The invoice of <paramref name="source"/> for a shop in <paramref name="mode"/>, tracked — or null.</summary>
+    /// <summary>The invoice of <paramref name="source"/> for a tenant in <paramref name="mode"/>, tracked — or null.</summary>
     private Task<Invoice?> FindAsync(InvoiceSource source, InvoicingMode mode, CancellationToken cancellationToken) =>
-        context.Invoices.OfShop(source.TenantId, mode).OfSource(source).FirstOrDefaultAsync(cancellationToken);
+        context.Invoices.StandingIn(mode).RealFirst().OfSource(source).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>What PayFlex says of the invoice now, applied to it — with the account it was asked on, none for the demo.</summary>
     private async Task<Result<PayFlexCredentials?>> LookAsync(
@@ -403,7 +402,7 @@ public sealed class InvoiceIssuer(
             // The demo issues in the same breath as it claims; a claim left pending is a request that died in between.
             // Nothing left KuyumSmart, so finishing it is safe.
             if (invoice.Status == InvoiceStatus.Pending)
-                invoice.IssueAsDemo(timeProvider.GetUtcNow(), timeProvider.GetShopToday().Year);
+                invoice.IssueAsDemo(timeProvider.GetUtcNow(), timeProvider.GetTenantToday().Year);
 
             return Result.Success<PayFlexCredentials?>(null);
         }
@@ -446,7 +445,7 @@ public sealed class InvoiceIssuer(
             return (mayTakeEInvoice ? InvoiceKind.EInvoice : InvoiceKind.EArchive, null, null);
 
         // Whoever is not registered for e-Fatura — nearly every buyer — is billed an e-Arşiv, so an account with no
-        // e-Arşiv prefix here issues nothing: the rule the shop's "can issue" flag reads too. An e-Fatura prefix it
+        // e-Arşiv prefix here issues nothing: the rule the tenant's "can issue" flag reads too. An e-Fatura prefix it
         // always has.
         if (settings.PayFlexAccount!.RequirePrefix(InvoiceKind.EArchive, source.Kind) is { IsFailure: true } unnumbered)
             return Result.Failure<(InvoiceKind, PayFlexCredentials?, string?)>(unnumbered.Error);
@@ -524,7 +523,7 @@ public sealed class InvoiceIssuer(
     /// <summary>
     /// A refused send, said where whoever runs the app looks — the request's own "completed" line names only the refusal —
     /// with the prefix and sender unit it went out under beside what PayFlex said. An error when the account is at fault,
-    /// since no invoice of the shop's gets through until someone fixes it; a warning when the sale is. Nothing of the
+    /// since no invoice of the tenant's gets through until someone fixes it; a warning when the sale is. Nothing of the
     /// buyer, and PayFlex's words as kept, identity numbers masked.
     /// </summary>
     private void LogRefusedSend(Invoice invoice, PayFlexInvoice sent, PayFlexAccount account) =>

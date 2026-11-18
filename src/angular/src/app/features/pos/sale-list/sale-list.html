@@ -185,7 +185,7 @@
                         {{
                           sale.currentAccountAmount > 0
                             ? t('sale.customerOwes')
-                            : t('sale.shopOwes')
+                            : t('sale.tenantOwes')
                         }}
                         {{ sale.currentAccountAmount | settlement: sale.currency : true }}
                       </span>
@@ -225,6 +225,10 @@
     <p-card>
       <p-table
         [appTableState]="sales"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="rows()"
         [lazy]="true"
         [paginator]="true"

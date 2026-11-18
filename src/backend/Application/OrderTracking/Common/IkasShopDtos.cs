@@ -9,7 +9,7 @@ public sealed record IkasVariantType(string TypeName, IReadOnlyList<string> Valu
 /// <summary>A text the customer wrote on an order line, under the store's prompt: "Harflerinizi yazınız" = "N K C".</summary>
 public sealed record IkasTextOption(string Name, string Value);
 
-/// <summary>A product of the shop's ikas store, with every value each of its variant types is sold in.</summary>
+/// <summary>A product of the tenant's ikas store, with every value each of its variant types is sold in.</summary>
 /// <param name="Price">The first active variant's selling price — a starting point for an order typed in the panel.</param>
 /// <param name="PersonalizationPrompt">What the store asks the customer to write ("Harflerinizi yazınız"), if anything.</param>
 public sealed record IkasCatalogProduct(

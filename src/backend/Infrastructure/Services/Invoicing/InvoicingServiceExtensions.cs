@@ -10,7 +10,7 @@ internal static class InvoicingServiceExtensions
 {
     internal static IServiceCollection AddInvoicingInfrastructure(this IServiceCollection services)
     {
-        // Live invoicing is refused at startup outside Production, before any shop could ask for it.
+        // Live invoicing is refused at startup outside Production, before any tenant could ask for it.
         services.AddSingleton<IValidateOptions<InvoicingOptions>, InvoicingEnvironmentValidator>();
 
         // One channel factory per PayFlex environment for the process; a channel per call.

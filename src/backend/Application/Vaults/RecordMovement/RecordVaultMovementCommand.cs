@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Vaults.RecordMovement;
 
 /// <summary>
 /// Records a movement against a drawer by hand — what it started with, what was put in, what was taken
-/// out, or what the shop spent — for one valuable or several at once.
+/// out, or what the tenant spent — for one valuable or several at once.
 /// </summary>
 /// <param name="Lines">
 /// What moved: "3 çeyrek, 10 yarım, 2 tam" is three lines of one movement. Each valuable at most once —
@@ -90,7 +90,12 @@ internal sealed class RecordVaultMovementCommandHandler(
 
         if (request.Replaces is { } replaced)
         {
-            var wrong = await HandTypedEntries.FindCancellableAsync(context, request.VaultId, replaced, cancellationToken);
+            var wrong = await HandTypedEntries.FindCancellableAsync(
+                context,
+                request.VaultId,
+                replaced,
+                cancellationToken
+            );
             if (wrong.IsFailure)
                 return Result.Failure<int>(wrong.Error);
 

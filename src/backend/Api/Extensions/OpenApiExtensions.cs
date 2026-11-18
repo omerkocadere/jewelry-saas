@@ -4,9 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.OrderTracking.Common;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -33,10 +31,6 @@ public static class OpenApiExtensions
                     return Task.CompletedTask;
                 }
             );
-
-            // Add Bearer security scheme definition to OpenAPI components.
-            // This enables the Scalar UI "Authorize" button so developers can set their token.
-            options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 
             // Describes the failure shapes no endpoint spells out for itself. Documentation only — the
             // generated TypeScript client is byte-identical without it, since Angular's HttpClient parses
@@ -65,10 +59,10 @@ public static class OpenApiExtensions
 
     /// <summary>
     /// Payloads a stream carries that no endpoint returns, so the document would otherwise not name them: the
-    /// notification stream's 'order-arrived' events carry an <see cref="OrderArrival"/>, and the client types its handler
-    /// with the generated model.
+    /// notification stream's 'order-arrived' events carry an <see cref="OrderArrival"/> and its 'order-changed' events an
+    /// <see cref="OrdersChanged"/>, and the client types its handlers with the generated models.
     /// </summary>
-    private static readonly Type[] StreamPayloads = [typeof(OrderArrival)];
+    private static readonly Type[] StreamPayloads = [typeof(OrderArrival), typeof(OrdersChanged)];
 
     private static async Task NameStreamPayloadsAsync(
         OpenApiDocument document,
@@ -228,7 +222,7 @@ public static class OpenApiExtensions
         {
             Type = JsonSchemaType.Array,
             Description =
-                "Present only on Sale.Price.BelowCostNeedsConfirmation: the lines the shop would lose "
+                "Present only on Sale.Price.BelowCostNeedsConfirmation: the lines the tenant would lose "
                 + "on, so the screen can lay them out itself. `index` points back at the line the client "
                 + "sent, in the order it sent them. Only an owner ever receives this — see "
                 + "`SaleErrors.LineLoss`.",
@@ -360,39 +354,5 @@ public static class OpenApiExtensions
         app.MapOpenApi();
         app.MapScalarApiReference();
         return app;
-    }
-}
-
-/// <summary>
-/// Adds the Bearer security scheme definition to the OpenAPI document components.
-/// This enables the Scalar/Swagger UI "Authorize" button so API consumers can supply
-/// their access token when testing protected endpoints.
-///
-/// How it works: AddIdentityApiEndpoints registers both cookie and Bearer schemes.
-/// At runtime we confirm "Bearer" is actually registered before patching the document,
-/// so this transformer is a no-op when Bearer auth is absent.
-/// </summary>
-internal sealed class BearerSecuritySchemeTransformer(IAuthenticationSchemeProvider authenticationSchemeProvider)
-    : IOpenApiDocumentTransformer
-{
-    public async Task TransformAsync(
-        OpenApiDocument document,
-        OpenApiDocumentTransformerContext context,
-        CancellationToken cancellationToken
-    )
-    {
-        var schemes = await authenticationSchemeProvider.GetAllSchemesAsync();
-        if (!schemes.Any(s => s.Name == IdentityConstants.BearerScheme))
-            return;
-
-        document.Components ??= new();
-        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes[IdentityConstants.BearerScheme] = new OpenApiSecurityScheme
-        {
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            In = ParameterLocation.Header,
-            BearerFormat = "JWT",
-        };
     }
 }

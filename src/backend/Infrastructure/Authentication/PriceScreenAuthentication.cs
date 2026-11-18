@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Security.Claims;
 using KuyumSmart.Application.PriceScreens.Common;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace KuyumSmart.Infrastructure.Authentication;
@@ -14,8 +14,8 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// </summary>
 /// <remarks>
 /// <para><b>Not a staff session.</b> A TV logged in as a person would sign that person out (one session
-/// per account) and carry every permission they hold. The screen's principal carries its shop and its
-/// screen — the tenant claim is what makes every query it sends run inside its own shop — and nothing
+/// per account) and carry every permission they hold. The screen's principal carries its tenant and its
+/// screen — the tenant claim is what makes every query it sends run inside its own tenant — and nothing
 /// else: no store (the screen's own row names that), no user, no role, so no staff policy ever admits
 /// it.</para>
 ///
@@ -45,7 +45,10 @@ public static class PriceScreenAuthentication
         );
 
     /// <summary>Registers the screen's cookie beside Identity's, leaving Identity the default scheme.</summary>
-    public static AuthenticationBuilder AddPriceScreenCookie(this AuthenticationBuilder builder, IHostEnvironment environment) =>
+    public static AuthenticationBuilder AddPriceScreenCookie(
+        this AuthenticationBuilder builder,
+        IHostEnvironment environment
+    ) =>
         builder.AddCookie(
             Scheme,
             options =>

@@ -20,7 +20,7 @@ using AppRoles = KuyumSmart.Domain.Common.Roles;
 namespace KuyumSmart.Tests.Confidentiality;
 
 /// <summary>
-/// What a seller may not read about what the shop earned, and the one gate that decides it.
+/// What a seller may not read about what the tenant earned, and the one gate that decides it.
 /// </summary>
 /// <remarks>
 /// <para>A fiş's profit is the has of its incoming legs less the has of its outgoing ones, so the
@@ -267,7 +267,7 @@ public class EarningsConfidentialityTests
     [InlineData(AppRoles.SuperAdmin, true)]
     public void OnlyAnAdminMaySeeEarnings(string role, bool expected)
     {
-        // A stock officer prices the stock and sees what a piece cost; what the shop earned on it is
+        // A stock officer prices the stock and sees what a piece cost; what the tenant earned on it is
         // the owner's alone.
         ICurrentUser user = new FakeCurrentUser { Role = role };
 
@@ -307,7 +307,7 @@ public class EarningsConfidentialityTests
     [Fact]
     public void WhatTheCustomerIsToldSurvives()
     {
-        // Redaction hides what the shop made, never what the sale was. A seller who lost these could
+        // Redaction hides what the tenant made, never what the sale was. A seller who lost these could
         // not hand over the fiş.
         var dto = EarningsConfidentiality.Redact(Fis(), showsEarnings: false);
 
@@ -326,7 +326,7 @@ public class EarningsConfidentialityTests
         var scrap = dto.Legs.Single(l => l.Id == "tender:1");
         Assert.Equal(2.60m, scrap.Quantity);
 
-        // The counter's own negotiating figure, priced at the shop's alış milyem rather than the has
+        // The counter's own negotiating figure, priced at the tenant's alış milyem rather than the has
         // one profit is measured by.
         Assert.Equal(10_374m, scrap.StandardAmount);
         Assert.Equal(7_000m, scrap.RateUsed);
@@ -459,7 +459,7 @@ public class EarningsConfidentialityTests
     ///
     /// <para>What stays readable is what the sale was — the document, the money, the metal that
     /// crossed, the counter's own negotiating figures, a drawer row's value at the rate it moved. What
-    /// goes is what the shop made, what it paid, and the has its goods were valued at; see
+    /// goes is what the tenant made, what it paid, and the has its goods were valued at; see
     /// <see cref="EarningsConfidentiality"/> for what that does and does not protect.</para>
     /// </remarks>
     public static TheoryData<Type, string[]> VisibleToSellers() =>
@@ -486,7 +486,7 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.CurrentAccountUnit),
                     nameof(SaleDocumentDto.CurrentAccountUnitAmount),
                     nameof(SaleDocumentDto.CurrentAccountRate),
-                    // The rates the fiş was sealed at — public on the shop's rate bar, and printed
+                    // The rates the fiş was sealed at — public on the tenant's rate bar, and printed
                     // again by every metal leg's RateUsed, which is on this list too.
                     nameof(SaleDocumentDto.PureGoldRate),
                     nameof(SaleDocumentDto.PureGoldRateSource),
@@ -579,7 +579,7 @@ public class EarningsConfidentialityTests
                 ]
             },
             {
-                // A card tender's own terms. The bank's cut is not the shop's earning, and these are
+                // A card tender's own terms. The bank's cut is not the tenant's earning, and these are
                 // the figures the seller reconciles the terminal slip against.
                 typeof(LegCardDto),
                 [
@@ -619,7 +619,7 @@ public class EarningsConfidentialityTests
                 typeof(MoneyReceivedDto),
                 [
                     nameof(MoneyReceivedDto.Amount),
-                    // The bank's cut the shop swallowed. A fee, not an earning, and the seller who took
+                    // The bank's cut the tenant swallowed. A fee, not an earning, and the seller who took
                     // the card is the one who chose the bearer.
                     nameof(MoneyReceivedDto.CommissionBorne),
                     nameof(MoneyReceivedDto.ByInstrument),

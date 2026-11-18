@@ -26,8 +26,7 @@ public sealed class GetUsersByTenantQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        int tenantId = 0;
-
+        int tenantId;
         if (currentUser.IsSuperAdmin)
         {
             tenantId = request.TenantId;
@@ -48,9 +47,11 @@ public sealed class GetUsersByTenantQueryHandler(
             return Result.Failure<List<UserProfileDto>>(UserErrors.Forbidden);
         }
 
-        // Get users for tenant
-        var source = request.IncludeDeleted ? dbContext.Users.WithDeleted() : dbContext.Users;
-        var users = await source.Where(u => u.TenantId == tenantId).ToListAsync(cancellationToken);
+        // The platform reads the tenant it names across tenants, narrowed to that one; a tenant reads its own.
+        var accounts = dbContext.Users.WithinScope();
+        if (request.IncludeDeleted)
+            accounts = accounts.WithDeleted();
+        var users = await accounts.Where(u => u.TenantId == tenantId).ToListAsync(cancellationToken);
 
         // Get roles for all users in single batch query (avoids N+1 problem)
         var userIds = users.Select(u => u.Id).ToList();

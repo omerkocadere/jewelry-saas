@@ -130,7 +130,7 @@ export class RankingTable {
   readonly metric = input.required<RankingMetric>();
 
   /**
-   * The shop's own mean days to sell over the same window — what a row's shelf life is called slow
+   * The tenant's own mean days to sell over the same window — what a row's shelf life is called slow
    * or fast *against*. Null while it has none, which suppresses the verdict column entirely.
    *
    * Passed in rather than averaged from the rows: those means are per row and unweighted, so
@@ -206,7 +206,7 @@ export class RankingTable {
    * **Figures, then a reading of them, then one instruction — and never a cause.** The panel once
    * said "normal for heavy, expensive stock" on the outpacing-but-slow case, which was an
    * explanation invented to fit: the row that triggered it, Kolye Ucu, averages 5 g a piece and is
-   * the cheapest line in the shop. Weight and price are not in this table and nothing here can
+   * the cheapest line the tenant has. Weight and price are not in this table and nothing here can
    * infer them.
    *
    * **The reading is two sentences with separate keys, not one sentence per verdict.** Each states

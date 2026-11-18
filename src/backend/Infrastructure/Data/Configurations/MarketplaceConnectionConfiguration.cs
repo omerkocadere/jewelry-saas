@@ -12,7 +12,7 @@ public sealed class MarketplaceConnectionConfiguration : IEntityTypeConfiguratio
         // "v1." + base64url(12 + secret + 16): a 500-character secret stays well inside this.
         builder.Property(c => c.ProtectedClientSecret).HasMaxLength(1000);
 
-        // One connection per shop per channel. The composite also serves a bare WHERE TenantId = @t as its
+        // One connection per tenant per channel. The composite also serves a bare WHERE TenantId = @t as its
         // left prefix, so EntityIndexConventions adds no standalone one.
         builder.HasIndex(c => new { c.TenantId, c.Channel }).IsUnique();
     }

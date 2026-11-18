@@ -15,7 +15,7 @@ namespace KuyumSmart.Tests.Compliance;
 /// Recording an identification against a real server: what lands on the card, what is kept as the evidence, and what a
 /// seller may and may not reach.
 /// </summary>
-/// <remarks>Each test has a shop of its own and removes what it made — see <see cref="IdentificationGateTests"/>.</remarks>
+/// <remarks>Each test has a tenant of its own and removes what it made — see <see cref="IdentificationGateTests"/>.</remarks>
 [Collection(SqlServerCollection.Name)]
 public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncLifetime
 {
@@ -24,33 +24,33 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 4, 5, 6];
 
-    private readonly List<int> _shops = [];
+    private readonly List<int> _tenants = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
         await using var db = fixture.CreateContext();
-        foreach (var shop in _shops)
+        foreach (var tenant in _tenants)
         {
-            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == shop).ExecuteDeleteAsync();
-            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == shop).ExecuteDeleteAsync();
+            await db.IdentityVerifications.IgnoreQueryFilters().Where(v => v.TenantId == tenant).ExecuteDeleteAsync();
+            await db.Counterparties.IgnoreQueryFilters().Where(c => c.TenantId == tenant).ExecuteDeleteAsync();
         }
     }
 
-    private async Task<(int Shop, int Card)> ShopWithACardAsync(
+    private async Task<(int Tenant, int Card)> TenantWithACardAsync(
         CounterpartyRole role = CounterpartyRole.Customer,
         CounterpartyType type = CounterpartyType.Individual,
         string? address = null
     )
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
-        _shops.Add(shop);
+        var tenant = await TenantSeed.TenantAsync(fixture);
+        _tenants.Add(tenant);
 
-        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(shop));
+        await using var db = fixture.CreateContext(FakeCurrentUser.OnTenant(tenant));
         var card = new Counterparty
         {
-            TenantId = shop,
+            TenantId = tenant,
             FullName = "Ahmet Örnek",
             Type = type,
             Role = role,
@@ -59,7 +59,7 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
         };
         db.Counterparties.Add(card);
         await db.SaveChangesAsync();
-        return (shop, card.Id);
+        return (tenant, card.Id);
     }
 
     private static IdentityDetailsDto Person(bool complete = true) =>
@@ -129,8 +129,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task ACompletePerson_IsRecorded_TheCardUpdated_AndTheSnapshotTaken()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         var screening = FakeScreening.Passing();
         await using var db = fixture.CreateContext(user);
 
@@ -157,14 +157,14 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
         Assert.Equal(user.UserId, verification.VerifiedByUserId);
         Assert.Equal(PrivacyNotice.Version, verification.DisclosureVersion);
         Assert.Equal(Now, verification.VerifiedAt);
-        Assert.Equal([(shop, card, ScreeningTrigger.CardSaved)], screening.Calls);
+        Assert.Equal([(card, ScreeningTrigger.CardSaved)], screening.Calls);
     }
 
     [RequiresDockerFact]
     public async Task TheDocumentsFrontAndBack_AreKept_WhenGiven()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var recorded = await Handler(db, user)
@@ -195,8 +195,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task WithoutTheDocumentImages_TheRecordIsStillTaken()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var recorded = await Handler(db, user).Handle(Command(card), CancellationToken.None);
@@ -214,8 +214,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task AHandwrittenForm_NeedsOnlyTheNameAndTheTcknTyped_AndLeavesTheRestOfTheCardAlone()
     {
-        var (shop, card) = await ShopWithACardAsync(address: "Eski Adres");
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync(address: "Eski Adres");
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var recorded = await Handler(db, user)
@@ -249,8 +249,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     {
         // The snapshot is "the card as it was checked": on a blank form that is the name and the number — the address the card
         // happens to hold was not looked at, and must not be written down as if it had been.
-        var (shop, card) = await ShopWithACardAsync(address: "Eski Adres");
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync(address: "Eski Adres");
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var recorded = await Handler(db, user)
@@ -282,8 +282,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task AHandwrittenForm_OfAForeigner_NeedsNoTckn_AndRemembersThatTheyAreForeign()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var recorded = await Handler(db, user)
@@ -307,8 +307,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task AnIncompletePerson_IsRefused_FieldByField_AndNothingIsWritten()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var refused = await Handler(db, user)
@@ -328,8 +328,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task AWrongTurkishNumber_IsRefused()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var refused = await Handler(db, user).Handle(Command(card, nationalId: "12345678901"), CancellationToken.None);
@@ -340,8 +340,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task ADrawnSignature_IsKept()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var recorded = await Handler(db, user)
@@ -361,8 +361,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task ATypeThatDisagreesWithTheCard_IsRefused()
     {
-        var (shop, card) = await ShopWithACardAsync(type: CounterpartyType.Individual);
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync(type: CounterpartyType.Individual);
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using var db = fixture.CreateContext(user);
 
         var refused = await Handler(db, user)
@@ -374,8 +374,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task ASellerCannotIdentifyASupplierCard()
     {
-        var (shop, card) = await ShopWithACardAsync(role: CounterpartyRole.Wholesaler);
-        var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, TenantId = shop };
+        var (tenant, card) = await TenantWithACardAsync(role: CounterpartyRole.Wholesaler);
+        var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, TenantId = tenant };
         await using var db = fixture.CreateContext(seller);
 
         var refused = await Handler(db, seller).Handle(Command(card), CancellationToken.None);
@@ -386,8 +386,8 @@ public class RecordIdentityVerificationTests(SqlServerFixture fixture) : IAsyncL
     [RequiresDockerFact]
     public async Task TheIdentityQuery_ReturnsTheCardsFields_AndTheLastVerification()
     {
-        var (shop, card) = await ShopWithACardAsync();
-        var user = FakeCurrentUser.OnTenant(shop);
+        var (tenant, card) = await TenantWithACardAsync();
+        var user = FakeCurrentUser.OnTenant(tenant);
         await using (var write = fixture.CreateContext(user))
             Assert.True((await Handler(write, user).Handle(Command(card), CancellationToken.None)).IsSuccess);
 

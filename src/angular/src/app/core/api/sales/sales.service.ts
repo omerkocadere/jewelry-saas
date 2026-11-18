@@ -426,7 +426,7 @@ export class SalesService {
   }
   /**
    * With the badge the fiş's lists now read for it. Not found when the fiş has no invoice in that mode.
-   * @summary The invoice a fiş has, in the shop's invoicing mode
+   * @summary The invoice a fiş has, in the tenant's invoicing mode
    */
   getSaleInvoice<TData = SaleInvoiceDto>(
     id: number,
@@ -464,7 +464,7 @@ export class SalesService {
     });
   }
   /**
-   * To the customer on the fiş, in the shop's invoicing mode — refused unless it is still the mode the request names.
+   * To the customer on the fiş, in the tenant's invoicing mode — refused unless it is still the mode the request names.
    * A fiş gets one invoice per mode; a second request is refused. Answers with the invoice and the badge the fiş's
    * lists now read for it.
    * @summary Issue the invoice of a sale fiş
@@ -509,7 +509,7 @@ export class SalesService {
     });
   }
   /**
-   * Figured from the fiş at the workmanship share and the VAT rate given, or at the shop's own when they are left out.
+   * Figured from the fiş at the workmanship share and the VAT rate given, or at the tenant's own when they are left out.
    * Names the buyer and carries nothing that identifies them. Refused with the reason when the fiş gets no invoice.
    * @summary Preview the invoice a sale fiş would get
    */

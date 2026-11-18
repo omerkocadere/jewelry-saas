@@ -31,13 +31,13 @@ describe('rateLinesOf', () => {
     expect(rate.timeFormat).toBeNull();
   });
 
-  // The line has to be able to tell the two apart: a quote is as old as its stamp, while a shop's
+  // The line has to be able to tell the two apart: a quote is as old as its stamp, while a tenant's
   // own figure outranks the feed and stays in force until somebody changes it.
-  it('carries which board answered, so a shop figure cannot read as a quote', () => {
+  it('carries which board answered, so a tenant figure cannot read as a quote', () => {
     const asOf = new Date(2026, 8, 17, 9, 15).toISOString();
-    const [rate] = rateLinesOf([{ currency: 'TRY', price: 6800, asOf, source: 'Shop' }], now);
+    const [rate] = rateLinesOf([{ currency: 'TRY', price: 6800, asOf, source: 'Tenant' }], now);
 
-    expect(rate.source).toBe('Shop');
+    expect(rate.source).toBe('Tenant');
     expect(rate.timeFormat).toBe('HH:mm');
   });
 });

@@ -13,8 +13,8 @@ namespace KuyumSmart.Application.CardCommissions.SaveCardCommissions;
 /// customer has agreed.</para>
 ///
 /// <para><b>Zero is allowed and 100 is not.</b> An interest-free single charge is a real product a
-/// bank sells; a rate that takes the whole charge leaves the shop nothing and is a typo every time.
-/// Between them nothing is judged — a shop on a bad rate is on a bad rate, and refusing to record it
+/// bank sells; a rate that takes the whole charge leaves the tenant nothing and is a typo every time.
+/// Between them nothing is judged — a tenant on a bad rate is on a bad rate, and refusing to record it
 /// would not make it better.</para>
 /// </remarks>
 public class SaveCardCommissionsCommandValidator : AbstractValidator<SaveCardCommissionsCommand>

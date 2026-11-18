@@ -153,14 +153,14 @@ async function render({
 }
 
 describe('CollectionDialog', () => {
-  it('opens a customer’s card on a collection: the shop takes money from a customer', async () => {
+  it('opens a customer’s card on a collection: the tenant takes money from a customer', async () => {
     const { dialog } = await render({ kind: 'customer' });
 
     expect(dialog.entryForm.entryType().value()).toBe('Collection');
   });
 
-  it('opens a supplier’s card on a payment, and posts it as one — the shop pays a supplier', async () => {
-    // Opened on "Tahsilat" it made the shop's own payment a collection: the money went into the
+  it('opens a supplier’s card on a payment, and posts it as one — the tenant pays a supplier', async () => {
+    // Opened on "Tahsilat" it made the tenant's own payment a collection: the money went into the
     // drawer and the debt to the supplier grew by the amount instead of shrinking.
     const { dialog, postEntry } = await render({ kind: 'supplier' });
 

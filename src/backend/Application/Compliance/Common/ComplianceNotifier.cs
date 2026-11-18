@@ -9,11 +9,12 @@ public sealed record ComplianceReviewPayload(int MatchId) : NotificationPayload;
 /// <summary>What the bell shows when MASAK could not be reached: since when the list is not confirmed.</summary>
 public sealed record ComplianceListUnavailablePayload(DateTimeOffset? LastConfirmedAt) : NotificationPayload;
 
+/// <summary>Tells the owners of the tenant the screening runs for what MASAK needs of them.</summary>
+/// <remarks>That tenant is the caller's scope: see <see cref="TenantOwnerNotifier"/>.</remarks>
 public sealed class ComplianceNotifier(IApplicationDbContext context, TenantOwnerNotifier owners)
 {
-    public Task ReviewRequestedAsync(int tenantId, int matchId, CancellationToken cancellationToken) =>
+    public Task ReviewRequestedAsync(int matchId, CancellationToken cancellationToken) =>
         owners.NotifyAsync(
-            tenantId,
             NotificationType.ComplianceReviewRequested,
             matchId,
             new ComplianceReviewPayload(matchId),
@@ -21,23 +22,16 @@ public sealed class ComplianceNotifier(IApplicationDbContext context, TenantOwne
         );
 
     /// <summary>Once per outage: while an unread one is in the bell, a second is not written.</summary>
-    public async Task ListUnavailableAsync(
-        int tenantId,
-        DateTimeOffset? lastConfirmedAt,
-        CancellationToken cancellationToken
-    )
+    public async Task ListUnavailableAsync(DateTimeOffset? lastConfirmedAt, CancellationToken cancellationToken)
     {
-        var unread = await context
-            .Notifications.IgnoreQueryFilters([QueryFilters.Tenant])
-            .AnyAsync(
-                n => n.TenantId == tenantId && n.Type == NotificationType.ComplianceListUnavailable && !n.IsRead,
-                cancellationToken
-            );
+        var unread = await context.Notifications.AnyAsync(
+            n => n.Type == NotificationType.ComplianceListUnavailable && !n.IsRead,
+            cancellationToken
+        );
         if (unread)
             return;
 
         await owners.NotifyAsync(
-            tenantId,
             NotificationType.ComplianceListUnavailable,
             0,
             new ComplianceListUnavailablePayload(lastConfirmedAt),

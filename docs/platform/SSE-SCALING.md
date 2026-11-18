@@ -2,7 +2,7 @@
 
 ## Overview
 
-The system has three independent SSE buses, all following the same in-process
+The system has four independent SSE buses, all following the same in-process
 `System.Threading.Channels` pattern. **Only the Infrastructure class ever changes**
 when scaling strategies are swapped — the API, Application, and frontend layers are
 untouched in every scenario.
@@ -11,15 +11,19 @@ untouched in every scenario.
 | ---------------------- | ----------------------- | ---------------- | -------------------- | --------------------------------- |
 | `QrScanEventBus`       | `IQrScanEventBus`       | `scanId` (int)   | `QrScanBusEvent`     | Real-time QR inventory scan feed  |
 | `NotificationEventBus` | `INotificationEventBus` | `userId` (int)   | `NotificationSseEvent` | Per-user notification push      |
-| `OrderArrivalBus`      | `IOrderArrivalBus`      | `tenantId` (int) | `OrderArrival`       | A new order rings the shop's open tabs ([ORDER-TRACKING.md](../order-tracking/ORDER-TRACKING.md)) |
-| `OrderChangeBus`       | `IOrderChangeBus`       | `tenantId` (int) | `OrdersChanged`      | A changed order refreshes the shop's open lists, no ring |
+| `OrderArrivalBus`      | `IOrderArrivalBus`      | `tenantId` (int) | `OrderArrival`       | A new order rings the tenant's open tabs ([ORDER-TRACKING.md](../order-tracking/ORDER-TRACKING.md)) |
+| `OrderChangeBus`       | `IOrderChangeBus`       | `tenantId` (int) | `OrdersChanged`      | A changed order refreshes the tenant's open lists, no ring |
 
 All four derive from `ChannelFanOutBus<T>`: multiple concurrent subscribers per key (multi-tab) via
-`ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`. The two order buses are Bounded(100), DropOldest like
-the scan's — a missed ring or change costs nothing, the list re-reads on the next. Their publisher is also the
-Hangfire sync job, so on several servers a ring or change is heard only by tabs on the server that ran the job.
+`ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`. The two order buses are Bounded(100). The arrival bus drops
+the oldest like the scan's: a missed ring costs nothing, as any later arrival has the list and the counts read anew.
+The change bus cannot: a change says whether it may have moved the possible duplicates, and the ones after a lost one
+need not say it again. So a tab that falls 100 changes behind is let go (`OrderChangeBus`): its stream ends, perhaps
+a kept change or two short, which costs nothing, as its reconnect's `initial-state` is the client's resync and reads
+everything anew. Their publisher is also the Hangfire sync job, so on several servers a ring or change is heard only
+by tabs on the server that ran the job.
 
-**One stream per tab.** The order buses have no endpoint of their own: `/api/Notifications/stream` subscribes a shop
+**One stream per tab.** The order buses have no endpoint of their own: `/api/Notifications/stream` subscribes a tenant
 user to them too and merges them with the bell's into one reader (`ServerSentEventStream.Merge`, the two order buses
 first), each event under its own type (`notification`, `order-arrived`, `order-changed`). Over HTTP/1.1 (the dev server on `localhost`) a browser allows six connections per
 host across all its tabs; a second stream per tab filled that pool at the third tab and left ordinary requests
@@ -93,8 +97,8 @@ app) are one loop per open board (`Api/Common/PriceScreenStream.cs`): it waits o
 fallback if it never does), and sends only when the board changed, pinging every 30 s. `RateFeedWatcher`
 (`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`) is what fires the signal: a `BackgroundService`
 that reads the newest `Id` on `ExchangeRates` every second and advances the process-local `RateFeed.Version`
-whenever it grows. Its cost is one board read per shop per tick — every board of a shop, TV or app,
-shares one `PriceScreenQuotes` entry, keyed on that rate version and the shop's margin version
+whenever it grows. Its cost is one board read per tenant per tick — every board of a tenant, TV or app,
+shares one `PriceScreenQuotes` entry, keyed on that rate version and the tenant's margin version
 ([CACHE-SYSTEM.md](CACHE-SYSTEM.md)). Re-measure with `tools/load-tests/price-screen-streams.mjs` before
 changing the watcher's interval, the fallback, or that cache.
 
@@ -103,11 +107,11 @@ kind of state. `RateFeed.Version` is a mirror of a shared table — a second ser
 same `ExchangeRates` row and converges to the same version within about a second, so nothing crashes and
 nothing goes stale there; a stream still gets its 5 s fallback regardless. `TenantRatesVersion` has no
 table behind it — it only moves when `SaveValuationSettingsCommand` calls `Advance` in that process, so a
-save handled by server A never reaches server B's counter. Server B keeps caching a shop's margins under
+save handled by server A never reaches server B's counter. Server B keeps caching a tenant's margins under
 its old, unmoved key, and a TV or a counter request landed on B can read the pre-save margin for up to
 that cache's own lifetime after the save — nominally `TenantRateSheet.Lifetime` (1 h), actually capped at
 10 min by `HybridCacheService`'s L1 ceiling today. The same key drives `PriceScreenQuotes`, so a board on
-B inherits it. Sticky sessions per shop close the gap; a shared version store removes it. Pairing codes
+B inherits it. Sticky sessions per tenant close the gap; a shared version store removes it. Pairing codes
 are the same story as `TenantRatesVersion`: server-local, with no shared source
 ([PRICE-SCREENS.md](../price-screens/PRICE-SCREENS.md) § Traps).
 

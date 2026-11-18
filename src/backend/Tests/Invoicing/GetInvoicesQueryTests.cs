@@ -2,7 +2,6 @@ using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Invoicing.GetInvoices;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
@@ -10,27 +9,21 @@ using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// The owner's invoice list: one row for each sale, the shop's current mode's — read against a real server, because the
-/// answer rests on a not-exists over the same table that the compiler does not check.
+/// The owner's invoice list: one row for each sale, the tenant's current mode's — read against a real server, because
+/// the answer rests on a not-exists over the same table that the compiler does not check.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     public async Task InitializeAsync()
     {
         await using var db = fixture.CreateContext();
         await db.Invoices.IgnoreQueryFilters().ExecuteDeleteAsync();
 
-        // No settings row, so the shop invoices in the demo — the mode a shop that never opened the settings is in.
+        // No settings row, so the tenant invoices in the demo — the mode a tenant that never opened the settings is in.
         await db.InvoicingSettings.IgnoreQueryFilters().Where(s => s.TenantId == Tenant).ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
     }
 
     public async Task DisposeAsync()
@@ -114,7 +107,7 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
-    public async Task AnotherModesInvoice_IsNotListedOnceTheShopHasLeftThatMode()
+    public async Task AnotherModesInvoice_IsNotListedOnceTheTenantHasLeftThatMode()
     {
         await SeedAsync(Claim("o-test", 10_000m, InvoicingMode.PayFlexTest));
 
@@ -233,7 +226,7 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
 
     /// <summary>
     /// The search box finds an invoice by the end of its number — the digits a jeweler reads off the paper, or the whole
-    /// number pasted, in any case. Its start is the shop's prefix and the year, shared by every invoice, so it finds none.
+    /// number pasted, in any case. Its start is the tenant's prefix and the year, shared by every invoice, so it finds none.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheSearchFindsAnInvoiceByTheEndOfItsNumber()
@@ -261,13 +254,14 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
-    /// A day is the shop's, in Istanbul (UTC+3): the automatic run claims online orders' invoices around the clock, and
-    /// one claimed at half past midnight belongs to the day the list prints it under, not to the UTC day before.
+    /// A day is the tenant's, in Istanbul (UTC+3): the automatic run claims online orders' invoices around the clock,
+    /// and one claimed at half past midnight belongs to the day the list prints it under, not to the UTC day before.
     /// </summary>
     [RequiresDockerFact]
-    public async Task ADayIsTheShopsDay_TheLastOneNamedIncluded()
+    public async Task ADayIsTheTenantsDay_TheLastOneNamedIncluded()
     {
-        // 00:30 on the 29th, 23:30 on the 29th and 00:30 on the 30th, at the shop — all three on the 28th or 29th in UTC.
+        // 00:30 on the 29th, 23:30 on the 29th and 00:30 on the 30th, tenant time — all three on the 28th or 29th in
+        // UTC.
         var justAfterMidnight = new DateTimeOffset(2026, 9, 28, 21, 30, 0, TimeSpan.Zero);
         var lateEvening = new DateTimeOffset(2026, 9, 29, 20, 30, 0, TimeSpan.Zero);
         await SeedAsync(Claim("o-29th-early", 1_000m, at: justAfterMidnight));

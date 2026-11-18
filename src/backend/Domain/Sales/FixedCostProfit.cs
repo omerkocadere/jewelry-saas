@@ -13,9 +13,9 @@ namespace KuyumSmart.Domain.Sales;
 /// this is the profit side of that same decision.</para>
 ///
 /// <para><b>The answer is in the cost's currency, not the document's.</b> The cost is the fact the
-/// shop is sure of — it paid it, in that money, and snapshotted it on the line — while the document's
+/// tenant is sure of — it paid it, in that money, and snapshotted it on the line — while the document's
 /// currency is whatever the customer happened to settle in. Converting the cost instead would restate
-/// what the shop paid every time a cross-rate moved.</para>
+/// what the tenant paid every time a cross-rate moved.</para>
 ///
 /// <para>Pure arithmetic: the conversion factors arrive from the caller, exactly as
 /// <c>ProductEnrichment.CostOf</c> reads them off its pricing context.</para>
@@ -27,7 +27,7 @@ public static class FixedCostProfit
     /// <paramref name="cost"/>.
     /// </summary>
     /// <param name="lineAmount">What the line sold for, in <paramref name="documentCurrency"/>.</param>
-    /// <param name="cost">What the piece cost the shop, in <paramref name="costCurrency"/>.</param>
+    /// <param name="cost">What the piece cost the tenant, in <paramref name="costCurrency"/>.</param>
     /// <param name="conversions">
     /// Factors into <paramref name="costCurrency"/>, keyed by the currency they convert <i>from</i>:
     /// <c>sourceAmount × factor = amount in the cost currency</c>. The same shape and the same
@@ -51,7 +51,7 @@ public static class FixedCostProfit
     )
     {
         // The minor unit goes on the converted sale figure and nowhere else. The conversion is the only
-        // step that invents decimals: the cost is already money the shop paid and stored at two places,
+        // step that invents decimals: the cost is already money the tenant paid and stored at two places,
         // so the difference of the two is at two places as well. Rounding the difference instead would
         // let a line print a profit that is not its sale minus its cost.
         if (documentCurrency == costCurrency)

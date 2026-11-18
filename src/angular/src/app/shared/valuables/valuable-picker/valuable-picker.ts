@@ -100,7 +100,7 @@ export class ValuablePicker {
     );
   });
 
-  // selectableCoins, not coins: a coin the shop has switched off must still resolve its name on an
+  // selectableCoins, not coins: a coin the tenant has switched off must still resolve its name on an
   // existing drawer row, but offering it here would book a new one against a price nobody quotes.
   protected readonly coinOptions = computed(() =>
     this.catalog.selectableCoins().map((coin) =>

@@ -17,10 +17,11 @@ public sealed class PriceScreenConfiguration : IEntityTypeConfiguration<PriceScr
         builder
             .HasOne(s => s.Store)
             .WithMany()
-            .HasForeignKey(s => s.StoreId)
+            .HasForeignKey(s => new { s.TenantId, s.StoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
-        // The admin list filters by shop and shows the branch; the composite also serves a bare
+        // The admin list filters by tenant and shows the branch; the composite also serves a bare
         // WHERE TenantId = @t as its left prefix, so EntityIndexConventions adds no standalone one.
         builder.HasIndex(s => new { s.TenantId, s.StoreId });
     }

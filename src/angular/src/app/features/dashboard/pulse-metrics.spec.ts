@@ -32,7 +32,7 @@ describe('expectedForPeriod', () => {
   });
 
   it('grows with the days elapsed', () => {
-    // A steady shop is judged against as many normal days as it has traded this period -- never
+    // A steady tenant is judged against as many normal days as it has traded this period -- never
     // against the calendar month, which read every February 7% low and every August 3% high.
     for (const elapsed of [7, 13, 28]) {
       const from = THURSDAY - elapsed + 1;
@@ -53,14 +53,14 @@ describe('expectedForPeriod', () => {
     expect(expected?.count).toBeCloseTo(300, 10);
   });
 
-  it('is null until the shop was already trading when the window opened', () => {
+  it('is null until the tenant was already trading when the window opened', () => {
     // Three days old with six sales: dividing them by thirty reported +900% on an ordinary day.
     const young = expectedForPeriod(run(3, 1, 2), { from: THURSDAY, to: THURSDAY });
 
     expect(young).toBeNull();
   });
 
-  it('counts a shop that opened on the first day of the window', () => {
+  it('counts a tenant that opened on the first day of the window', () => {
     // The boundary the guard above must not swallow: thirty days of trading starting exactly when
     // the window opens is a full baseline, not the stub the guard exists to reject.
     const points = run(RATE_DAYS, 1, 10);
@@ -80,7 +80,7 @@ describe('sellingRate', () => {
     expect(rate.previous.count).toBe(7);
   });
 
-  it('divides a young shop by the whole window rather than by its own age', () => {
+  it('divides a young tenant by the whole window rather than by its own age', () => {
     // Three days old, six sales. Dividing by three would headline "Aylık hız 60 adet".
     const rate = sellingRate(run(3, 1, 2), THURSDAY);
 
@@ -92,7 +92,7 @@ describe('sellingRate', () => {
     expect(sellingRate(run(35, 0), THURSDAY).comparable).toBe(false);
   });
 
-  it('offers the comparison once the shop was trading when the earlier window opened', () => {
+  it('offers the comparison once the tenant was trading when the earlier window opened', () => {
     expect(sellingRate(run(RATE_DAYS * 2 + 1, 0), THURSDAY).comparable).toBe(true);
   });
 });

@@ -322,7 +322,7 @@ describe('buildTodoList', () => {
   // ------------------------------------------------------------
 
   it('names a category that sold nothing at all, which the 181-day band cannot see', () => {
-    // The shop's oldest piece is 71 days old, so `deadStock` is structurally silent — every product
+    // The tenant's oldest piece is 71 days old, so `deadStock` is structurally silent — every product
     // sits in the 31-90 band. A category that sold nothing in the whole window is still dead stock.
     // 20% of the case against 60 sales expects 12; it took none.
     const items = buildTodoList(
@@ -352,7 +352,7 @@ describe('buildTodoList', () => {
     ]);
   });
 
-  it('stays silent on a quiet shop, where every category has sold nothing', () => {
+  it('stays silent on a quiet tenant, where every category has sold nothing', () => {
     // Measured, not imagined: a live 16-product tenant with three sales to its name had all seven
     // of its categories declared dead stock. Nothing was expected of any of them, so nothing was
     // learned from the zero.
@@ -374,10 +374,10 @@ describe('buildTodoList', () => {
 
   it('needs the silence to be improbable, not merely long', () => {
     // One category holding a tenth of the case. Whether its zero means anything depends entirely on
-    // how much the shop sold around it: against 48 sales it should have taken 4.8 and the gap is
+    // how much the tenant sold around it: against 48 sales it should have taken 4.8 and the gap is
     // luck; against 60 it should have taken 6 and the gap is a fact. The other category is sized to
     // stay healthy at both volumes, so nothing but the stalled rule is under test.
-    const shop = (soldElsewhere: number) =>
+    const tenant = (soldElsewhere: number) =>
       inventory({
         totalProducts: 100,
         categoryDistribution: [
@@ -391,8 +391,8 @@ describe('buildTodoList', () => {
         ],
       });
 
-    expect(buildTodoList(shop(48), null)).toEqual([]);
-    expect(buildTodoList(shop(60), null)).toEqual([
+    expect(buildTodoList(tenant(48), null)).toEqual([]);
+    expect(buildTodoList(tenant(60), null)).toEqual([
       { kind: 'stalled', label: 'silent', params: { stock: 10, days: 90 }, target: 'stock' },
     ]);
   });

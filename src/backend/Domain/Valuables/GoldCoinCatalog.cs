@@ -4,7 +4,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// The sarrafiye catalog as code — the source the seeder syncs the <see cref="GoldCoin"/> table to.
 /// </summary>
 /// <remarks>
-/// <para>Weights, finenesses and the has each piece settles at are market conventions rather than shop
+/// <para>Weights, finenesses and the has each piece settles at are market conventions rather than tenant
 /// policy, so they are owned here rather than typed in per tenant. Keeping them in code (and syncing
 /// on startup, matched on <see cref="GoldCoin.Code"/>) means a corrected figure actually reaches every
 /// existing database instead of only new ones.</para>
@@ -15,14 +15,14 @@ namespace KuyumSmart.Domain.Valuables;
 /// weight.</para>
 ///
 /// <para><b>Eski and yeni are the same coin at the same weight.</b> They are separate rows because the
-/// market quotes them separately — 0.3% to 1.9% apart, varying by coin — and a shop that counts them
+/// market quotes them separately — 0.3% to 1.9% apart, varying by coin — and a tenant that counts them
 /// together settles at the wrong number on every piece. Reşat and hamit take no mintage split: they
 /// are Ottoman and the market quotes one price for each.</para>
 ///
 /// <para><b>The has figure is the market's, not the assay's.</b> A çeyrek's metal assays to 1.7540 ×
 /// 0.916 = 1.606664 g; the market settles it at 1.605, and a beşibirlik at 33.049 rather than the
 /// 33.050 five ata would give. Those are the numbers on every sarrafiye board in the country, so they
-/// are the numbers a drawer counts and a fiş settles on. A shop that trades on its own figures
+/// are the numbers a drawer counts and a fiş settles on. A tenant that trades on its own figures
 /// overrides them per coin in <see cref="TenantCoinRate"/>.</para>
 ///
 /// <para>Nominal specifications carry four decimals. The <c>(9,2)</c> gram rule in the backend guide
@@ -70,24 +70,24 @@ public static class GoldCoinCatalog
     /// of one coin adjacent — they are the pair most often confused for each other.
     /// </summary>
     public static IReadOnlyList<GoldCoin> All { get; } =
-        [
-            Define(CeyrekEski, CeyrekGrams, CeyrekHas, 1),
-            Define(CeyrekYeni, CeyrekGrams, CeyrekHas, 2),
-            Define(YarimEski, CeyrekGrams * 2, CeyrekHas * 2, 3),
-            Define(YarimYeni, CeyrekGrams * 2, CeyrekHas * 2, 4),
-            Define(TamEski, CeyrekGrams * 4, CeyrekHas * 4, 5),
-            Define(TamYeni, CeyrekGrams * 4, CeyrekHas * 4, 6),
-            Define(AtaEski, AtaGrams, AtaHas, 7),
-            Define(AtaYeni, AtaGrams, AtaHas, 8),
-            Define(Resat, AtaGrams, AtaHas, 9),
-            Define(Hamit, AtaGrams, AtaHas, 10),
-            Define(GremseEski, AtaGrams * 2.5m, AtaHas * 2.5m, 11),
-            Define(GremseYeni, AtaGrams * 2.5m, AtaHas * 2.5m, 12),
-            // 33.049 rather than the 33.050 five ata would give. The board says 33.049, and the board
-            // is what the shop settles against.
-            Define(BesibirlikEski, AtaGrams * 5, 33.049m, 13),
-            Define(BesibirlikYeni, AtaGrams * 5, 33.049m, 14),
-        ];
+    [
+        Define(CeyrekEski, CeyrekGrams, CeyrekHas, 1),
+        Define(CeyrekYeni, CeyrekGrams, CeyrekHas, 2),
+        Define(YarimEski, CeyrekGrams * 2, CeyrekHas * 2, 3),
+        Define(YarimYeni, CeyrekGrams * 2, CeyrekHas * 2, 4),
+        Define(TamEski, CeyrekGrams * 4, CeyrekHas * 4, 5),
+        Define(TamYeni, CeyrekGrams * 4, CeyrekHas * 4, 6),
+        Define(AtaEski, AtaGrams, AtaHas, 7),
+        Define(AtaYeni, AtaGrams, AtaHas, 8),
+        Define(Resat, AtaGrams, AtaHas, 9),
+        Define(Hamit, AtaGrams, AtaHas, 10),
+        Define(GremseEski, AtaGrams * 2.5m, AtaHas * 2.5m, 11),
+        Define(GremseYeni, AtaGrams * 2.5m, AtaHas * 2.5m, 12),
+        // 33.049 rather than the 33.050 five ata would give. The board says 33.049, and the board
+        // is what the tenant settles against.
+        Define(BesibirlikEski, AtaGrams * 5, 33.049m, 13),
+        Define(BesibirlikYeni, AtaGrams * 5, 33.049m, 14),
+    ];
 
     private static GoldCoin Define(string code, decimal gramWeight, decimal pureGoldGrams, int displayOrder) =>
         new()

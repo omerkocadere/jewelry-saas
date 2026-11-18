@@ -103,7 +103,7 @@ describe('LivePrices', () => {
     return { fixture, el, text: () => el.textContent ?? '' };
   }
 
-  it('lists every line under its section, with the shop’s buy and sell', async () => {
+  it('lists every line under its section, with the tenant’s buy and sell', async () => {
     const { text } = await render();
 
     expect(text()).toContain('priceScreen.group.gold');
@@ -112,7 +112,7 @@ describe('LivePrices', () => {
     expect(text()).toMatch(figure('11[.,]?450'));
   });
 
-  it('listens on the shop’s own stream, not a TV’s', async () => {
+  it('listens on the tenant’s own stream, not a TV’s', async () => {
     await render();
 
     expect(streams.map((stream) => stream.path)).toEqual(['/api/PriceScreens/live/stream']);
@@ -141,7 +141,7 @@ describe('LivePrices', () => {
     expect(arrow?.parentElement?.textContent).toMatch(figure('6[.,]?980'));
   });
 
-  /** The same rule as the TV: a figure that stays up after the market has moved is one the shop may be held to. */
+  /** The same rule as the TV: a figure that stays up after the market has moved is one the tenant may be held to. */
   it('takes the figures down after a minute of silence', async () => {
     const { fixture, text } = await render();
     getLivePrices.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
@@ -153,8 +153,8 @@ describe('LivePrices', () => {
     expect(text()).not.toMatch(figure('6[.,]?950'));
   });
 
-  /** A platform account belongs to no shop; the server says so with a 403 and nothing is retried. */
-  it('says the board needs a shop’s account when the server refuses it', async () => {
+  /** A platform account belongs to no tenant; the server says so with a 403 and nothing is retried. */
+  it('says the board needs a tenant’s account when the server refuses it', async () => {
     getLivePrices.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
 
     const { text } = await render();
@@ -208,7 +208,7 @@ describe('LivePrices', () => {
     expect(el.querySelector('[data-action="fullscreen"]')).toBeNull();
   });
 
-  /** For the computer behind a shop's TV: the same board a paired TV shows, filling the screen. */
+  /** For the computer behind a tenant's TV: the same board a paired TV shows, filling the screen. */
   it('draws the TV board full screen, and goes back to the list on leaving it', async () => {
     const requestFullscreen = vi.fn(() => Promise.resolve());
     let fullscreenElement: Element | null = null;

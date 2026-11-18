@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Tests.TestSupport;
@@ -21,23 +21,19 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class VaultAssignmentTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     [RequiresDockerFact]
     public async Task ALeaverOnTheDrawer_StaysUntilUnticked_AndNoLeaverIsEverAdded()
     {
         var created = new List<ApplicationUser>();
         int vaultId;
-        ApplicationUser staying, leaver, leftElsewhere;
+        ApplicationUser staying,
+            leaver,
+            leftElsewhere;
 
         await using (var seed = fixture.CreateContext())
         {
-            if (!await seed.Tenants.AnyAsync())
-            {
-                seed.Tenants.Add(new Tenant { Name = "Goldman" });
-                await seed.SaveChangesAsync();
-            }
-
             var store = new Store { TenantId = Tenant, Name = $"Avcılar {Guid.NewGuid():N}"[..20] };
             seed.Stores.Add(store);
             await seed.SaveChangesAsync();
@@ -99,11 +95,59 @@ public class VaultAssignmentTests(SqlServerFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The tenant's drawer is handed only to the tenant's own people: a member of another tenant and a platform account
+    /// are both refused, by the tenant filter alone, and the drawer keeps its staff — while a newcomer of the tenant's
+    /// own is taken, so the refusals are the filter's and not a door shut on everyone.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnotherTenantsMember_OrAPlatformAccount_IsNeverAdded()
+    {
+        var other = await TenantSeed.TenantAsync(fixture);
+        var stranger = await IdentityHost.AccountAsync(fixture, other, Roles.StoreStaff);
+        var platform = await IdentityHost.AccountAsync(fixture, null, Roles.SuperAdmin);
+        var member = await IdentityHost.AccountAsync(fixture, Tenant, Roles.StoreStaff);
+        var colleague = await IdentityHost.AccountAsync(fixture, Tenant, Roles.StoreStaff);
+        int vaultId;
+        await using (var seed = fixture.CreateContext())
+        {
+            var store = new Store { TenantId = Tenant, Name = $"Kadıköy {Guid.NewGuid():N}"[..20] };
+            seed.Stores.Add(store);
+            await seed.SaveChangesAsync();
+            var drawer = Vault.OpenDrawer($"Kasa {Guid.NewGuid():N}"[..20], store.Id);
+            drawer.AssignedUsers.Add(new VaultUser { UserId = member.Id });
+            seed.Vaults.Add(drawer);
+            await seed.SaveChangesAsync();
+            vaultId = drawer.Id;
+        }
+
+        try
+        {
+            Assert.False(await ApplyAsync(vaultId, [member.Id, stranger.Id]));
+            Assert.False(await ApplyAsync(vaultId, [member.Id, platform.Id]));
+            Assert.Equal([member.Id], await AssignedAsync(vaultId));
+
+            Assert.True(await ApplyAsync(vaultId, [member.Id, colleague.Id]));
+            Assert.Equal([member.Id, colleague.Id], await AssignedAsync(vaultId));
+        }
+        finally
+        {
+            await using var db = fixture.CreateContext();
+            await db.VaultUsers.IgnoreQueryFilters().Where(u => u.VaultId == vaultId).ExecuteDeleteAsync();
+        }
+    }
+
     private async Task<bool> ApplyAsync(int vaultId, int[] userIds)
     {
         await using var db = fixture.CreateContext();
 
-        var result = await VaultAssignment.ApplyAsync(db, Tenant, vaultId, userIds, TimeProvider.System, CancellationToken.None);
+        var result = await VaultAssignment.ApplyAsync(
+            db,
+            vaultId,
+            userIds,
+            TimeProvider.System,
+            CancellationToken.None
+        );
         if (result.IsSuccess)
             await db.SaveChangesAsync();
 

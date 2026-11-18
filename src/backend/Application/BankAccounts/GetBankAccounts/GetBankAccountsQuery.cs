@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.BankAccounts.GetBankAccounts;
 
-/// <summary>The shop's bank accounts, closed ones flagged rather than hidden.</summary>
+/// <summary>The tenant's bank accounts, closed ones flagged rather than hidden.</summary>
 /// <remarks>
 /// <para>Cacheable: a handful of rows that change about never, read on every POS load. Closed accounts
 /// are returned flagged — a fiş written while one was open still has to name it, and filtering here

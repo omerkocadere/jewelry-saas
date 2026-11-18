@@ -156,7 +156,7 @@ export class ItemDialog {
         };
       }
 
-      // The fiş's own money, not a hard-coded lira. A shop whose documents are in USD opened every
+      // The fiş's own money, not a hard-coded lira. A tenant whose documents are in USD opened every
       // new money line in TRY, so it was never "priced at par" with the document — the outstanding
       // amount was never offered, the residual never pre-filled, and the seller retyped a figure
       // already on the screen. `DisplayCurrency` is a subset of `SettlementUnit`, so the document's
@@ -238,7 +238,7 @@ export class ItemDialog {
    */
   protected readonly assetCurrency = computed(() => this.draft().currency);
 
-  // The shop is selling: this line is leaving the drawer.
+  // The tenant is selling: this line is leaving the drawer.
   protected readonly quote = injectValuableQuote(
     {
       visible: this.visible,
@@ -319,7 +319,7 @@ export class ItemDialog {
       basis,
       price,
       description: description || null,
-      // The shop's own price for one unit on the basket's lock — what a rate renewal later measures
+      // The tenant's own price for one unit on the basket's lock — what a rate renewal later measures
       // this line against. Which figure that is belongs to the quote: `ValuableQuote.labelOnSave`.
       labelPrice: this.quote.labelOnSave(
         editing && { valuable: itemAsset(editing), labelPrice: editing.labelPrice },

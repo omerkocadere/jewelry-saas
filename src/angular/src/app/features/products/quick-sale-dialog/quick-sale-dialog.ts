@@ -73,7 +73,7 @@ interface LossQuestion {
  * Sells one piece for cash without leaving the product screen — a real fiş, the same
  * `CompleteSaleDocumentCommand` the till sends, with one product line and one cash tender.
  *
- * <p><b>Cash in the shop's own money, and nothing else.</b> A card needs a terminal and its
+ * <p><b>Cash in the tenant's own money, and nothing else.</b> A card needs a terminal and its
  * commission, a havale its account, a trade-in or a debt a basket — that is the till's job, and the
  * dialog hands the piece there instead of growing into a second one (see {@link sellAtTill}).</p>
  *

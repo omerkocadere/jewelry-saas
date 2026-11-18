@@ -3,16 +3,16 @@ namespace KuyumSmart.Domain.CurrentAccounts;
 /// <summary>What put a movement on a customer's current account.</summary>
 public enum CurrentAccountEntryType
 {
-    /// <summary>Goods left the shop unpaid for — the customer owes.</summary>
+    /// <summary>Goods went out unpaid for — the customer owes.</summary>
     Sale = 1,
 
-    /// <summary>The shop took metal or goods in and has not paid for them yet — the shop owes.</summary>
+    /// <summary>The tenant took metal or goods in and has not paid for them yet — the tenant owes.</summary>
     Purchase = 2,
 
     /// <summary>Money or metal came in against a debt.</summary>
     Collection = 3,
 
-    /// <summary>Money or metal went out against what the shop owed.</summary>
+    /// <summary>Money or metal went out against what the tenant owed.</summary>
     Payment = 4,
 
     /// <summary>A correction. Goes either way, so it carries no natural sign.</summary>
@@ -25,7 +25,7 @@ public enum CurrentAccountEntryType
 /// <summary>The sign convention for the current-account ledger.</summary>
 /// <remarks>
 /// <para><b>Positive means the customer owes us.</b> One convention, everywhere. A sign flipped in a
-/// handler does not fail — it reverses a balance, and the shop then chases a customer who is owed
+/// handler does not fail — it reverses a balance, and the tenant then chases a customer who is owed
 /// money or writes off a debt that is real. Nothing downstream can catch it, because a reversed
 /// balance is a perfectly valid number.</para>
 ///

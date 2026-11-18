@@ -2,10 +2,11 @@ using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.Disconnect;
 
-/// <summary>Forgets the shop's ikas credentials. Nothing else is stored, so nothing else is lost.</summary>
+/// <summary>Forgets the tenant's ikas credentials. Nothing else is stored, so nothing else is lost.</summary>
 public sealed record DisconnectIkasCommand : ICommand, ITenantScoped;
 
-internal sealed class DisconnectIkasCommandHandler(IApplicationDbContext context) : ICommandHandler<DisconnectIkasCommand>
+internal sealed class DisconnectIkasCommandHandler(IApplicationDbContext context)
+    : ICommandHandler<DisconnectIkasCommand>
 {
     public async Task<Result> Handle(DisconnectIkasCommand request, CancellationToken cancellationToken)
     {

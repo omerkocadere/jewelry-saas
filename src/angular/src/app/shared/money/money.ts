@@ -26,7 +26,7 @@ import type { FlagOption } from '@shared/types';
  *
  * Mirrors `Domain/Valuables/SettlementUnit.cs`. Kept as an explicit list rather than derived from
  * the generated enum object so the order is ours: lira first because almost everything settles in
- * it, gold next because that is the second register a shop actually runs, and the currencies it
+ * it, gold next because that is the second register a tenant actually runs, and the currencies it
  * merely accepts after.
  */
 export const SETTLEMENT_UNITS: readonly SettlementUnit[] = [
@@ -425,7 +425,7 @@ export function settlementUnitOptions(t: TranslateFn): { value: SettlementUnit; 
 }
 
 /**
- * The colour a balance is drawn in: positive means the customer owes us, which is the one the shop
+ * The colour a balance is drawn in: positive means the customer owes us, which is the one the tenant
  * acts on.
  *
  * Colour never carries the meaning by itself — every caller prints the number and, where there is
@@ -437,12 +437,12 @@ export function balanceToneClass(balance: number): string {
   return 'text-muted-color';
 }
 
-/** Which way an open balance runs: the other side's debt to the shop, or the shop's to them. */
+/** Which way an open balance runs: the other side's debt to the tenant, or the tenant's to them. */
 export type BalanceDirection = 'owedToUs' | 'owedByUs';
 
 /**
  * Who owes whom on an open balance — the words' half of {@link balanceToneClass}, and the one place
- * the sign is read for them: positive is what the other side owes the shop.
+ * the sign is read for them: positive is what the other side owes the tenant.
  *
  * <p>The direction and not a sentence, because the screens word it differently on purpose: a caption
  * after the figure on the card's own page ("Owes us"), the start of a line in a supplier's standing
@@ -460,8 +460,8 @@ export function balanceDirection(balance: number): BalanceDirection {
  * The colour a profit or a gain is drawn in: positive is better, which is the ordinary rule.
  *
  * <p><b>The inverse of {@link balanceToneClass}, and the two are not interchangeable.</b> That one
- * colours debts, where a positive number is money owed to the shop and therefore the thing to chase;
- * this one colours what the shop earned, where positive is simply good. Nine screens spelled this out
+ * colours debts, where a positive number is money owed to the tenant and therefore the thing to chase;
+ * this one colours what the tenant earned, where positive is simply good. Nine screens spelled this out
  * as three `[class.…]` bindings each, repeating the value expression — and its `?? 0` — three times
  * per site, which is how one of them ended up with no neutral arm at all.</p>
  *

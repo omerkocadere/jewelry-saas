@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Common;
 
-/// <summary>What a shop is told when its plan lacks the product area an endpoint belongs to.</summary>
+/// <summary>What a tenant is told when its plan lacks the product area an endpoint belongs to.</summary>
 public static class ModuleAccess
 {
     /// <summary>

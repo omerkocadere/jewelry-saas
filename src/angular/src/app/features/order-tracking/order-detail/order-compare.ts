@@ -1,10 +1,10 @@
 import type { TrackedOrderDetailDto, TrackedOrderLineDto } from '@core/api/models';
 import { phoneDigits } from '@shared/phone';
-import { shopDayOf } from '@shared/utils/date-range';
+import { tenantDayOf } from '@shared/utils/date-range';
 import { setAttributes } from '../order-labels';
 
 /**
- * The rows of "Mükerrer siparişleri karşılaştır", top to bottom: the facts a shop reads to tell one purchase taken twice
+ * The rows of "Mükerrer siparişleri karşılaştır", top to bottom: the facts a tenant reads to tell one purchase taken twice
  * from two purchases.
  */
 export const COMPARE_ROWS = [
@@ -30,9 +30,9 @@ export type CompareMarks = Record<CompareRow, boolean[]>;
 /**
  * Which cells of the comparison differ from the order on screen (`orders[0]`), row by row.
  *
- * <p>Read as the shop reads them: text trimmed, case-insensitive and without its marks, as the duplicate rule reads a
+ * <p>Read as the tenant reads them: text trimmed, case-insensitive and without its marks, as the duplicate rule reads a
  * customer ("ALI" is "Ali", "ISTANBUL" is "İstanbul"); the day an order was
- * placed in the shop's zone, not its minute — two orders of one purchase are never placed at the same instant; a phone
+ * placed in the tenant's zone, not its minute — two orders of one purchase are never placed at the same instant; a phone
  * by its digits; the pieces as a set, each its name with every attribute that is set, so the order they were typed in
  * is no difference.</p>
  */
@@ -51,7 +51,7 @@ function comparable(row: CompareRow, d: TrackedOrderDetailDto): string {
   const o = d.order;
   switch (row) {
     case 'orderedAt':
-      return shopDayOf(o.orderedAt);
+      return tenantDayOf(o.orderedAt);
     case 'status':
       return o.status;
     case 'customer':

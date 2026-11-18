@@ -1,10 +1,11 @@
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// A WhatsApp customer is a record: the same phone and folded name as an order's key, and the last address the shop
+/// A WhatsApp customer is a record: the same phone and folded name as an order's key, and the last address the tenant
 /// sent to — never one older than the address it already holds.
 /// </summary>
 public class WhatsAppCustomerTests
@@ -88,7 +89,7 @@ public class WhatsAppCustomerTests
         var open = Order(Now, "Kapı");
         Assert.Equal(OrderTrackingErrors.NotCancelled, open.CanDelete().Error);
 
-        open.Cancel(Now);
+        open.Cancel(Now, TestChoices.Reason());
         Assert.True(open.CanDelete().IsSuccess);
 
         var web = TrackedOrder.Import(

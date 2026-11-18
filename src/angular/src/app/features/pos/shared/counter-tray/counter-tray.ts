@@ -48,7 +48,7 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
 
   readonly buttons = input.required<readonly KindButton<T>[]>();
 
-  /** Which way the metal moves: the shop sells what it gives and buys what it takes. */
+  /** Which way the metal moves: the tenant sells what it gives and buys what it takes. */
   readonly side = input.required<ValuationSide>();
   readonly currency = input.required<DisplayCurrency>();
 
@@ -126,7 +126,7 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
   });
 
   /**
-   * The tiles the open button offers. What the shop takes in is of any karat; what it hands over is gold
+   * The tiles the open button offers. What the tenant takes in is of any karat; what it hands over is gold
    * at 24 ayar alone — the giving side's shelf is gram altın, see `givenShelf`.
    */
   protected readonly openShelf = computed<ValuableShelf | null>(() => {

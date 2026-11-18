@@ -6,55 +6,55 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.Compliance;
 
-/// <summary>The platform's MASAK switch: a platform admin has no shop, so the handler must name the one it changes.</summary>
+/// <summary>The platform's MASAK switch: a platform admin has no tenant, so the handler must name the one it changes.</summary>
 [Collection(SqlServerCollection.Name)]
 public class TenantComplianceSwitchTests(SqlServerFixture fixture)
 {
-    private async Task<int> ShopWithSettingsAsync()
+    private async Task<int> TenantWithSettingsAsync()
     {
-        var shop = await ShopSeed.ShopAsync(fixture);
+        var tenant = await TenantSeed.TenantAsync(fixture);
         await using var db = fixture.CreateContext();
-        db.TenantSettings.Add(new TenantSettings { TenantId = shop });
+        db.TenantSettings.Add(new TenantSettings { TenantId = tenant });
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
-    private async Task<bool> IsOnAsync(int shop)
+    private async Task<bool> IsOnAsync(int tenant)
     {
         await using var db = fixture.CreateContext();
         return await db
             .TenantSettings.IgnoreQueryFilters()
-            .Where(s => s.TenantId == shop)
+            .Where(s => s.TenantId == tenant)
             .Select(s => s.ComplianceEnabled)
             .SingleAsync();
     }
 
-    private async Task<Result> SetAsync(int shop, bool enabled)
+    private async Task<Result> SetAsync(int tenant, bool enabled)
     {
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         return await new SetTenantComplianceCommandHandler(db).Handle(
-            new SetTenantComplianceCommand(shop, enabled),
+            new SetTenantComplianceCommand(tenant, enabled),
             CancellationToken.None
         );
     }
 
     [RequiresDockerFact]
-    public async Task TurningOneShopOff_LeavesTheOthersOn_AndOnTurnsItBack()
+    public async Task TurningOneTenantOff_LeavesTheOthersOn_AndOnTurnsItBack()
     {
-        var shop = await ShopWithSettingsAsync();
-        var other = await ShopWithSettingsAsync();
-        Assert.True(await IsOnAsync(shop));
+        var tenant = await TenantWithSettingsAsync();
+        var other = await TenantWithSettingsAsync();
+        Assert.True(await IsOnAsync(tenant));
 
-        Assert.True((await SetAsync(shop, false)).IsSuccess);
-        Assert.False(await IsOnAsync(shop));
+        Assert.True((await SetAsync(tenant, false)).IsSuccess);
+        Assert.False(await IsOnAsync(tenant));
         Assert.True(await IsOnAsync(other));
 
-        Assert.True((await SetAsync(shop, true)).IsSuccess);
-        Assert.True(await IsOnAsync(shop));
+        Assert.True((await SetAsync(tenant, true)).IsSuccess);
+        Assert.True(await IsOnAsync(tenant));
     }
 
     [RequiresDockerFact]
-    public async Task AShopWithoutSettings_IsNotFound()
+    public async Task ATenantWithoutSettings_IsNotFound()
     {
         var result = await SetAsync(int.MaxValue, false);
 

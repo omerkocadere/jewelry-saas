@@ -9,7 +9,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// The one rule the whole profit model rests on: what is this leg worth in has?
 /// </summary>
 /// <remarks>
-/// <para>Every figure here is one the owner gave, on the shop's own numbers — has altın 7.000 ₺, 14K
+/// <para>Every figure here is one the owner gave, on the tenant's own numbers — has altın 7.000 ₺, 14K
 /// counted at 570 milyem, a çeyrek at 1,605 has. They are pinned because a fiş's profit is the
 /// difference between two of these sums, and a difference is far more sensitive than either side: a
 /// milyem astray on the scrap turns a 0,054 gain into a 0,028 one and nothing on the screen looks
@@ -23,7 +23,7 @@ public class FineValuationTests
     private const decimal HasAltinUsd = 200m;
     private const decimal HasGumusTry = 60m;
 
-    /// <summary>The shop counts 14K at 570 milyem, fifteen under the 585 hallmark.</summary>
+    /// <summary>The tenant counts 14K at 570 milyem, fifteen under the 585 hallmark.</summary>
     private const decimal Milyem14K = 0.570m;
 
     private const int CeyrekId = 7;
@@ -31,9 +31,9 @@ public class FineValuationTests
 
     private static readonly DateTimeOffset ReadAt = new(2026, 9, 16, 11, 32, 0, TimeSpan.Zero);
 
-    /// <summary>The shop's board as the Valuer would hand it over: both metals, its çarpanları.</summary>
+    /// <summary>The tenant's board as the Valuer would hand it over: both metals, its çarpanları.</summary>
     /// <remarks>
-    /// <b>Already resolved, because that is what a board is.</b> Every fallback — the shop's own figure
+    /// <b>Already resolved, because that is what a board is.</b> Every fallback — the tenant's own figure
     /// where it set one, the hallmark where it did not — is spent by <see cref="ValuationRates"/> while
     /// the board is built, so a valuable missing from this table is not an unconfigured one but one
     /// nothing can speak for at all. That is how a retired coin reaches a fiş as unvalued rather than as
@@ -76,7 +76,7 @@ public class FineValuationTests
         };
     }
 
-    /// <summary>The shop's board with one valuable counted at <paramref name="fineGramsPerUnit"/>.</summary>
+    /// <summary>The tenant's board with one valuable counted at <paramref name="fineGramsPerUnit"/>.</summary>
     private static ValuationBoard BoardCounting(ValuableRef asset, decimal fineGramsPerUnit) =>
         Board() with
         {
@@ -89,9 +89,9 @@ public class FineValuationTests
     // ── Metal over the counter ────────────────────────────────────────────────
 
     [Fact]
-    public void Gold_CountsAtTheShopsOwnHasMilyem()
+    public void Gold_CountsAtTheTenantsOwnHasMilyem()
     {
-        // 2,60 g of 14K at 570 milyem. The 585 hallmark is what it is made of; 570 is what the shop
+        // 2,60 g of 14K at 570 milyem. The 585 hallmark is what it is made of; 570 is what the tenant
         // counts it as, and the fifteen milyem between them is the money.
         Assert.Equal(1.482m, GoldOf(ValuableRef.Gold(Karat.Karat14), 2.60m));
     }
@@ -99,12 +99,12 @@ public class FineValuationTests
     [Fact]
     public void Gold_WithNoRowOfItsOwn_CountsAtTheHallmark()
     {
-        // An unconfigured shop earns exactly nothing on the purchase rather than a margin nobody set.
+        // An unconfigured tenant earns exactly nothing on the purchase rather than a margin nobody set.
         Assert.Equal(1.521m, GoldOf(ValuableRef.Gold(Karat.Karat14), 2.60m, Board(scrapConfigured: false)));
     }
 
     [Fact]
-    public void Coins_CountAtTheShopsHasCarpani()
+    public void Coins_CountAtTheTenantsHasCarpani()
     {
         Assert.Equal(3.210m, GoldOf(ValuableRef.Coin(CeyrekId), 2m));
     }
@@ -124,16 +124,16 @@ public class FineValuationTests
     }
 
     /// <summary>
-    /// <b>A gram altın counts at the shop's own çarpan, exactly as a çeyrek does</b> — at or under its 995
-    /// hallmark, where the shop counts any gold it takes in: a refinery pays for the metal and not a milyem
+    /// <b>A gram altın counts at the tenant's own çarpan, exactly as a çeyrek does</b> — at or under its 995
+    /// hallmark, where the tenant counts any gold it takes in: a refinery pays for the metal and not a milyem
     /// more, so the settings refuse a çarpan over the mark. Only its satış may pass it.
     /// </summary>
     /// <remarks>
     /// This was the one instrument with no figure of its own: the bar read <c>PureMetal.GoldGrams</c>
-    /// and never the board, so there was nowhere for a shop to say otherwise.
+    /// and never the board, so there was nowhere for a tenant to say otherwise.
     /// </remarks>
     [Fact]
-    public void GramGold_CountsAtTheShopsOwnCarpan_NotItsHallmark()
+    public void GramGold_CountsAtTheTenantsOwnCarpan_NotItsHallmark()
     {
         var board = BoardCounting(ValuableRef.Gold(Karat.Karat24), 0.990m);
 
@@ -150,12 +150,12 @@ public class FineValuationTests
 
     /// <summary>
     /// <b>The silver bar gets its own çarpan too — and 999 is a hallmark, not a ceiling.</b> It is the one
-    /// figure a shop may count over its mark: a certified bar changes hands above its metal content, so a
-    /// shop booking one at 999 understates what it holds and hands the premium away the first time it
+    /// figure a tenant may count over its mark: a certified bar changes hands above its metal content, so a
+    /// tenant booking one at 999 understates what it holds and hands the premium away the first time it
     /// sells one.
     /// </summary>
     [Fact]
-    public void ASilverBar_CountsAtTheShopsOwnCarpan()
+    public void ASilverBar_CountsAtTheTenantsOwnCarpan()
     {
         var board = BoardCounting(ValuableRef.SilverBar(Karat.Silver999), 1.002m);
 
@@ -316,9 +316,7 @@ public class FineValuationTests
     {
         // The silver bracelet's grams are fine silver. Handed back bare, a caller would add them to
         // the has altın column and every figure on the fiş would still look ordinary.
-        Assert.Throws<InvalidOperationException>(
-            () => FineValuation.OfProduct(SilverBracelet(), FineMetal.Gold)
-        );
+        Assert.Throws<InvalidOperationException>(() => FineValuation.OfProduct(SilverBracelet(), FineMetal.Gold));
 
         Assert.Throws<InvalidOperationException>(() => FineValuation.OfProduct(GoldRing(), FineMetal.Silver));
     }

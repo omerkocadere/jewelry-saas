@@ -66,11 +66,11 @@ export class TenantSettings {
   }
 
   /**
-   * How far outside the shop's own figure staff may close a deal.
+   * How far outside the tenant's own figure staff may close a deal.
    *
    * <p>A draft rather than a direct bind: `p-inputnumber` writes on every keystroke, and each digit
-   * on the way to "10" would be a rule the shop briefly had and a request the server briefly took.
-   * Re-seeded whenever the saved value changes, so a rejected save shows what the shop actually has
+   * on the way to "10" would be a rule the tenant briefly had and a request the server briefly took.
+   * Re-seeded whenever the saved value changes, so a rejected save shows what the tenant actually has
    * rather than what was typed at it.</p>
    *
    * <p>Null while the box is empty: `p-inputnumber` hands over no figure for an emptied box. Read it
@@ -81,7 +81,7 @@ export class TenantSettings {
   );
 
   /**
-   * The latitude the box holds. An emptied box is no latitude at all — 0, the shop's price as the
+   * The latitude the box holds. An emptied box is no latitude at all — 0, the tenant's price as the
    * limit — which is what the sentence under the box says of it and what leaving the box saves.
    */
   protected readonly typedLatitude = computed(() => this.latitudeDraft() ?? 0);
@@ -104,7 +104,7 @@ export class TenantSettings {
     ),
   );
 
-  /** Commits the typed figure, if it is a different figure and one the shop may have. */
+  /** Commits the typed figure, if it is a different figure and one the tenant may have. */
   async onLatitudeCommit(): Promise<void> {
     const previous = this.settings()?.sellerLatitudePercent ?? 0;
     const percent = this.typedLatitude();
@@ -112,7 +112,7 @@ export class TenantSettings {
     // Blur fires on every tab-through, including the ones that changed nothing.
     if (percent === previous) return;
 
-    // Said under the box. The shop keeps the latitude it had, and the counter never sees this one:
+    // Said under the box. The tenant keeps the latitude it had, and the counter never sees this one:
     // `saveSetting` would have applied it to the session before the server answered.
     if (this.latitudeRefusal() !== null) return;
 
@@ -137,7 +137,7 @@ export class TenantSettings {
    * <p>Applied before the response so the control does not sit at its old value while the request
    * runs, and reverted on failure — a control here reports the <i>saved</i> setting, never the
    * attempted one. Written once because a toggle that keeps the position the server rejected is a
-   * shop running on a rule it does not have, and that failure is invisible until it matters.</p>
+   * tenant running on a rule it does not have, and that failure is invisible until it matters.</p>
    *
    * @param key The `tenantSettings.{key}Saved` / `{key}Error` message pair.
    */

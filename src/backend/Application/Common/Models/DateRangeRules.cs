@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.Common.Models;
 /// midnight, its last day the next midnight, and a report counts hundreds of days back from the day it is read as of. At
 /// the calendar's own edges that arithmetic throws: <c>To=9999-12-31</c> has no next midnight, and
 /// <c>AsOf=0001-01-02</c> no 400 days before it — each was a 500, logged at Error, for what is only a mistyped date. No
-/// shop has a record outside <see cref="Earliest"/>–<see cref="Latest"/>, and a future day inside them ("this month",
+/// tenant has a record outside <see cref="Earliest"/>–<see cref="Latest"/>, and a future day inside them ("this month",
 /// asked on the 5th) stays a fair question.</para>
 ///
 /// <para>One copy, beside <see cref="PagingRules"/>, for the reason that one exists: bounds written per validator drift.</para>

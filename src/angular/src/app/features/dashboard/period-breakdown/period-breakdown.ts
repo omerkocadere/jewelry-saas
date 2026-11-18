@@ -196,10 +196,10 @@ export class PeriodBreakdown {
   }
 
   /**
-   * Whether a dimension can say anything about this shop at all, whatever the period.
+   * Whether a dimension can say anything about this tenant at all, whatever the period.
    *
    * A one-row list is a restatement of the total. The server already leaves the store list empty
-   * when the page is narrowed to one store; a shop that *has* only one store, and one that sells
+   * when the page is narrowed to one store; a tenant that *has* only one store, and one that sells
    * nothing with a purity, are the same case from the other side.
    */
   private says(dimension: ShareDimension, rows: readonly PeriodBreakdownRowDto[]): boolean {

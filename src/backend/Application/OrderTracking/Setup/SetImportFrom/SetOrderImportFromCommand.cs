@@ -21,11 +21,10 @@ internal sealed class SetOrderImportFromCommandHandler(
         var tenantId = currentUser.TenantId!.Value;
         var settings = await OrderTrackingSettingsStore.GetOrCreateAsync(
             context,
-            tenantId,
             timeProvider.GetUtcNow(),
             cancellationToken
         );
-        settings.SetImportFrom(request.ImportFrom.AtShopMidnight());
+        settings.SetImportFrom(request.ImportFrom.AtTenantMidnight());
         settings.RereadOrders();
         await context.SaveChangesAsync(cancellationToken);
 

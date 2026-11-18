@@ -56,7 +56,7 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class ValuationSettingsService {
   private readonly http = inject(HttpClient);
   /**
-   * @summary The shop's whole valuation sheet, complete with defaults
+   * @summary The tenant's whole valuation sheet, complete with defaults
    */
   getValuationSettings<TData = ValuationSettingsDto>(
     options?: HttpClientBodyOptions,

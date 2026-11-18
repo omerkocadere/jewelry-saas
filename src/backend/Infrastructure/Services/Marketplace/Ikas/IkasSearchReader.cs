@@ -5,7 +5,7 @@ using Microsoft.Extensions.Caching.Hybrid;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>Whose orders a search reads, over which days, in which parcel state.</summary>
-/// <param name="Period">The days searched; null for every order the shop has.</param>
+/// <param name="Period">The days searched; null for every order the tenant has.</param>
 internal sealed record IkasSearchScope(IkasCredentials Credentials, IkasOrderPeriod? Period, string? PackageStatus);
 
 /// <summary>The orders a search found, best match first.</summary>
@@ -21,11 +21,11 @@ internal sealed record IkasSearchMatches(List<WireOrder> Orders, int? ScanLimit)
 /// (<see cref="IkasSearchText.CountedWords"/>), so "gmail ayse" reads the few Ayşes rather than hundreds of gmail
 /// addresses; the other words are matched here, and a counted word in no order ends the search.</para>
 /// <para>Every page of that word is read, at once, up to <see cref="MaxScannedPages"/> — each a call against the
-/// shop's budget at ikas, which <see cref="IkasCallBudget"/> keeps — and where the reading stopped is said, never left
-/// for the list to look complete.</para>
+/// tenant's budget at ikas, which <see cref="IkasCallBudget"/> keeps — and where the reading stopped is said, never
+/// left for the list to look complete.</para>
 /// <para><b>A search's ranked rows are kept for its later pages</b>, in L1 only
 /// (<see cref="HybridCacheEntryFlags.DisableDistributedCache"/>), so turning Redis on never writes a customer's name to it,
-/// and keyed by <see cref="IkasCredentials.CacheScope"/> — the shop, and credentials that change on every connect.</para>
+/// and keyed by <see cref="IkasCredentials.CacheScope"/> — the tenant, and credentials that change on every connect.</para>
 /// </remarks>
 internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOptions<IkasOptions> options)
 {
@@ -158,7 +158,7 @@ internal sealed class IkasSearchReader(IkasAdminApi api, HybridCache cache, IOpt
         };
     }
 
-    /// <summary>One shop's question: its days, its parcel state and its words, folded — never another shop's or period's.</summary>
+    /// <summary>One tenant's question: its days, its parcel state and its words, folded — never another tenant's or period's.</summary>
     private static string SearchKey(IkasSearchScope scope, IkasSearchText text) =>
         $"marketplace:ikas:search:{scope.Credentials.CacheScope}:{scope.Period?.From.ToUnixTimeMilliseconds()}"
         + $":{scope.Period?.To.ToUnixTimeMilliseconds()}:{scope.PackageStatus}:{string.Join(' ', text.Words)}";

@@ -63,7 +63,7 @@ public static class ImageDecoder
     /// shorter side — for an upload whose smallest honest size is not a product photo's.
     /// </summary>
     /// <param name="minResolution">
-    /// The fewest pixels either side may have. A shop logo passes 1: a sign is a strip, and 600 by 120 is an
+    /// The fewest pixels either side may have. A tenant logo passes 1: a sign is a strip, and 600 by 120 is an
     /// ordinary logo that the photo floor would refuse. Every other limit — the format, the file size, the
     /// ceiling — still comes from <paramref name="options"/>.
     /// </param>

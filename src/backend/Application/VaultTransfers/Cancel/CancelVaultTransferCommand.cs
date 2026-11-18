@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.VaultTransfers.Cancel;
 /// <remarks>
 /// Only the person who started it, or an admin — <see cref="VaultTransferAccess.CancelRefusal"/>, the
 /// rule a transfer's reads answer with too. A receiving-side refusal is a rejection — a different
-/// word for the shop and a different row in the history, because "I changed my mind" and "I would not
+/// word for the tenant and a different row in the history, because "I changed my mind" and "I would not
 /// accept this" are not the same thing to look back on.
 ///
 /// <para>The same audience as a review is told (<see cref="VaultTransferAudience"/>): the receiving side

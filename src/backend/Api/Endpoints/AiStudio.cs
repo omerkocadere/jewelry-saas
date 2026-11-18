@@ -37,12 +37,12 @@ public sealed class AiStudio : IEndpointGroup
         // for the inspiration gallery.
         //
         // A second sub-group, never a widening of the one above, and the difference is data loss rather than
-        // style. The global tenant filter is a NO-OP for SuperAdmin (CurrentTenantId is null), and
-        // DeleteAsset / SetAssetFavorite / LinkAssetToProduct have zero tenant logic
-        // in their handlers — their isolation is that filter, and the shop every caller is known to stand in
-        // before it. So the two queries mapped here are the only requests of the group that declare
-        // IOpenToSuperAdmin: every other one is refused for a caller with no shop before its handler runs
-        // (TenantValidationBehaviour), and the policy above says the same a step earlier, at the door.
+        // style. DeleteAsset / SetAssetFavorite / LinkAssetToProduct have zero tenant logic in their
+        // handlers — their isolation is the global tenant filter, and the tenant every caller is known to stand
+        // in before it. A SuperAdmin stands in none, so the two queries mapped here are the only requests of
+        // the group that declare IOpenToSuperAdmin: every other one is refused for a caller with no tenant
+        // before its handler runs (TenantValidationBehaviour), and the policy above says the same a step
+        // earlier, at the door.
         var readAcross = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.CanManageStoreOrSuperAdminPolicy);
@@ -106,8 +106,8 @@ public sealed class AiStudio : IEndpointGroup
             .Produces(StatusCodes.Status204NoContent); // no in-flight job — the normal, quiet case
 
         // ===== Library (S4): browse / export / delete rendered variations =====
-        // On readAcross: a SuperAdmin sees every tenant's library (the filter no-ops for them) and can narrow
-        // with ?TenantId=. A tenant caller is unaffected — the filter still pins them to their own rows.
+        // On readAcross: a SuperAdmin sees every tenant's library (its handler reads across tenants for them) and
+        // can narrow with ?TenantId=. A tenant caller is unaffected — the filter still pins them to their own rows.
         readAcross
             .MapGet(GetLibrary, "library")
             .Produces<PaginatedList<AiStudioLibraryItemDto>>(StatusCodes.Status200OK);

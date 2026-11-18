@@ -11,5 +11,6 @@ public sealed class SaveProductionStageCommandValidator : AbstractValidator<Save
             .MaximumLength(ProductionStage.NameMaxLength)
             .WithName(localizer["PropertyName.Name"]);
         RuleFor(x => x.SortOrder).InclusiveBetween(0, 999).WithName(localizer["PropertyName.SortOrder"]);
+        RuleFor(x => x.Color).IsInEnum().WithName(localizer["PropertyName.Color"]);
     }
 }

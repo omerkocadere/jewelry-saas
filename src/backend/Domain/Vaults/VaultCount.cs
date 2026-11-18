@@ -12,7 +12,7 @@ namespace KuyumSmart.Domain.Vaults;
 /// "gün açılışı"; the row says <see cref="VaultCount"/>.</para>
 ///
 /// <para><b>One open count per drawer.</b> Enforced by a filtered unique index, not by a check in a
-/// handler: two sheets open at once are two people counting the same drawer, and the shop would be
+/// handler: two sheets open at once are two people counting the same drawer, and the tenant would be
 /// left with two different answers to one question.</para>
 ///
 /// <para><b>Closing writes nothing to the drawer.</b> It records, per line, what was counted and how

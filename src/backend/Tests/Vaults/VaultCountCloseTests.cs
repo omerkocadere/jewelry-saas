@@ -1,8 +1,7 @@
-using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultCounts.Close;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -18,13 +17,13 @@ namespace KuyumSmart.Tests.Vaults;
 /// the close does <i>not</i> write, and what a sale arriving mid-close has to wait for.</para>
 ///
 /// <para>One drawer holding 30 g of 22-ayar hurda, ₺5.000 and $200. The hurda is counted at 28, the lira
-/// at 5.000; the dollars are not counted at all. A second drawer in the same shop holds ₺5.000 and is
+/// at 5.000; the dollars are not counted at all. A second drawer in the same tenant holds ₺5.000 and is
 /// not being counted.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class VaultCountCloseTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly ValuableRef Scrap22 = ValuableRef.Gold(Karat.Karat22);
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
@@ -46,12 +45,6 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
         await db.Vaults.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         db.Stores.Add(store);
@@ -176,7 +169,7 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
     ///
     /// <para><b>The other drawer goes first, and must finish.</b> The table here holds a handful of rows,
     /// which is when the optimizer would rather scan it — and a scan under the close's range lock holds
-    /// every drawer in every shop. The neighbour completing while the close is still open is what says
+    /// every drawer in every tenant. The neighbour completing while the close is still open is what says
     /// the lock is the counted drawer's alone.</para>
     ///
     /// <para><b>The counted drawer's payout must not finish</b> in three quarters of a second; without the

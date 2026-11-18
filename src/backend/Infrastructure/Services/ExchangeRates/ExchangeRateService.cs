@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
@@ -45,7 +46,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// place a copy comes from, so every reader meets the same silence.</para>
 /// </remarks>
 public sealed class ExchangeRateService(
-    IServiceScopeFactory scopeFactory,
+    IDataScopeRunner scopes,
     IApplicationDbContext dbContext,
     IOptionsSnapshot<ExchangeRateOptions> options,
     HybridCache hybridCache,
@@ -343,6 +344,9 @@ public sealed class ExchangeRateService(
     /// already disposed. One client disconnecting would then fail the load for everybody still
     /// waiting on it, surfacing as every instrument reading Unavailable: a dead feed, from a healthy
     /// one. A scope of its own lives exactly as long as the load and belongs to no request.</para>
+    ///
+    /// <para><b>That scope is the platform's</b> (<see cref="IDataScopeRunner.InPlatformAsync{T}"/>): the rates are
+    /// the platform's own rows, and the copy serves every tenant alike, so no caller's scope is the load's.</para>
     /// </remarks>
     private async Task<RateSnapshot> LoadAsync(CancellationToken cancellationToken)
     {
@@ -365,14 +369,14 @@ public sealed class ExchangeRateService(
         // row can be taken for the copy that includes it — the one a deletion could not rule out.
         return _snapshot = await hybridCache.GetOrCreateAsync(
             $"{SnapshotCacheKey}:{feed.Version}",
-            (Scopes: scopeFactory, settings.MaxRateAgeMinutes, settings.SnapshotRowsPerPair),
+            (Scopes: scopes, settings.MaxRateAgeMinutes, settings.SnapshotRowsPerPair),
             static async (state, ct) =>
             {
-                await using var scope = state.Scopes.CreateAsyncScope();
-
-                var rates = await scope
-                    .ServiceProvider.GetRequiredService<RateStore>()
-                    .LoadAsync(state.MaxRateAgeMinutes, state.SnapshotRowsPerPair, ct);
+                var rates = await state.Scopes.InPlatformAsync(services =>
+                    services
+                        .GetRequiredService<RateStore>()
+                        .LoadAsync(state.MaxRateAgeMinutes, state.SnapshotRowsPerPair, ct)
+                );
 
                 return new RateSnapshot(Interlocked.Increment(ref s_loads), rates);
             },

@@ -90,7 +90,7 @@
           <app-invoice-figures [figures]="figures" [currency]="currency" />
         </div>
       } @else {
-        <!-- A shop that never set a share has no figures until one is typed here. -->
+        <!-- A tenant that never set a share has no figures until one is typed here. -->
         <p-message severity="warn" size="small">{{ t('invoicing.sale.shareNeeded') }}</p-message>
       }
 

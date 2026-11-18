@@ -5,14 +5,14 @@ using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.TenantInvoicing.Common;
 
-/// <summary>The ways a shop sells: over the counter, online, both — or, on a plan that names neither, none.</summary>
+/// <summary>The ways a tenant sells: over the counter, online, both — or, on a plan that names neither, none.</summary>
 /// <param name="AtCounter">Its plan has the counter: its fişler are numbered from a normal-sale e-Arşiv prefix.</param>
 /// <param name="Online">Its plan has the online orders: their invoices are numbered from an internet-sale e-Arşiv prefix.</param>
 public readonly record struct SellingWays(bool AtCounter, bool Online);
 
-/// <summary>Reads and changes another shop's invoicing, for the platform admin who manages it.</summary>
+/// <summary>Reads and changes another tenant's invoicing, for the platform admin who manages it.</summary>
 /// <remarks>
-/// The session names no shop, so the shop is the caller's to name — and it is checked to exist, so a wrong id is a
+/// The session names no tenant, so the tenant is the caller's to name — and it is checked to exist, so a wrong id is a
 /// "not found" and never a settings row created for nobody.
 /// </remarks>
 public sealed class TenantInvoicingService(
@@ -34,7 +34,7 @@ public sealed class TenantInvoicingService(
         return await DescribeAsync(tenantId, await settings.FindAsync(tenantId, cancellationToken), cancellationToken);
     }
 
-    /// <summary>Applies <paramref name="change"/> to the shop's settings — created on the first change — and describes them as saved.</summary>
+    /// <summary>Applies <paramref name="change"/> to the tenant's settings — created on the first change — and describes them as saved.</summary>
     public async Task<Result<TenantInvoicingDto>> ChangeAsync(
         int tenantId,
         Func<InvoicingSettings, Result> change,
@@ -57,10 +57,10 @@ public sealed class TenantInvoicingService(
         CancellationToken cancellationToken
     ) => ChangeAsync(tenantId, InvoicingSettingsService.Always(change), cancellationToken);
 
-    /// <summary>The ways the shop sells, as its plan has them — which is which e-Arşiv prefix its account has to have.</summary>
+    /// <summary>The ways the tenant sells, as its plan has them — which is which e-Arşiv prefix its account has to have.</summary>
     /// <remarks>
-    /// Read here for the dialog, which draws a prefix box for each, and for the account's validator, which holds a shop
-    /// that sells one way to that way's prefix: one reading, so the form cannot ask for what the save does not.
+    /// Read here for the dialog, which draws a prefix box for each, and for the account's validator, which holds a
+    /// tenant that sells one way to that way's prefix: one reading, so the form cannot ask for what the save does not.
     /// </remarks>
     public async Task<SellingWays> SellingWaysAsync(int tenantId, CancellationToken cancellationToken)
     {

@@ -14,7 +14,7 @@ public sealed class SetInvoiceAutoIssueCommandValidator : AbstractValidator<SetI
         RuleFor(x => x.FromDay)
             .Must(day =>
             {
-                var today = timeProvider.GetShopToday();
+                var today = timeProvider.GetTenantToday();
                 return day <= today && day >= today.AddDays(-MaxDaysBack);
             })
             .When(x => x.FromDay.HasValue)

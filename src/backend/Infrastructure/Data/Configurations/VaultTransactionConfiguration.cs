@@ -56,13 +56,15 @@ public sealed class VaultTransactionConfiguration : IEntityTypeConfiguration<Vau
             });
 
         // A source's transactions on every drawer it touched — cancelling a fiş reverses each of them.
-        // Led by the source rather than the tenant: the tenant filter is an OR that also admits a
-        // SuperAdmin, so a leading TenantId is never sought on (measured: a scan of the index).
+        // Led by the source rather than the tenant: measured when the tenant filter was an OR that also
+        // admitted a SuperAdmin, a leading TenantId was a scan of the index. The filter is one equality now,
+        // and a source still seeks.
         builder.HasIndex(t => new { t.SourceKind, t.SourceId }).HasFilter("[SourceId] IS NOT NULL");
 
         // A line's drawer is its transaction's drawer. The foreign key covers both columns, so the
         // database refuses a movement that moved one drawer's balance while listed under another's
-        // history; the (Id, VaultId) pair becomes an alternate key for it to point at.
+        // history; the (Id, VaultId) pair becomes an alternate key for it to point at. It holds the tenant through the
+        // drawer: the movement and the transaction are each held to that drawer's tenant by the pair.
         builder
             .HasMany(t => t.Movements)
             .WithOne(m => m.Transaction)
@@ -74,7 +76,8 @@ public sealed class VaultTransactionConfiguration : IEntityTypeConfiguration<Vau
         builder
             .HasOne<Vault>()
             .WithMany()
-            .HasForeignKey(t => t.VaultId)
+            .HasForeignKey(t => new { t.TenantId, t.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             // A drawer is closed, never deleted out from under the transactions that explain where its
             // contents went.
             .OnDelete(DeleteBehavior.Restrict);

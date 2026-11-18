@@ -3,8 +3,8 @@
  * downstream can check.
  *
  * <p>Two screens ask it, which is why it lives here rather than beside either: the counter typing a has
- * altın rate on a fiş while the feed is silent, and the owner setting the shop's own has fiyatı on the
- * valuation sheet. The second needs it more. A fiş's typed rate values that one document; a shop figure
+ * altın rate on a fiş while the feed is silent, and the owner setting the tenant's own has fiyatı on the
+ * valuation sheet. The second needs it more. A fiş's typed rate values that one document; a tenant figure
  * outranks the feed and stays in force, so one typed wrong misprices every document until somebody
  * notices — and a percentage printed beside it is what makes "somebody notices" the same minute rather
  * than next quarter.</p>

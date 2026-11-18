@@ -6,7 +6,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -15,14 +14,14 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Reports;
 
 /// <summary>
-/// A shop that takes in exactly what it sells reads flat on the stock-flow chart.
+/// A tenant that takes in exactly what it sells reads flat on the stock-flow chart.
 /// </summary>
 /// <remarks>
 /// <para><b>The one assertion that spans both reports.</b> The chart draws
 /// <c>TenantReportDto.DailyAdded</c> against <c>SalesReportDto.Daily</c> as "what came in against what
 /// went out", and two bars in one pair have to be the same substance. They come from two handlers, two
 /// cache tags and two projections, so nothing but a test asserting them against each other can hold them
-/// together — and the failure mode is silent: the chart simply draws a shop that is not emptying out as
+/// together — and the failure mode is silent: the chart simply draws a tenant that is not emptying out as
 /// one that is.</para>
 ///
 /// <para><b>The fixture is the flat case.</b> One ring, taken in and sold on the same day at what its own
@@ -32,7 +31,7 @@ namespace KuyumSmart.Tests.Reports;
 [Collection(SqlServerCollection.Name)]
 public class StockFlowPairingTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Now = new(2026, 9, 19, 9, 0, 0, TimeSpan.Zero);
 
@@ -60,12 +59,6 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
             await db.Categories.ExecuteDeleteAsync();
             await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
 
             var store = new Store { TenantId = Tenant, Name = "Avcılar" };
             var rings = new Category { Code = "YUZ", Name = "Yüzük" };
@@ -130,12 +123,10 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
             new GetTenantReportQuery(),
             CancellationToken.None
         );
-        var sales = await new GetSalesReportQueryHandler(
-            context,
-            new FakeCurrentUser(),
-            SeededGoldCoinCatalog.Over(context),
-            clock
-        ).Handle(new GetSalesReportQuery(), CancellationToken.None);
+        var sales = await new GetSalesReportQueryHandler(context, SeededGoldCoinCatalog.Over(context), clock).Handle(
+            new GetSalesReportQuery(),
+            CancellationToken.None
+        );
 
         return new Both(stock.Value, sales.Value);
     }
@@ -154,11 +145,11 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
         Assert.Equal(RingHas, added.FineCostGoldGrams);
         Assert.Equal(RingHas, sold.ShelfFineValueGoldGrams);
 
-        // The reading the chart takes: a shop that took in what it sold is flat, to the milligram.
+        // The reading the chart takes: a tenant that took in what it sold is flat, to the milligram.
         Assert.Equal(0m, added.FineCostGoldGrams - sold.ShelfFineValueGoldGrams);
 
         // And neither side is the metal alone. Nominal on the intake side only — the shape this replaced —
-        // would have drawn this shop as 0,544 g down on the week, every week.
+        // would have drawn this tenant as 0,544 g down on the week, every week.
         Assert.NotEqual(RingMetal, added.FineCostGoldGrams);
         Assert.NotEqual(RingMetal, sold.ShelfFineValueGoldGrams);
     }

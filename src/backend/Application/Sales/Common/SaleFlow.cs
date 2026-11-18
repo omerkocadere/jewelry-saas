@@ -11,7 +11,13 @@ namespace KuyumSmart.Application.Sales.Common;
 /// this record only carries the answer. Who may read it is decided after the fold, over the finished
 /// summary.
 /// </param>
-internal sealed record ItemLineGroup(ValuableKind? Kind, FineMetal? Metal, int LineCount, decimal Amount, decimal? Fine);
+internal sealed record ItemLineGroup(
+    ValuableKind? Kind,
+    FineMetal? Metal,
+    int LineCount,
+    decimal Amount,
+    decimal? Fine
+);
 
 /// <summary>One (instrument, account, register) group of tender lines over a period, as SQL hands it over.</summary>
 /// <param name="Metal">The has the lines' fişler count in; <c>null</c> on a fixed-cost fiş.</param>
@@ -44,13 +50,19 @@ internal sealed record TenderLineGroup(
 /// that register and the net in that register unknown, never a partial sum.</para>
 ///
 /// <para>Pure, and tested without a database, for the same reason <c>TenderBreakdown</c> beside it is:
-/// this is arithmetic over rows SQL has already grouped, and arithmetic that decides what a shop
+/// this is arithmetic over rows SQL has already grouped, and arithmetic that decides what a tenant
 /// thinks it holds should be provable in milliseconds.</para>
 /// </remarks>
 internal static class SaleFlow
 {
     /// <summary>One goods line group, whichever side of the fiş it came from.</summary>
-    private readonly record struct GoodsLine(GoodsKind Kind, FineMetal? Metal, int LineCount, decimal Amount, decimal? Fine);
+    private readonly record struct GoodsLine(
+        GoodsKind Kind,
+        FineMetal? Metal,
+        int LineCount,
+        decimal Amount,
+        decimal? Fine
+    );
 
     /// <summary>What the drawer gave: money handed over, and the goods sold.</summary>
     public static (MoneyPaidDto Paid, GoodsSideDto Sold) SplitItems(IEnumerable<ItemLineGroup> groups)

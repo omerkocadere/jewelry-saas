@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import type {
   OrderChoicesDto,
   ProductionStageDto,
+  TrackedOrderCallDto,
   TrackedOrderEventDto,
   TrackedOrderLineDto,
 } from '@core/api/models';
@@ -32,10 +33,29 @@ import { DrawerModule } from 'primeng/drawer';
 import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
+import { DhlDoorGap } from '../dhl-door-gap';
 import { DuplicateIcon } from '../duplicate-icon';
 import { OrderDuplicatesPanel } from './order-duplicates-panel';
-import { lineAttributes, statusSeverity } from '../order-labels';
-import { OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
+import {
+  CARRIER_STEPS,
+  CARRIER_TAG_PT,
+  carrierDay,
+  carrierSaid,
+  carrierSentence,
+  carrierStepSeverity,
+} from '../dhl-labels';
+import {
+  conflictIsUrgent,
+  dhlConflictIsUrgent,
+  kindSeverity,
+  lineAttributes,
+  ORDER_MARK_PT,
+  statusSeverity,
+} from '../order-labels';
+import { CallBackDay } from '../call-back-day';
+import { activeNames } from '../note-choices';
+import { OrderCancelDialog } from './order-cancel-dialog';
+import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './order-dialogs';
 import { OrderCompareDialog } from './order-compare-dialog';
 import { OrderNotesPanel } from './order-notes-panel';
 import { OrderPaymentPanel } from './order-payment-panel';
@@ -46,7 +66,7 @@ import { OrderTermsPanel } from './order-terms-panel';
  * write on it, the production stage of each, the calls to the customer, and the order's timeline — who did
  * what, when.
  *
- * <p><b>Over the list, not a page of its own.</b> The shop goes through its orders one after another —
+ * <p><b>Over the list, not a page of its own.</b> The tenant goes through its orders one after another —
  * open, move a piece on, close, the next — and the list keeps its filters and its place behind. A link
  * may still open one: `?order=` on the list (see `OrderList.order`), which is also what a row's number
  * opens in a second tab.</p>
@@ -60,8 +80,11 @@ import { OrderTermsPanel } from './order-terms-panel';
  *
  * <p><b>Either channel is edited and cancelled here</b> (`TrackedOrder`): the form ("Güncelle"), the parcel
  * ("Kargo bilgisi"), the payment boxes. A web order so changed is marked "Güncellendi" by the server and ikas no longer
- * writes it back — said before each save on a web order not yet marked. A web order cancelled here is still to be
- * cancelled in ikas: the drawer says so until ikas reports the cancel (`channelStatus`). The shop's own decisions — the
+ * writes it back — said before each save on a web order not yet marked. A web order closed here, cancelled or returned,
+ * is still to be closed in ikas: until ikas reports it (`order.channelStatus`) the drawer says "Çakışma"
+ * (`order.hasChannelConflict`), amber while ikas has the order open and red once the parcel of a cancel has left
+ * (`conflictIsUrgent`), and offers "Siparişi geri aç" for a cancel, as every cancelled order does but one ikas cancelled
+ * too (`canReopen`). The tenant's own decisions — the
  * ship-after date, urgency, the mark, its notes — are edited where they are read, never in a dialog over the drawer:
  * `OrderTermsPanel` for the first three, `OrderNotesPanel` for the notes.</p>
  *
@@ -73,8 +96,10 @@ import { OrderTermsPanel } from './order-terms-panel';
   selector: 'app-order-detail',
   imports: [
     ButtonDirective,
+    CallBackDay,
     CurrencyPipe,
     DatePipe,
+    DhlDoorGap,
     DrawerModule,
     DrawerEscape,
     DrawerScrollBlocker,
@@ -85,7 +110,9 @@ import { OrderTermsPanel } from './order-terms-panel';
     ImagePreview,
     LoadError,
     Message,
+    OrderCallBackDialog,
     OrderCallDialog,
+    OrderCancelDialog,
     OrderCompareDialog,
     OrderNotesPanel,
     OrderPaymentPanel,
@@ -109,15 +136,23 @@ export class OrderDetail {
   protected readonly isOwner = inject(SessionStore).isTenantAdmin;
   protected readonly t = injectT();
   protected readonly statusSeverity = statusSeverity;
+  protected readonly kindSeverity = kindSeverity;
+  protected readonly carrierStepSeverity = carrierStepSeverity;
+  protected readonly carrierSentence = carrierSentence;
+  protected readonly carrierDay = carrierDay;
+  protected readonly carrierTagPt = CARRIER_TAG_PT;
+  protected readonly markPt = ORDER_MARK_PT;
+  protected readonly conflictIsUrgent = conflictIsUrgent;
+  protected readonly dhlConflictIsUrgent = dhlConflictIsUrgent;
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
 
   /** The order on screen; null closes the drawer. */
   readonly orderId = model<number | null>(null);
 
-  /** The shop's stages — the list has them already, for its own filter. */
+  /** The tenant's stages — the list has them already, for its own filter. */
   readonly stages = input<ProductionStageDto[]>([]);
 
-  /** The shop's ready-made notes — the list has them already, from the same read. */
+  /** The tenant's ready-made notes and cancel reasons — the list has them already, from the same read. */
   readonly noteChoices = input<OrderChoicesDto>();
 
   /** Its actions that leave the page (Düzenle, Tamir) open in a new tab: the entry form hosts it, and keeps what is typed. */
@@ -129,7 +164,21 @@ export class OrderDetail {
   /** The customer was tapped: the host opens their drawer over this one — or, when it is open under it, comes back. */
   readonly customerOpened = output<number>();
 
+  /**
+   * "Güncelle" is about to leave the host for the order's edit page, by a plain click on the link: the host leaves a way
+   * back, so that Back opens this drawer again. A new tab leaves the host as it is, and Ctrl, Shift or a middle click
+   * leave the link to the browser, which opens one.
+   */
+  readonly editOpened = output<number>();
+
   protected readonly isOpen = computed(() => this.orderId() !== null);
+
+  protected followEdit(event: MouseEvent, orderId: number): void {
+    if (this.inNewTab() || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
+      return;
+    }
+    this.editOpened.emit(orderId);
+  }
 
   constructor() {
     // Back closes the order instead of leaving the list — the rule every modal here follows.
@@ -149,22 +198,76 @@ export class OrderDetail {
   protected readonly loading = this.orderResource.isLoading;
 
   /**
-   * A web order cancelled here that ikas has not reported cancelled — its own status there unknown (null) or another —
-   * is still to be cancelled on the web shop. Said until ikas reports the cancel.
+   * What the conflict says: that the order is cancelled, or returned, here, and ikas's own status named ("ikas'ta ise
+   * «Hazırlanıyor» görünüyor") — or, where it is not read yet, that the close there is not known to be made. A web order
+   * closed here that ikas has closed neither way is the conflict (`TrackedOrder.InChannelConflict`, the server's rule);
+   * the drawer only words it.
    */
-  protected readonly stillToCancelOnIkas = computed(() => {
-    const d = this.detail();
-    return !!d && !d.isManual && d.order.status === 'Cancelled' && d.channelStatus !== 'Cancelled';
+  protected readonly conflictMessage = computed(() => {
+    const order = this.detail()?.order;
+    const returned = order?.status === 'Returned';
+    const status = order?.channelStatus;
+    if (!status)
+      return returned
+        ? this.t('orderTracking.conflict.messageReturnedUnread')
+        : this.t('orderTracking.conflict.messageUnread');
+    const named = { status: this.t(`orderTracking.status.${status}`) };
+    return returned
+      ? this.t('orderTracking.conflict.messageReturned', named)
+      : this.t('orderTracking.conflict.message', named);
+  });
+
+  /**
+   * What the DHL conflict says: the order is cancelled here but DHL's parcel is still tied to it, at DHL's own step — a
+   * parcel to stop — or, once DHL has brought it back, only the match left to take off. Worded by the parcel, whichever
+   * channel the order came by: a typed order has no ikas status to name. The server's rule is
+   * `TrackedOrder.InDhlConflict`; the drawer only words it.
+   */
+  protected readonly dhlConflictMessage = computed(() => {
+    const step = this.detail()?.order.carrierStep;
+    if (!step || step === 'Returned') return this.t('orderTracking.dhlConflict.messageReturned');
+    return this.t('orderTracking.dhlConflict.message', {
+      step: this.t(`orderTracking.carrierStep.${step}`),
+    });
   });
 
   /** The stages a piece can be moved to: the active ones. */
   protected readonly stageOptions = computed(() => this.stages().filter((stage) => stage.isActive));
 
+  /** The cancel reasons the dialog offers: the tenant's, the ones in use. */
+  protected readonly cancelReasonNames = computed(() => activeNames(this.noteChoices()?.cancelReasons));
+
+  /**
+   * Each stage no longer in use with the list in use beside it — the choices of a piece still standing on it, so its
+   * box names where the piece is instead of reading empty. One array per such stage, held, so the box is not handed a
+   * new list on every pass.
+   */
+  private readonly choicesWithRetired = computed(
+    () =>
+      new Map(
+        this.stages()
+          .filter((stage) => !stage.isActive)
+          .map((stage): [number, ProductionStageDto[]] => [stage.id, [...this.stageOptions(), stage]]),
+      ),
+  );
+
+  protected stagesFor(stageId: number | null | undefined): ProductionStageDto[] {
+    return (stageId == null ? undefined : this.choicesWithRetired().get(stageId)) ?? this.stageOptions();
+  }
+
   protected readonly callOpen = signal(false);
+  protected readonly dayOpen = signal(false);
   protected readonly shipmentOpen = signal(false);
   protected readonly compareOpen = signal(false);
   protected readonly movingLine = signal<number | null>(null);
   protected readonly dismissing = signal(false);
+  protected readonly cancellingCallBack = signal(false);
+
+  /**
+   * "Siparişi iptal et" is open: either channel, and the dialog asks for a reason from the tenant's list — a cancelled
+   * order always holds one (`TrackedOrder.CancelReason`).
+   */
+  protected readonly cancelOpen = signal(false);
 
   /** The terms or the notes are being saved — the two panels wait for each other (`termsBody`). */
   protected readonly termsSaving = signal(false);
@@ -177,6 +280,41 @@ export class OrderDetail {
   protected saved(): void {
     this.reload();
     this.changed.emit();
+  }
+
+  /**
+   * "Aramayı sil": a call logged by mistake, asked first — its note goes with it, and the timeline keeps only that a call
+   * was deleted. The server says who may (`canDelete`) and refuses anyone else.
+   */
+  protected deleteCall(call: TrackedOrderCallDto): void {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    this.confirm.confirmDelete(() => this.api.deleteTrackedOrderCall(orderId, call.id), {
+      header: this.t('orderTracking.call.delete'),
+      message: this.t('orderTracking.call.deleteMessage'),
+      successMessage: this.t('orderTracking.call.deleted'),
+      acceptLabel: this.t('orderTracking.call.delete'),
+      onSuccess: () => this.saved(),
+    });
+  }
+
+  /**
+   * "Tekrar aramayı kaldır": the tenant gives up the call-back. The order leaves "Aranacaklar"; the calls already logged
+   * stay, and the timeline gets a step.
+   */
+  protected async cancelCallBack(): Promise<void> {
+    const orderId = this.orderId();
+    if (orderId === null) return;
+    this.cancellingCallBack.set(true);
+    try {
+      await lastValueFrom(this.api.cancelTrackedOrderCallBack(orderId));
+      this.toast.success(this.t('orderTracking.event.CallBackCancelled'));
+      this.saved();
+    } catch {
+      // The interceptor said what went wrong; the order still holds its call-back.
+    } finally {
+      this.cancellingCallBack.set(false);
+    }
   }
 
   /** Moves one piece to a stage — saved as it is picked, read back so the timeline shows it. */
@@ -219,20 +357,21 @@ export class OrderDetail {
     );
   }
 
-  /** "Siparişi iptal et", either channel: a web order's confirmation also says it is to be cancelled in ikas. */
-  protected cancel(web: boolean): void {
+  /**
+   * "Siparişi geri aç": a cancel taken back, either channel — asked first, the words saying where the order stands after:
+   * a web order where ikas says, a typed one with its customer's purchases counted again.
+   */
+  protected reopen(web: boolean): void {
     const orderId = this.orderId();
     if (orderId === null) return;
-    const message = this.t('orderTracking.detail.cancelMessage');
-    this.confirm.confirmAction(() => this.api.cancelTrackedOrder(orderId), {
-      header: this.t('orderTracking.detail.cancelTitle'),
-      // The dialog keeps the line break: the ikas sentence on a line of its own.
-      message: web ? [message, this.t('orderTracking.web.cancelOnIkas')].join('\n') : message,
-      successMessage: this.t('orderTracking.detail.cancelled'),
-      severity: 'error',
-      acceptLabel: this.t('orderTracking.detail.cancel'),
-      acceptIcon: 'pi pi-times-circle',
-      acceptSeverity: 'danger',
+    this.confirm.confirmAction(() => this.api.reopenTrackedOrder(orderId), {
+      header: this.t('orderTracking.detail.reopenTitle'),
+      message: this.t(
+        web ? 'orderTracking.detail.reopenMessage' : 'orderTracking.detail.reopenTypedMessage',
+      ),
+      successMessage: this.t('orderTracking.detail.reopened'),
+      acceptLabel: this.t('orderTracking.detail.reopen'),
+      acceptIcon: 'pi pi-replay',
       onSuccess: () => this.saved(),
     });
   }
@@ -272,8 +411,28 @@ export class OrderDetail {
   protected eventLabel(event: TrackedOrderEventDto): string {
     const what = this.t(`orderTracking.event.${event.kind}`);
     if (!event.detail) return what;
+    // The day the call-back was set for travels as yyyy-MM-dd, and after a space the note written beside it; the label
+    // words the day, and the note follows it as written.
+    if (event.kind === 'CallBackSet') {
+      const day = this.t('orderTracking.event.CallBackSet', {
+        date: event.detail.slice(0, 10).split('-').reverse().join('.'),
+      });
+      const note = event.detail.slice(11);
+      return note ? `${day}: ${note}` : day;
+    }
     // A parcel's step carries the status it moved to, a web-shop step or an edit what it was about — names the server
     // writes, worded here.
+    // DHL's step travels as `{step}|{DHL's own sentence}`: the step is worded first — it is always there — and the
+    // sentence is what DHL said, shown as it came after it.
+    if (event.kind === 'DhlParcelTaken') {
+      const [step, ...rest] = event.detail.split('|');
+      const sentence = rest.join('|');
+      const named = (CARRIER_STEPS as readonly string[]).includes(step)
+        ? this.t(`orderTracking.carrierStep.${step}`)
+        : '';
+      const said = carrierSaid(named, sentence);
+      return said ? `${what}: ${said}` : what;
+    }
     if (event.kind === 'ShipmentUpdated')
       return `${what}: ${this.t(`orderTracking.status.${event.detail}`)}`;
     if (event.kind === 'ChannelUpdated' || event.kind === 'Edited') {

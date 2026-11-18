@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Valuables.Common;
 
 /// <summary>A foreign note's market against lira — the one read the counter prices a note from.</summary>
 /// <remarks>
-/// The valuation settings page previews a shop's spread on top of this same read, so the preview can
+/// The valuation settings page previews a tenant's spread on top of this same read, so the preview can
 /// never show a kur the counter would not really trade at.
 /// </remarks>
 internal static class NoteMarket

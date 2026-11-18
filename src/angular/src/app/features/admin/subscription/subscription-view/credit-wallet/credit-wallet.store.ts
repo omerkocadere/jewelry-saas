@@ -46,7 +46,7 @@ export class CreditWalletStore {
 
   /**
    * Whether this session has a wallet to read. Credits buy AI Studio renders, and AI Studio is part of
-   * the counter — the `Core` module — whose endpoints refuse a plan without it. A shop that bought only
+   * the counter — the `Core` module — whose endpoints refuse a plan without it. A tenant that bought only
    * the online orders has no wallet, and asking would only collect 403s. Always true for a SuperAdmin,
    * who passes the module gate and may be looking at any tenant's wallet.
    */

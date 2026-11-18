@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,11 +16,12 @@ public static partial class DatabaseSeeder
     /// Applies pending migrations (Development only) and runs all seeders in the correct order.
     /// WARNING: Auto-migration is disabled in Production. Use CI/CD pipeline or manual migration instead.
     /// </summary>
-    public static async Task SeedAsync(IServiceProvider serviceProvider)
-    {
-        using var scope = serviceProvider.CreateScope();
-        var services = scope.ServiceProvider;
+    /// <remarks>Runs in the platform scope: roles, the SuperAdmin and the catalogs belong to no tenant.</remarks>
+    public static Task SeedAsync(IServiceProvider serviceProvider) =>
+        serviceProvider.GetRequiredService<IDataScopeRunner>().InPlatformAsync(SeedInScopeAsync);
 
+    private static async Task SeedInScopeAsync(IServiceProvider services)
+    {
         var loggerFactory = services.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("DatabaseSeeder");
         var environment = services.GetRequiredService<IHostEnvironment>();

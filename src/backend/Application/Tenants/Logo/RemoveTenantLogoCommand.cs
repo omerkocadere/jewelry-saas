@@ -1,6 +1,6 @@
 namespace KuyumSmart.Application.Tenants.Logo;
 
-/// <summary>Remove the shop's logo; its price screens show the shop's name in its place.</summary>
+/// <summary>Remove the tenant's logo; its price screens show the tenant's name in its place.</summary>
 public sealed record RemoveTenantLogoCommand : ICommand, ITenantScoped, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.PriceScreens];

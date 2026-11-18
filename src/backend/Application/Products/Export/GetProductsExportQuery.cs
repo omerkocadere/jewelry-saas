@@ -53,7 +53,7 @@ internal sealed class GetProductsExportQueryHandler(
 
         if (request.SoldPriceMin.HasValue || request.SoldPriceMax.HasValue)
         {
-            var displayCurrency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+            var displayCurrency = await dbContext.GetPreferredCurrencyAsync(cancellationToken);
 
             var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);
             var tryRate = conversionRates.GetValueOrDefault(DisplayCurrency.TRY);
@@ -82,6 +82,11 @@ internal sealed class GetProductsExportQueryHandler(
         return builder.Build(rows, BuildColumns());
     }
 
+    /// <remarks>
+    /// The tenant's own pieces through the tenant filter; every tenant's for the platform, narrowed to one by
+    /// <see cref="GetProductsExportQuery.TenantId"/> when it names one. A tenant that names another reads nothing: the
+    /// filter and the name are ANDed.
+    /// </remarks>
     private IQueryable<ProductExportRow> BuildQuery(
         GetProductsExportQuery request,
         decimal tryRateVal,
@@ -89,7 +94,8 @@ internal sealed class GetProductsExportQueryHandler(
         decimal eurRateVal
     ) =>
         dbContext
-            .Products.ExcludeTrashed()
+            .Products.WithinScope()
+            .ExcludeTrashed()
             .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal)
             .OrderByDescending(p => p.Created)
             .ThenByDescending(p => p.Id)

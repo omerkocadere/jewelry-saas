@@ -146,7 +146,7 @@ const DOLLAR: ValuationDto = { unitPrice: 40, amount: 40, pureGoldGrams: 0, rate
 /** The server's answer when nothing quotes the valuable: no price, and no failure. */
 const UNQUOTED: ValuationDto = { unitPrice: null, amount: null, pureGoldGrams: 0, rateUsed: null };
 
-/** The shop's one terminal: named for the seller, so a card line has only its terms left to ask. */
+/** The tenant's one terminal: named for the seller, so a card line has only its terms left to ask. */
 const POS: BankAccountDto = {
   id: 12,
   name: 'Garanti POS',
@@ -177,7 +177,7 @@ interface DialogSeams {
  * commission typed as 150 was saved as 99,99.</p>
  */
 describe('TenderDialog', () => {
-  /** The shop's bank accounts, as the dialog fetches them. None, unless a test names one. */
+  /** The tenant's bank accounts, as the dialog fetches them. None, unless a test names one. */
   let accounts: BankAccountDto[];
 
   /** How that list arrives: at once, unless a test holds it back. */
@@ -688,7 +688,7 @@ describe('TenderDialog', () => {
     }
 
     it.each(ENDINGS)('refuses 150 with its message, on %s', async (_, ending) => {
-      // Clamped, the line was saved at 99,99 % — a rate nobody typed, taken off what the shop is
+      // Clamped, the line was saved at 99,99 % — a rate nobody typed, taken off what the tenant is
       // left with — and nothing was said.
       const { host, settle } = await openOnCard();
       const box = numberBox(rateInput());
@@ -731,7 +731,7 @@ describe('TenderDialog', () => {
     });
   });
 
-  describe('the shop’s only terminal', () => {
+  describe('the tenant’s only terminal', () => {
     it('is named on a line already begun when the list lands late, and nothing typed is lost', async () => {
       // A cold till: "Kart" pressed in its first second, the account list still on its way.
       const late = new Subject<BankAccountDto[]>();

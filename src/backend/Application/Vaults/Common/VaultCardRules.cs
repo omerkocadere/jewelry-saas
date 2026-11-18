@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// <remarks>
 /// Exists so the create and edit commands share one set of rules. Two copies would drift, and the copy
 /// that drifted would be the one letting a 300-character name reach an <c>nvarchar(100)</c> column — a
-/// 500 the shop cannot act on, instead of a field error it can.
+/// 500 the tenant cannot act on, instead of a field error it can.
 /// </remarks>
 internal interface IVaultCardFields
 {

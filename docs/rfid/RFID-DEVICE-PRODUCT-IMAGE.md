@@ -41,7 +41,8 @@ The chain is three steps, and you already do step 1 today:
 3. Load the image       →  GET /api/Products/image/{shortCode}?size=medium
 ```
 
-There is **no new SQL call**, **no login**, **no API key**, and **no URL building**. One HTTP GET with a value you already downloaded.
+There is **no new SQL call**, **no login** and **no URL building**: one HTTP GET with a value you already downloaded,
+carrying the device key header (§3).
 
 ---
 
@@ -76,7 +77,13 @@ Every value is read off the snapshot row, so it reflects the product **as it was
 GET https://app.kuyumsmart.com.tr/api/Products/image/{shortCode}?size=medium
 ```
 
-Anonymous. No `Authorization` header, no cookie, no device key.
+No user session: no `Authorization` header, no cookie. It does require the `X-Device-Key` header (§3) — the one
+fleet-wide secret in `DeviceAuthOptions` (`DeviceAuth__Key` on the server) — and answers 401 without it.
+
+**Not built: per-tenant device keys.** The key is one secret for the whole fleet, so it authenticates "an RFID
+handheld", not "a handheld of tenant X"; with a decoded ShortCode it reaches any tenant's product photo. The fix is a
+key per tenant, with the server checking that the code's tenant is the key's — which needs the separate RFID app to
+carry its tenant's key, so it is not built here.
 
 ---
 
@@ -229,7 +236,7 @@ The single most effective way to stay under the limit is §5: cache, and only re
 
 ## 7. Things not to do
 
-- **Do not put the EPC in the URL.** `/api/Products/image/{epc}` returns 404. Only ShortCode is accepted. This is deliberate — EPCs are sequential and guessable, so an EPC-addressed anonymous endpoint would let anyone enumerate every store's catalog photos. ShortCodes are not guessable, and that is what makes the endpoint safe without a login.
+- **Do not put the EPC in the URL.** `/api/Products/image/{epc}` returns 404. Only ShortCode is accepted. This is deliberate — EPCs are sequential and guessable, so an EPC-addressed endpoint would let anyone holding the device key enumerate every store's catalog photos. A ShortCode is not guessed by walking numbers; it is obfuscation, not a secret (see §2.2 for what the key does not cover).
 - **Do not construct CloudFront URLs yourself.** They are signed and rotate daily; a hand-built URL will be rejected by the CDN.
 - **Do not send `?size=source`.** It is rejected with 400 by design — that variant is the 2048px archival master and is not served to clients.
 - **Do not send numeric sizes** (`?size=0`, `?size=2`). Names only; numbers return 400.

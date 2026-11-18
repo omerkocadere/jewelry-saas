@@ -10,7 +10,7 @@ namespace KuyumSmart.Tests.Invoicing;
 public class OrderInvoiceDraftTests
 {
     [Fact]
-    public void APaidOrder_IsFiguredByTheShopsShare()
+    public void APaidOrder_IsFiguredByTheTenantsShare()
     {
         var draft = OrderInvoiceDraft.Prepare(Settings(), Order()).Value;
         var plan = Assert.IsType<SpecialBasePlan>(draft.Plan);
@@ -53,7 +53,7 @@ public class OrderInvoiceDraftTests
         Assert.False(OrderInvoiceDraft.Prepare(Settings(), Order(paymentStatus: "WAITING")).Value.IsPaid);
 
     [Fact]
-    public void AShopThatSetNothing_IssuesNothing() =>
+    public void ATenantThatSetNothing_IssuesNothing() =>
         Assert.Equal(
             InvoicingErrors.SettingsIncomplete,
             OrderInvoiceDraft.Prepare(new InvoicingSettings(), Order()).Error
@@ -265,7 +265,7 @@ public class OrderInvoiceDraftTests
     }
 
     [Fact]
-    public void WhateverWasBought_TheInvoiceNamesTheShopsOwnWordForIt_OnceOnEachLine()
+    public void WhateverWasBought_TheInvoiceNamesTheTenantsOwnWordForIt_OnceOnEachLine()
     {
         var order = Order() with
         {

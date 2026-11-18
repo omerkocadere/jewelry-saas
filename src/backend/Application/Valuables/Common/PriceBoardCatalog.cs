@@ -8,11 +8,11 @@ namespace KuyumSmart.Application.Valuables.Common;
 public sealed record PriceBoardEntry(ValuableRef Asset, string? CoinCode);
 
 /// <summary>
-/// Everything a board can quote: the money that can be valued in has, the coins the shop still trades,
+/// Everything a board can quote: the money that can be valued in has, the coins the tenant still trades,
 /// and each metal at the hallmarks it exists at.
 /// </summary>
 /// <remarks>
-/// <para><b>One list, two boards.</b> The counter's tiles and a shop's price screen read the same
+/// <para><b>One list, two boards.</b> The counter's tiles and a tenant's price screen read the same
 /// catalog, so a valuable cannot be quotable on one and missing from the other.</para>
 ///
 /// <para><b>In a board's order:</b> notes, coins by their catalog order, then gold from the highest karat

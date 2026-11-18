@@ -7,8 +7,8 @@ namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrder;
 /// "Güncelle" on an order of either channel: the customer changed their mind — the address, the payment, a letter. On a
 /// WhatsApp order the panel owns all of it, and the customer's record follows. On a web order it sets right what the web
 /// shop sent — the customer, address, pieces and total — and a save that changes any of it marks the order "Güncellendi",
-/// so the next sync leaves it (<see cref="TrackedOrder.Edit"/>). What the shop decides about an order, without opening
-/// the form, is <c>UpdateTrackedOrderTermsCommand</c>'s.
+/// so the next sync leaves it (<see cref="TrackedOrder.Edit"/>). What the tenant decides about an order, without
+/// opening the form, is <c>UpdateTrackedOrderTermsCommand</c>'s.
 /// </summary>
 public sealed record UpdateTrackedOrderCommand : ICommand, ITenantScoped, ITrackedOrderForm
 {
@@ -25,6 +25,7 @@ public sealed record UpdateTrackedOrderCommand : ICommand, ITenantScoped, ITrack
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
     public string? PaymentNote { get; init; }
+    public decimal? RemainingCollection { get; init; }
     public decimal ShippingFee { get; init; }
     public string? GiftNote { get; init; }
     public string? Note { get; init; }
@@ -33,8 +34,8 @@ public sealed record UpdateTrackedOrderCommand : ICommand, ITenantScoped, ITrack
     public IReadOnlyList<TrackedOrderLineRequest> Lines { get; init; } = [];
 
     /// <summary>
-    /// A web order's total as the shop sets it right — the web shop's figure, never its pieces summed. None keeps it. A
-    /// WhatsApp order's total is its pieces and shipping, so the form sends none.
+    /// A web order's total as the tenant sets it right — the web shop's figure, never its pieces summed. None keeps it.
+    /// A WhatsApp order's total is its pieces and shipping, so the form sends none.
     /// </summary>
     public decimal? Total { get; init; }
 
@@ -76,20 +77,20 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         );
         if (drafts.IsFailure)
             return Result.Failure(drafts.Error);
-        var noted = await PaymentNotes.CheckAsync(
+        var noted = await PaymentNotes.ResolveAsync(
             context,
             localizer,
             request.PaymentNote,
-            order.PaymentNote,
+            order.PaymentNoteId,
             cancellationToken
         );
         if (noted.IsFailure)
-            return noted;
+            return Result.Failure(noted.Error);
 
         var customer = TrackedOrderFormRules.CustomerOf(request, order.Recipient());
         var key = TrackedOrder.KeyOf(customer.Name, customer.Phone);
         var savedKey = order.CustomerKey;
-        // A web order's customer is the web shop's: set right on this order alone, never a record of the shop's own.
+        // A web order's customer is the web shop's: set right on this order alone, never a record of the tenant's own.
         var record = order is { IsManual: true, CustomerId: { } customerId }
             ? await context.WhatsAppCustomers.FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken)
             : null;
@@ -100,7 +101,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
                 .Where(o => o.Id != order.Id)
                 .ToListAsync(cancellationToken);
 
-        // Another key, with other orders to the customer, is the shop's to say.
+        // Another key, with other orders to the customer, is the tenant's to say.
         if (key != savedKey && others.Count > 0 && request.CustomerChange is null)
             return Result.Failure(OrderTrackingErrors.CustomerChangeUnstated);
 
@@ -109,7 +110,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         var placed = order.OrderedAt;
         var edited = order.Edit(
             customer,
-            TrackedOrderFormRules.TermsOf(request),
+            TrackedOrderFormRules.TermsOf(request, noted.Value),
             request.PaymentMethod,
             request.ShippingFee,
             request.GiftNote,
@@ -119,7 +120,8 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             request.PaymentStatus,
             request.OrderedAt,
             request.Total,
-            request.MarkUpdated
+            request.MarkUpdated,
+            request.RemainingCollection
         );
         if (edited.IsFailure)
             return edited;
@@ -128,7 +130,7 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         {
             // "N. sipariş" is counted by the day the orders were placed: a day set right counts the customer's again.
             if (order.OrderedAt != placed && record is not null)
-                CustomerHistory.Recount([order, .. others]);
+                await CustomerHistory.RecountAsync(context, [order, .. others], record.Key, cancellationToken);
 
             var linked = await LinkCustomerAsync(
                 order,
@@ -143,13 +145,18 @@ internal sealed class UpdateTrackedOrderCommandHandler(
             if (linked.IsFailure)
                 return linked;
         }
+        else if (order.CustomerKey != savedKey || order.OrderedAt != placed)
+        {
+            // A web order set right on another customer or day: the typed orders of both customers are counted again.
+            await CustomerHistory.RecountKeysAsync(context, [savedKey, order.CustomerKey], cancellationToken);
+        }
         await WhatsAppCustomers.SaveAsync(context, cancellationToken);
         return Result.Success();
     }
 
     /// <summary>
     /// The edited order's customer record, after the edit: set right with all their orders, joined to the customer the
-    /// shop already has under the new key, or left for another customer — the order's address offered to whichever.
+    /// tenant already has under the new key, or left for another customer — the order's address offered to whichever.
     /// Refused only by a merge whose two notes do not fit together.
     /// </summary>
     private async Task<Result> LinkCustomerAsync(
@@ -191,13 +198,13 @@ internal sealed class UpdateTrackedOrderCommandHandler(
         // With nothing else to leave, it is the record itself set right — below — not an empty record left behind.
         if (change == CustomerChange.AnotherCustomer && others.Count > 0)
         {
-            CustomerHistory.Recount(others);
+            await CustomerHistory.RecountAsync(context, others, record.Key, cancellationToken);
             await WhatsAppCustomers.GiveBackAddressAsync(context, record, order, cancellationToken);
             await JoinAsync(order, cancellationToken);
             return Result.Success();
         }
 
-        // The customer set right — asked, or with nothing else to move. A customer the shop already has under the new
+        // The customer set right — asked, or with nothing else to move. A customer the tenant already has under the new
         // key takes them in: one person, one record.
         var existing = await context.WhatsAppCustomers.FirstOrDefaultAsync(
             c => c.Key == order.CustomerKey && c.Id != record.Id,
@@ -241,6 +248,6 @@ internal sealed class UpdateTrackedOrderCommandHandler(
                     .ToListAsync(cancellationToken);
         order.BelongTo(target);
         target.TakeAddressOf(order);
-        CustomerHistory.Recount([order, .. theirs]);
+        await CustomerHistory.RecountAsync(context, [order, .. theirs], target.Key, cancellationToken);
     }
 }

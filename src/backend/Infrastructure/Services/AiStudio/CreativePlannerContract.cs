@@ -28,7 +28,7 @@ public static class CreativePlannerContract
     // Rule 11 NAMES the staging it excludes, which looks like the trap above but is not: that trap belongs to
     // the IMAGE model, which has no negative vector, and this brief goes to an LLM that negates fine — rule 8
     // already spells out the metal words it forbids and they do not leak. It names them because the failure it
-    // answers was measured: one necklace shot on the jeweler's green suede shop bust produced, across three
+    // answers was measured: one necklace shot on the jeweler's green suede display bust produced, across three
     // jobs, plans reading "single-piece quiet studio vignette with display bust" / "low-profile suede bust
     // only" / "desaturated greens" — concept, prop AND palette transcribed off the counter the photo was taken
     // on. The renders were faithful to those plans; the plans were the defect. Note what the rule does NOT say:

@@ -3,7 +3,7 @@ using KuyumSmart.Application.Marketplace.Ikas.Common;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>
-/// The variables of ikas's <c>listOrder</c> — the only place the shop's text and filters enter a query, never the
+/// The variables of ikas's <c>listOrder</c> — the only place the tenant's text and filters enter a query, never the
 /// document itself (<see cref="IkasGraphQlDocuments"/>).
 /// </summary>
 internal static class IkasVariables
@@ -34,7 +34,15 @@ internal static class IkasVariables
             pagination = new { page = 1, limit = PageLimit },
             updatedAt = new { gte = from },
             id = Excluding(readAtFrom),
-            orderPaymentStatus = new { @in = new[] { IkasPaymentStatuses.Paid, IkasPaymentStatuses.OverPaid, IkasPaymentStatuses.PartiallyPaid } },
+            orderPaymentStatus = new
+            {
+                @in = new[]
+                {
+                    IkasPaymentStatuses.Paid,
+                    IkasPaymentStatuses.OverPaid,
+                    IkasPaymentStatuses.PartiallyPaid,
+                },
+            },
             sort = "updatedAt",
         };
 
@@ -57,5 +65,6 @@ internal static class IkasVariables
     public static object OrderedAt(IkasOrderPeriod period) =>
         new { gte = period.From.ToUnixTimeMilliseconds(), lt = period.To.ToUnixTimeMilliseconds() };
 
-    public static object? PackageStatus(string? packageStatus) => packageStatus is null ? null : new { eq = packageStatus };
+    public static object? PackageStatus(string? packageStatus) =>
+        packageStatus is null ? null : new { eq = packageStatus };
 }

@@ -13,7 +13,7 @@ public sealed class CounterpartyTags : IEndpointGroup
         // Everyone reads them — they are drawn on every customer row and every filter panel.
         var reads = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
-        // Defining the shop's own vocabulary is not a counter decision: a tag renamed mid-shift
+        // Defining the tenant's own vocabulary is not a counter decision: a tag renamed mid-shift
         // changes what every existing chip means.
         var writes = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
 
@@ -52,7 +52,11 @@ public sealed class CounterpartyTags : IEndpointGroup
     }
 
     /// <summary>Rename or recolour a customer tag</summary>
-    internal static async Task<IResult> UpdateCounterpartyTag(int id, UpdateCounterpartyTagCommand command, ISender sender)
+    internal static async Task<IResult> UpdateCounterpartyTag(
+        int id,
+        UpdateCounterpartyTagCommand command,
+        ISender sender
+    )
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);

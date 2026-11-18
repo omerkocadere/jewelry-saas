@@ -1,6 +1,6 @@
 namespace KuyumSmart.Domain.OrderTracking;
 
-/// <summary>What kind of piece a product is: Kolye, Bilezik, Bileklik, Yüzük. The shop names them.</summary>
+/// <summary>What kind of piece a product is: Kolye, Bilezik, Bileklik, Yüzük. The tenant names them.</summary>
 public sealed class OrderProductKind : BaseAuditableEntity<int>, ITenantEntity
 {
     public const int NameMaxLength = 100;

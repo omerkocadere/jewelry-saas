@@ -22,7 +22,7 @@ public sealed record AiStudioJobDto
     /// Why the job failed, in the CALLER'S language, ready to render as-is. Null unless the status is Failed.
     /// <para>
     /// The job's developer-facing <c>FailureReason</c> is deliberately NOT on this contract. It used to be, and
-    /// the template rendered it straight to the jeweler — so a shared-account billing fault reached a shop owner
+    /// the template rendered it straight to the jeweler — so a shared-account billing fault reached an owner
     /// as "AiStudio.Provider.AccountUnusable: The image provider account cannot serve requests…", alongside raw
     /// vendor error bodies, S3 operation names and model ids. That text is for logs; it now travels there
     /// (<c>LogJobFailed</c> carries the reason in its message) and stays out of the API response.

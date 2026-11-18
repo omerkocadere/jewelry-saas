@@ -36,9 +36,10 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
         // line of a completed fiş, and the report sums these eight columns across every one of them.
         // Measured beside the index on SaleDocuments: 838 pages of this table for the unbounded daily
         // grouping without the INCLUDE list — product names and descriptions ride the clustered index —
-        // and 291 with it.
+        // and 291 with it. Keyed by the pair the foreign key to the fiş is made of: every read of the lines names
+        // the tenant as well as the fiş, so an index on the fiş alone would leave the tenant to a lookup per line.
         builder
-            .HasIndex(i => i.SaleDocumentId)
+            .HasIndex(i => new { i.TenantId, i.SaleDocumentId })
             .IncludeProperties(i => new
             {
                 i.ProductId,
@@ -58,7 +59,12 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
 
         // The product row is a snapshot source, not an owner: it is soft-deleted while the line that
         // sold it must still read.
-        builder.HasOne<Product>().WithMany().HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(i => new { i.TenantId, i.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<GoldCoin>().WithMany().HasForeignKey(i => i.GoldCoinId).OnDelete(DeleteBehavior.Restrict);
     }

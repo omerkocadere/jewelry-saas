@@ -34,7 +34,7 @@ export class UpcomingDatesCard {
   private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
-  // Only for a shop's own people: the endpoint is `AnyTenantRolePolicy`, and a SuperAdmin on the home
+  // Only for a tenant's own people: the endpoint is `AnyTenantRolePolicy`, and a SuperAdmin on the home
   // screen was refused with a 403 — an "Erişim Engellendi" toast on every visit, for a card with no
   // customers to show. Asked again when the session changes, so an impersonation gets its card.
   private readonly resource = rxResource({

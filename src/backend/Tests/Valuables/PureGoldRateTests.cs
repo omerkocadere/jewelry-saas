@@ -13,13 +13,13 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
-/// The has line of a shop's boards: its own alış and satış milyem on a gram of has, × the live has rate.
+/// The has line of a tenant's boards: its own alış and satış milyem on a gram of has, × the live has rate.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public class PureGoldRateTests(SqlServerFixture fixture)
 {
     private const int Us = 1;
-    private const int TheOtherShop = 2;
+    private const int TheOtherTenant = 2;
 
     /// <summary>The has rate the worked examples below are read against — a morning in September 2026.</summary>
     private const decimal HasRate = 6_592.95m;
@@ -30,7 +30,9 @@ public class PureGoldRateTests(SqlServerFixture fixture)
     [InlineData(0.995, 1.005)]
     [InlineData(1, 1)]
     public async Task AnOrdinaryHasSpread_Saves(decimal buy, decimal sell) =>
-        (await Validator().TestValidateAsync(Command(new PureGoldRateDto(buy, sell)))).ShouldNotHaveAnyValidationErrors();
+        (
+            await Validator().TestValidateAsync(Command(new PureGoldRateDto(buy, sell)))
+        ).ShouldNotHaveAnyValidationErrors();
 
     /// <summary>A save of another card leaves the has line out, and that is a whole answer.</summary>
     [Fact]
@@ -61,7 +63,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
     [InlineData(0.9951, 1.005)] // half a milyem: the sheet types whole milyem, so it could not show it back
     [InlineData(0.0009, 1.005)] // under one milyem — a jeweler's old "0,9" in a box that now reads thousandths
     [InlineData(0.99512, 1.005)] // a fifth decimal the column would round away
-    public async Task AFigureOutsideWhatTheColumnHoldsOrAShopCharges_IsRefused(decimal buy, decimal sell)
+    public async Task AFigureOutsideWhatTheColumnHoldsOrATenantCharges_IsRefused(decimal buy, decimal sell)
     {
         var result = await Validator().TestValidateAsync(Command(new PureGoldRateDto(buy, sell)));
 
@@ -70,17 +72,17 @@ public class PureGoldRateTests(SqlServerFixture fixture)
 
     // ── The sheet and the board ──────────────────────────────────────────────────────────────────
 
-    /// <summary>A shop that has set nothing quotes has at itself, and the sheet says so rather than leaving a gap.</summary>
+    /// <summary>A tenant that has set nothing quotes has at itself, and the sheet says so rather than leaving a gap.</summary>
     [RequiresDockerFact]
-    public async Task AShopThatSetNothing_ReadsOneAndOne_AndQuotesHasAtTheRate()
+    public async Task ATenantThatSetNothing_ReadsOneAndOne_AndQuotesHasAtTheRate()
     {
         await ClearAsync();
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using var db = fixture.CreateContext(user);
 
-        Assert.Equal(new PureGoldRateDto(1m, 1m), (await SheetAsync(db, user)).PureGoldRate);
-        Assert.Equal((HasRate, HasRate), await QuoteAsync(db, user));
+        Assert.Equal(new PureGoldRateDto(1m, 1m), (await SheetAsync(db)).PureGoldRate);
+        Assert.Equal((HasRate, HasRate), await QuoteAsync(db));
     }
 
     /// <summary>
@@ -93,12 +95,12 @@ public class PureGoldRateTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using (var db = fixture.CreateContext(user))
-            Assert.True((await SaveAsync(db, user, new PureGoldRateDto(0.995m, 1.005m))).IsSuccess);
+            Assert.True((await SaveAsync(db, new PureGoldRateDto(0.995m, 1.005m))).IsSuccess);
 
         await using var read = fixture.CreateContext(user);
 
-        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read, user)).PureGoldRate);
-        Assert.Equal((6_559.99m, 6_625.91m), await QuoteAsync(read, user));
+        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read)).PureGoldRate);
+        Assert.Equal((6_559.99m, 6_625.91m), await QuoteAsync(read));
     }
 
     /// <summary>1 and 1 is the has itself — what having no row already means — so it is not kept as a row.</summary>
@@ -109,10 +111,10 @@ public class PureGoldRateTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using (var db = fixture.CreateContext(user))
-            await SaveAsync(db, user, new PureGoldRateDto(0.995m, 1.005m));
+            await SaveAsync(db, new PureGoldRateDto(0.995m, 1.005m));
 
         await using (var db = fixture.CreateContext(user))
-            await SaveAsync(db, user, new PureGoldRateDto(1m, 1m));
+            await SaveAsync(db, new PureGoldRateDto(1m, 1m));
 
         Assert.False(await AnyRowAsync());
     }
@@ -125,39 +127,53 @@ public class PureGoldRateTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using (var db = fixture.CreateContext(user))
-            await SaveAsync(db, user, new PureGoldRateDto(0.995m, 1.005m));
+            await SaveAsync(db, new PureGoldRateDto(0.995m, 1.005m));
 
         await using (var db = fixture.CreateContext(user))
-            Assert.True((await SaveAsync(db, user, rate: null)).IsSuccess);
+            Assert.True((await SaveAsync(db, rate: null)).IsSuccess);
 
         await using var read = fixture.CreateContext(user);
-        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read, user)).PureGoldRate);
+        Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), (await SheetAsync(read)).PureGoldRate);
     }
 
     /// <summary>
-    /// Two shops, two has lines: each reads its own, and a request belonging to no shop reads the has itself —
+    /// Two tenants, two has lines: each reads its own, and a request belonging to no tenant reads the has itself —
     /// never a stranger's spread, and never a throw on finding two rows where it expects one.
     /// </summary>
     /// <remarks>
-    /// The rate sheet writes the tenant predicate out because the global filter's null-tenant arm returns every
-    /// shop's rows; <c>SingleOrDefault</c> over both would throw, and over one would quote a stranger's has.
+    /// The rate sheet reads through the tenant filter, which gives a tenant its own row and a unit of work with no
+    /// tenant none; <c>SingleOrDefault</c> over both tenants' rows would throw, and over one would quote a stranger's
+    /// has.
     /// </remarks>
     [RequiresDockerFact]
-    public async Task EachShopReadsItsOwnHasLine_AndNoShopReadsTheHasItself()
+    public async Task EachTenantReadsItsOwnHasLine_AndNoTenantReadsTheHasItself()
     {
         await ClearAsync();
 
         await using (var seed = fixture.CreateContext())
         {
             seed.TenantPureGoldRates.AddRange(
-                new TenantPureGoldRate { TenantId = Us, BuyFineness = 0.995m, SellFineness = 1.005m },
-                new TenantPureGoldRate { TenantId = TheOtherShop, BuyFineness = 0.990m, SellFineness = 1.010m }
+                new TenantPureGoldRate
+                {
+                    TenantId = Us,
+                    BuyFineness = 0.995m,
+                    SellFineness = 1.005m,
+                },
+                new TenantPureGoldRate
+                {
+                    TenantId = TheOtherTenant,
+                    BuyFineness = 0.990m,
+                    SellFineness = 1.010m,
+                }
             );
             await seed.SaveChangesAsync();
         }
 
         Assert.Equal(new PureGoldRateDto(0.995m, 1.005m), await PureGoldRateAsync(FakeCurrentUser.OnTenant(Us)));
-        Assert.Equal(new PureGoldRateDto(0.990m, 1.010m), await PureGoldRateAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
+        Assert.Equal(
+            new PureGoldRateDto(0.990m, 1.010m),
+            await PureGoldRateAsync(FakeCurrentUser.OnTenant(TheOtherTenant))
+        );
         Assert.Equal(new PureGoldRateDto(1m, 1m), await PureGoldRateAsync(FakeCurrentUser.SuperAdmin()));
     }
 
@@ -170,7 +186,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var valuation = new ValuationService(
-            RateSheets.Fresh(db, user),
+            RateSheets.Fresh(db),
             new StubExchangeRateService(gramRate: null),
             StubGoldCoinCatalog.Empty
         );
@@ -183,26 +199,25 @@ public class PureGoldRateTests(SqlServerFixture fixture)
 
     private static SaveValuationSettingsCommand Command(PureGoldRateDto? rate) => new([], [], [], [], [], rate);
 
-    private static Task<Result> SaveAsync(IApplicationDbContext db, ICurrentUser user, PureGoldRateDto? rate) =>
-        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
+    private static Task<Result> SaveAsync(IApplicationDbContext db, PureGoldRateDto? rate) =>
+        new SaveValuationSettingsCommandHandler(db, TimeProvider.System, new TenantRatesVersion()).Handle(
             Command(rate),
             CancellationToken.None
         );
 
-    private static async Task<ValuationSettingsDto> SheetAsync(IApplicationDbContext db, ICurrentUser user) =>
+    private static async Task<ValuationSettingsDto> SheetAsync(IApplicationDbContext db) =>
         (
             await new GetValuationSettingsQueryHandler(
                 db,
-                user,
-                RateSheets.Fresh(db, user),
+                RateSheets.Fresh(db),
                 new StubExchangeRateService(gramRate: HasRate)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)
         ).Value;
 
-    private static async Task<(decimal? Buy, decimal? Sell)> QuoteAsync(IApplicationDbContext db, ICurrentUser user)
+    private static async Task<(decimal? Buy, decimal? Sell)> QuoteAsync(IApplicationDbContext db)
     {
         var valuation = new ValuationService(
-            RateSheets.Fresh(db, user),
+            RateSheets.Fresh(db),
             new StubExchangeRateService(gramRate: HasRate),
             StubGoldCoinCatalog.Empty
         );
@@ -216,7 +231,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
     private async Task<PureGoldRateDto> PureGoldRateAsync(ICurrentUser user)
     {
         await using var db = fixture.CreateContext(user);
-        return (await SheetAsync(db, user)).PureGoldRate;
+        return (await SheetAsync(db)).PureGoldRate;
     }
 
     private async Task<bool> AnyRowAsync()
@@ -230,7 +245,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
         await db
             .TenantPureGoldRates.IgnoreQueryFilters()
-            .Where(r => r.TenantId == Us || r.TenantId == TheOtherShop)
+            .Where(r => r.TenantId == Us || r.TenantId == TheOtherTenant)
             .ExecuteDeleteAsync();
     }
 }

@@ -59,6 +59,12 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
     /// Tenant deletion cascades to: Users, Stores → Products, price screens, marketplace credentials
     /// Store deletion cascades to: Products, price screens
     /// </summary>
+    /// <remarks>
+    /// <b>Whose rows.</b> A tenant is deleted by the platform, so its cascade reads that tenant's rows across
+    /// tenants (<c>AcrossTenants()</c>, which refuses any other scope). A store is deleted by its own tenant, or
+    /// reached by its tenant's cascade, so its cascade reads as the scope it runs in does (<c>WithinScope()</c>). Soft
+    /// delete stays on throughout: a row already deleted is not deleted again.
+    /// </remarks>
     private static void CascadeSoftDelete(
         DbContext context,
         EntityEntry<ISoftDeletable> entry,
@@ -85,11 +91,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
     private static void CascadeSoftDeleteTenant(DbContext context, int tenantId, DateTimeOffset now, int? currentUserId)
     {
         // Soft-delete all users belonging to this tenant
-        var users = context
-            .Set<ApplicationUser>()
-            .IgnoreQueryFilters()
-            .Where(u => u.TenantId == tenantId && !u.IsDeleted)
-            .ToList();
+        var users = context.Set<ApplicationUser>().AcrossTenants().Where(u => u.TenantId == tenantId).ToList();
 
         foreach (var user in users)
         {
@@ -100,11 +102,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
         }
 
         // Soft-delete all stores belonging to this tenant (this will cascade to products)
-        var stores = context
-            .Set<Store>()
-            .IgnoreQueryFilters()
-            .Where(s => s.TenantId == tenantId && !s.IsDeleted)
-            .ToList();
+        var stores = context.Set<Store>().AcrossTenants().Where(s => s.TenantId == tenantId).ToList();
 
         foreach (var store in stores)
         {
@@ -117,14 +115,22 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
             CascadeSoftDeleteStore(context, store.Id, now, currentUserId);
         }
 
-        // A third party's secret, kept only so this shop could read its orders: with the shop gone it has no
-        // owner and no use. Hard deleted — a restored shop connects again, which asks ikas afresh.
-        foreach (var connection in context.Set<MarketplaceConnection>().IgnoreQueryFilters().Where(c => c.TenantId == tenantId).ToList())
+        // A third party's secret, kept only so this tenant could read its orders: with the tenant gone it has no
+        // owner and no use. Hard deleted — a restored tenant connects again, which asks ikas afresh.
+        foreach (
+            var connection in context
+                .Set<MarketplaceConnection>()
+                .AcrossTenants()
+                .Where(c => c.TenantId == tenantId)
+                .ToList()
+        )
             context.Entry(connection).State = EntityState.Deleted;
 
-        // The PayFlex password goes the same way, for the same reason. The shop's order invoices stay: they hold no
-        // personal data, and should the shop be restored they are what stops its orders being invoiced a second time.
-        foreach (var settings in context.Set<InvoicingSettings>().IgnoreQueryFilters().Where(s => s.TenantId == tenantId).ToList())
+        // The PayFlex password goes the same way, for the same reason. The tenant's order invoices stay: they hold no
+        // personal data, and should the tenant be restored they are what stops its orders being invoiced a second time.
+        foreach (
+            var settings in context.Set<InvoicingSettings>().AcrossTenants().Where(s => s.TenantId == tenantId).ToList()
+        )
             context.Entry(settings).State = EntityState.Deleted;
     }
 
@@ -140,11 +146,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
     private static void CascadeSoftDeleteStore(DbContext context, int storeId, DateTimeOffset now, int? currentUserId)
     {
         // Soft-delete all products belonging to this store
-        var products = context
-            .Set<Product>()
-            .IgnoreQueryFilters()
-            .Where(p => p.StoreId == storeId && !p.IsDeleted)
-            .ToList();
+        var products = context.Set<Product>().WithinScope().Where(p => p.StoreId == storeId).ToList();
 
         foreach (var product in products)
         {
@@ -154,7 +156,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
             context.Entry(product).State = EntityState.Modified;
         }
 
-        foreach (var screen in context.Set<PriceScreen>().IgnoreQueryFilters().Where(s => s.StoreId == storeId).ToList())
+        foreach (var screen in context.Set<PriceScreen>().WithinScope().Where(s => s.StoreId == storeId).ToList())
             context.Entry(screen).State = EntityState.Deleted;
     }
 }

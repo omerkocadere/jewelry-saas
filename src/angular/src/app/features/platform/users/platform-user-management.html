@@ -56,6 +56,10 @@
   <p-card>
     <p-table
       [appTableState]="usersTable"
+      [appViewportFit]="host"
+      #fit="appViewportFit"
+      [scrollable]="true"
+      [scrollHeight]="fit.height()"
       [value]="enrichedUsers()"
       [lazy]="true"
       [paginator]="true"
@@ -129,21 +133,23 @@
                   <i class="pi pi-pencil"></i>
                 </button>
               }
-              <!-- Reset Password (all users) -->
-              <button
-                pButton
-                iconOnly
-                variant="text"
-                [raised]="true"
-                size="small"
-                severity="warn"
-                (click)="openResetPasswordDialog(user)"
-                [attr.aria-label]="t('users.resetPasswordTooltip')"
-                pTooltip="{{ t('users.resetPasswordTooltip') }}"
-                tooltipPosition="bottom"
-              >
-                <i class="pi pi-key"></i>
-              </button>
+              <!-- Reset Password (every account but your own, which the profile changes) -->
+              @if (!user.isSelf) {
+                <button
+                  pButton
+                  iconOnly
+                  variant="text"
+                  [raised]="true"
+                  size="small"
+                  severity="warn"
+                  (click)="openResetPasswordDialog(user)"
+                  [attr.aria-label]="t('users.resetPasswordTooltip')"
+                  pTooltip="{{ t('users.resetPasswordTooltip') }}"
+                  tooltipPosition="bottom"
+                >
+                  <i class="pi pi-key"></i>
+                </button>
+              }
               <!-- Delete (tenant users only) -->
               @if (!user.isSuperAdmin) {
                 <button

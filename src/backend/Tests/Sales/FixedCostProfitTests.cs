@@ -8,7 +8,7 @@ namespace KuyumSmart.Tests.Sales;
 /// </summary>
 /// <remarks>
 /// <b>The answer is in the cost's currency, whatever the customer settled in.</b> The cost is the
-/// fact the shop is sure of — it paid it, in that money — and it is snapshotted on the line. Stating
+/// fact the tenant is sure of — it paid it, in that money — and it is snapshotted on the line. Stating
 /// the profit in the document's currency instead would restate what the piece earned every time a
 /// cross-rate moved.
 /// </remarks>

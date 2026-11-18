@@ -1,5 +1,5 @@
-using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
@@ -11,7 +11,7 @@ public sealed class VaultCountConfiguration : IEntityTypeConfiguration<VaultCoun
         builder.Property(c => c.Notes).HasMaxLength(1000);
 
         // At most one open sheet per drawer, in the database rather than in a handler: two sheets open
-        // at once are two people counting the same drawer, and the shop is left with two different
+        // at once are two people counting the same drawer, and the tenant is left with two different
         // answers to one question. A check-then-insert loses that race; a filtered unique index does
         // not.
         builder
@@ -22,9 +22,21 @@ public sealed class VaultCountConfiguration : IEntityTypeConfiguration<VaultCoun
         // "This drawer's counts, newest first" — the history screen.
         builder.HasIndex(c => new { c.VaultId, c.StartedAt });
 
-        builder.HasOne(c => c.Vault).WithMany().HasForeignKey(c => c.VaultId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne(c => c.Vault)
+            .WithMany()
+            .HasForeignKey(c => new { c.TenantId, c.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(c => c.Lines).WithOne().HasForeignKey(l => l.VaultCountId).OnDelete(DeleteBehavior.Cascade);
+        // Its lines carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(c => new { c.TenantId, c.Id });
+        builder
+            .HasMany(c => c.Lines)
+            .WithOne()
+            .HasForeignKey(l => new { l.TenantId, l.VaultCountId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

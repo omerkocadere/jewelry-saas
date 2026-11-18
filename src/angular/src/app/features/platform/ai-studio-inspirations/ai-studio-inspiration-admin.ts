@@ -1,4 +1,12 @@
-import { computed, inject, linkedSignal, signal, Component, LOCALE_ID } from '@angular/core';
+import {
+  computed,
+  ElementRef,
+  inject,
+  linkedSignal,
+  signal,
+  Component,
+  LOCALE_ID,
+} from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
 import type {
@@ -7,7 +15,13 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
+import {
+  ConfirmDialogHelper,
+  TableState,
+  TableStateDirective,
+  ToastHelper,
+  ViewportFit,
+} from '@core/ui';
 import { SIGNAL_FORM, atLeast, submitToApi } from '@shared/forms';
 import {
   AppDialog,
@@ -62,10 +76,15 @@ import { lastValueFrom } from 'rxjs';
     TagModule,
     TextareaModule,
     Tooltip,
+    ViewportFit,
   ],
   providers: [TableState],
+  host: { class: 'block' },
 })
 export class AiStudioInspirationAdmin {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(AiStudioInspirationsService);
   private readonly toast = inject(ToastHelper);

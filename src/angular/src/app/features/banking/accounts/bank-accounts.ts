@@ -18,18 +18,18 @@ import { Tag } from 'primeng/tag';
 import { BankAccountFormDialog } from './bank-account-form-dialog/bank-account-form-dialog';
 
 /**
- * The shop's bank accounts: what each one is, and what stands in it.
+ * The tenant's bank accounts: what each one is, and what stands in it.
  *
  * <p><b>Balances, and that is why this reads its own endpoint.</b> `getBankAccounts` is the picker
  * every tenant role fills a card tender from, and it carries names only on purpose — naming the
- * account money lands in is a different question from knowing how much is in it, and the shop asked
+ * account money lands in is a different question from knowing how much is in it, and the tenant asked
  * for the second to stay with the owner. `getBankAccountBalances` is behind the admin policy and is
  * the one this screen asks.</p>
  *
  * <p><b>A table on a desk, cards on a phone</b> — the split `vault-list` and `balance-list` already
  * make, and for the reason they make it: six fields laid out as a card wastes most of a 1920px row
  * and leaves the eye crossing the screen per account, while a table at 375px scrolls sideways. What
- * neither needs here is a <b>paginator</b>: the endpoint returns every account, a shop has a handful,
+ * neither needs here is a <b>paginator</b>: the endpoint returns every account, a tenant has a handful,
  * and a pager under four rows is furniture. No `TableState` either — that is required of a
  * `[lazy]` table, and this one is not.</p>
  *

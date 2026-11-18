@@ -73,7 +73,7 @@ const routeOf = (entry: CurrentAccountEntryDto): readonly unknown[] | null => {
  *
  * A running list with one signed amount column, not the two-column borç/alacak of a statement: a
  * statement is a document handed to the customer and closes with an arithmetic check, this is the
- * shop looking at what happened. The statement is this same list as a spreadsheet, downloaded from here.
+ * tenant looking at what happened. The statement is this same list as a spreadsheet, downloaded from here.
  *
  * The unit filter defaults to "all", because a card is normally read as one history rather than one
  * register at a time — and mixing units is safe here precisely because each row prints its own.

@@ -9,12 +9,12 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Tests.Sales;
 
 /// <summary>
-/// Which of a line's two figures is the shop's price list and which is the point it starts losing.
+/// Which of a line's two figures is the tenant's price list and which is the point it starts losing.
 /// </summary>
 /// <remarks>
 /// <see cref="SalePolicy"/> is right about what to do with the two lines; this is about handing it
 /// the right ones. Both bugs these pin were on the item side of the fiş: a drawer line arrived with
-/// the shop's standard in the cost slot, and a product's label was rebuilt out of a rounded fine-gram
+/// the tenant's standard in the cost slot, and a product's label was rebuilt out of a rounded fine-gram
 /// column instead of the money the price was quoted in.
 /// </remarks>
 public class PriceLinesTests
@@ -151,7 +151,7 @@ public class PriceLinesTests
     [Fact]
     public void ADrawerLinesStandardIsItsLabel_NotItsCost()
     {
-        // A çeyrek the shop would ask ₺10.800 for. The standard is a price list, so the latitude
+        // A çeyrek the tenant would ask ₺10.800 for. The standard is a price list, so the latitude
         // widens it: with 10% a seller may let it go at ₺9.720, and at zero latitude the refusal
         // quotes the standard back rather than falling silent the way a cost does.
         var lines = PriceLines.ForValuable(ValuableKind.GoldCoin, standard: 10_800m, metalValue: 9_500m);
@@ -171,7 +171,7 @@ public class PriceLinesTests
     [Fact]
     public void AnOwnerSellingUnderTheStandard_IsNotAskedToConfirmALossThatIsNotOne()
     {
-        // The standard already carries the shop's margin. Asked as a cost, every haggled drawer sale
+        // The standard already carries the tenant's margin. Asked as a cost, every haggled drawer sale
         // raised a "below cost, confirm" dialog over a line that was still ahead of the metal.
         var lines = PriceLines.ForValuable(ValuableKind.GoldCoin, standard: 10_800m, metalValue: 9_500m);
 
@@ -188,7 +188,7 @@ public class PriceLinesTests
         Assert.Equal(9_500m, PriceLines.ForValuable(ValuableKind.Gold, 10_374m, 9_500m).Red);
 
         // A coin is worth its quote and a banknote its face — on both sides of the counter. Treating
-        // melt as a limit would refuse a çeyrek sold at the going rate and every one the shop buys.
+        // melt as a limit would refuse a çeyrek sold at the going rate and every one the tenant buys.
         Assert.Null(PriceLines.ForValuable(ValuableKind.GoldCoin, 10_800m, 9_500m).Red);
         Assert.Null(PriceLines.ForValuable(ValuableKind.Cash, 34_000m, 0m).Red);
     }

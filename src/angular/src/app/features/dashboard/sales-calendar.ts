@@ -225,7 +225,7 @@ export function shelfPoints(days: readonly SalesDayDto[]): DailyPoint[] {
  * The intake series, in the same has as {@link shelfPoints} — `net gram × (milyem + işçilik)` per piece.
  *
  * **That the two match is the whole point of the chart they feed**: it draws what came in against what
- * went out, and a nominal intake side made a shop that took in exactly what it sold read as emptying out
+ * went out, and a nominal intake side made a tenant that took in exactly what it sold read as emptying out
  * by its own labour bill. Mapped by hand rather than through {@link measuresOf} only because the server
  * names these members after what they are read from — the cards, not a fiş's seal.
  */
@@ -305,7 +305,7 @@ export interface Bucket extends Totals {
  * The last `weeks` ISO weeks, oldest first, zero-filled — including the current partial one.
  *
  * Zero-filled rather than sparse because a gap in a trend line is a lie: a week with no sales is a
- * point on the baseline, not a segment drawn straight over it as if the shop had been closed. Days
+ * point on the baseline, not a segment drawn straight over it as if the tenant had been closed. Days
  * older than the window are dropped rather than folded into the oldest bucket.
  */
 export function weeklyBuckets(
@@ -419,7 +419,7 @@ export function dominantOffsetMinutes(today: number, days: number): number {
  *
  * **The shift belongs here and not on the server.** The response is cached per tenant, and a tenant
  * has no timezone — the browser is the only party that knows its offset. The daily buckets elsewhere
- * stay UTC because a shop's trading hours keep UTC and local days aligned; here the hour *is* the
+ * stay UTC because a tenant's trading hours keep UTC and local days aligned; here the hour *is* the
  * information, so it has to move.
  *
  * **One offset for the whole window, and in a DST zone that is approximate by construction.** The

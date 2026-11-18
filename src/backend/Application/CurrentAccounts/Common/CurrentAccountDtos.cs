@@ -23,8 +23,8 @@ namespace KuyumSmart.Application.CurrentAccounts.Common;
 /// </param>
 /// <param name="VaultName">
 /// The drawer or bank account the money went through — or, for a fiş's veresiye, the drawer the fiş
-/// was rung up at. The shop's own list, not the statement: the customer is handed the statement and
-/// has no use for which çekmece took their money, while the shop reconciling a count has every use for
+/// was rung up at. The tenant's own list, not the statement: the customer is handed the statement and
+/// has no use for which çekmece took their money, while the tenant reconciling a count has every use for
 /// it. Closed and deleted vaults still name themselves.
 /// </param>
 /// <param name="Invoice">
@@ -57,7 +57,7 @@ public sealed record AgingBucketsDto(decimal UpTo30, decimal Days31To60, decimal
 /// would produce a number in no unit at all.
 /// </param>
 /// <param name="IsOverLimit">
-/// The customer has passed the risk limit the shop set for them. A flag, not a block: the jeweler
+/// The customer has passed the risk limit the tenant set for them. A flag, not a block: the jeweler
 /// standing at the counter knows things the limit does not.
 /// </param>
 public sealed record CounterpartyBalanceRowDto(
@@ -75,8 +75,8 @@ public sealed record CounterpartyBalanceRowDto(
 );
 
 /// <summary>What the balance list adds up to in one register.</summary>
-/// <param name="Receivable">What the listed cards owe the shop, as a positive figure.</param>
-/// <param name="Payable">What the shop owes the listed cards, as a positive figure.</param>
+/// <param name="Receivable">What the listed cards owe the tenant, as a positive figure.</param>
+/// <param name="Payable">What the tenant owes the listed cards, as a positive figure.</param>
 /// <remarks>
 /// Two figures and never their difference: who to call and whom to pay are separate errands, and a
 /// net of the two answers neither.

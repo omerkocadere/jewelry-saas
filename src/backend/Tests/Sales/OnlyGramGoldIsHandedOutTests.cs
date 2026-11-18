@@ -14,7 +14,7 @@ namespace KuyumSmart.Tests.Sales;
 /// </summary>
 /// <remarks>
 /// A 22 ayar or 14 ayar line on the giving side of a fiş would sell gold by the gram at a karat nobody
-/// sells it at — those leave the shop as finished pieces, which are barcoded stock. The refusal sits on
+/// sells it at — those go out as finished pieces, which are barcoded stock. The refusal sits on
 /// the line's own purity field, so the message points at the box the seller chose it in.
 /// </remarks>
 public class OnlyGramGoldIsHandedOutTests

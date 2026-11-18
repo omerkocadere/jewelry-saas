@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form, max, min, type SchemaPath } from '@angular/forms/signals';
 import { describe, expect, it } from 'vitest';
-import { atLeast, atMost } from './validators';
+import { atLeast, atMost, newPassword } from './validators';
 
 /** A form of one number box, under whatever rule `rule` puts on it. */
 function amountUnder(
@@ -103,5 +103,34 @@ describe('atMost', () => {
     // number box clamps to it. That is the whole difference between the two rules.
     expect(amountUnder((path) => max(path, 99.99))().max?.()).toBe(99.99);
     expect(amountUnder((path) => atMost(path, 99.99))().max).toBeUndefined();
+  });
+});
+
+/**
+ * A password being set: the server's rule (`PasswordRules`) on every form that sets one —
+ * registration, a new user, a new tenant's admin, a SuperAdmin, an admin's reset and the profile's
+ * own change. The ceiling is the login's, so no form sets a password nobody could sign in with.
+ */
+describe('newPassword', () => {
+  function passwordOf(value: string) {
+    const model = signal({ password: value });
+    return TestBed.runInInjectionContext(() =>
+      form(model, (path) => newPassword(path.password)),
+    ).password;
+  }
+
+  const kinds = (value: string) =>
+    passwordOf(value)()
+      .errors()
+      .map((error) => error.kind);
+
+  it('takes six characters up to the 256 the login accepts', () => {
+    expect(kinds('a'.repeat(6))).toEqual([]);
+    expect(kinds('a'.repeat(256))).toEqual([]);
+  });
+
+  it('refuses one shorter than six, and one longer than the login accepts', () => {
+    expect(kinds('a'.repeat(5))).toEqual(['minLength']);
+    expect(kinds('a'.repeat(257))).toEqual(['maxLength']);
   });
 });

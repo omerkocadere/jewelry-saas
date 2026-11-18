@@ -3,8 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-public sealed class AiStudioInspirationFavoriteConfiguration
-    : IEntityTypeConfiguration<AiStudioInspirationFavorite>
+public sealed class AiStudioInspirationFavoriteConfiguration : IEntityTypeConfiguration<AiStudioInspirationFavorite>
 {
     public void Configure(EntityTypeBuilder<AiStudioInspirationFavorite> builder)
     {
@@ -14,7 +13,7 @@ public sealed class AiStudioInspirationFavoriteConfiguration
 
         builder.Property(f => f.FavoritedAt).IsRequired();
 
-        // IsRequired(false) per docs/EF-GLOBAL-QUERY-FILTER-WARNING.md: the principal (AiStudioInspiration)
+        // IsRequired(false) per docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md: the principal (AiStudioInspiration)
         // carries a SoftDelete filter, this dependent does not. Cascade because a star is worthless without its
         // inspiration — and a hard-deleted inspiration should take its stars with it.
         builder
@@ -23,9 +22,5 @@ public sealed class AiStudioInspirationFavoriteConfiguration
             .HasForeignKey(f => f.InspirationId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
-
-        // Note: EntityIndexConventions only inspects GetIndexes(), and a primary key is not an index, so it will
-        // still add a redundant single-column IX_..._TenantId on top of this composite PK. Harmless on a join
-        // table this small — do not "fix" the convention for one entity.
     }
 }

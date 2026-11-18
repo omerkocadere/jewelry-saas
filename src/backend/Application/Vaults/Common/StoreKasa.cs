@@ -14,7 +14,7 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// that forgot.</para>
 ///
 /// <para><b>Named after the store</b> — "Avcılar Kasası" — because vault names are unique across the
-/// tenant, and a second branch's "Mağaza Kasası" would collide with the first. The shop can rename it
+/// tenant, and a second branch's "Mağaza Kasası" would collide with the first. The tenant can rename it
 /// afterwards like any drawer.</para>
 /// </remarks>
 internal static class StoreKasa
@@ -32,7 +32,7 @@ internal static class StoreKasa
     /// <remarks>
     /// The name is checked against the tenant's vaults one candidate at a time, by the database: its
     /// collation is what the unique index compares with, so asking it is the only check that cannot
-    /// disagree with the index. The first candidate is free in all but a shop that hand-named a drawer
+    /// disagree with the index. The first candidate is free in all but a tenant that hand-named a drawer
     /// after the branch, so this is one query.
     /// </remarks>
     public static async Task<Vault> OpenAsync(
@@ -58,9 +58,7 @@ internal static class StoreKasa
     /// <summary>Opens the kasa for the first store of a tenant being provisioned.</summary>
     /// <remarks>
     /// No name check, and not for lack of care: the tenant was created moments ago and has no vaults
-    /// to collide with. Asking would be worse than useless — provisioning runs as a SuperAdmin or an
-    /// anonymous registrant, with no tenant for the global filter to scope by, so the check would read
-    /// every other shop's drawer names.
+    /// to collide with, so there is nothing to ask.
     /// </remarks>
     public static Vault OpenInNewTenant(IApplicationDbContext context, ILocalizer localizer, Store store)
     {

@@ -50,7 +50,7 @@ class HostComponent {
 /** Ten minutes, as the server grants them — by the end of which this device has counted a lock out. */
 const LIFETIME_MS = 600_000;
 
-/** What the seller types for the piece, and what it cost the shop: 838,84 under. */
+/** What the seller types for the piece, and what it cost the tenant: 838,84 under. */
 const PRICE = 14_000;
 const COST = 14_838.84;
 

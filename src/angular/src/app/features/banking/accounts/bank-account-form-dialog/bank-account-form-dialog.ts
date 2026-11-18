@@ -13,7 +13,7 @@ import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 
 /**
- * Adds or edits one of the shop's bank accounts — what a havale tender lands in.
+ * Adds or edits one of the tenant's bank accounts — what a havale tender lands in.
  *
  * <p>One dialog for both, because the server is one command: two would be two places for the
  * name-uniqueness rule to drift out of step with `SaveBankAccountCommandHandler`.</p>
@@ -39,7 +39,10 @@ export class BankAccountFormDialog {
   );
 
   protected readonly currencyOptions = computed(() =>
-    SETTLEMENT_UNITS_VALUED_IN_HAS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
+    SETTLEMENT_UNITS_VALUED_IN_HAS.map((value) => ({
+      value,
+      label: this.t(`settlementUnit.${value}`),
+    })),
   );
 
   private readonly draft = linkedSignal({
@@ -47,7 +50,7 @@ export class BankAccountFormDialog {
     computation: () => ({
       name: this.account()?.name ?? '',
       iban: this.account()?.iban ?? '',
-      // A new account is almost always the shop's own lira account.
+      // A new account is almost always the tenant's own lira account.
       currency: this.account()?.currency ?? ('TRY' as SettlementUnit),
       isActive: this.account()?.isActive ?? true,
     }),

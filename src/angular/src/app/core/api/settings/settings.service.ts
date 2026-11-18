@@ -228,9 +228,9 @@ export class SettingsService {
     });
   }
   /**
-   * A percentage, both directions: selling, the floor is the label less this; buying, the ceiling is the shop's
-   * standard plus it. Zero means the shop's figure is the limit. Owners are not bound by it. Requires TenantAdmin.
-   * @summary Set how far outside the shop's own price staff may close a deal
+   * A percentage, both directions: selling, the floor is the label less this; buying, the ceiling is the tenant's
+   * standard plus it. Zero means the tenant's figure is the limit. Owners are not bound by it. Requires TenantAdmin.
+   * @summary Set how far outside the tenant's own price staff may close a deal
    */
   updateSellerLatitude<TData = void>(
     updateSellerLatitudeCommand: UpdateSellerLatitudeCommand,
@@ -269,8 +269,8 @@ export class SettingsService {
   }
   /**
    * PNG, JPEG or WebP; kept as WebP at most 512 px on its longest side, transparency preserved. Returns
-   * its URL. Shown in the header of the shop's price screens. Requires TenantAdmin.
-   * @summary Upload or replace the shop's logo
+   * its URL. Shown in the header of the tenant's price screens. Requires TenantAdmin.
+   * @summary Upload or replace the tenant's logo
    */
   uploadTenantLogo(
     uploadTenantLogoBody: UploadTenantLogoBody,
@@ -311,8 +311,8 @@ export class SettingsService {
     });
   }
   /**
-   * Price screens show the shop's name in its place. Requires TenantAdmin.
-   * @summary Remove the shop's logo
+   * Price screens show the tenant's name in its place. Requires TenantAdmin.
+   * @summary Remove the tenant's logo
    */
   removeTenantLogo<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
   removeTenantLogo<TData = void>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -344,7 +344,7 @@ export class SettingsService {
   /**
    * Turning them on requires acceptLegalNotice: a screen quoting exchange rates can be taken as evidence
    * of unlicensed currency trade. Who accepted and when is recorded. Requires TenantAdmin.
-   * @summary Turn the dollar and euro rows on the shop's price screens on or off
+   * @summary Turn the dollar and euro rows on the tenant's price screens on or off
    */
   updatePriceScreenCurrencies<TData = void>(
     updatePriceScreenCurrenciesCommand: UpdatePriceScreenCurrenciesCommand,

@@ -41,7 +41,7 @@ import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target
 /** A fiş is invoiced in lira and in nothing else — the server refuses any other. */
 const INVOICE_CURRENCY = 'TRY';
 
-/** The server's answer to "the fiş's invoice" where it has none in the shop's mode. */
+/** The server's answer to "the fiş's invoice" where it has none in the tenant's mode. */
 const NOT_INVOICED = 'Invoicing.Invoice.NotFound';
 
 /** Its refusal to figure or issue an invoice for a fiş that has one — issued, or on its way. */
@@ -74,7 +74,7 @@ interface Terms {
 const sameTerms = (a: Terms | undefined, b: Terms | undefined): boolean =>
   a?.laborSharePercent === b?.laborSharePercent && a?.vatPercent === b?.vatPercent;
 
-/** The typed value where it differs from the shop's own; nothing where it does not, or the box is empty. */
+/** The typed value where it differs from the tenant's own; nothing where it does not, or the box is empty. */
 const movedOff = (typed: number | null, own: number | null): number | undefined =>
   typed === null || typed === own ? undefined : typed;
 
@@ -113,7 +113,7 @@ const sameBadge = (a: SaleInvoiceBadgeDto, b: SaleInvoiceBadgeDto): boolean =>
  *
  * <p><b>The badge it is opened with is a hint, the server's answer the fact.</b> The screen behind drew its
  * chip a while ago: the fiş may have been invoiced since from another tab, its invoice may have settled, or
- * the shop may have changed mode and the invoice named be another mode's. Whichever the server says, the
+ * the tenant may have changed mode and the invoice named be another mode's. Whichever the server says, the
  * panel follows — and tells the screen behind what it learned, in the server's own words: every answer
  * about a fiş's invoice comes with the fiş's badge, and that badge is what is handed on.</p>
  */
@@ -166,7 +166,7 @@ export class SaleInvoicePanel {
         catchError((error: unknown) => {
           if (apiProblem(error)?.code !== NOT_INVOICED) return throwError(() => error);
 
-          // The invoice the badge named is not the fiş's in the mode the shop is in now. "None" is an
+          // The invoice the badge named is not the fiş's in the mode the tenant is in now. "None" is an
           // answer, not a fault: the fiş is offered the invoice it would get.
           this.invoiced.set(false);
           return of(null);
@@ -236,7 +236,7 @@ export class SaleInvoicePanel {
   }
 
   /**
-   * The invoice at the shop's own share and rate — and with it who the buyer is, how the fiş is taxed and
+   * The invoice at the tenant's own share and rate — and with it who the buyer is, how the fiş is taxed and
    * which rates it may take. Asked once per opening; what is typed afterwards is {@link retypedResource}'s.
    */
   private readonly basisResource = rxResource({
@@ -246,7 +246,7 @@ export class SaleInvoicePanel {
 
   protected readonly basis = valueOr(this.basisResource, undefined);
 
-  /** The shop's own share and rate for this fiş, once the first preview has brought them. */
+  /** The tenant's own share and rate for this fiş, once the first preview has brought them. */
   private readonly own = computed<Terms | undefined>(
     () => {
       const basis = this.basis();
@@ -260,7 +260,7 @@ export class SaleInvoicePanel {
     { equal: sameTerms },
   );
 
-  /** Seeded with the shop's own share and rate when they arrive; the issuer's from there on. */
+  /** Seeded with the tenant's own share and rate when they arrive; the issuer's from there on. */
   private readonly terms = linkedSignal<Terms>(() => ({
     laborSharePercent: this.own()?.laborSharePercent ?? null,
     vatPercent: this.own()?.vatPercent ?? null,
@@ -293,7 +293,7 @@ export class SaleInvoicePanel {
   );
 
   /**
-   * What was moved off the shop's own share and rate — nothing while both boxes still hold them, or are
+   * What was moved off the tenant's own share and rate — nothing while both boxes still hold them, or are
    * empty. By value, so typing a figure and typing it back asks nothing twice.
    *
    * <p>Nothing, too, for a share the form refuses: there is no invoice at it to figure. Asked of the
@@ -322,7 +322,7 @@ export class SaleInvoicePanel {
     },
   );
 
-  /** The invoice at the share and the rate typed — asked only while they differ from the shop's own. */
+  /** The invoice at the share and the rate typed — asked only while they differ from the tenant's own. */
   private readonly retypedResource = rxResource({
     params: () => this.moved(),
     stream: ({ params: { id, ...moved } }) => this.preview$(id, moved),
@@ -331,7 +331,7 @@ export class SaleInvoicePanel {
   /** Held through the next one, so the figures stay put while a figure just typed is worked out. */
   private readonly retyped = heldValue(this.retypedResource);
 
-  /** The figures the two boxes give: the retyped ones while anything is moved, the shop's own otherwise. */
+  /** The figures the two boxes give: the retyped ones while anything is moved, the tenant's own otherwise. */
   protected readonly figures = computed(
     () => (this.moved() ? (this.retyped() ?? this.basis()) : this.basis())?.figures ?? null,
   );
@@ -340,7 +340,7 @@ export class SaleInvoicePanel {
     () => this.basisResource.isLoading() || this.retypedResource.isLoading(),
   );
 
-  /** The preview the figures hang on failed: the shop's own first, else the one at the share typed. */
+  /** The preview the figures hang on failed: the tenant's own first, else the one at the share typed. */
   private readonly previewError = computed(
     () => this.basisResource.error() ?? (this.moved() ? this.retypedResource.error() : undefined),
   );
@@ -402,7 +402,7 @@ export class SaleInvoicePanel {
   /** The mode the invoice would go out in — the button is named and coloured by it. */
   readonly mode = computed(() => this.basis()?.mode ?? this.fis().badge.mode);
 
-  /** What the button says: what it will cut, in the shop's mode — or that it tries a refused one again. */
+  /** What the button says: what it will cut, in the tenant's mode — or that it tries a refused one again. */
   readonly issueLabel = computed(() => {
     if (!this.issuable()) return null;
     return isUnresolved(this.invoice()?.status)

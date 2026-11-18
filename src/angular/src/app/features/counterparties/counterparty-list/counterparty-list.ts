@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
@@ -15,7 +15,13 @@ import type {
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
-import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import {
+  ConfirmDialogHelper,
+  InfiniteScroll,
+  TableState,
+  TableStateDirective,
+  ViewportFit,
+} from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe } from '@shared/money';
@@ -103,11 +109,16 @@ const noFilters = (): CounterpartyFilters => ({
     TableModule,
     TableStateDirective,
     Tag,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './counterparty-list.html',
+  host: { class: 'block' },
 })
 export class CounterpartyList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(CounterpartiesService);
   private readonly tagsApi = inject(CounterpartyTagsService);
   private readonly router = inject(Router);
@@ -129,7 +140,7 @@ export class CounterpartyList {
   /** What this door's screen calls itself and its rows. */
   protected readonly wording = computed(() => CARD_WORDING[this.kind()]);
 
-  /** The chip colour the shop chose for each tag. */
+  /** The chip colour the tenant chose for each tag. */
   protected readonly tagSeverity = tagSeverity;
 
   private readonly filters = signal<CounterpartyFilters>(noFilters());

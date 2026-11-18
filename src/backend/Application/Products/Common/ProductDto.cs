@@ -57,22 +57,22 @@ public class ProductDto : ProductBaseDto
     /// The fiş this piece went out on, or <c>null</c> when it was sold loose.
     /// </summary>
     /// <remarks>
-    /// <para><b>Custody, and everyone in the shop may know it</b>, because a document number cannot be
+    /// <para><b>Custody, and everyone in the tenant may know it</b>, because a document number cannot be
     /// turned back into a cost. The seller who may press "Müsait Yap" is precisely the one who has to
     /// be told that this piece is not handed back that way — the fiş is. What the piece earned is not
     /// here at all: a fiş's profit belongs to the whole document, not to one piece on it. Filled by the
     /// detail and scan queries alike, through <c>ProductSaleLookup.FillSaleAsync</c>.</para>
     ///
     /// <para><b>Tenant, not rank.</b> A stranger scanning the piece is told nothing: the document
-    /// belongs to somebody else's shop.</para>
+    /// belongs to somebody else's tenant.</para>
     /// </remarks>
     public SaleDocumentRefDto? SoldOnDocument { get; set; }
 
     /// <summary>
     /// <c>true</c> when the authenticated caller's tenant matches the product's tenant.
-    /// Populated only by the scan endpoint; used by the frontend to conditionally
-    /// render owner-specific UI elements (edit button, access warnings).
-    /// Always <c>false</c> for anonymous callers.
+    /// Set by both endpoints: always for a tenant reading its own piece by id, never for a SuperAdmin, who stands in
+    /// no tenant. Used by the frontend to conditionally render owner-specific UI elements (edit button, access
+    /// warnings). Always <c>false</c> for anonymous callers.
     /// </summary>
     public bool IsOwner { get; set; }
 
@@ -96,8 +96,8 @@ public class ProductDto : ProductBaseDto
     /// <summary>
     /// Primary key of the tenant that owns this product.
     /// Projected via Mapster from <c>Product.TenantId</c> (no extra round-trip).
-    /// Not serialized — compared against <c>ICurrentUser.TenantId</c> in the scan
-    /// query handler to determine <see cref="IsOwner"/>.
+    /// Not serialized — compared against <c>ICurrentUser.TenantId</c> by both query handlers to determine
+    /// <see cref="IsOwner"/>.
     /// </summary>
     [JsonIgnore]
     public int TenantId { get; set; }

@@ -19,7 +19,7 @@ import {
 } from '@shared/valuables/valuable';
 
 /**
- * Which way a leg crossed the counter, from the shop's side.
+ * Which way a leg crossed the counter, from the tenant's side.
  *
  * <p>Lower-case and local rather than the generated `LegDirection`, because a template compares it
  * and a screen groups by it — the two columns a jeweler reads a fiş by are "çıkan" and "giren".</p>
@@ -110,7 +110,7 @@ export interface LegRow {
    */
   readonly cardNotes: readonly string[];
   /**
-   * What the shop's own rules said a tender was worth, when the counter agreed something else —
+   * What the tenant's own rules said a tender was worth, when the counter agreed something else —
    * "Standart alışın: 10.374,00 ₺" beside a line taken at 10.000.
    */
   readonly standardNote: string | null;
@@ -248,7 +248,7 @@ function sublabelOf(leg: LegDto, { namer }: LegRowContext): string | null {
 /**
  * The letters, by what kind of leg it is and what it is made of.
  *
- * <p>Cash leaving is a <i>çıkış</i>, not a sale: it is the change or the payout on a fiş the shop is
+ * <p>Cash leaving is a <i>çıkış</i>, not a sale: it is the change or the payout on a fiş the tenant is
  * buying on, and calling it a sale would put a purchase in the day's sales figures. A tender is read
  * by the instrument the seller pressed, which is the axis the customer's copy reads by.</p>
  */
@@ -349,8 +349,8 @@ function unitPriceOf(
 }
 
 /**
- * The shop's standard for a tender, only when the counter agreed something else. Equal figures
- * printed twice say nothing, and cash in the shop's own money is always equal.
+ * The tenant's standard for a tender, only when the counter agreed something else. Equal figures
+ * printed twice say nothing, and cash in the tenant's own money is always equal.
  */
 function standardNoteOf(
   leg: LegDto,
@@ -387,8 +387,8 @@ function cardNotesOf(
   if (card.instalments > 1) notes.push(`${card.instalments} ${t('sale.instalmentsShort')}`);
 
   if (card.charged !== amount) {
-    // The rate only where the customer paid it. A cut the shop bore is the shop's cost of taking a
-    // card, and printing it on a customer's receipt volunteers the shop's banking terms.
+    // The rate only where the customer paid it. A cut the tenant bore is the tenant's cost of taking a
+    // card, and printing it on a customer's receipt volunteers the tenant's banking terms.
     const rate =
       card.bearer === 'Customer' && card.commissionRate !== null
         ? ` (${t('sale.commissionRate')} %${formatNumber(card.commissionRate, locale, '1.2-2')})`

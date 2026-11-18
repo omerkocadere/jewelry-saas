@@ -8,7 +8,6 @@
 
 export interface SetOrderChoicesCommand {
   platingChoices: string[];
-  paymentNoteChoices: string[];
   orderNoteChoices: string[];
   duplicateWindowDays: number;
 }

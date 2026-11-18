@@ -41,7 +41,7 @@ export class VaultContents {
 
   /**
    * Whether the rate line closes the list. A screen that shows several drawers side by side says it
-   * once for all of them instead — the rate is the shop's, the same under every card.
+   * once for all of them instead — the rate is the tenant's, the same under every card.
    */
   readonly showRates = input(true);
 

@@ -64,7 +64,7 @@ public class SaleDocumentLineTests
             new Dictionary<DisplayCurrency, decimal?>()
         );
 
-        // The card may be edited tomorrow; what this sale cost the shop may not.
+        // The card may be edited tomorrow; what this sale cost the tenant may not.
         Assert.Equal(6_000m, item.CostAmount);
         Assert.Equal(DisplayCurrency.TRY, item.CostCurrency);
         Assert.Equal(3_500m, item.Profit);
@@ -180,7 +180,7 @@ public class SaleDocumentLineTests
         Assert.Equal(ValuableKind.Gold, tender.Kind);
         Assert.Equal(29_989.40m, tender.LineAmount);
 
-        // No commission, so the shop keeps the line whole.
+        // No commission, so the tenant keeps the line whole.
         Assert.Equal(tender.LineAmount, tender.NetAmount);
     }
 
@@ -201,9 +201,9 @@ public class SaleDocumentLineTests
     }
 
     [Fact]
-    public void ACardCommissionTheShopBears_LeavesTheFisOpenByTheCut()
+    public void ACardCommissionTheTenantBears_LeavesTheFisOpenByTheCut()
     {
-        // 25.000 over three instalments at 2,4%, the shop's own POS. The terminal is given the 25.000
+        // 25.000 over three instalments at 2,4%, the tenant's own POS. The terminal is given the 25.000
         // the seller typed and the bank keeps 600 of it, so 24.400 arrives and the fiş stands 600
         // open — which the counter then takes in cash. The slip may not carry it: adding a commission
         // to what the cardholder is charged is what 5464/17 forbids.
@@ -254,7 +254,7 @@ public class SaleDocumentLineTests
 
         Assert.Equal(41_000m, tender.LineAmount);
 
-        // The market rate is kept beside it, so the shop can see later what the concession cost.
+        // The market rate is kept beside it, so the tenant can see later what the concession cost.
         Assert.Equal(45.71m, tender.RateUsed);
     }
 
@@ -274,8 +274,8 @@ public class SaleDocumentLineTests
     [Fact]
     public void AStoreBorneCard_ChargesTheGoodsPriceAndLeavesTheFisShort()
     {
-        // "Mağaza öder": the terminal is given the goods price, the bank keeps 25, and the shop banks
-        // 975. The fiş is 25 open and says so — the shop handed over a thousand lira of goods and has
+        // "Mağaza öder": the terminal is given the goods price, the bank keeps 25, and the tenant banks
+        // 975. The fiş is 25 open and says so — the tenant handed over a thousand lira of goods and has
         // nine hundred and seventy-five, and there is no reading of that where it is square.
         var tender = Card(1_000m, 2.5m, CommissionBearer.Store);
 
@@ -285,7 +285,7 @@ public class SaleDocumentLineTests
     }
 
     [Fact]
-    public void ACustomerBorneCard_ChargesMoreAndLeavesTheShopWhole()
+    public void ACustomerBorneCard_ChargesMoreAndLeavesTheTenantWhole()
     {
         var tender = Card(1_000m, 2.5m, CommissionBearer.Customer);
 
@@ -326,10 +326,10 @@ public class SaleDocumentLineTests
     }
 
     [Fact]
-    public void ACustomerBorneCard_CostsTheShopNothing()
+    public void ACustomerBorneCard_CostsTheTenantNothing()
     {
         // The sentence "the customer is paying the commission" is only true if this holds. Under
-        // `goods × (1 + rate)` the shop would land on 999,38 — 62 kuruş short, every time.
+        // `goods × (1 + rate)` the tenant would land on 999,38 — 62 kuruş short, every time.
         var tender = Card(1_000m, 2.5m, CommissionBearer.Customer);
 
         Assert.Equal(tender.LineAmount, tender.NetAmount);
@@ -362,7 +362,7 @@ public class SaleDocumentLineTests
     [InlineData(2.5, null)]
     public void WithoutBothHalvesOfTheTerms_NothingIsTaken(double? rate, CommissionBearer? bearer)
     {
-        // A rate with nobody bearing it says nothing about what the shop received, and a bearer with
+        // A rate with nobody bearing it says nothing about what the tenant received, and a bearer with
         // no rate is a decision about zero. Either way the line stands as it is.
         var tender = Card(1_000m, rate is null ? null : (decimal)rate.Value, bearer);
 
@@ -373,7 +373,7 @@ public class SaleDocumentLineTests
     [Fact]
     public void ACustomerBorneHundredPercent_FallsThroughRatherThanDividingByZero()
     {
-        // No charge is large enough to leave the shop the line. The validator refuses this long
+        // No charge is large enough to leave the tenant the line. The validator refuses this long
         // before it arrives; the arithmetic still has to stay total.
         var tender = Card(1_000m, 100m, CommissionBearer.Customer);
 

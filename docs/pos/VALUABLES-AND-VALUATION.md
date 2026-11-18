@@ -18,7 +18,7 @@ screens of its own.
 3. [Domain](#domain)
 4. [The Coin Catalog](#the-coin-catalog)
 5. [Tenant Rates](#tenant-rates)
-6. [The shop's own has price](#the-shops-own-has-price)
+6. [The tenant's own has price](#the-tenants-own-has-price)
 7. [Valuation](#valuation)
 8. [Worked Example](#worked-example)
 9. [The Karat Mirror Problem](#the-karat-mirror-problem)
@@ -29,7 +29,7 @@ screens of its own.
 ## Overview
 
 A jeweler's counter deals in things that are not products. A customer pays for a bracelet with two
-çeyrek and a fistful of old chain; the shop weighs the chain, reads its karat, and quotes a price.
+çeyrek and a fistful of old chain; the tenant weighs the chain, reads its karat, and quotes a price.
 None of that has a barcode, a `Product` row, or a place in the store's stock.
 
 This layer gives those things one vocabulary and one price list.
@@ -39,14 +39,14 @@ Key design decisions:
 - **Fine gold ("has") is the unit of account.** Five çeyrek, 28.25 g of 22K gold and a 24K gram altın
   are only comparable once each is expressed as grams of fine gold. Silver has its own register, has
   gümüş, and the two are never added together.
-- **What a shop pays for metal and what the metal is are two different numbers**, and both come out
+- **What a tenant pays for metal and what the metal is are two different numbers**, and both come out
   of every valuation. See [Money & Metal Invariants](#money--metal-invariants).
 - **A quoted price is a suggestion, not a verdict.** Jewelers negotiate. Every price this layer
   produces pre-fills a field the operator can overwrite.
 - **Coins are catalog data, not an enum.** A çeyrek ziynet and a çeyrek cumhuriyet are both 916‰ and
-  weigh differently; shops trade regional variants a recompile would be needed to admit.
-- **A coin is priced in has, by the shop's own multiplier — never by a provider quote.** See
-  [invariant 3](#3-a-coin-is-priced-in-has-by-the-shops-own-multiplier).
+  weigh differently; tenants trade regional variants a recompile would be needed to admit.
+- **A coin is priced in has, by the tenant's own multiplier — never by a provider quote.** See
+  [invariant 3](#3-a-coin-is-priced-in-has-by-the-tenants-own-multiplier).
 - **Barcoded stock is not a valuable.** A `Product` belongs to a store and moves by
   `TransferRequest`. Nothing here touches it.
 
@@ -60,31 +60,31 @@ them.
 ### 1. Payable fineness ≠ nominal fineness
 
 A jeweler buys 22K gold at around **890‰**, not at its **916‰** hallmark. That 26‰ gap is the
-margin — it is the entire reason the shop makes money on metal.
+margin — it is the entire reason the tenant makes money on metal.
 
 | | Follows | Used for |
 | --- | --- | --- |
 | `ValuationResult.Amount` | the **payable** fineness (`TenantGoldRate.Buy/SellFineness`) | what the customer is paid |
 | `ValuationResult.PureGoldGrams` | the **nominal** fineness (physics) | what enters the vault |
 
-Price the gold at 916 and the shop buys at a loss. Book the stock at 890 and the vault's has total
+Price the gold at 916 and the tenant buys at a loss. Book the stock at 890 and the vault's has total
 drifts below the metal actually in the drawer. `ValuationMath` keeps them apart by construction, and a
 **third**, independent figure — `TenantGoldRate.PureFineness`, the has milyemi — decides what a fiş's
-profit is measured against: a shop that buys 22K at 890 and counts it at 900 books that ten-milyem gap
+profit is measured against: a tenant that buys 22K at 890 and counts it at 900 books that ten-milyem gap
 as işlem kârı the moment the chain crosses the counter. See
 [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md) § What a fiş earned.
 
-### 2. Metal is priced at the shop's milyem × the live has kur
+### 2. Metal is priced at the tenant's milyem × the live has kur
 
 **Has** is the metal — `CurrencyCode.HAS_ALTIN`, feed symbol `ALTIN` — and every metal price in the
-application is a figure × its live bid. A gram of gold costs the shop's **alış** or **satış milyemi**
+application is a figure × its live bid. A gram of gold costs the tenant's **alış** or **satış milyemi**
 for its karat × the live has altın rate, and a gram of silver bar the same off has gümüş:
-`ValuationService.ValueMetalAsync` → `ValuationMath.Metal`. The spread is the shop's two milyem; laying
+`ValuationService.ValueMetalAsync` → `ValuationMath.Metal`. The spread is the tenant's two milyem; laying
 the market's bid/ask on top would charge the same spread twice. The feed's own bar quotes (`GRAM_ALTIN`,
 `AYAR_22`, `AYAR_14`) are still written, never to price a valuable.
 
 **Gold is one valuable, held by karat — and 24 ayar is gram altın.** What a customer brings in and the
-gram altın the shop hands out are the same metal at different karats, so they share one row per ayar and
+gram altın the tenant hands out are the same metal at different karats, so they share one row per ayar and
 its three figures (`TenantGoldRate`); there is no hurda sheet and no külçe sheet to disagree about the
 same ten grams. **The counter takes gold in at any karat and hands it out at 24K only**
 (`KaratFineness.GramGoldKarat`): 22 and 14 ayar leave as finished pieces, which are barcoded stock. The
@@ -110,11 +110,11 @@ tile's own valuable; only with neither do they seed `defaultPurity` — gold on 
 ### 2a. Silver has no scrap
 
 `SilverBarKarats` keeps the silver bar at 999 for the same reason 925 sterling never gets a hurda row of
-its own: finished silver jewelry reaches the counter as barcoded stock, not as a valuable, so the shop
+its own: finished silver jewelry reaches the counter as barcoded stock, not as a valuable, so the tenant
 has no reason to buy silver by weight to melt and there is no silver counterpart to gold taken in by
 weight. A silver bar's line books no gold (`PureGoldGrams` is 0); what it counts for in has gümüş is `FineValuation.Of`.
 
-### 3. A coin is priced in has, by the shop's own multiplier
+### 3. A coin is priced in has, by the tenant's own multiplier
 
 A sarraf prices a coin the way it prices anything: **in has, not in lira.** A çeyrek is "1,605 has",
 bought at 1,585 and sold at 1,625, and the lira price is whatever that many grams cost today at the
@@ -126,7 +126,7 @@ catalog's own market convention: no margin, no accidental loss.
 
 This replaced reading a provider's per-piece lira quote (`GoldCoin.RateSymbol`, since removed) plus a
 percentage margin (`TenantCoinMargin`, since removed). That model could not price a coin nobody
-quotes — reşat, hamit, anything a shop adds itself — and could not price *any* coin during a feed
+quotes — reşat, hamit, anything a tenant adds itself — and could not price *any* coin during a feed
 outage, because the coin's own price was the thing missing. Now every coin in the catalog prices off
 the same has altın gram rate as gold, so reşat and hamit are ordinary rows rather than a
 special case.
@@ -136,9 +136,9 @@ assays to `1.7540 × 0.916 = 1.606664` g; the market has settled a çeyrek at 1,
 Turkish sarrafiye boards have existed, and that is the number every board in the country counts,
 prices and trades on. It is therefore a **stored** column on `GoldCoin`, corrected by
 `GoldCoinCatalog`/`GoldCoinSeeder` on every startup — not derived from `GramWeight × Fineness`, which
-would silently drift a milyem and a half from what the shop's own sarrafiye sheet says.
+would silently drift a milyem and a half from what the tenant's own sarrafiye sheet says.
 
-**Price and metal move independently, same as gold.** The shop's alış and satış milyemi move the
+**Price and metal move independently, same as gold.** The tenant's alış and satış milyemi move the
 price; the hasa dönüşüm çarpanı — `GoldCoin.PureGoldGrams`, or the tenant's own `PureGoldGrams`
 override — books the drawer regardless of what either side paid for a piece.
 
@@ -146,7 +146,7 @@ override — books the drawer regardless of what either side paid for a piece.
 
 There is no longer a "coin nobody quotes" case. Every coin — including reşat and hamit, which no
 provider has ever published a price for — prices through the same has altın gram rate as gold, via
-the shop's own multiplier. The only way a coin, a gold line or a silver bar comes back
+the tenant's own multiplier. The only way a coin, a gold line or a silver bar comes back
 unquoted (`ValuationResult.UnitPrice = null`, not zero) is the underlying gram rate being unavailable —
 a feed outage. The counter leaves the field empty and the seller types a price; **the sale still
 completes.** A provider outage must not stop a sale, and a zero is a çeyrek handed over for nothing.
@@ -166,7 +166,7 @@ that unit therefore divides by the **has** gram rate (`HAS_ALTIN`), never by a b
 lock: the feed's has rate as it stood when the basket was first priced (§ 3c). They used to come apart
 three times over. First the POS previewed the conversion off a 24K *bar* quote's ask while the handler
 wrote it off the *has* bid — 0.6% apart, so a 100.000 TL residual read out loud as **13,981 g** and landed
-in the ledger as **14,069 g**. Then the till asked the feed alone while the fiş was sealed at the shop's
+in the ledger as **14,069 g**. Then the till asked the feed alone while the fiş was sealed at the tenant's
 own has fiyatı. Last, the preview was worked out when the screen was drawn and the write when "Tamamla"
 was tapped, seconds of market apart.
 
@@ -175,7 +175,7 @@ board's, or in its absence what the counter typed — which is what the residual
 residual carried in silver fetches the silver pair of its own. The typed figure alone is ever declared.
 
 The preview and the write are now one figure, because both read the basket's rate lock. A rate the client
-sent is still never accepted — it would record what the shop was *told* it was quoted. The till sends the
+sent is still never accepted — it would record what the tenant was *told* it was quoted. The till sends the
 lock's id, and the figure is the server's own copy.
 
 ### 3c. A basket is priced and sealed on one rate lock
@@ -299,14 +299,14 @@ one it holds. A tray is keyed on the live lock id and a dialog on the lock it is
 price while a new lock is on its way.
 
 **A price may be kept; a rate may not.** Past the ten minutes the bar says "Kur eskidi" where "Tamamla" was,
-and the till renews on a tap (`RateRenewalFlow`): a new lock, every line's shop price read again on it
-(`readShopPrices`), both outcomes worked out (`renewalOf`). If the lines still at their label come to the same
+and the till renews on a tap (`RateRenewalFlow`): a new lock, every line's tenant price read again on it
+(`readTenantPrices`), both outcomes worked out (`renewalOf`). If the lines still at their label come to the same
 money, they are written back and "Tamamla" returns. If not, the question is put **before anything is
 written** — "Yeni fiyat ₺Y" or "Eski fiyat ₺X kalsın" — and the basket takes the answer only if it is still
 the basket the prices were read for, on the lock it holds (`SaleDraft.reprice`). Both figures are the lines
 at their label netted as the fiş nets them, and both are stated in the direction the old one runs: the new
 one is under zero only when a trade-in's net has crossed to the other side — the customer was to pay ₺10
-and the shop now pays ₺15 is "Yeni fiyat −₺15,00". A question nobody answered —
+and the tenant now pays ₺15 is "Yeni fiyat −₺15,00". A question nobody answered —
 its lock ran out, the basket was edited — is not "eski fiyat kalsın": the bar goes back to "Kur eskidi" and
 the next renewal asks again. A line that cannot be read stops the whole renewal and is named; a piece nothing
 can price on the new lock keeps its price and loses its label (the server's 0 is "no rate", never a price).
@@ -388,11 +388,11 @@ public enum ValuableKind
 
 **Unbarcoded jewellery is a valuable the counter does not trade.** It is held, moved by hand,
 transferred and counted like the rest, and it is on no fiş, no quote and no price board
-(`IsOnTheCounter`); it counts at its hallmark in full, with no çarpan of the shop's. See
+(`IsOnTheCounter`); it counts at its hallmark in full, with no çarpan of the tenant's. See
 [STOCK-PURCHASES.md](STOCK-PURCHASES.md).
 
 **There is no gümüş hurda, and no gold-bar kind.** A drawer's only silver valuable is a stamped bar.
-Finished silver jewelry is barcoded stock, not a valuable, and the shops this serves do not buy silver by
+Finished silver jewelry is barcoded stock, not a valuable, and the tenants this serves do not buy silver by
 weight to melt — so there is no counterpart to `Gold` and no silver milyem to set. `ScrapSilver` was
 retired whole: the kind, its milyem rows, the POS picker option and the copy that named it. `GoldBar` was
 folded into `Gold`, whose 24K row is gram altın. 4 and 5 are deliberate gaps, never reused, so every
@@ -485,11 +485,11 @@ dictionary lookup EF cannot translate.
 **`GoldOf` is the single answer to "how much fine gold is on this line"**, asked by every fiş line that
 hands metal over — a coin's answer comes from the catalog's own `PureGoldGrams`, never from weight ×
 fineness (the same distinction as invariant 3). Silver and cash contribute zero: a line that let one
-metal's weight leak into the other's total would overstate the shop's position by the whole misrouted
+metal's weight leak into the other's total would overstate the tenant's position by the whole misrouted
 drawer.
 
 **There is no `SilverOf`, and there was no room for one.** What a drawer or a fiş counts a silver
-valuable at is `FineValuation.Of`, on the shop's own board rather than at the hallmark, exactly as for
+valuable at is `FineValuation.Of`, on the tenant's own board rather than at the hallmark, exactly as for
 gold; a second entry point answering the same question at nominal fineness only was dead in production
 and would have been the copy that disagreed. `Grams(purity, weight)` remains for the one arm that needs
 it — 999 is the only mark a silver bar exists at, so it has no milyem spread to set.
@@ -560,7 +560,7 @@ two independent overrides, even though nothing forces them apart by default the 
 quote once did.
 
 Reşat and hamit take no mintage split at all: they are Ottoman, share the ata's weight and has figure,
-and — like every coin now — price through the shop's own multiplier rather than through a provider
+and — like every coin now — price through the tenant's own multiplier rather than through a provider
 quote that never existed for them in the first place.
 
 ### `GoldCoinSeeder` syncs, it does not seed-once
@@ -571,14 +571,14 @@ databases that already have the row. Matched on `Code`; `GramWeight`, `Fineness`
 
 Two deliberate exclusions:
 
-- **`IsActive` is not synced** — a shop that retired a coin it does not trade should not have it
+- **`IsActive` is not synced** — a tenant that retired a coin it does not trade should not have it
   reappear on every restart.
 - **Rows the catalog no longer lists are left alone** — a retired coin still has movements and
   tenders pointing at it. Retiring is `IsActive = false`, never a delete.
 
 **The read query returns retired coins, flagged, and does not filter them.** Filtering there looks
 right and breaks the screens: a drawer resolves a coin's name from that list, so a balance holding a
-retired coin would render as "unknown" — the shop's own metal, unnamed. Hiding them belongs to the
+retired coin would render as "unknown" — the tenant's own metal, unnamed. Hiding them belongs to the
 picker, and only the picker.
 
 ---
@@ -606,22 +606,22 @@ resolved into one table while the board is built (`ValuationRates.FineConversion
 grams per piece for a coin, a coefficient per gram for metal — but the question they answer is one
 question, and the screens say so.
 
-**The fourth is not a çarpan at all.** `TenantFineRate` is a *price*: what the shop says a gram of fine
+**The fourth is not a çarpan at all.** `TenantFineRate` is a *price*: what the tenant says a gram of fine
 metal costs. A çarpan is a convention that holds for years; a price moves every minute. Filing them under
 one name would put a figure nobody revisits beside one that goes stale in an afternoon — see
-[The shop's own has price](#the-shops-own-has-price).
+[The tenant's own has price](#the-tenants-own-has-price).
 
-**The fifth is a margin on a quote the market already sides.** `TenantCurrencyRate` is the lira a shop
+**The fifth is a margin on a quote the market already sides.** `TenantCurrencyRate` is the lira a tenant
 takes off the feed's bid when it takes a USD or EUR note in, and adds to the ask when it hands one out
-(`ValuationRates.CashPayableRate`). A note has a market spread of its own, so the shop's margin sits on
+(`ValuationRates.CashPayableRate`). A note has a market spread of its own, so the tenant's margin sits on
 the side it trades on and never across the middle. It applies against lira only (`SpreadCurrencies`),
-and a row of 0/0 is deleted rather than stored. Only a shop that keeps its books in lira has one to set
-(`ValuationRates.SpreadQuoteCurrency`): every fiş is in the shop's own currency, and a dollar or euro fiş
-converts a note at the plain rate — so the settings sheet sends such a shop no spread rows, and its page
+and a row of 0/0 is deleted rather than stored. Only a tenant that keeps its books in lira has one to set
+(`ValuationRates.SpreadQuoteCurrency`): every fiş is in the tenant's own currency, and a dollar or euro fiş
+converts a note at the plain rate — so the settings sheet sends such a tenant no spread rows, and its page
 shows no spread card. Rows saved while it was in lira stay, hidden, until it switches back.
 
-**The sixth prices a line, not a valuable: the has line of the shop's price boards.** "Has Altın" heads
-every Turkish board, and `TenantPureGoldRate` is the shop's alış and satış milyem on it —
+**The sixth prices a line, not a valuable: the has line of the tenant's price boards.** "Has Altın" heads
+every Turkish board, and `TenantPureGoldRate` is the tenant's alış and satış milyem on it —
 `ValuationService.QuotePureGoldAsync` prices a gram of has as that milyem × the live has rate, the rule
 gold follows at 1000‰. Nothing at the counter is sold as has (gram altın is 995 and the 24K row's), so
 there is no çarpan and no drawer or fiş reads it. With no row both sides are the rate itself; a row of 1/1
@@ -631,8 +631,8 @@ so the command's "left out" is `null` rather than an empty list. See
 [PRICE-SCREENS.md](../price-screens/PRICE-SCREENS.md).
 
 **Gold's three figures answer three different questions.** `BuyFineness`/`SellFineness` build the two
-prices — the shop owns both sides of it. `PureFineness`, its çarpan, is separate on purpose: it
-is what a fiş's profit is measured against, so a shop that buys 22K at 890 milyem and counts it at 900
+prices — the tenant owns both sides of it. `PureFineness`, its çarpan, is separate on purpose: it
+is what a fiş's profit is measured against, so a tenant that buys 22K at 890 milyem and counts it at 900
 books that gap as işlem kârı the moment the chain crosses the counter, independent of what it later
 sells the metal for. Defaults to the hallmark when the tenant has set no row, which is what makes an
 unconfigured purchase earn exactly nothing. Only the 24K row's satış is ever charged at the counter; on
@@ -640,11 +640,11 @@ another karat it is the figure a price board shows beside the alış.
 
 **The silver bar carries the same three figures** (`TenantSilverBarRate`; 999 alone, so one row at most
 per tenant): `BuyFineness`/`SellFineness` build the two prices against the live has gümüş rate, and
-`PureFineness` is what the shop counts a gram of bar as. Both tables implement `IFinenessRate`, so one
+`PureFineness` is what the tenant counts a gram of bar as. Both tables implement `IFinenessRate`, so one
 routine reads either (`ValuationRates.PayableFineness`, `CountedFineness`) and one saves either.
 
 **Which figures may pass 1.** A stamped gram altın does not change hands at its metal content: the
-market pays a premium for a certified, resaleable bar. A shop that books one at 0,995 understates the
+market pays a premium for a certified, resaleable bar. A tenant that books one at 0,995 understates the
 metal it is holding by that premium, and one that sells at 0,995 gives the premium away. So gold's
 **satış** and all three of a silver bar's figures may pass 1 — bounded at
 `ValidationLimits.MaxFineConversion`, a digit-slip guard rather than a market view. Gold's alış and
@@ -652,7 +652,7 @@ metal it is holding by that premium, and one that sells at 0,995 gives the premi
 
 **Coin's three figures are the has equivalent of the same three questions.** `PureGoldGrams` is what
 the drawer books and the fiş counts a piece as; `BuyPureGoldGrams`/`SellPureGoldGrams` are the two
-prices. A missing row means all three fall back to `GoldCoin.PureGoldGrams` — the shop trades at
+prices. A missing row means all three fall back to `GoldCoin.PureGoldGrams` — the tenant trades at
 exactly the catalog convention, earning nothing and losing nothing.
 
 **A gold or silver bar row at the hallmark on all three figures is deleted, never stored** — it prices
@@ -668,23 +668,23 @@ for gold and the silver bar, the catalog's has for a coin (`CoinRateDto.CatalogP
 never remembers or works it out), the has itself (1000) for the has line, no spread for a note. The button only fills the
 boxes; the card's Kaydet saves them, and the rules above then store no row — except for a coin, whose row
 is kept at the catalog figure. The coin's save shape is `CoinRateInput`, narrower than the row the sheet
-reads, for `FineRateInput`'s reason: the code and the catalog figure are context, not the shop's to write.
+reads, for `FineRateInput`'s reason: the code and the catalog figure are context, not the tenant's to write.
 
 **A coin row is different: every row sent is stored, even one that equals the catalog figure.** A
 hallmark is a physical constant; a coin's catalog has is a market convention the seeder itself may
-correct and push out to every database. A shop that typed 1,605 has said 1,605 deliberately — dropping
+correct and push out to every database. A tenant that typed 1,605 has said 1,605 deliberately — dropping
 the row because it happens to match today's convention would let the next correction silently restate
 what the owner chose. Coins are edited and saved with the rest of the sheet for the same reason gold is:
 the three figures on a row are read together, and landing half of a change is a spread nobody chose.
 
 **Neither reads or writes a provider quote.** Both verbs are `TenantAdmin`, the read included: a
-buying milyem, for gold or for a coin, *is* the shop's margin on every trade, and a seller who could
-read it could work out the shop's own margin on their own tickets. The counter never needs either
+buying milyem, for gold or for a coin, *is* the tenant's margin on every trade, and a seller who could
+read it could work out the tenant's own margin on their own tickets. The counter never needs either
 directly — pricing goes through `Valuations`, which resolves both server-side and returns a price.
 
 **No row may be set to lose metal (2026-09): alış ≤ hasa dönüşüm çarpanı ≤ satış, on every gold, coin
 and silver bar row, and gold is never bought or counted over its hallmark.** A buying figure over the
-çarpan pays for more has than the shop counts — every purchase a loss; a selling figure under it takes in
+çarpan pays for more has than the tenant counts — every purchase a loss; a selling figure under it takes in
 less — every sale a loss; gold over its mark books has a refinery will never pay for. These used to be allowed (or, for the
 hallmark, only warned about) as "a commercial decision"; the owner's rule is that the board may not be
 set to lose, and a one-off concession belongs on the fiş, where the seller types the agreed price and the
@@ -712,31 +712,31 @@ typed the old way lands as 890; a figure that drops a digit ("0,89" → 89) is a
 
 **A çarpan meets two has figures, and the screen names both.** A **price** is always çarpan × the
 feed's live has altın **alış (bid)** — `ValuationService`, never the satış, never the `KULCEALTIN` bar,
-and never the shop's has fiyatı: trading at the live Harem rate is the product. **A fiş's has count** —
+and never the tenant's has fiyatı: trading at the live Harem rate is the product. **A fiş's has count** —
 its has equivalent, its profit, its loss check — is measured at that same feed rate, on the basket's
-rate lock (`Valuer.DocumentBoardAsync`). **The has value of what the shop holds** — the drawer's, and
-Mağaza Mevcudu's — is `Valuer.HoldingsBoardAsync`, measured at the shop's own günün has fiyatı when it has
+rate lock (`Valuer.DocumentBoardAsync`). **The has value of what the tenant holds** — the drawer's, and
+Mağaza Mevcudu's — is `Valuer.HoldingsBoardAsync`, measured at the tenant's own günün has fiyatı when it has
 one. The sarrafiye price preview reads the feed for the first reason.
 
 ---
 
-## The shop's own has price
+## The tenant's own has price
 
 `TenantFineRate` is **günün has fiyatı**: the figure the owner sets in the morning, per metal and per
 currency — "bugün has 7.000". Three rules, all the owner's (2026-09; the second reversed 2026-10-03):
 
 - **It never prices anything.** Alış and satış always come off the live feed (`ValuationService`); the
-  shop trades at the Harem rate, which is the product.
+  tenant trades at the Harem rate, which is the product.
 - **It never counts a fiş.** A fiş is where profit and loss are decided, so everything on it runs on one
   rate, the market's: its label, its loss check, the has its money counts for, and a debt carried in
-  grams. Sealed at the shop's figure instead, a fiş's profit was the margin plus the gap between two
+  grams. Sealed at the tenant's figure instead, a fiş's profit was the margin plus the gap between two
   rates, and the label the till printed could sit under the floor the server enforced.
-- **It counts what the shop holds.** The drawer's has value (Kasa), Mağaza Mevcudu and a transfer's has are
+- **It counts what the tenant holds.** The drawer's has value (Kasa), Mağaza Mevcudu and a transfer's has are
   measured at it (`Valuer.HoldingsBoardAsync`): 100.000 ₺ in the drawer is one has figure, not a patchwork
   of whatever rate each fiş happened to be rung at.
 
-**It is for one day.** `TenantFineRate.Day` is the shop day the figure was set for, and
-`TenantRateSheet.FineRatesAsync` reads only today's rows (`TimeProviderExtensions.GetShopToday` — Turkey's
+**It is for one day.** `TenantFineRate.Day` is the tenant day the figure was set for, and
+`TenantRateSheet.FineRatesAsync` reads only today's rows (`TimeProviderExtensions.GetTenantToday` — Turkey's
 clock, not UTC, so the day turns at midnight at the counter). Yesterday's row is read as no row: the pair
 measures has at the feed until the owner sets the new day's figure. No sweep deletes it, and every save
 that writes a figure stamps today, so re-entering yesterday's number is still today's figure. Without the
@@ -747,11 +747,11 @@ every existing row on the day it was last set, which retired them all at once.
 `GramPrice` arriving as `null` deletes the row — an absent row already means "the feed".
 
 **Where it sits among the sources.** `PureGoldRateSource` names three. On a fiş only `Feed` and `Entered`
-ever appear; `Shop` outranks both for the has value of holdings, and nowhere else:
+ever appear; `Tenant` outranks both for the has value of holdings, and nowhere else:
 
 | Source | Who | When it wins |
 | --- | --- | --- |
-| `Shop` | the owner, on Değerleme Ayarları | on the day it was set for |
+| `Tenant` | the owner, on Değerleme Ayarları | on the day it was set for |
 | `Feed` | the provider | whenever no figure for today covers the pair |
 | `Entered` | whoever is at the counter, on one fiş | in the feed's silence, and nowhere else |
 
@@ -760,12 +760,12 @@ document's profit in the hands of whoever happened to be at the till. An owner s
 fiyatı is declaring policy, exactly as they declare a çarpan.
 
 **Composed in one place.** `FineGramRates` answers what the market said, or what the counter typed in its
-silence, and knows nothing of the shop's row; `Valuer` lays the shop's board over it for holdings
-(`HoldingsBoardAsync`), where the shop's çarpanları are already composed, and leaves it off for a
+silence, and knows nothing of the tenant's row; `Valuer` lays the tenant's board over it for holdings
+(`HoldingsBoardAsync`), where the tenant's çarpanları are already composed, and leaves it off for a
 document (`DocumentBoardAsync`).
 
 **Both registers, through one door.** `IExchangeRateService.GetMetalGramRateAsync` answers for has altın
-and has gümüş alike, so `FineGramRates` covers both, and a shop that sets its own figures can still value
+and has gümüş alike, so `FineGramRates` covers both, and a tenant that sets its own figures can still value
 its drawer during a feed outage. A fiş cannot lean on that figure: in the feed's silence a gold fiş takes
 the rate the counter types, and a silver fiş reports no profit.
 
@@ -777,7 +777,7 @@ figure.
 
 **Gold's default is the hallmark (2026-09, the owner's decision).** A karat with no row buys, sells and
 counts at its stamp — 0,995 for 24K — which is the "nothing set, no margin" rule, even though it sells
-gram altın under the market's own bar ask. A shop that sells gram altın sets the 24K satış milyemi.
+gram altın under the market's own bar ask. A tenant that sells gram altın sets the 24K satış milyemi.
 
 ---
 
@@ -810,7 +810,7 @@ pre-filled straight into the price field: a seller who did not look could hand o
 nothing, and every figure downstream added up. Nullable makes the compiler ask each caller.
 
 `Coin` is exactly the shape of `Metal`: one figure prices the line, a different one books the metal,
-so the shop's margin never becomes gold in a drawer and the drawer never quietly pays for the margin.
+so the tenant's margin never becomes gold in a drawer and the drawer never quietly pays for the margin.
 
 ### `IValuationService` — the adapter
 
@@ -846,14 +846,12 @@ a different door — sealing a fiş's own rate at completion, and sorting the pr
 `CompleteSaleDocumentCommand` and PRICING-MODES.md.
 
 > **`TenantGoldRates`, `TenantSilverBarRates`, `TenantCoinRates` and `TenantCurrencyRates` are read through `TenantRateSheet`,
-> never straight off the context.** The global tenant filter is `CurrentTenantId == null || TenantId ==
-> CurrentTenantId`, and that null arm is a SuperAdmin bypass returning *every* shop's rows — keyed by hallmark, coin or currency,
-> two configured shops make `ToDictionaryAsync` throw and one makes a document quietly measure its
-> metal against a stranger's milyem. The sheet writes the predicate out (the documented exception to
-> "never hand-write `WHERE TenantId = X`") and hands a request with no shop **no rows**, which falls
-> back to the hallmark and the catalog. Every reader goes through it: the board, this service and both
-> settings screens. The two `Save…` commands need tracked rows, so they repeat the predicate and refuse
-> a request with no shop outright.
+> never straight off the context.** The sheet is the tenant's one cached copy, read through the tenant
+> filter for the data scope's tenant and kept until the tenant saves (`TenantRatesVersion`). A unit of work
+> with no tenant gets **no rows**, which falls back to the hallmark and the catalog. Every reader goes
+> through it: the board, this service and both settings screens. `SaveValuationSettingsCommand` needs
+> tracked rows, so it loads them off the context through the same filter; it is `ITenantScoped`, so a
+> request with no tenant never reaches it.
 
 ### Where the rates come from in development
 
@@ -911,7 +909,7 @@ pure gold booked    = 1.605 × 2              = 3.210000 g      ← PureGoldGram
 
 **Note what the price is not.** It is not the coin's metal content (`1.606664 × 4,000 = 6,426.66`,
 invariant 3): the market pays for the minting, and no arithmetic over the weight recovers that. It is
-also not the market's own quote, which this model no longer reads at all — it is the shop's own
+also not the market's own quote, which this model no longer reads at all — it is the tenant's own
 buying multiplier, times today's has rate.
 
 ### 28.25 g of 22K gold
@@ -922,8 +920,8 @@ amount           = 3,560.00 × 28.25    = 100,570.00 TL
 pure gold booked = 28.25 × 0.916       = 25.877 g            ← nominal fineness
 ```
 
-Had the shop paid the 916‰ hallmark it would have handed over 103,508.00 TL for the same
-25.877 g — **2,938.00 TL more**. That difference is the shop's margin, and it exists only because
+Had the tenant paid the 916‰ hallmark it would have handed over 103,508.00 TL for the same
+25.877 g — **2,938.00 TL more**. That difference is the tenant's margin, and it exists only because
 `Amount` and `PureGoldGrams` follow different finenesses (invariant 1).
 
 ### The document
@@ -937,9 +935,9 @@ Had the shop paid the 916‰ hallmark it would have handed over 103,508.00 TL fo
 | in | 28.25 g 22K gold | 100,570.00 | +25.877 g |
 | | **collected** | **188,250.00** | **+29.087000 g** |
 
-Collected exceeds the sale, so the shop owes **88,250.00 TL** back — settled in cash from the drawer,
+Collected exceeds the sale, so the tenant owes **88,250.00 TL** back — settled in cash from the drawer,
 or left as a credit on the customer's current account. Which of those it is belongs to the sale
-document, not here. What the shop *earned* is a separate figure from any of the above — see
+document, not here. What the tenant *earned* is a separate figure from any of the above — see
 [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md) § What a fiş earned.
 
 > Amounts above are what this layer returns. Posting them to a drawer and a ledger is

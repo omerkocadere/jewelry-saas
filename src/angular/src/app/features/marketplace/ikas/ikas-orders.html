@@ -9,7 +9,7 @@
       <!-- The owner's way back to the connection once it exists; before that, the page itself is the
            button. A secondary action, so a bare `text` button; on a phone it keeps the title's row as
            an icon with its name in `aria-label`, the design system's header rule. -->
-      <!-- How the shop invoices these orders — the owner's, like the connection. -->
+      <!-- How the tenant invoices these orders — the owner's, like the connection. -->
       @if (isOwner()) {
         <a
           pButton
@@ -346,6 +346,10 @@
         <p-card>
           <p-table
             [appTableState]="orders"
+            [appViewportFit]="host"
+            #fit="appViewportFit"
+            [scrollable]="true"
+            [scrollHeight]="fit.height()"
             [value]="rows()"
             [lazy]="true"
             [paginator]="true"

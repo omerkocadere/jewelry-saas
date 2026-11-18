@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountLeftBehind,
   changesWhatIkasOwns,
   markSwitchState,
   marksOnSave,
+  piecesSum,
   productChanged,
   unmarksOnSave,
   type OrderSave,
@@ -11,7 +13,7 @@ import {
 describe('markSwitchState', () => {
   it('a changed web order is marked and the switch cannot be turned off', () =>
     expect(markSwitchState(true, true, false)).toEqual({ on: true, locked: true }));
-  it('a WhatsApp order keeps what the shop set', () =>
+  it('a WhatsApp order keeps what the tenant set', () =>
     expect(markSwitchState(false, true, false)).toEqual({ on: false, locked: false }));
   it('a web order with no change may be handed back to ikas', () =>
     expect(markSwitchState(true, false, true)).toEqual({ on: true, locked: false }));
@@ -71,7 +73,7 @@ describe('changesWhatIkasOwns', () => {
   it('is false for the order as it was read', () =>
     expect(changesWhatIkasOwns(saved, structuredClone(saved))).toBe(false));
 
-  it('is false when only the shop’s terms change — urgency, ship-after day, notes, whether the money came', () =>
+  it('is false when only the tenant’s terms change — urgency, ship-after day, notes, whether the money came', () =>
     expect(
       changesWhatIkasOwns(saved, {
         ...saved,
@@ -86,7 +88,7 @@ describe('changesWhatIkasOwns', () => {
   it('is true for the payment method', () =>
     expect(changesWhatIkasOwns(saved, { ...saved, paymentMethod: 'BankTransfer' })).toBe(true));
 
-  it('is false when only "Görsele göre punta" is ticked — the shop’s, kept by the sync', () => {
+  it('is false when only "Görsele göre punta" is ticked — the tenant’s, kept by the sync', () => {
     const [piece] = saved.lines;
     expect(changesWhatIkasOwns(saved, { ...saved, lines: [{ ...piece, fontByImage: true }] })).toBe(
       false,
@@ -187,8 +189,9 @@ describe('productChanged', () => {
     plating: '',
   };
 
-  it('keeps the piece, its count and what is written on it; the choices are the new product’s', () =>
-    expect(productChanged(held, fresh, false)).toEqual({
+  // The price is the new product's, on a web order too: its pieces have a price box like any other's.
+  it('keeps the piece, its count and what is written on it; the choices and the price are the new product’s', () =>
+    expect(productChanged(held, fresh)).toEqual({
       id: 7,
       quantity: 2,
       unitPrice: 990,
@@ -196,7 +199,57 @@ describe('productChanged', () => {
       fontByImage: true,
       plating: '',
     }));
+});
 
-  it('keeps a web order’s piece price — the web shop’s, with no box to set it', () =>
-    expect(productChanged(held, fresh, true).unitPrice).toBe(1859));
+describe('piecesSum', () => {
+  it('is the sum of count times price, to the kuruş', () => {
+    expect(
+      piecesSum([
+        { quantity: 2, unitPrice: 25 },
+        { quantity: 1, unitPrice: 20.5 },
+      ]),
+    ).toBe(70.5);
+    // 3 × 0,10 is 0.30000000000000004 as a float.
+    expect(piecesSum([{ quantity: 3, unitPrice: 0.1 }])).toBe(0.3);
+  });
+
+  it('counts a blank count or price as nothing', () =>
+    expect(
+      piecesSum([
+        { quantity: null, unitPrice: 25 },
+        { quantity: 1, unitPrice: null },
+      ]),
+    ).toBe(0));
+});
+
+describe('amountLeftBehind', () => {
+  // The web shop's figure carries its discount (1.376,55 for pieces that come to 1.400), so it never follows the pieces.
+  const read = {
+    total: 1376.55,
+    lines: [
+      { quantity: 1, unitPrice: 1000 },
+      { quantity: 2, unitPrice: 200 },
+    ],
+  };
+
+  it('is false for the order as it was read', () =>
+    expect(amountLeftBehind(read, structuredClone(read))).toBe(false));
+
+  it('is true once the pieces come to something else and the amount is still the web shop’s figure', () => {
+    expect(
+      amountLeftBehind(read, { ...read, lines: [{ quantity: 1, unitPrice: 1200 }, read.lines[1]] }),
+    ).toBe(true);
+    expect(amountLeftBehind(read, { ...read, lines: [...read.lines, { quantity: 1, unitPrice: 14 }] })).toBe(
+      true,
+    );
+    expect(amountLeftBehind(read, { ...read, lines: [read.lines[0]] })).toBe(true);
+  });
+
+  it('is false once the tenant has set the amount too', () =>
+    expect(
+      amountLeftBehind(read, { total: 1500, lines: [{ quantity: 1, unitPrice: 1200 }, read.lines[1]] }),
+    ).toBe(false));
+
+  it('is false while the pieces are the same, whatever else changed', () =>
+    expect(amountLeftBehind(read, { ...read, total: 1500 })).toBe(false));
 });

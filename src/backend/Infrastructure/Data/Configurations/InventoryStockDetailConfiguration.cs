@@ -12,15 +12,15 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
         builder.Property(d => d.Epc).HasColumnName("EPC").HasColumnType("varchar(200)").IsRequired(false);
 
         // Override the default cascade — sold/deleted products must not cascade-delete scan history.
-        // IsRequired(false) is intentional even though ProductId is a NOT NULL column: Product has
-        // soft-delete + tenant global query filters, so EF would warn about "required relationship with
-        // filtered principal" and generate INNER JOINs on Include() that silently drop parent rows.
-        // The C# property stays non-nullable; only the EF relationship metadata is marked optional.
-        // See docs/EF-GLOBAL-QUERY-FILTER-WARNING.md for full rationale.
+        // IsRequired(false) is intentional even though ProductId is a NOT NULL column: Product carries the
+        // soft-delete filter, and an optional relationship keeps Include() a LEFT JOIN, so the read of a
+        // binned piece is not dropped from the scan. The C# property stays non-nullable; only the EF
+        // relationship metadata is marked optional. See docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md.
         builder
             .HasOne(d => d.Product)
             .WithMany()
-            .HasForeignKey(d => d.ProductId)
+            .HasForeignKey(d => new { d.TenantId, d.ProductId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -34,7 +34,13 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
         // for an AnyAsync round-trip in the QR command — DB enforces the constraint.
         builder.HasIndex(d => new { d.InventoryStockId, d.ProductId }).IsUnique();
 
-        // Same rationale as the Product relationship above.
-        builder.HasOne(d => d.InventoryStock).WithMany(s => s.Details).IsRequired(false);
+        // A read carries its count's tenant and is held to it by the pair. No cascade: a count's reads are its
+        // history, taken away with it only on purpose.
+        builder
+            .HasOne(d => d.InventoryStock)
+            .WithMany(s => s.Details)
+            .HasForeignKey(d => new { d.TenantId, d.InventoryStockId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.ClientSetNull);
     }
 }

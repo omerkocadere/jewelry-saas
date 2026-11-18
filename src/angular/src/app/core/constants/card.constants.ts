@@ -11,7 +11,7 @@ export const MAX_INSTALMENTS = 36;
  * The largest commission rate either card screen accepts, in percent.
  *
  * <p>Mirrors `SaleTenderCardTerms.CommissionRateCeiling`, which is <b>exclusive</b>: 100% leaves the
- * shop nothing, and on a customer-borne line it has no answer at all, because no charge is large
+ * tenant nothing, and on a customer-borne line it has no answer at all, because no charge is large
  * enough to cover it. Both screens' bounds are inclusive — the sheet's refusal of a row over it, the
  * tender dialog's `atMost` — and these fields carry two decimals, so the largest rate either takes
  * is one hundredth short of the ceiling.</p>

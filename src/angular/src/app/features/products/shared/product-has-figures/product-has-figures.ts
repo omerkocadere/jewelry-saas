@@ -5,7 +5,7 @@ import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import { Explain } from '@shared/ui';
 
 /**
- * What a piece cost the shop and what it is meant to fetch, in the has of its own metal.
+ * What a piece cost the tenant and what it is meant to fetch, in the has of its own metal.
  *
  * <p>Three figures a jeweler checks by hand — <c>(0,100 + 0,585) × 2,00 = 1,370</c> — and the reason
  * they are in has rather than lira: the cost of a ring does not change because gold moved this
@@ -18,7 +18,7 @@ import { Explain } from '@shared/ui';
  * them and then jumps to the sum. The line under the cost is that subtraction, written out.</p>
  *
  * <p><b>Draws nothing when the figures are absent.</b> The server withholds them from anyone who may
- * not see what the shop paid, and a fixed-cost piece has none — its cost is money. Both arrive as
+ * not see what the tenant paid, and a fixed-cost piece has none — its cost is money. Both arrive as
  * null, and a component that rendered 0,000 for either would report a piece that cost nothing.</p>
  */
 @Component({

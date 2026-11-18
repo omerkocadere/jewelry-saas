@@ -114,7 +114,7 @@ public static class VaultErrors
     /// <remarks>
     /// Whatever is in it, or not: every store has exactly one, and the counter starts on it. A store
     /// whose kasa is gone has nowhere for the first lira to land — the kasa goes with its store
-    /// (<c>DeleteStoreCommand</c>) and in no other way. It can be closed, which is what a shop that
+    /// (<c>DeleteStoreCommand</c>) and in no other way. It can be closed, which is what a tenant that
     /// wants nothing posted to it does.
     /// </remarks>
     public static readonly Error StoreKasaCannotBeDeleted = Error.Conflict(

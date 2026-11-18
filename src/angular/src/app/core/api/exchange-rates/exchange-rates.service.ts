@@ -215,7 +215,7 @@ export class ExchangeRatesService {
     });
   }
   /**
-   * The bid and ask the counter trades a dollar or euro note from, before the shop's own spread — for the
+   * The bid and ask the counter trades a dollar or euro note from, before the tenant's own spread — for the
    * valuation settings page to preview what a spread charges. Null prices mean no usable rate.
    * @summary Get a foreign note's market kur against lira
    */

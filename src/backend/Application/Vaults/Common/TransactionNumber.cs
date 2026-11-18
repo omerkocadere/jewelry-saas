@@ -94,7 +94,7 @@ internal static class TransactionNumber
     /// <para><b>A fiş's number is matched from the front</b>, so the beginning of a long number said
     /// aloud finds it: <c>2026-0012</c> lists the tens of the year. From the front because that is
     /// what <c>(TenantId, DocumentNo)</c>'s index answers; a match anywhere inside a number would read
-    /// every fiş the shop has ever rung.</para>
+    /// every fiş the tenant has ever rung.</para>
     ///
     /// <para><b>A number nobody has finds nothing</b> — an unknown letter, an id too large to be one —
     /// and is not an error: the person typed what they were told, and an empty list says "not here".</para>

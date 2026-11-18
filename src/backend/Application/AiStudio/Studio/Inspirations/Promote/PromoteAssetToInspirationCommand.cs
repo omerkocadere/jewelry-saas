@@ -34,16 +34,12 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
     IOptions<AiStudioInspirationOptions> inspirationOptions
 ) : ICommandHandler<PromoteAssetToInspirationCommand, int>
 {
-    public async Task<Result<int>> Handle(
-        PromoteAssetToInspirationCommand request,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result<int>> Handle(PromoteAssetToInspirationCommand request, CancellationToken cancellationToken)
     {
-        // Name the tenant filter rather than dropping all of them. A SuperAdmin's null TenantId already makes it
-        // a no-op, so this is a statement of intent — and it keeps the SOFT-DELETE filter ON, which matters: a
-        // deleted variation must not be promotable into a gallery everyone sees.
+        // Any tenant's variation, read in the platform scope the curator's request runs in. The SOFT-DELETE filter
+        // stays ON, which matters: a deleted variation must not be promotable into a gallery everyone sees.
         var source = await dbContext
-            .AiStudioAssets.IgnoreQueryFilters([QueryFilters.Tenant])
+            .AiStudioAssets.AcrossTenants()
             .AsNoTracking()
             .Where(a => a.Id == request.SourceAssetId)
             .Select(a => new
@@ -181,5 +177,4 @@ internal sealed class PromoteAssetToInspirationCommandHandler(
         if (!string.IsNullOrEmpty(sourceAssetKey))
             await assets.DeleteAsync(sourceAssetKey, CancellationToken.None);
     }
-
 }

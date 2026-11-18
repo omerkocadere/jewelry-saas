@@ -5,7 +5,7 @@ using KuyumSmart.Application.OrderTracking.Common;
 namespace KuyumSmart.Infrastructure.Services;
 
 /// <summary>
-/// In-process fan-out of new orders to the pages a shop has open on its panel, keyed by the shop. Singleton.
+/// In-process fan-out of new orders to the pages a tenant has open on its panel, keyed by the tenant. Singleton.
 /// Bounded (100, drop-oldest): a page that stopped reading misses an old ring, never holds up an order being saved.
 /// </summary>
 public sealed class OrderArrivalBus : ChannelFanOutBus<OrderArrival>, IOrderArrivalBus

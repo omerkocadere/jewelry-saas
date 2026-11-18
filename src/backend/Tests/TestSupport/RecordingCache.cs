@@ -8,9 +8,14 @@ namespace KuyumSmart.Tests.TestSupport;
 /// </summary>
 internal sealed class RecordingCache : ICacheService
 {
-    private readonly Dictionary<string, (object? Value, IReadOnlyCollection<string> Tags)> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (object? Value, IReadOnlyCollection<string> Tags)> _entries = new(
+        StringComparer.Ordinal
+    );
 
     public List<(string Key, IReadOnlyCollection<string> Tags, TimeSpan? Expiration)> Writes { get; } = [];
+
+    /// <summary>Every tag the caller asked to forget, in order, whether anything carried it or not.</summary>
+    public List<string> RemovedTags { get; } = [];
 
     public async ValueTask<T> GetOrCreateAsync<T>(
         string key,
@@ -37,6 +42,7 @@ internal sealed class RecordingCache : ICacheService
 
     public ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default)
     {
+        RemovedTags.Add(tag);
         foreach (var key in _entries.Where(entry => entry.Value.Tags.Contains(tag)).Select(entry => entry.Key).ToList())
             _entries.Remove(key);
 

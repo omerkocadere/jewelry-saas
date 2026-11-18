@@ -130,12 +130,12 @@ describe('roundAwayFromZero', () => {
 
 /** One sign, read twice: the words a balance is given and the colour it is drawn in must not part. */
 describe('balanceDirection', () => {
-  it('reads a positive balance as the other side’s debt to the shop — the red one', () => {
+  it('reads a positive balance as the other side’s debt to the tenant — the red one', () => {
     expect(balanceDirection(300)).toBe('owedToUs');
     expect(balanceToneClass(300)).toBe('text-accent-error');
   });
 
-  it('reads a negative balance as what the shop owes — the green one', () => {
+  it('reads a negative balance as what the tenant owes — the green one', () => {
     expect(balanceDirection(-0.01)).toBe('owedByUs');
     expect(balanceToneClass(-0.01)).toBe('text-accent-success');
   });

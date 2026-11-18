@@ -180,7 +180,7 @@ public class IkasOrderTranslatorTests
         Assert.Equal(["l-1", "l-2"], translated.Lines.Select(l => l.ExternalLineId));
     }
 
-    /// <summary>A refund of the whole order: it came back, and the shop still sees what came back.</summary>
+    /// <summary>A refund of the whole order: it came back, and the tenant still sees what came back.</summary>
     [Fact]
     public void AnOrderRefundedWhole_IsReturned_AndKeepsItsLines()
     {
@@ -247,6 +247,6 @@ public class IkasOrderTranslatorTests
     [InlineData("CREDIT_CARD", OrderPaymentMethod.CreditCard)]
     [InlineData("MONEY_ORDER", OrderPaymentMethod.BankTransfer)]
     [InlineData("SOMETHING_NEW", OrderPaymentMethod.Other)]
-    public void PaymentTypes_AreTheShops(string type, OrderPaymentMethod method) =>
+    public void PaymentTypes_AreTheTenants(string type, OrderPaymentMethod method) =>
         Assert.Equal(method, Translate(Order(paymentType: type)).PaymentMethod);
 }

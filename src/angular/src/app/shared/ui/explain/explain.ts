@@ -14,7 +14,7 @@ import { closePopoverOnEscape } from './popover-escape';
  * <p><b>Text comes from i18n, never from the call site.</b> One {@link key} resolves to
  * `{key}.title` and `{key}.body`, so a screen cannot quietly ship a Turkish sentence a German user
  * will read. It also keeps the call site to one line, which is what makes it cheap enough to put
- * beside every figure that has ever confused someone. A rule with a number the shop sets takes that
+ * beside every figure that has ever confused someone. A rule with a number the tenant sets takes that
  * number through {@link params} — the words stay in i18n, only the figure comes from the call site.</p>
  *
  * <p>For "what is this whole screen for", use `app-guide-drawer` instead — a popover holding six
@@ -36,7 +36,7 @@ export class Explain {
   /** The i18n prefix. `{key}.title` names the figure; `{key}.body` explains it. */
   readonly key = input.required<string>();
 
-  /** The figures the words name (`{{days}}`), for a rule the shop sets — "en fazla 10 gün arayla". */
+  /** The figures the words name (`{{days}}`), for a rule the tenant sets — "en fazla 10 gün arayla". */
   readonly params = input<Record<string, unknown>>();
 
   protected readonly title = computed(() => this.t(`${this.key()}.title`, this.params()));

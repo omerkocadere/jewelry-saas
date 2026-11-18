@@ -33,6 +33,10 @@ internal sealed class BalanceAfterRow
 {
     public int MovementId { get; init; }
 
+    // An ad-hoc SqlQuery type takes neither the model's configurations nor its decimal convention, so the
+    // provider warns at the first read unless the type says its store type: the columns' own, a balance less
+    // and plus movements of it (VaultBalances.Quantity, VaultMovements.Quantity).
+    [Precision(18, 2)]
     public decimal Quantity { get; init; }
 }
 
@@ -46,7 +50,7 @@ internal sealed class BalanceAfterRow
 /// the valuables it shows, from its oldest line to now, and never the drawer's whole past.</para>
 ///
 /// <para><b>Per drawer, so a page of several drawers keeps each one's own.</b> A balance is what <i>a</i>
-/// drawer holds, never the shop's: the page's movements are grouped by the (drawer, valuable) they moved
+/// drawer holds, never the tenant's: the page's movements are grouped by the (drawer, valuable) they moved
 /// and each group is counted back from its own drawer's balance. A transfer is two blocks, one in each
 /// drawer, and reads the debit in one and the credit in the other.</para>
 ///
@@ -123,7 +127,7 @@ internal static class VaultBalancesAfter
     ///
     /// <para><b>No tenant filter, and none needed.</b> A raw statement does not take the global filter;
     /// the ids are the page's movements, read through it, and every other row is joined on their own
-    /// drawer, which belongs to one shop.</para>
+    /// drawer, which belongs to one tenant.</para>
     ///
     /// <para>Composed, not awaited, so its SQL can be read without a server —
     /// <c>VaultHistoryPersonAndBalanceTests</c> pins the shape. Enumerate it as it stands: the statement

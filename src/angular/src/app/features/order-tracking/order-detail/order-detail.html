@@ -91,6 +91,7 @@
             [routerLink]="['/order-tracking', d.order.id, 'edit']"
             [target]="inNewTab() ? '_blank' : undefined"
             [attr.aria-label]="t('orderTracking.detail.edit')"
+            (click)="followEdit($event, d.order.id)"
           >
             <i class="pi pi-pencil" aria-hidden="true"></i>
             @if (!mobile) {
@@ -135,7 +136,10 @@
             />
             <p-tag [value]="t('orderTracking.channel.' + o.channel)" severity="secondary" />
             @if (o.kind !== 'NewSale') {
-              <p-tag [value]="t('orderTracking.kind.' + o.kind)" severity="warn" />
+              <p-tag
+                [value]="t('orderTracking.kind.' + o.kind)"
+                [severity]="kindSeverity(o.kind)"
+              />
             }
             @if (o.isUrgent) {
               <p-tag
@@ -150,7 +154,7 @@
                 [value]="
                   t('orderTracking.detail.markedOn', { date: (o.markedUpdatedAt | date: 'dd.MM') })
                 "
-                severity="info"
+                [pt]="markPt.updated"
                 icon="pi pi-pencil"
               />
             }
@@ -161,8 +165,25 @@
             }
           </div>
 
+          <!-- Why it was cancelled: the tenant's reason, or "ikas'ta iptal edildi" — every cancelled order holds one — and
+               the note the tenant wrote beside it. -->
+          @if (o.cancelReason; as reason) {
+            <div class="flex flex-col gap-0.5 text-sm" data-testid="cancel-reason">
+              <p>
+                <span class="text-muted-color">{{ t('orderTracking.detail.cancelReason') }}:</span>
+                {{ reason }}
+              </p>
+              @if (o.cancelNote; as note) {
+                <p class="whitespace-pre-line" data-testid="cancel-note">
+                  <span class="text-muted-color">{{ t('orderTracking.cancel.noteLabel') }}:</span>
+                  {{ note }}
+                </p>
+              }
+            </div>
+          }
+
           <!-- "Mükerrer olabilir", one quiet row under the tags: every other order's number, each opened here, the
-               comparison side by side, and the shop's word that it is not one. A dismissed order says so, with the way
+               comparison side by side, and the tenant's word that it is not one. A dismissed order says so, with the way
                back. -->
           <app-order-duplicates-panel
             [duplicates]="o.duplicates"
@@ -204,18 +225,62 @@
             </div>
           }
 
-          <!-- Cancelled here, not yet in ikas: the shop still has to cancel it there. Gone once ikas reports it. -->
-          @if (stillToCancelOnIkas()) {
-            <p-message severity="warn" size="small">{{
-              t('orderTracking.web.cancelOnIkas')
-            }}</p-message>
+          <!-- "Çakışma": cancelled or returned here while ikas has closed the order neither way. A cancel is red when its
+               parcel has left — the tenant says which is true, reopen it or stop the parcel — amber while it is only the
+               cancel in ikas still to be made; a return is amber, its parcel is back. The panel never writes there. The
+               button (a cancel's only; the server says whether) sits here, not at the foot of a long drawer. -->
+          @if (o.hasChannelConflict) {
+            @let left = conflictIsUrgent(o.status, o.channelStatus);
+            <div class="flex flex-wrap items-start gap-2" data-testid="channel-conflict">
+              <p-message [severity]="left ? 'error' : 'warn'" class="min-w-0 flex-1">
+                <span>{{ conflictMessage() }}</span>
+                <app-explain key="orderTracking.conflict.explain" />
+              </p-message>
+              @if (d.canReopen) {
+                <button
+                  pButton
+                  type="button"
+                  [severity]="left ? 'danger' : 'warn'"
+                  [outlined]="true"
+                  (click)="reopen(!d.isManual)"
+                >
+                  <i class="pi pi-replay" aria-hidden="true"></i>
+                  {{ t('orderTracking.detail.reopen') }}
+                </button>
+              }
+            </div>
           }
 
-          <!-- An earlier order of this customer came back: their orders and returns, the shop deciding what to do; their
+          <!-- "DHL çakışma": cancelled here while DHL's parcel is still tied to the order — another question than ikas's, so a
+               block of its own: red while the parcel is out (stop it), amber once it is back (take the match off). An order in
+               both has one reopen button, in the first block. -->
+          @if (o.hasDhlConflict) {
+            @let out = dhlConflictIsUrgent(o.carrierStep);
+            <div class="flex flex-wrap items-start gap-2" data-testid="dhl-conflict">
+              <p-message [severity]="out ? 'error' : 'warn'" class="min-w-0 flex-1">
+                <span>{{ dhlConflictMessage() }}</span>
+                <app-explain key="orderTracking.dhlConflict.explain" />
+              </p-message>
+              @if (d.canReopen && !o.hasChannelConflict) {
+                <button
+                  pButton
+                  type="button"
+                  [severity]="out ? 'danger' : 'warn'"
+                  [outlined]="true"
+                  (click)="reopen(!d.isManual)"
+                >
+                  <i class="pi pi-replay" aria-hidden="true"></i>
+                  {{ t('orderTracking.detail.reopen') }}
+                </button>
+              }
+            </div>
+          }
+
+          <!-- An earlier order of this customer came back: their orders and returns, the tenant deciding what to do; their
                drawer a button of its own beside it. -->
           @if (d.customerReturnCount > 0) {
             <div class="flex flex-wrap items-start gap-2">
-              <p-message severity="warn" size="small" class="min-w-0 flex-1">{{
+              <p-message severity="warn" class="min-w-0 flex-1">{{
                 t('orderTracking.detail.returnWarning', {
                   orders: d.customerSales,
                   returns: d.customerReturnCount,
@@ -227,7 +292,6 @@
                   type="button"
                   severity="secondary"
                   [outlined]="true"
-                  size="small"
                   (click)="customerOpened.emit(customerId)"
                 >
                   <i class="pi pi-user" aria-hidden="true"></i>
@@ -260,10 +324,10 @@
                     t('orderTracking.detail.orderCount', { count: o.customerOrderCount })
                   }}</span>
                 }
-                @if (d.customerShopNote) {
+                @if (d.customerTenantNote) {
                   <span
                     class="text-muted-color mt-1 block text-sm font-normal whitespace-pre-line"
-                    >{{ d.customerShopNote }}</span
+                    >{{ d.customerTenantNote }}</span
                   >
                 }
               </dd>
@@ -310,6 +374,7 @@
               <dd>
                 <app-order-payment-panel
                   [order]="o"
+                  [remainingCollection]="d.remainingCollection"
                   [confirmFirst]="!d.isManual && !o.markedUpdatedAt"
                   [busy]="loading()"
                   (saved)="saved()"
@@ -337,6 +402,40 @@
                 } @else {
                   <span class="text-muted-color">—</span>
                 }
+                <!-- DHL's own sentence and the tenant's day it was read — what DHL said, never typed. -->
+                @if (o.carrierStatusText; as text) {
+                  <span class="mt-1 block">
+                    <p-tag
+                      [value]="
+                        t('orderTracking.dhl.line', {
+                          text: carrierSentence(t, o.carrierStep, text),
+                          day: o.carrierStatusAt
+                            ? (carrierDay(o.carrierStatusAt) | date: 'd MMM')
+                            : '',
+                        })
+                      "
+                      [severity]="o.carrierStep ? carrierStepSeverity(o.carrierStep) : 'secondary'"
+                      [pt]="carrierTagPt.wrap"
+                    />
+                  </span>
+                }
+                <!-- What this order's box expected at the door against what DHL collected — drawn only while they differ. -->
+                @if (d.dhlDoorGap; as gap) {
+                  <span class="mt-1 block"><app-dhl-door-gap [gap]="gap" /></span>
+                }
+                <!-- The day the parcel went to the carrier, with the tracking number it belongs to. -->
+                @if (o.shippedAt) {
+                  <span class="text-muted-color block"
+                    >{{ t('orderTracking.field.shippedOn') }}:
+                    {{ o.shippedAt | date: 'dd.MM.yyyy' }}</span
+                  >
+                }
+                @if (d.deliveredAt) {
+                  <span class="text-muted-color block"
+                    >{{ t('orderTracking.field.deliveredOn') }}:
+                    {{ d.deliveredAt | date: 'dd.MM.yyyy' }}</span
+                  >
+                }
                 @if (d.returnedAt) {
                   <span class="text-accent-warn block"
                     >{{ t('orderTracking.field.returnedOn') }}:
@@ -351,7 +450,6 @@
                 <button
                   pButton
                   type="button"
-                  size="small"
                   severity="secondary"
                   [text]="true"
                   [iconOnly]="true"
@@ -375,7 +473,7 @@
           />
         </section>
 
-        <!-- ── Every note in one place, each named: the shop's two and the customer's two ── -->
+        <!-- ── Every note in one place, each named: the tenant's two and the customer's two ── -->
         <app-order-notes-panel
           [detail]="d"
           [choices]="noteChoices()"
@@ -433,14 +531,19 @@
                       </dd>
                     }
                   </dl>
-                  @if (o.status === 'Open') {
+                  <!-- Any order but a cancelled one takes a stage: a delivered order's pieces are set right too. -->
+                  @if (o.status !== 'Cancelled') {
                     <!-- A standalone control: it saves as it is picked, so ngModel split around the call. -->
                     <p-select
                       [ngModel]="line.stageId"
                       (ngModelChange)="setStage(line, $event)"
-                      [options]="stageOptions()"
+                      [options]="stagesFor(line.stageId)"
                       optionLabel="name"
                       optionValue="id"
+                      [filter]="true"
+                      filterLocale="en"
+                      [filterPlaceholder]="t('orderTracking.list.stageSearch')"
+                      [emptyFilterMessage]="t('orderTracking.list.stageNone')"
                       [placeholder]="t('orderTracking.field.stage')"
                       [ariaLabel]="t('orderTracking.field.stage')"
                       [showClear]="true"
@@ -476,31 +579,110 @@
               type="button"
               severity="danger"
               [outlined]="true"
-              (click)="cancel(!d.isManual)"
+              (click)="cancelOpen.set(true)"
             >
               <i class="pi pi-times-circle" aria-hidden="true"></i>
               {{ t('orderTracking.detail.cancel') }}
             </button>
           </div>
-        } @else if (d.canDelete && isOwner()) {
-          <!-- A cancelled order opened by mistake: the owner deletes it. One a resend or repair came from stays. -->
-          <div class="flex justify-end">
-            <button
-              pButton
-              type="button"
-              severity="danger"
-              [outlined]="true"
-              (click)="remove(o.number)"
-            >
-              <i class="pi pi-trash" aria-hidden="true"></i>
-              {{ t('orderTracking.detail.delete') }}
-            </button>
+        } @else {
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <!-- A cancel taken back. A conflict carries its own button above; here, every other cancelled order. -->
+            @if (d.canReopen && !o.hasChannelConflict && !o.hasDhlConflict) {
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [outlined]="true"
+                (click)="reopen(!d.isManual)"
+              >
+                <i class="pi pi-replay" aria-hidden="true"></i>
+                {{ t('orderTracking.detail.reopen') }}
+              </button>
+            }
+            @if (d.canDelete && isOwner()) {
+              <!-- A cancelled order opened by mistake: the owner deletes it. One a resend or repair came from stays. -->
+              <button
+                pButton
+                type="button"
+                severity="danger"
+                [outlined]="true"
+                (click)="remove(o.number)"
+              >
+                <i class="pi pi-trash" aria-hidden="true"></i>
+                {{ t('orderTracking.detail.delete') }}
+              </button>
+            } @else {
+              <!-- Said, never left to be guessed: a web order stays in ikas, and only the owner deletes a typed one. -->
+              <span class="text-muted-color inline-flex items-center gap-1 text-sm">
+                {{ t('orderTracking.detail.cannotDelete') }}
+                <app-explain key="orderTracking.help.noDelete" />
+              </span>
+            }
           </div>
         }
       </div>
 
       <!-- ── Beside the order: the calls to the customer, and everything that happened to it ── -->
       <aside class="border-surface flex min-w-0 flex-col gap-5 lg:border-s lg:ps-5">
+        <!-- The order's one call-back, a block of its own: the day, the note written for it, and where to set it, move it
+             or give it up. The calls below are only the log of what was said — no day on them, so nothing there can be
+             mistaken for a plan, and nothing here for a call. A bordered box like the pieces' below: PrimeNG has no
+             component for a labelled group of a value and its actions. -->
+        <section class="flex flex-col gap-2" aria-labelledby="order-plan">
+          <h3 id="order-plan" class="font-semibold">{{ t('orderTracking.call.plan') }}</h3>
+          <div
+            class="border-surface rounded-border flex flex-col gap-3 border p-3"
+            data-testid="call-back-plan"
+          >
+            @if (d.order.callBackOn; as day) {
+              <div class="flex flex-col gap-1.5">
+                <app-call-back-day [day]="day" [inDays]="d.order.callBackInDays ?? 0" />
+                <!-- Why to call that day, in the words of whoever set it: it goes with the day. -->
+                @if (d.order.callBackNote; as note) {
+                  <p class="text-sm whitespace-pre-line" data-testid="call-back-note">
+                    <span class="text-muted-color">{{ t('orderTracking.call.noteLabel') }}:</span>
+                    {{ note }}
+                  </p>
+                }
+              </div>
+            } @else {
+              <p class="text-muted-color text-sm">{{ t('orderTracking.call.noPlan') }}</p>
+            }
+            <div class="flex flex-wrap gap-2">
+              <button
+                pButton
+                type="button"
+                size="small"
+                severity="secondary"
+                [outlined]="true"
+                (click)="dayOpen.set(true)"
+              >
+                <i class="pi pi-calendar" aria-hidden="true"></i>
+                {{
+                  d.order.callBackOn
+                    ? t('orderTracking.call.changeDay')
+                    : t('orderTracking.call.setDay')
+                }}
+              </button>
+              @if (d.order.callBackOn) {
+                <button
+                  pButton
+                  type="button"
+                  size="small"
+                  severity="secondary"
+                  [outlined]="true"
+                  [disabled]="cancellingCallBack()"
+                  (click)="cancelCallBack()"
+                >
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                  {{ t('orderTracking.call.removeDay') }}
+                </button>
+              }
+            </div>
+          </div>
+        </section>
+
         <!-- Always there, said empty when it is: the first call must not push the timeline down. -->
         <section class="flex flex-col gap-2" aria-labelledby="order-calls">
           <h3 id="order-calls" class="font-semibold">{{ t('orderTracking.call.list') }}</h3>
@@ -508,20 +690,32 @@
             <ul class="divide-surface flex flex-col divide-y">
               @for (call of d.calls; track call.id) {
                 <li class="flex flex-col gap-0.5 py-2 text-sm">
-                  <span class="text-muted-color tabular-nums">
-                    {{ call.calledAt | date: 'dd.MM.yyyy HH:mm' }}
-                    @if (call.calledBy; as by) {
-                      · <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="text-muted-color tabular-nums">
+                      {{ call.calledAt | date: 'dd.MM.yyyy HH:mm' }}
+                      @if (call.calledBy; as by) {
+                        · <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+                      }
+                    </span>
+                    <!-- Only to the one who logged it and the owner: the server says which (`canDelete`), the screen never
+                         works it out. A call logged by mistake is deleted and logged again — there is no edit. -->
+                    @if (call.canDelete) {
+                      <button
+                        pButton
+                        type="button"
+                        iconOnly
+                        rounded
+                        severity="danger"
+                        variant="text"
+                        [attr.aria-label]="t('orderTracking.call.delete')"
+                        (click)="deleteCall(call)"
+                      >
+                        <i class="pi pi-trash" aria-hidden="true"></i>
+                      </button>
                     }
                   </span>
                   @if (call.note) {
                     <span class="whitespace-pre-line">{{ call.note }}</span>
-                  }
-                  @if (call.callBackOn) {
-                    <span class="text-accent-info"
-                      >{{ t('orderTracking.call.callBackOn') }}:
-                      {{ call.callBackOn | date: 'dd.MM.yyyy' }}</span
-                    >
                   }
                 </li>
               }
@@ -554,7 +748,26 @@
       </aside>
     </div>
 
-    <app-order-call-dialog [(visible)]="callOpen" [orderId]="o.id" (saved)="saved()" />
+    <app-order-call-dialog
+      [(visible)]="callOpen"
+      [orderId]="o.id"
+      [callBackOn]="d.order.callBackOn"
+      (saved)="saved()"
+    />
+    <app-order-call-back-dialog
+      [(visible)]="dayOpen"
+      [orderId]="o.id"
+      [callBackOn]="d.order.callBackOn"
+      [callBackNote]="d.order.callBackNote"
+      (saved)="saved()"
+    />
+    <app-order-cancel-dialog
+      [(visible)]="cancelOpen"
+      [orderId]="o.id"
+      [reasons]="cancelReasonNames()"
+      [web]="!d.isManual"
+      (saved)="saved()"
+    />
     <app-order-shipment-dialog [(visible)]="shipmentOpen" [order]="d" (saved)="saved()" />
     <app-order-compare-dialog [(visible)]="compareOpen" [current]="d" />
   } @else if (loading()) {

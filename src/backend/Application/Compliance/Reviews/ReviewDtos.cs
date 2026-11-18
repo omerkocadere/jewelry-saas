@@ -15,7 +15,7 @@ public sealed record FreezeListMatchListItemDto(
     DateTimeOffset? DecidedAt
 );
 
-/// <summary>One review: the shop's card beside the list's entry, the decision, and what a confirmed match obliges.</summary>
+/// <summary>One review: the tenant's card beside the list's entry, the decision, and what a confirmed match obliges.</summary>
 public sealed record FreezeListMatchDto(
     int Id,
     FreezeListMatchKind Kind,
@@ -63,5 +63,5 @@ public sealed record MatchDecisionDto(string DecidedByFullName, DateTimeOffset D
 /// Gazette (6415 md. 12/3).</param>
 public sealed record MatchDutiesDto(bool ReportImmediately, DateOnly? ReportBy, bool ReportClaimsWithin30Days);
 
-/// <summary>How the shop's copy of the list stands — for the owner's page; no list content.</summary>
+/// <summary>How the tenant's copy of the list stands — for the owner's page; no list content.</summary>
 public sealed record FreezeListStateDto(DateTimeOffset? LastConfirmedAt, bool Unavailable);

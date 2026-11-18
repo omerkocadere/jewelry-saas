@@ -7,7 +7,7 @@ public static class Roles
 {
     /// <summary>
     /// System administrator with full access to all tenants.
-    /// Can bypass tenant filters and impersonate tenants.
+    /// Reads across tenants in the platform scope (<c>AcrossTenants()</c>) and impersonates tenants.
     /// </summary>
     public const string SuperAdmin = "SuperAdmin";
 

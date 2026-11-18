@@ -12,27 +12,27 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Application.Assets.GetAssets;
 
 /// <summary>
-/// Everything the shop holds, in the has a fiş would count it at — the drawers and the shelves, in one
+/// Everything the tenant holds, in the has a fiş would count it at — the drawers and the shelves, in one
 /// answer.
 /// </summary>
 /// <param name="StoreId">
 /// Optional branch filter. Null is every branch the caller may see, which for a seller is not every
-/// branch the shop has — see the handler.
+/// branch the tenant has — see the handler.
 /// </param>
 /// <remarks>
 /// <para><b>The question this exists for:</b> "mağazada toplam kaç gram altınım var". No screen could
 /// answer it. The Kasa screens count only the drawers; <c>GetTenantReportQuery</c> counts only the
-/// shelves; nothing added them, and in a real shop the shelf is the larger half by a wide margin —
+/// shelves; nothing added them, and in a real tenant the shelf is the larger half by a wide margin —
 /// thirty grams in the çekmece against two kilos on the racks.</para>
 ///
 /// <para><b>One has, both halves, and neither is the physics.</b> The shelves count each piece at
 /// <c>net gram × (milyem + işçilik)</c> through <c>StockValuation</c>; the drawers count every valuable at
-/// the shop's own has çarpanı and has milyemi through the request's <c>ValuationBoard</c>, which is what
+/// the tenant's own has çarpanı and has milyemi through the request's <c>ValuationBoard</c>, which is what
 /// the Kasa card, a transfer and a fiş all use. The owner's ruling was that "Has Altın" means one thing
 /// wherever it is printed, and this screen used to disagree with every other one twice over — shelves at
 /// their bare hallmark, 30-40% under the dashboard, and drawers at the catalog's figures rather than the
-/// shop's. What is still refused is printing <i>both</i> a shelf piece's has and the metal inside it: the
-/// difference is nothing but the shop's own labour, and a reader would subtract it as a loss. See
+/// tenant's. What is still refused is printing <i>both</i> a shelf piece's has and the metal inside it: the
+/// difference is nothing but the tenant's own labour, and a reader would subtract it as a loss. See
 /// <c>AssetsDto</c> for the whole list of sums this refuses.</para>
 ///
 /// <para><b>Which makes the shelf half a cost, and gates it.</b> İşçilik beside a purity and a weight is
@@ -42,7 +42,7 @@ namespace KuyumSmart.Application.Assets.GetAssets;
 /// cost is a cost outright.</para>
 ///
 /// <para><b>Admin-only, at the endpoint, and that is a second lock rather than the only one.</b> The
-/// screen answers "how much does the shop hold, across its branches", which is an owner's question — a
+/// screen answers "how much does the tenant hold, across its branches", which is an owner's question — a
 /// seller already reads the drawers they work and the products on their shelves. The narrowing here and
 /// the gate above stay regardless: a policy on an endpoint is one edit away from being loosened, and this
 /// handler must not widen when it is.</para>
@@ -86,7 +86,7 @@ internal sealed class GetAssetsQueryHandler(IApplicationDbContext context, ICurr
 
         // The bank accounts, read apart and narrowed by nothing but reach. An account stands in no
         // branch, so the store filter above would drop it and a seller's assignments never name one —
-        // which together are exactly the rule the shop asked for: only somebody with no store, meaning
+        // which together are exactly the rule the tenant asked for: only somebody with no store, meaning
         // an admin, sees what is at the bank.
         //
         // Named and materialised rather than projected to ids: the screen prints one line per account
@@ -108,15 +108,15 @@ internal sealed class GetAssetsQueryHandler(IApplicationDbContext context, ICurr
         );
 
         // Metal that left a drawer and has not been accepted into the next. It is in neither drawer's
-        // balances and it is still the shop's — a transfer is an envelope somebody is carrying across
-        // the shop, not a sale. Attributed to the SOURCE drawer: both where it left from, and the only
-        // end a store filter or a seller's assignment can place it at.
+        // balances and it is still the tenant's — a transfer is an envelope somebody is carrying from one
+        // drawer to the next, not a sale. Attributed to the SOURCE drawer: both where it left from, and the
+        // only end a store filter or a seller's assignment can place it at.
         var carried = await InTransitTransfers.ReadAsync(context, reachableVaults, cancellationToken);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe.
         //
-        // The holdings board — the one the Kasa card and a transfer are measured against: this shop's has
-        // çarpanı per coin and has milyemi per hallmark, which a fiş counts at too, and for money the shop's
+        // The holdings board — the one the Kasa card and a transfer are measured against: this tenant's has
+        // çarpanı per coin and has milyemi per hallmark, which a fiş counts at too, and for money the tenant's
         // own has fiyatı over the market's. Read once for the whole answer rather than per drawer row: two
         // rows priced off two readings would not add up to the total printed over them.
         var board = await valuer.HoldingsBoardAsync(cancellationToken);
@@ -178,7 +178,7 @@ internal sealed class GetAssetsQueryHandler(IApplicationDbContext context, ICurr
             // Rows:       a metal, a hallmark and a weight. Counted and weighed here; valued only as far
             //             as StockValuation could value each piece.
             // Fixed:      priced by the piece — a watch. Holds no metal by definition of the mode, and is
-            //             stock the shop owns rather than something missing from a figure.
+            //             stock the tenant owns rather than something missing from a figure.
             // Incomplete: a gram-based card with a field missing, işçilik included. `ValuedStock`'s own
             //             predicate rather than the remainder of the other two, because "is this card
             //             incomplete" and "can this piece be valued" are one question — see ShelfAssetsDto

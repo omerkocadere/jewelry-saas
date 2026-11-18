@@ -72,7 +72,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     private static readonly string EInvoicePrefix =
         System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EINVOICE_PREFIX") ?? "KGF";
 
-    /// <summary>The account's prefixes as a shop selling both ways would save them.</summary>
+    /// <summary>The account's prefixes as a tenant selling both ways would save them.</summary>
     private static PayFlexPrefixes Prefixes(string? online = null, string? counter = null, string? eInvoice = null) =>
         new(online ?? EArchivePrefix, counter, eInvoice ?? EInvoicePrefix);
 
@@ -97,7 +97,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     }
 
     [RequiresPayFlexTestFact]
-    public async Task AShopThatOnlySellsOverTheCounter_NeedsNoInternetPrefix()
+    public async Task ATenantThatOnlySellsOverTheCounter_NeedsNoInternetPrefix()
     {
         var verified = await Client()
             .VerifyAsync(
@@ -227,7 +227,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     //
     // What the vendor document leaves open for a counter sale, asked of PayFlex itself. Each sends one test invoice
     // numbered from the normal-sale prefix: no internet-sale block, no order reference, no carrier. What PayFlex
-    // answers decides what a shop may do outside the demo — see docs/marketplace/PAYFLEX-EINVOICE-NOTES.md.
+    // answers decides what a tenant may do outside the demo — see docs/marketplace/PAYFLEX-EINVOICE-NOTES.md.
 
     /// <summary>Runs only when the PayFlex test account is in the environment — once per case.</summary>
     [AttributeUsage(AttributeTargets.Method)]
@@ -268,7 +268,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
                 BuyerIsCompany: false,
                 InvoiceOrigin.Manual,
                 plan,
-                // A counter-only shop: no site to name, nothing shipped.
+                // A counter-only tenant: no site to name, nothing shipped.
                 Seller with
                 {
                     TaxNumber = SellerTaxNumber,

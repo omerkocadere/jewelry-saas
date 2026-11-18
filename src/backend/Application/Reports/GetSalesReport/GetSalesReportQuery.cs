@@ -38,7 +38,6 @@ public sealed record GetSalesReportQuery(int? StoreId = null, DateOnly? AsOf = n
 
 internal sealed class GetSalesReportQueryHandler(
     IApplicationDbContext dbContext,
-    ICurrentUser currentUser,
     IGoldCoinCatalog coinCatalog,
     TimeProvider timeProvider
 ) : IQueryHandler<GetSalesReportQuery, SalesReportDto>
@@ -125,7 +124,7 @@ internal sealed class GetSalesReportQueryHandler(
         public bool Shelf { get; init; }
 
         /// <summary>
-        /// Has altın the line left the shop at — <c>null</c> for anything that is not a valued line of a
+        /// Has altın the line was sold at — <c>null</c> for anything that is not a valued line of a
         /// gold fiş.
         /// </summary>
         /// <remarks>
@@ -136,7 +135,7 @@ internal sealed class GetSalesReportQueryHandler(
         /// </remarks>
         public decimal? FineGold { get; init; }
 
-        /// <summary>Has gümüş the line left the shop at — <c>null</c> off a silver fiş.</summary>
+        /// <summary>Has gümüş the line was sold at — <c>null</c> off a silver fiş.</summary>
         /// <remarks><inheritdoc cref="FineGold" path="/remarks"/></remarks>
         public decimal? FineSilver { get; init; }
 
@@ -173,7 +172,7 @@ internal sealed class GetSalesReportQueryHandler(
 
     /// <summary>
     /// The one projection every aggregation below composes on: each sale of the given fişler, beside the
-    /// has it left the shop at.
+    /// has it was sold at.
     /// </summary>
     /// <remarks>
     /// <para>Which lines are a sale is <see cref="SoldLines"/>' to say, and is said there once for this
@@ -187,7 +186,7 @@ internal sealed class GetSalesReportQueryHandler(
     /// </remarks>
     /// <param name="completed">The fişler to read — completed ones, already narrowed to the window and the store.</param>
     /// <param name="cards">Every product card of the tenant, soft-deleted ones included.</param>
-    /// <param name="currency">The money <see cref="MeasuredSale.Revenue"/> is summed in — the shop's own.</param>
+    /// <param name="currency">The money <see cref="MeasuredSale.Revenue"/> is summed in — the tenant's own.</param>
     internal static IQueryable<MeasuredSale> Measure(
         IQueryable<SaleDocument> completed,
         IQueryable<Product> cards,
@@ -379,9 +378,9 @@ internal sealed class GetSalesReportQueryHandler(
         var pulseStart = calendar.PulseStartUtc;
 
         // Read per request and carried on the response: the report is cached, and a figure in a currency
-        // the shop has since left is dropped with the cache when the currency changes
+        // the tenant has since left is dropped with the cache when the currency changes
         // (UpdateTenantCurrencyCommand) rather than outliving it for a quarter of an hour.
-        var currency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var currency = await dbContext.GetPreferredCurrencyAsync(cancellationToken);
 
         // One upper bound on the source every aggregation below composes on, so none of them can forget
         // it — the headline, the daily series, the records and the lists alike know nothing of what

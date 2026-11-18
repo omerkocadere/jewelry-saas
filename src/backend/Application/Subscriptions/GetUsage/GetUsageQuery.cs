@@ -34,8 +34,11 @@ public sealed class GetUsageQueryHandler(
             return Result.Failure<UsageInfoDto>(SubscriptionErrors.AccessDenied);
         }
 
-        var subscription = await dbContext
-            .Subscriptions.AsNoTracking()
+        // Whose rows: the platform reads the tenant it names across tenants, narrowed to that one; a tenant reads its
+        // own.
+        var subscriptions = dbContext.Subscriptions.WithinScope();
+        var subscription = await subscriptions
+            .AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.None)
             .SingleOrDefaultAsync(cancellationToken);
 

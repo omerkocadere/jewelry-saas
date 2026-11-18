@@ -66,7 +66,7 @@ import { injectValuableQuote } from '../shared/valuable-quote';
  *
  * <p><b>Tek çekim is not an instalment plan — it is the absence of one.</b> Nobody filling in what a
  * terminal charges *per instalment run* thinks to enter a row for it, and the sheets in the wild say
- * so: of this shop's two terminals one carries a single-charge row and the other lists 3, 6 and 9.
+ * so: of this tenant's two terminals one carries a single-charge row and the other lists 3, 6 and 9.
  * Read as the whole menu, that second sheet took the commonest card sale a jeweller makes off the
  * screen altogether — the seller could not ring it up at any price.</p>
  *
@@ -80,7 +80,7 @@ const SINGLE_CHARGE = 1;
  * What else to offer when the chosen terminal has no commission sheet yet.
  *
  * <p>Not the list any bank sells — no list is, which is why the sheet exists. This is the smallest
- * set that keeps a shop selling on the day it starts using the app, before anyone has been to
+ * set that keeps a tenant selling on the day it starts using the app, before anyone has been to
  * `/admin/card-commissions`. The rate stays blank and the seller types it, exactly as before.</p>
  *
  * <p>{@link SINGLE_CHARGE} is deliberately not repeated here. It is offered against every sheet,
@@ -105,7 +105,7 @@ interface TenderSeed {
   readonly editing: DraftTender | null;
   readonly start: ValuableEntry | null;
   readonly documentCurrency: DisplayCurrency;
-  /** The shop's only terminal, where this line would be booked at one — `TenderDialog.soleTerminal`. */
+  /** The tenant's only terminal, where this line would be booked at one — `TenderDialog.soleTerminal`. */
   readonly soleTerminal: number | null;
 }
 
@@ -126,7 +126,7 @@ interface TenderLine {
 
 /**
  * Whether two seeds are the same line being built: the same opening, on the same kind, for the
- * same row or tile, on a fiş in the same money. What may still differ is what the shop's lists
+ * same row or tile, on a fiş in the same money. What may still differ is what the tenant's lists
  * have had time to say.
  */
 function isSameLine(one: TenderSeed, other: TenderSeed): boolean {
@@ -238,7 +238,7 @@ export class TenderDialog {
   );
 
   /**
-   * The two figures the amount box does not state: what to key into the terminal, and what the shop
+   * The two figures the amount box does not state: what to key into the terminal, and what the tenant
    * is left with. Null until there is a commission to apply — see {@link cardSettlement}.
    *
    * <p>Live off the form rather than computed on save, because it is the number the seller reads out
@@ -275,13 +275,13 @@ export class TenderDialog {
   protected readonly isEditing = computed(() => this.editing() !== null);
 
   /**
-   * The shop's only terminal, for a new line that settles at a bank — and null for every other
+   * The tenant's only terminal, for a new line that settles at a bank — and null for every other
    * line: a row being corrected already carries what it was booked against, an account since closed
-   * included; cash and metal name no bank; and a shop with several terminals has a question to ask.
+   * included; cash and metal name no bank; and a tenant with several terminals has a question to ask.
    *
-   * <p>Naming a bank on every card line is right for a shop with three POS and pure friction for the
+   * <p>Naming a bank on every card line is right for a tenant with three POS and pure friction for the
    * many with one. A select holding a single option asks a question with one answer, so it is
-   * answered — and the field stays on screen, because a shop that adds a second terminal has to see
+   * answered — and the field stays on screen, because a tenant that adds a second terminal has to see
    * where the first one was going.</p>
    */
   private readonly soleTerminal = computed(() => {
@@ -294,7 +294,7 @@ export class TenderDialog {
     // Re-seeded on the kind, the row and the tile as well as on open: pressing a different icon
     // while the dialog is up has to reset the karat and the price, or a scrap line silently becomes
     // a coin line at scrap's price — and moving to another row has to bring that row's own numbers
-    // with it. The shop's only terminal is read here too, and is the one source that re-seeds
+    // with it. The tenant's only terminal is read here too, and is the one source that re-seeds
     // nothing: see the computation.
     source: () => ({
       visible: this.visible(),
@@ -322,7 +322,7 @@ export class TenderDialog {
     },
   });
 
-  /** The line a seed opens on, before the shop's lists have said anything about it. */
+  /** The line a seed opens on, before the tenant's lists have said anything about it. */
   private blankLine({ editing, start, documentCurrency }: TenderSeed): TenderLine {
     if (editing !== null) {
       return {
@@ -340,7 +340,7 @@ export class TenderDialog {
       };
     }
 
-    // The fiş's own money, not a hard-coded lira — see the twin note in `ItemDialog`. A USD shop
+    // The fiş's own money, not a hard-coded lira — see the twin note in `ItemDialog`. A USD tenant
     // opened every tender in TRY, which is never at par with its own document, so the box that is
     // meant to arrive holding what the customer still owes always came up empty.
     const currency: SettlementUnit = start?.ref.currency ?? documentCurrency;
@@ -359,7 +359,7 @@ export class TenderDialog {
       instalments: 1,
       commissionRate: null,
       // Deliberately unset. It used to open on "Mağaza", so a seller who typed a rate and saved
-      // without touching the select silently signed the shop up for the fee — on the one field
+      // without touching the select silently signed the tenant up for the fee — on the one field
       // whose own docblock calls it "a real negotiation at the counter, not a setting". Asked
       // rather than assumed; `requiredWhen` below makes it a question the moment a rate exists.
       commissionBearer: null,
@@ -402,7 +402,7 @@ export class TenderDialog {
       // condition turned out to be a door the line could still leave blank through: an unconfigured
       // terminal, or a rate that never filled because the terminal itself had not been answered.
       // A commission-free card is spelled `0`, which is a statement; blank is the absence of one,
-      // and the fiş then records a card the shop knows nothing about.
+      // and the fiş then records a card the tenant knows nothing about.
       //
       // With a sheet neither costs the seller anything: the rate arrives filled and the bearer is
       // the one genuine question at the counter.
@@ -434,7 +434,7 @@ export class TenderDialog {
     },
   );
 
-  // The shop is buying: a tender is metal or money walking in.
+  // The tenant is buying: a tender is metal or money walking in.
   /**
    * The money the line itself is in, for a cash line — the banknote the customer is handing over,
    * which is not necessarily the one the fiş is written in.
@@ -505,7 +505,7 @@ export class TenderDialog {
    * seller's finger. Every previous fix guarded one of those doors and left the others open.</p>
    *
    * <p>So <b>nothing is claimed until everything it depends on has settled</b>. `loading` outranks
-   * every other answer. A shop's only terminal is in the line from the pass that line is seeded in
+   * every other answer. A tenant's only terminal is in the line from the pass that line is seeded in
    * ({@link soleTerminal}), so the list arriving and its one answer are never two frames. The
    * section therefore only ever makes one transition, from waiting to the answer, and never
    * contradicts itself.</p>
@@ -548,7 +548,7 @@ export class TenderDialog {
    * line opened for a price correction lost its instalments silently, and saving wrote back whatever
    * the seller happened to press next. A stored value is a fact about a fiş; the sheet is a menu.</p>
    *
-   * <p>Falls back to {@link UNCONFIGURED_RUNS} while the terminal has no sheet, so a shop still sells
+   * <p>Falls back to {@link UNCONFIGURED_RUNS} while the terminal has no sheet, so a tenant still sells
    * on the day it installs the app.</p>
    */
   protected readonly instalmentOptions = computed(() => {
@@ -581,7 +581,7 @@ export class TenderDialog {
    *
    * <p><b>An unquoted run clears the box rather than leaving the last one's rate sitting in it.</b>
    * Now that {@link SINGLE_CHARGE} is offered against every sheet, a terminal can hold a run it has
-   * no row for; without the clear, a seller moving from "3" to "1" on this shop's own Kuveyt sheet
+   * no row for; without the clear, a seller moving from "3" to "1" on this tenant's own Kuveyt sheet
    * would have carried 4,50% onto a single charge and billed somebody for it. A rate the seller
    * typed is still an answer and is still left alone — that is what `dirty` is for.</p>
    *
@@ -649,7 +649,7 @@ export class TenderDialog {
   });
 
   /**
-   * The shop's usable accounts, or nothing at all when the list could not be fetched.
+   * The tenant's usable accounts, or nothing at all when the list could not be fetched.
    *
    * Read through `valueOr`, not `value() ?? []`: an errored resource throws from `value()`, and a
    * throw here happens inside change detection — so a failed `/api/BankAccounts` aborted the render
@@ -700,12 +700,12 @@ export class TenderDialog {
       settlementVaultId: this.needsBank() ? draft.settlementVaultId : null,
       description: draft.description || null,
       label: this.namer.label(asset),
-      // What the shop itself pays for one unit on the basket's lock — see the twin in `ItemDialog`.
+      // What the tenant itself pays for one unit on the basket's lock — see the twin in `ItemDialog`.
       labelPrice: this.quote.labelOnSave(
         editing && { valuable: tenderAsset(editing), labelPrice: editing.labelPrice },
       ),
       // Resolved here because here is where the list already is. The basket prints it without
-      // owning a copy of the shop's banking, and a row keeps the name it was booked under even if
+      // owning a copy of the tenant's banking, and a row keeps the name it was booked under even if
       // the account is closed later.
       bankAccountLabel: this.needsBank() ? this.chosenAccountLabel(draft.settlementVaultId) : null,
     });

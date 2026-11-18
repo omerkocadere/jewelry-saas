@@ -6,20 +6,20 @@ using KuyumSmart.Domain.Invoicing;
 namespace KuyumSmart.Application.Reports.GetInvoicePulse;
 
 /// <summary>
-/// The invoices the shop issued today, this week and this month: how many, and for how much.
+/// The invoices the tenant issued today, this week and this month: how many, and for how much.
 /// </summary>
 /// <remarks>
 /// <para><b>Not cached, unlike the sales report beside it.</b> An invoice is issued by a button, by the automatic run
 /// and by PayFlex answering later, and none of those drops a report's cache tag; a quarter of an hour of "0 fatura"
 /// after the owner pressed the button is the wrong trade for one grouped read.</para>
 ///
-/// <para><b>One invoice a sale.</b> A shop reads the invoices of the mode it is in, and any real one that may stand
+/// <para><b>One invoice a sale.</b> A tenant reads the invoices of the mode it is in, and any real one that may stand
 /// (<see cref="InvoiceQueries.StandingIn"/>) — so a sale invoiced in the demo and then for real brings two rows, and
 /// the real one is its invoice. The other is left out here (<see cref="InvoiceQueries.OnePerSaleIn"/>), as every
 /// screen that shows the sale leaves it out.</para>
 /// </remarks>
 /// <param name="StoreId">
-/// Optional store filter. Null = the whole shop, its online orders with it. A store's invoices are those of its
+/// Optional store filter. Null = the whole tenant, its online orders with it. A store's invoices are those of its
 /// fişler: an online order belongs to no store, and is in no store's figure.
 /// </param>
 /// <param name="AsOf">
@@ -50,8 +50,8 @@ internal sealed class GetInvoicePulseQueryHandler(
         var closedAt = calendar.ClosedAtUtc;
         var storeId = request.StoreId;
 
-        // The shop's mode, and so a shop to ask it of. The endpoint admits a platform admin with the reports
-        // beside it, but unlike them this query is not IOpenToSuperAdmin: a caller who stands in no shop
+        // The tenant's mode, and so a tenant to ask it of. The endpoint admits a platform admin with the reports
+        // beside it, but unlike them this query is not IOpenToSuperAdmin: a caller who stands in no tenant
         // stands in no invoicing mode either, and TenantValidationBehaviour has refused them by now.
         var mode = await dbContext.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
 

@@ -21,11 +21,11 @@ describe('OrderTrackingLookups', () => {
     return { api, session };
   }
 
-  /** A shop's user whose plan holds the panel. */
+  /** A tenant's user whose plan holds the panel. */
   const owner = (id: number) =>
     ({
       id,
-      email: `owner${id}@shop.test`,
+      email: `owner${id}@tenant.test`,
       roles: ['TenantAdmin'],
       tenantId: 7,
       enabledModules: ['OrderTracking'],
@@ -59,7 +59,7 @@ describe('OrderTrackingLookups', () => {
     expect(api.getTurkeyPlaces).toHaveBeenCalledTimes(1);
   });
 
-  it('reads the other shop’s when an impersonation starts', async () => {
+  it('reads the other tenant’s when an impersonation starts', async () => {
     const { api, session } = setup();
     TestBed.inject(OrderTrackingLookups);
     await TestBed.inject(ApplicationRef).whenStable();
@@ -70,7 +70,7 @@ describe('OrderTrackingLookups', () => {
     expect(api.getOrderTrackingSetup).toHaveBeenCalledTimes(2);
   });
 
-  it('asks nothing after a sign-out, nor for a shopless SuperAdmin', async () => {
+  it('asks nothing after a sign-out, nor for a tenantless SuperAdmin', async () => {
     const { api, session } = setup();
     TestBed.inject(OrderTrackingLookups);
     await TestBed.inject(ApplicationRef).whenStable();

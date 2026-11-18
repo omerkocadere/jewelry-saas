@@ -57,7 +57,7 @@ export class IkasConnectionService {
   private readonly http = inject(HttpClient);
   /**
    * Whether an ikas store is connected and usable on this server. Never carries the secret.
-   * @summary Get the shop's ikas connection
+   * @summary Get the tenant's ikas connection
    */
   getIkasConnection<TData = IkasConnectionDto>(options?: HttpClientBodyOptions): Observable<TData>;
   getIkasConnection<TData = IkasConnectionDto>(
@@ -91,7 +91,7 @@ export class IkasConnectionService {
   /**
    * Checks the client ID and secret against ikas first and saves them only if ikas accepts them. Replaces the
    * credentials of a store already connected.
-   * @summary Connect the shop's ikas store
+   * @summary Connect the tenant's ikas store
    */
   connectIkas<TData = IkasConnectionDto>(
     connectIkasCommand: ConnectIkasCommand,
@@ -129,7 +129,7 @@ export class IkasConnectionService {
     });
   }
   /**
-   * @summary Disconnect the shop's ikas store
+   * @summary Disconnect the tenant's ikas store
    */
   disconnectIkas<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
   disconnectIkas<TData = void>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;

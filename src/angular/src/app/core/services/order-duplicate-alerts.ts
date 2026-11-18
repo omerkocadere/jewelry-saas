@@ -4,7 +4,7 @@ import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.se
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { heldCount } from '@core/utils/resource-value';
-import { auditTime, map, merge } from 'rxjs';
+import { auditTime, filter, map, merge } from 'rxjs';
 import { OrderArrivals } from './order-arrivals';
 
 /** How long a burst of arrivals — an ikas import publishes one per order — is gathered into one count. */
@@ -16,19 +16,23 @@ const RECOUNT_MS = 1_000;
  * leaves the count by "Bu mükerrer değil", a cancel or a return.
  *
  * <p><b>Read off the list's own question</b> ("Mükerrerler", one row asked for its `totalCount`), so the count and the
- * list it opens cannot disagree. Counted again when an order arrives or changes — here, in a colleague's browser or by
- * the web-shop sync — when the notification stream comes back, and on {@link refresh} after this tab changed an
- * order.</p>
+ * list it opens cannot disagree.</p>
+ *
+ * <p><b>Counted again only when it can have moved</b>: when an order arrives, when the notification stream comes back
+ * (what happened meanwhile reached nobody), and on a change the server says may have changed the duplicates — a cancel,
+ * a dismissal, an edit of the customer, the day or the pieces — not on a stage, a call or a note, which would have every
+ * open tab of the tenant count for nothing. The tab that made a change hears it on the same stream, so it asks nothing
+ * of its own.</p>
  */
 @Service()
 export class OrderDuplicateAlerts {
   private readonly api = inject(OrderTrackingService);
   private readonly session = inject(SessionStore);
 
-  /** Bumped by {@link refresh}: a params change restarts the count in any state, where `reload()` is a no-op while loading. */
+  /** Bumped by {@link recount}: a params change restarts the count in any state, where `reload()` is a no-op while loading. */
   private readonly tick = signal(0);
 
-  /** Whether this session has an order panel: a shop's user whose plan includes it — the endpoint's own gate. */
+  /** Whether this session has an order panel: a tenant's user whose plan includes it — the endpoint's own gate. */
   private readonly counted = () =>
     this.session.hasTenantRole() && this.session.canUseModule('OrderTracking');
 
@@ -49,13 +53,16 @@ export class OrderDuplicateAlerts {
 
   constructor() {
     const arrivals = inject(OrderArrivals);
-    merge(arrivals.arrived$, arrivals.changed$, arrivals.resynced$)
+    merge(
+      arrivals.arrived$,
+      arrivals.changed$.pipe(filter((change) => change.duplicatesMayChange)),
+      arrivals.resynced$,
+    )
       .pipe(auditTime(RECOUNT_MS), takeUntilDestroyed())
-      .subscribe(() => this.refresh());
+      .subscribe(() => this.recount());
   }
 
-  /** Counts again — after this tab saved, cancelled or dismissed an order. */
-  refresh(): void {
+  private recount(): void {
     this.tick.update((tick) => tick + 1);
   }
 }

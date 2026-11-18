@@ -1,8 +1,8 @@
 namespace KuyumSmart.Domain.Compliance;
 
-/// <summary>One row of MASAK's freeze list as it was published — the platform's one copy, shared by every shop.</summary>
+/// <summary>One row of MASAK's freeze list as it was published — the platform's one copy, shared by every tenant.</summary>
 /// <remarks>
-/// <para><b>Not a tenant's.</b> The list is the state's, and every shop reads the same one; a shop's own records
+/// <para><b>Not a tenant's.</b> The list is the state's, and every tenant reads the same one; a tenant's own records
 /// about it are <see cref="FreezeListMatch"/> and <see cref="FreezeListScreening"/>.</para>
 /// <para><b>Kept as published.</b> MASAK's fields are free text — a passport paragraph in the identity column, three
 /// date formats in the birth column — so nothing is parsed into a type here. Matching reads what it needs out of the

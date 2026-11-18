@@ -33,7 +33,7 @@ describe('SellerLimits', () => {
 
   const limits = () => TestBed.inject(SellerLimits);
 
-  it('makes the shop price the limit when no latitude is given', () => {
+  it('makes the tenant price the limit when no latitude is given', () => {
     // The default, and the whole point of it: 12.467 stays 12.467 in both directions.
     expect(limits().floorUnder(12_467)).toBe(12_467);
     expect(limits().ceilingOver(68_950)).toBe(68_950);
@@ -67,7 +67,7 @@ describe('SellerLimits', () => {
 
   it('does not lose a kuruş to the arithmetic itself', () => {
     // Every one of these is exact in the server's `decimal` and inexact in a double: 0,29 × 100 is
-    // 28,999999999999996, and flooring that hands the counter a limit a kuruş under the shop's own
+    // 28,999999999999996, and flooring that hands the counter a limit a kuruş under the tenant's own
     // price — at latitude zero, where the floor is supposed to BE the price. Nothing about it needs a
     // latitude to go wrong, which is why the first two are at the default.
     expect(limits().floorUnder(0.29)).toBe(0.29);
@@ -86,9 +86,9 @@ describe('SellerLimits', () => {
     expect(limits().ceilingOver(68_950)).toBeNull();
   });
 
-  it('has nothing to say about a line the shop never priced', () => {
+  it('has nothing to say about a line the tenant never priced', () => {
     // A rate outage, or a valuable nothing quotes. A limit invented from a missing figure would
-    // constrain somebody against a number the shop never stated.
+    // constrain somebody against a number the tenant never stated.
     expect(limits().floorUnder(null)).toBeNull();
     expect(limits().ceilingOver(undefined)).toBeNull();
   });
@@ -102,7 +102,7 @@ describe('SellerLimits', () => {
       ],
     });
 
-    // The shop's own figure, which is the tighter answer. Guessing a latitude the shop may not have
+    // The tenant's own figure, which is the tighter answer. Guessing a latitude the tenant may not have
     // would let a line through that the server then refuses.
     expect(TestBed.inject(SellerLimits).floorUnder(12_467)).toBe(12_467);
   });

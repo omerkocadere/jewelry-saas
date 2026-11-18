@@ -12,7 +12,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
  *
  * None of them take a `size` now. On SelectButton, PrimeNG's `small` changes the font and nothing
  * else — its padding token is `0.25rem` at every size — so the whole viewport-sized-selector idea
- * was buying a 12px label and no density at all, on the controls a shop owner taps on a phone.
+ * was buying a 12px label and no density at all, on the controls an owner taps on a phone.
  *
  * **The host is the flex row.** Layout differences between call sites are the caller's: the three
  * page-wide selectors add `justify-end` to sit over the chart they drive, the two inside the

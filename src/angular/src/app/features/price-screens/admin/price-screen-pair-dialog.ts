@@ -14,7 +14,7 @@ import { Select } from 'primeng/select';
 const PAIRING_CODE = /^\s*\d{3}\s?\d{3}\s*$/;
 
 /**
- * Claims the code a TV is showing for one of the shop's stores.
+ * Claims the code a TV is showing for one of the tenant's stores.
  *
  * <p>The TV learns it was claimed on its own next poll, a few seconds later, and opens its board — so
  * this dialog has nothing to wait for once the server says yes.</p>
@@ -43,7 +43,7 @@ export class PriceScreenPairDialog {
       const stores = untracked(this.stores);
       return {
         code: '',
-        // A one-store shop has nothing to choose.
+        // A one-store tenant has nothing to choose.
         storeId: stores.length === 1 ? stores[0].id : (null as number | null),
         name: this.t('priceScreens.defaultName'),
       };

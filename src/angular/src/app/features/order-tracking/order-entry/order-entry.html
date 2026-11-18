@@ -16,11 +16,9 @@
   >
     <div class="flex min-w-0 flex-1 flex-col gap-4">
       <app-page-header
-        [title]="
-          orderId === null ? t('orderTracking.entry.newTitle') : t('orderTracking.entry.editTitle')
-        "
-        [subtitle]="t('orderTracking.entry.subtitle')"
-        tagline
+        [title]="heading()"
+        [subtitle]="subheading()"
+        [tagline]="orderId === null"
         backTo="/order-tracking"
         preferHistory
       />
@@ -325,8 +323,8 @@
                     [label]="t('orderTracking.field.address')"
                   />
                 </div>
-                <!-- The customer as the shop knows them, right under their details: which order of theirs this is — or
-                     their orders and returns, when one came back — and the note the shop wrote. Their drawer is a button
+                <!-- The customer as the tenant knows them, right under their details: which order of theirs this is — or
+                     their orders and returns, when one came back — and the note the tenant wrote. Their drawer is a button
                      of its own beside it. A repair is no new purchase: the customer's count stays where it is. -->
                 @if (knownCustomer(); as known) {
                   @if (
@@ -478,31 +476,27 @@
                     [label]="t('orderTracking.field.quantity')"
                   />
                 </div>
-                <!-- A web order's pieces keep the web shop's prices: its amount is typed whole, in the order card. -->
-                @if (!isWeb()) {
-                  <div
-                    class="order-4 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-0 @3xl:col-start-4 @3xl:row-start-1"
-                  >
-                    <p-floatlabel variant="on">
-                      <p-inputnumber
-                        [inputId]="'ot-price-' + i"
-                        [formField]="line.unitPrice"
-                        mode="currency"
-                        currency="TRY"
-                        [locale]="locale"
-                        [min]="0"
-                        fluid
-                      />
-                      <label [for]="'ot-price-' + i">{{
-                        t('orderTracking.field.unitPrice')
-                      }}</label>
-                    </p-floatlabel>
-                    <app-field-error
-                      [field]="line.unitPrice"
-                      [label]="t('orderTracking.field.unitPrice')"
+                <!-- A web order's pieces have their price too; its amount is still typed whole, in the order card. -->
+                <div
+                  class="order-4 col-span-2 flex flex-col gap-1 @xl:col-span-1 @3xl:order-0 @3xl:col-start-4 @3xl:row-start-1"
+                >
+                  <p-floatlabel variant="on">
+                    <p-inputnumber
+                      [inputId]="'ot-price-' + i"
+                      [formField]="line.unitPrice"
+                      mode="currency"
+                      currency="TRY"
+                      [locale]="locale"
+                      [min]="0"
+                      fluid
                     />
-                  </div>
-                }
+                    <label [for]="'ot-price-' + i">{{ t('orderTracking.field.unitPrice') }}</label>
+                  </p-floatlabel>
+                  <app-field-error
+                    [field]="line.unitPrice"
+                    [label]="t('orderTracking.field.unitPrice')"
+                  />
+                </div>
 
                 <button
                   pButton
@@ -541,7 +535,7 @@
                   </div>
                   <!-- The product's own values, one list an option it files under a column: a necklace sold with
                        two charms has two Figür lists. A column it has no option for draws no list, the plating aside:
-                       that one is picked from the shop's own list ("Hazır seçenekler"), never typed. A choice held
+                       that one is picked from the tenant's own list ("Hazır seçenekler"), never typed. A choice held
                        under an option the product no longer has is shown as it is, with no list to change it. -->
                   @let lists = choiceLists()[i];
                   @for (choice of line.choices; track choice; let c = $index) {
@@ -602,17 +596,17 @@
               }}</p-message>
             }
             <div class="grid grid-cols-1 gap-3 @sm:grid-cols-2">
-              <!-- The day and time the customer wrote: now, or an earlier chat typed later — never a day to come. An
-                   edit opens on the order's own moment and can set it right. On a phone the picker opens mid-screen
-                   over a mask (touchUI): with the time under the days it is taller than the room above or below the
-                   field. -->
+              <!-- The day and time the customer wrote: now, or an earlier chat typed later — never a day to come, nor a
+                   day after its parcel left, arrived or came back. An edit opens on the order's own moment and can set
+                   it right. On a phone the picker opens mid-screen over a mask (touchUI): with the time under the days
+                   it is taller than the room above or below the field. -->
               <div class="flex flex-col gap-1">
                 <p-floatlabel variant="on">
                   <p-datepicker
                     #orderedOn
                     inputId="ot-ordered-at"
                     [formField]="orderForm.orderedAt"
-                    [maxDate]="endOfToday"
+                    [maxDate]="latestOrderedAt()"
                     [showTime]="true"
                     hourFormat="24"
                     [touchUI]="nav.isMobile()"
@@ -657,6 +651,7 @@
                   <p-select
                     inputId="ot-payment"
                     [formField]="orderForm.paymentMethod"
+                    (onChange)="onPaymentMethodChange()"
                     [options]="paymentOptions()"
                     optionLabel="label"
                     optionValue="value"
@@ -683,6 +678,32 @@
                   }}</label>
                 </p-floatlabel>
               </div>
+              @if (showsRemaining()) {
+                <!-- What DHL collects at the door of a bank-transfer order: the Excel's figure is matched against it. -->
+                <div class="flex flex-col gap-1">
+                  <p-floatlabel variant="on">
+                    <p-inputnumber
+                      inputId="ot-remaining"
+                      [formField]="orderForm.remainingCollection"
+                      mode="currency"
+                      currency="TRY"
+                      [locale]="locale"
+                      [min]="0"
+                      fluid
+                    />
+                    <label for="ot-remaining">{{
+                      t('orderTracking.field.remainingCollection')
+                    }}</label>
+                  </p-floatlabel>
+                  <small class="text-muted-color">{{
+                    t('orderTracking.field.remainingCollectionHint')
+                  }}</small>
+                  <app-field-error
+                    [field]="orderForm.remainingCollection"
+                    [label]="t('orderTracking.field.remainingCollection')"
+                  />
+                </div>
+              }
               <div class="flex flex-col gap-1">
                 <p-floatlabel variant="on">
                   <p-inputnumber
@@ -720,11 +741,19 @@
                     [field]="orderForm.total"
                     [label]="t('orderTracking.field.amount')"
                   />
+                  @if (amountKept()) {
+                    <!-- Said while the pieces differ from what was read and the amount is still ikas's figure. -->
+                    <p-message severity="info" size="small" class="w-full">{{
+                      t('orderTracking.web.amountKept', {
+                        sum: (piecesTotal() | currency: 'TRY' : 'symbol-narrow'),
+                      })
+                    }}</p-message>
+                  }
                 </div>
               }
             </div>
             <div class="flex flex-col gap-1">
-              <!-- Picked from the shop's list, never typed: the order list filters by it exactly. -->
+              <!-- Picked from the tenant's list, never typed: the order list filters by it exactly. -->
               <p-floatlabel variant="on">
                 <p-select
                   inputId="ot-payment-note"

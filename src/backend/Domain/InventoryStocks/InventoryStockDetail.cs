@@ -2,8 +2,11 @@ using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Domain.InventoryStocks;
 
-public class InventoryStockDetail : BaseAuditableEntity<int>
+public class InventoryStockDetail : BaseAuditableEntity<int>, ITenantEntity
 {
+    /// <summary>The tenant of the count it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     public int InventoryStockId { get; set; }
 
     /// <summary>

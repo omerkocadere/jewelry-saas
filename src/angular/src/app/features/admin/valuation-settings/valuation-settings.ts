@@ -74,8 +74,8 @@ const PURE_MILYEM = 1000;
  * The ceiling a premium figure may reach, mirroring `ValidationLimits.MaxFineConversion`.
  *
  * <p><b>Above 1000, and only on a figure that is charged.</b> A certified gram altın or a stamped silver
- * bar changes hands above its metal content, so a shop that sells a gram altın at 1005 is right — and a
- * ceiling of 1000 would refuse the premium outright. What a shop pays and counts never passes the metal
+ * bar changes hands above its metal content, so a tenant that sells a gram altın at 1005 is right — and a
+ * ceiling of 1000 would refuse the premium outright. What a tenant pays and counts never passes the metal
  * itself, gold's alış and çarpan included; only a gold satış and every figure of a silver bar may go
  * above. Two thousand is a digit-slip guard rather than a market view: nothing trades at twice its
  * weight in has.</p>
@@ -322,7 +322,7 @@ function hallmarkRows(
 
 /**
  * A hallmark row put back at its hallmark on all three figures — what the counter prices and counts at
- * when the shop has set nothing, and so what saving it stores: no row at all.
+ * when the tenant has set nothing, and so what saving it stores: no row at all.
  */
 function atHallmark(draft: HallmarkRateDraft): HallmarkRateDraft {
   const mark = getKaratFinenessMark(draft.purity);
@@ -418,11 +418,11 @@ interface FineRateRow {
   readonly feedSource: string | null;
   /** The feed has not moved this pair for longer than a day — the figure is history, not a quote. */
   readonly feedStale: boolean;
-  /** When the shop last set its own figure, or `null` when this pair follows the feed. */
+  /** When the tenant last set its own figure, or `null` when this pair follows the feed. */
   readonly setAt: string | null;
   /**
-   * How far the shop's figure sits from the market's, as a percentage — `null` when there is nothing
-   * to compare, either because the shop set no figure or the feed has never quoted one.
+   * How far the tenant's figure sits from the market's, as a percentage — `null` when there is nothing
+   * to compare, either because the tenant set no figure or the feed has never quoted one.
    */
   readonly deviation: number | null;
 }
@@ -430,7 +430,7 @@ interface FineRateRow {
 /**
  * alış ≤ hasa dönüşüm çarpanı ≤ satış — mirrors `SaveValuationSettingsCommandValidator.ForbidLoss`.
  *
- * <p>A buying figure over the çarpan pays for more has than the shop counts, a selling one under it takes
+ * <p>A buying figure over the çarpan pays for more has than the tenant counts, a selling one under it takes
  * in less: either way every trade on that row loses metal, so the sheet will not save it. The refusal
  * lands on the figure that crossed the line, under its own box, and follows the çarpan as it is typed.</p>
  *
@@ -493,11 +493,11 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
 }
 
 /**
- * The shop's own board: what it counts each valuable at, and what it says a gram of fine metal costs.
+ * The tenant's own board: what it counts each valuable at, and what it says a gram of fine metal costs.
  *
  * <p><b>Why this screen exists at all.</b> A jeweler takes 22K gold in at around 890‰, not its 916‰
  * hallmark, and sells on above what it paid. Until these are set every figure falls back to the
- * hallmark, which is a shop buying and selling metal at exactly what it is worth — correct
+ * hallmark, which is a tenant buying and selling metal at exactly what it is worth — correct
  * arithmetic, and no margin.</p>
  *
  * <p><b>Milyem is typed whole, as the jeweler says it</b> — 890, not 0,89 — and every milyem box on the
@@ -509,7 +509,7 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  *   <li><b>Altın.</b> One row per ayar, gram altın being the 24K one. Alış and satış are prices —
  *   multiplied by the day's has altın gram rate they are the lira the counter quotes. The hasa dönüşüm
  *   çarpanı is what the metal <i>is</i>: it decides the drawer's has total and a fiş's profit, and
- *   nothing else. A shop buying 22K at 890 and counting it at 916 has written 26 milyem of profit the
+ *   nothing else. A tenant buying 22K at 890 and counting it at 916 has written 26 milyem of profit the
  *   moment the metal crossed the counter. The counter hands out 24K alone, so a satış on another ayar
  *   is only what a price screen shows beside the alış.</li>
  *   <li><b>Sarrafiye.</b> The same three figures under the same three names, counted per piece rather
@@ -517,8 +517,8 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  *   jeweler sets them in one sitting and reads them as one board.</li>
  *   <li><b>Gümüş külçe.</b> The same three figures, priced the same way — milyem × the live has rate
  *   of silver — except that all three may pass 1000: a stamped bar is worth more than its metal, and
- *   the satış milyemi is where the shop charges for that.</li>
- *   <li><b>Has altın.</b> The has line of the price boards — the live has rate × the shop's own alış and
+ *   the satış milyemi is where the tenant charges for that.</li>
+ *   <li><b>Has altın.</b> The has line of the price boards — the live has rate × the tenant's own alış and
  *   satış milyem, 1000 and 1000 when it has set nothing. Nothing at the counter is sold as has, so it prices only
  *   the boards.</li>
  *   <li><b>Has fiyatı.</b> Not a çarpan at all, and not a price either: prices always come off the
@@ -590,7 +590,7 @@ export class ValuationSettings {
   private readonly silverBarSheet = sectionBuffer<SilverBarSection>(() => ({
     silverBarRates: (this.saved()?.silverBarRates ?? []).map(hallmarkDraft),
   }));
-  // The shop's own figure only: the feed's figures ride the same rows and move by the minute, and a
+  // The tenant's own figure only: the feed's figures ride the same rows and move by the minute, and a
   // buffer keyed on them would re-seed — and drop an edit — every time the page reloaded.
   private readonly fineSheet = sectionBuffer<FineSection>(() => ({
     fineRates: (this.saved()?.fineRates ?? []).map(({ metal, currency, gramPrice }) => ({
@@ -613,8 +613,8 @@ export class ValuationSettings {
   }));
 
   /**
-   * Whether the shop trades notes at a spread of its own. Only a lira shop does — a dollar or euro shop
-   * converts every note at the plain rate — and the server sends such a shop no rows, so its sheet has no
+   * Whether the tenant trades notes at a spread of its own. Only a lira tenant does — a dollar or euro tenant
+   * converts every note at the plain rate — and the server sends such a tenant no rows, so its sheet has no
    * spread card that would save figures the counter never charges.
    */
   protected readonly tradesNotes = computed(() => this.currencySheet().currencyRates.length > 0);
@@ -646,7 +646,12 @@ export class ValuationSettings {
     this.coinSheet,
     (path) =>
       applyEach(path.coinRates, (rate) =>
-        spreadRules(rate.buyPureGoldGrams, rate.pureGoldGrams, rate.sellPureGoldGrams, SPREADS.coin),
+        spreadRules(
+          rate.buyPureGoldGrams,
+          rate.pureGoldGrams,
+          rate.sellPureGoldGrams,
+          SPREADS.coin,
+        ),
       ),
     {
       submission: {
@@ -680,7 +685,7 @@ export class ValuationSettings {
     },
   );
 
-  // The has line of the shop's price boards: the live has rate × these two milyem. Saved on its own; the
+  // The has line of the tenant's price boards: the live has rate × these two milyem. Saved on its own; the
   // other cards leave it out, which the command reads as "leave it as it is".
   protected readonly pureGoldForm = form(
     this.pureGoldSheet,
@@ -750,7 +755,7 @@ export class ValuationSettings {
   );
 
   /**
-   * Each note's market kur, for the spread preview. Errors go quiet like the coin preview's: a shop can set a
+   * Each note's market kur, for the spread preview. Errors go quiet like the coin preview's: a tenant can set a
    * spread with the feed down.
    */
   private readonly cashRates = rxResource({
@@ -813,10 +818,10 @@ export class ValuationSettings {
    * the price preview under each coin.
    *
    * <p>Its own read rather than a shared one: `LookupData` owns what a session loads once, and a rate
-   * is the opposite of that. It quotes in the tenant's own currency, so a shop keeping its books in
+   * is the opposite of that. It quotes in the tenant's own currency, so a tenant keeping its books in
    * euro reads euro prices rather than a lira figure it would have to convert in its head.</p>
    *
-   * <p>Errors are left to the interceptor, and the preview simply goes quiet: a shop can set its
+   * <p>Errors are left to the interceptor, and the preview simply goes quiet: a tenant can set its
    * figures perfectly well with the feed down, and a second error panel here would say the sheet
    * failed to load when it did not.</p>
    */
@@ -831,10 +836,10 @@ export class ValuationSettings {
   private readonly quoted = valueOr(this.quote, null);
 
   /**
-   * What a figure in has grams costs at today's has rate, in the shop's own currency — or `null` while the
+   * What a figure in has grams costs at today's has rate, in the tenant's own currency — or `null` while the
    * feed has nothing, when the previews simply go quiet.
    *
-   * <p>The feed's live figure and never the shop's has fiyatı: that one counts has, it does not price
+   * <p>The feed's live figure and never the tenant's has fiyatı: that one counts has, it does not price
    * anything — `ValuationService` quotes a coin and the has line off the feed alone.</p>
    */
   private readonly priceOf = computed(() => {
@@ -885,7 +890,7 @@ export class ValuationSettings {
    * One row per metal-and-money pair, index-aligned with `fineForm.fineRates`.
    *
    * <p>The feed's own figures come off the server answer rather than the edit buffer: they are not the
-   * shop's to change, and a drift measured against a number the jeweler had just retyped would measure
+   * tenant's to change, and a drift measured against a number the jeweler had just retyped would measure
    * nothing. The drift itself reads the buffer, so it moves while the figure is being typed.</p>
    */
   protected readonly fineRateRows = computed<FineRateRow[]>(() => {
@@ -938,7 +943,7 @@ export class ValuationSettings {
     return from ? `${from} / ${what}` : what;
   }
 
-  /** Clears one pair's has fiyatı, which is how the shop hands it back to the feed. */
+  /** Clears one pair's has fiyatı, which is how the tenant hands it back to the feed. */
   protected clearFineRate(index: number): void {
     this.fineSheet.update((sheet) => ({
       fineRates: replaceAt(sheet.fineRates, index, (rate) => ({ ...rate, gramPrice: null })),
@@ -946,7 +951,7 @@ export class ValuationSettings {
   }
 
   /*
-   * Each row's "back to the default": the figure the counter uses when the shop has set nothing — the
+   * Each row's "back to the default": the figure the counter uses when the tenant has set nothing — the
    * hallmark for gold and the silver bar, the catalog's has for a coin, the has itself for the has line and no
    * spread for a note. It only fills the boxes; Kaydet still saves, as with anything typed. Functions
    * in fields rather than methods, because the template hands them to a shared button by reference.
@@ -973,7 +978,14 @@ export class ValuationSettings {
     const failure = await submitToApi(field, (options) =>
       // No `pureGoldRate` unless this is the has card: left out, the command leaves the has line alone.
       this.api.saveValuationSettings(
-        { goldRates: [], coinRates: [], silverBarRates: [], fineRates: [], currencyRates: [], ...part },
+        {
+          goldRates: [],
+          coinRates: [],
+          silverBarRates: [],
+          fineRates: [],
+          currencyRates: [],
+          ...part,
+        },
         options,
       ),
     );

@@ -17,7 +17,7 @@ specialist docs — this file points, it does not restate them.
 | Frontend              | [DESIGN-SYSTEM.md](platform/DESIGN-SYSTEM.md) · [I18N-GUIDE.md](platform/I18N-GUIDE.md) · [PWA-SETUP.md](platform/PWA-SETUP.md) |
 | Inventory & transfers | [INVENTORY-SCAN.md](rfid/INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
 | Marketplace (ikas)    | [IKAS-INTEGRATION.md](marketplace/IKAS-INTEGRATION.md) (orders, and the invoice engine) · [PAYFLEX-EINVOICE-NOTES.md](marketplace/PAYFLEX-EINVOICE-NOTES.md) (the PayFlex API) |
-| Order tracking        | [ORDER-TRACKING.md](order-tracking/ORDER-TRACKING.md) (Sipariş Takip: the order panel, WhatsApp entry, the ikas sync) |
+| Order tracking        | [ORDER-TRACKING.md](order-tracking/ORDER-TRACKING.md) (Sipariş Takip: the order panel, WhatsApp entry, the ikas sync, DHL's Excel) · [DHL-API.md](order-tracking/DHL-API.md) (DHL's API: research, decisions, what is open) |
 | Media & labels        | [IMAGE-MANAGEMENT.md](platform/IMAGE-MANAGEMENT.md) · [ZPL.md](rfid/ZPL.md) · [RFID-DEVICE-PRODUCT-IMAGE.md](rfid/RFID-DEVICE-PRODUCT-IMAGE.md) |
 | POS, cash & cari      | [POS-SALES-SYSTEM.md](pos/POS-SALES-SYSTEM.md) · [VAULT-CASH-SYSTEM.md](pos/VAULT-CASH-SYSTEM.md) · [COUNTERPARTY-CURRENT-ACCOUNT.md](pos/COUNTERPARTY-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](pos/VALUABLES-AND-VALUATION.md) · [STOCK-PURCHASES.md](pos/STOCK-PURCHASES.md) |
 | Price screens (TV)    | [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md)                                                           |
@@ -25,6 +25,7 @@ specialist docs — this file points, it does not restate them.
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | Rate limiting         | [RATE-LIMITING.md](platform/RATE-LIMITING.md)                                                                |
 | Realtime              | [SSE-SCALING.md](platform/SSE-SCALING.md)                                                                    |
+| Tenant isolation      | [TENANT-ISOLATION.md](platform/TENANT-ISOLATION.md) (the data scope, the tenant filter, tenant-owned tables) |
 
 ## Terminology
 
@@ -123,8 +124,6 @@ keyed by `Error.Code`.
 - **`TenantSettings` is a dedicated 1:1 table.** Never add settings columns to `Tenant`.
 - **`Tenant.IsVip` bypasses subscription status enforcement in middleware only** — numeric limits and
   module gating still apply.
-- **Only the `InventoryStock` header carries `TenantId`**; its detail, snapshot and participant rows
-  isolate through the parent.
 
 ## Application
 
@@ -140,7 +139,7 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 | `ICacheableQuery`    | Caches the query (`CacheKey`, `Tags`, `Expiration`) |
 | `ICacheInvalidating` | Drops tags after the command succeeds               |
 | `ITenantScoped`      | Refused for any caller without a `TenantId`, the SuperAdmin included + automatic cache-key prefixing |
-| `IOpenToSuperAdmin`  | With `ITenantScoped`: also answers a SuperAdmin who stands in no shop; the handler owns what "no shop" means |
+| `IOpenToSuperAdmin`  | With `ITenantScoped`: also answers a SuperAdmin who stands in no tenant; the handler owns what "no tenant" means |
 | `IRateLocked`        | Pins the request to its rate lock's rate copy before the handler runs; never with `ICacheableQuery` |
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request type,
@@ -150,7 +149,7 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 > request with `Tenant.Access.MissingContext` (403) for every caller without a tenant — a SuperAdmin too, unless the
 > request also declares `IOpenToSuperAdmin`. Those requests are pinned by name in `TenantValidationBehaviourTests`;
 > their handlers read the tenant id only on the branch a SuperAdmin does not take, and say for themselves how they
-> stay inside one shop.
+> stay inside one tenant.
 
 ### Multi-step atomic writes
 
@@ -178,7 +177,7 @@ Two cacheable, tenant-scoped queries with an optional `StoreId`. Thresholds:
   is null.
 - **`GetSalesReportQuery`** (15 min) — sales: 24-month trend, four month × dimension cross-tabs, daily
   grain, all-time records, the three pulse periods by category/purity/seller/store, hour-of-day. Seven
-  `GROUP BY` round trips. **Revenue is the fiş line's total, summed in the shop's own currency only** —
+  `GROUP BY` round trips. **Revenue is the fiş line's total, summed in the tenant's own currency only** —
   a sale on a fiş written in another is counted per day (`SalesDayDto.OtherCurrencySaleCount`) and never converted. **`AsOf`**
   reads the whole response as of the end of a day that has ended; today or later reads live.
 - **`GetSoldItemsQuery`** (uncached, paged) — the same sales one line at a time, for the list under the
@@ -219,9 +218,9 @@ Rules both hold to:
   sale (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
   `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the shelf part of
   the sold series, so the two bars in a pair have to be the same substance, pinned by
-  `StockFlowPairingTests` (a shop that takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
+  `StockFlowPairingTests` (a tenant that takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
   `ValuationBoard` for its drawers — one hasa dönüşüm çarpanı per valuable, plus the day's has rate, which
-  is what the Kasa card and a transfer read (`Valuer.HoldingsBoardAsync`); a fiş never reads the shop's rate.
+  is what the Kasa card and a transfer read (`Valuer.HoldingsBoardAsync`); a fiş never reads the tenant's rate.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
   `UnvaluedSaleCount` counts the lines of a metal fiş nothing could value — a card nobody finished, a
@@ -269,7 +268,7 @@ Endpoint groups implement `IEndpointGroup`; the class name becomes the prefix (`
 - Every endpoint ends `result.Match(Results.Ok, CustomResults.Problem)`.
 
 Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, trash, labels, bulk ops),
-`stores`, `users` (+ `users/identity/*`), `subscriptions`, `SubscriptionPlans`, `exchangerates`, `Reports`,
+`stores`, `users` (ASP.NET Identity's own routes are not mapped), `subscriptions`, `SubscriptionPlans`, `exchangerates`, `Reports`,
 `tenantcategorysettings`, `settings`, `inventorystocks`, `TransferRequests`, `Notifications`, `Dashboard`,
 `Tenants`, `CacheManagement`, `Impersonation`, `ShortCodes`, `ai-studio` (+ `/credits`, `/directions`,
 `/inspirations`), `PriceScreens` (+ the TV's own `/screen/*`).
@@ -290,11 +289,11 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 > enforce store ownership in the handler or they see the whole tenant.
 
 > **A policy is a group-wide widen; check every handler under it first.** An `ITenantScoped` request is safe
-> behind it: `TenantValidationBehaviour` answers a shopless SuperAdmin 403 before the handler runs. The risk is
+> behind it: `TenantValidationBehaviour` answers a tenantless SuperAdmin 403 before the handler runs. The risk is
 > in the two kinds it does not stop — a request that also declares `IOpenToSuperAdmin`, and one that is not
-> `ITenantScoped` at all. There the global tenant filter lets a caller with no `TenantId` read every tenant's
-> rows, and `currentUser.TenantId!.Value` throws. Such a handler decides what "no shop" means; otherwise split
-> per route — see AI Studio below.
+> `ITenantScoped` at all. There a SuperAdmin's request runs in the platform scope: the tenant filter reads no
+> tenant's rows, `AcrossTenants()` reads every tenant's, and `currentUser.TenantId!.Value` throws. Such a handler
+> decides what "no tenant" means; otherwise split per route — see AI Studio below.
 
 ### Rate limiting
 
@@ -311,14 +310,15 @@ counts rejections per policy.
 | `Login`              | 10 / min · IP         |
 | `Register`           | 5 / hour · IP         |
 | `PublicScan`         | 30 / min · IP         |
-| ↳ `StaffScan` budget | 120 / min · **user** — a signed-in own-shop read on the same policy |
+| ↳ `StaffScan` budget | 120 / min · **user** — a signed-in own-tenant read on the same policy |
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
-| `SensitiveEmail`     | 5 / 15 min · IP       |
+| `PasswordChange`     | 5 / 15 min · **user** — a signed-in account changing its own password |
+| `PasswordReset`      | 10 / 10 min · **user** — an admin resetting another account's password |
 | `PriceScreenCode`    | 10 / min · IP         |
 | `PriceScreenClaim`   | 10 / min · **user**   |
 | `IntegrationCredentials` | 5 / 10 min · **tenant** |
-| `PlatformCredentials` | 10 / 10 min · **user** — a platform admin saving a shop's PayFlex account |
+| `PlatformCredentials` | 10 / 10 min · **user** — a platform admin saving a tenant's PayFlex account |
 
 Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
 once — restart to apply). Every limiter is a **token bucket** refilling one permit per
@@ -326,8 +326,8 @@ once — restart to apply). Every limiter is a **token bucket** refilling one pe
 sliding window sets none; a fixed window reports the whole window), and it has no window edge to burst
 across. `Retry-After` is that refill interval, rounded up to whole seconds.
 
-`SensitiveEmail` rides the whole Identity group but throttles only the email-sending paths, so a shared
-office IP can't lock users out of account management.
+`PasswordChange` is the only brake on guessing a password through the profile: a wrong current password does
+not count towards Identity's lockout.
 
 > **Per-IP limiters are only as trustworthy as `RemoteIpAddress`.** `X-Forwarded-For` is caller-supplied,
 > so the forwarded-headers middleware is **skipped entirely** unless `KnownProxies`/`KnownNetworks` is
@@ -408,7 +408,7 @@ unit-tested. **The components hold none of their own.** `sales-calendar.ts` know
 > goods the counter block says left. The invoices block is the exception: it counts invoices issued in the
 > period (`GetInvoicePulseQuery`, by `IssuedAt`) — online-order invoices with them when no store is picked,
 > and a fiş's invoice even after the fiş is cancelled. The counter block is a different question of them —
-> how the money arrived, and what the shop took in as goods — not a different set of sales.
+> how the money arrived, and what the tenant took in as goods — not a different set of sales.
 
 ### API client
 
@@ -420,25 +420,24 @@ object — annotate it with its `Get*Params` type so a renamed backend field bec
 
 ## Multi-tenancy
 
-Two named EF query filters on every query:
+> For whose rows a unit of work reads (the data scope), the tenant filter, `AcrossTenants()` and the
+> tenant-owned tables, see [TENANT-ISOLATION.md](platform/TENANT-ISOLATION.md).
 
-```
-SoftDelete:    WHERE IsDeleted = false
-TenantFilter:  WHERE (CurrentTenantId IS NULL) OR (TenantId = CurrentTenantId)
-```
+Two named EF query filters on every query: `SoftDelete` (`IsDeleted = 0`) and `TenantFilter` (`TenantId =` the
+data scope's tenant, one equality). A scope with no tenant, a SuperAdmin's included, reads no tenant's rows.
+Interceptors set audit stamps and convert deletes to soft deletes; the context stamps a new row's `TenantId` from the
+scope as the row is added, and saves nothing for work whose scope was never set.
 
-A null `TenantId` (SuperAdmin) disables `TenantFilter`; `SoftDelete` always stays on. Interceptors set
-audit stamps, convert deletes to soft deletes, and assign `TenantId` on insert.
+> **Never hand-write `WHERE TenantId = X` or `WHERE IsDeleted = 0`** — you will double-filter. A platform read
+> for one named tenant is the exception: `AcrossTenants()` or `WithinScope()` plus its `Where`.
 
-> **Never hand-write `WHERE TenantId = X` or `WHERE IsDeleted = 0`** — you will double-filter.
+> **Never trust a client-supplied tenant id.** `ICurrentUser.TenantId` comes from the auth claims and is null
+> for SuperAdmin, whose request runs in the platform scope: it reads and writes another tenant's rows only
+> where its handler says `AcrossTenants()`.
 
-> **Never trust a client-supplied tenant id.** Read `ICurrentUser.TenantId` from auth claims; it is null
-> for SuperAdmin, so SuperAdmin mutation endpoints relying on `TenantFilter` alone operate across all
-> tenants and must guard explicitly.
-
-**A client-supplied tenant id may only narrow.** An optional `TenantId` filter parameter is ANDed with the
-still-active global filter, so a tenant asking for someone else's id gets zero rows. Written that way there
-is no `IsSuperAdmin` branch to get wrong — prefer it to a trust check.
+**A client-supplied tenant id may only narrow.** An optional `TenantId` filter parameter is a `Where` on
+`WithinScope()`: a tenant's request still reads through its own filter, so asking for someone else's id gets
+zero rows, and the platform gets the tenant it named. There is no `IsSuperAdmin` branch to get wrong.
 
 ### Naming a deleted user
 
@@ -454,7 +453,7 @@ with an `IsDeleted` flag the client marks.
   `SoldByUserFullName` is snapshotted at sale time, and overwriting it would rewrite what the receipt said.
 - **Two steps, never a JOIN.** `IgnoreQueryFilters` is *query-level*, so lifting `SoftDelete` inside a list
   query would also lift it off the `Product` or `TransferRequest` being paged, leaking trashed rows to fix
-  a missing name. Page first, resolve names against `Users` alone. `TenantFilter` stays on.
+  a missing name. Page first, resolve names against `Users` alone, read within the scope (`WithinScope()`).
 - **Absence is not deletion.** An ID resolving to nothing yields a null name and `IsDeleted = false`, so
   the client renders a dash rather than an unexplained trash icon.
 
@@ -468,8 +467,8 @@ see [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md).
 
 ## Public product access
 
-`GET /api/products/scan/{code}` takes a ShortCode or a CustomBarcode. The ShortCode path uses
-`IgnoreQueryFilters(["TenantFilter"])` for cross-tenant reach; CustomBarcode requires auth. A product is
+`GET /api/products/scan/{code}` takes a ShortCode or a CustomBarcode. A ShortCode encodes its piece's tenant,
+and the piece is read in that tenant's scope (`InTenantAsync`); CustomBarcode requires auth. A product is
 publicly visible when `IsPublic` **and** `TenantSettings.AllowPublicProducts` **and** `State` is Active or
 Sold.
 
@@ -490,9 +489,11 @@ category. GramBased adds karat and gross weight. **No pricing ever reaches a lab
 
 ## Background services
 
-`BackgroundService` + `IServiceScopeFactory` per sweep. **Sweeps run with no tenant context, so they must
-call `.IgnoreQueryFilters()` or return nothing.** Live ones: `BusinessMetricsService` (gauges, 180 s) and
-`QrScanAutoCancelService` (cancels QR sessions idle over 1 hour, every 10 min).
+A hosted service or a Hangfire job has no data scope until it names one through `IDataScopeRunner`: a sweep
+reads across tenants in `InPlatformAsync` with `AcrossTenants()`, a dispatcher queues a turn per tenant that runs
+`InTenantAsync` — see [TENANT-ISOLATION.md](platform/TENANT-ISOLATION.md). `QrScanAutoCancelService` cancels QR
+sessions idle over 1 hour, every 10 min. `BusinessMetricsService` (gauges, 180 s) is written but not registered:
+its line in `OpenTelemetryExtensions` is commented out.
 
 ## Build & run
 
@@ -505,7 +506,7 @@ Angular builds into `src/backend/Api/wwwroot`.
 ## Subscriptions & AI Studio
 
 One `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan` (`TenantModules` flags — `Core`,
-the counter, and `Marketplace`, the online orders; no price — a shop's is said per period). Use `ISubscriptionLimitService` for
+the counter, and `Marketplace`, the online orders; no price — a tenant's is said per period). Use `ISubscriptionLimitService` for
 numeric limits; modules are gated per endpoint group (`IEndpointGroup.RequiredModule`) — never check
 modules inside a handler. **Status is computed at runtime, never stored**, and enforced by
 `SubscriptionStatusMiddleware`.

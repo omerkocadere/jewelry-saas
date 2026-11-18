@@ -31,7 +31,7 @@ public partial class GetExchangeRateStatusQueryHandler(
         var now = timeProvider.GetUtcNow();
         var isSuperAdmin = currentUser.IsSuperAdmin;
 
-        var displayCurrency = await dbContext.GetPreferredCurrencyAsync(currentUser, cancellationToken);
+        var displayCurrency = await dbContext.GetPreferredCurrencyAsync(cancellationToken);
 
         // Resolved once here — reused in both the happy path and the error fallback.
         var (fiat1, fiat2) = FiatRates(displayCurrency);
@@ -86,7 +86,7 @@ public partial class GetExchangeRateStatusQueryHandler(
         }
         catch (Exception ex)
         {
-            // The screen has to render something: a status page that 500s tells a shop nothing about
+            // The screen has to render something: a status page that 500s tells a tenant nothing about
             // whether it can sell. Everything reads Unavailable, which is what a dead feed looks like
             // too — the log is where the difference lives.
             LogStatusCheckFailed(ex);
@@ -143,7 +143,7 @@ public partial class GetExchangeRateStatusQueryHandler(
     /// <b>Localized here, not where the decision was made.</b> The rule that rejected the rate is
     /// domain logic and has no business knowing what language anyone reads; this sentence is shown to
     /// a person and does. It used to be a Turkish literal built inside the rate service, which meant a
-    /// German shop was told its gold price was missing in Turkish.
+    /// German tenant was told its gold price was missing in Turkish.
     /// </remarks>
     private string Explain(PairSnapshot snapshot)
     {

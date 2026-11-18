@@ -5,11 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { DhlDoorGapDto } from './dhlDoorGapDto';
 import type { OrderLinkDto } from './orderLinkDto';
 import type { TrackedOrderCallDto } from './trackedOrderCallDto';
 import type { TrackedOrderEventDto } from './trackedOrderEventDto';
 import type { TrackedOrderListItemDto } from './trackedOrderListItemDto';
-import type { TrackedOrderStatus } from './trackedOrderStatus';
 
 export interface TrackedOrderDetailDto {
   order: TrackedOrderListItemDto;
@@ -19,16 +19,15 @@ export interface TrackedOrderDetailDto {
   customerNote: string | null;
   shippingFee: number;
   /** @nullable */
-  carrier: string | null;
+  remainingCollection: number | null;
   /** @nullable */
-  shippedAt: string | null;
+  carrier: string | null;
   /** @nullable */
   deliveredAt: string | null;
   /** @nullable */
   returnedAt: string | null;
   /** @nullable */
   cancelledAt: string | null;
-  channelStatus: null | TrackedOrderStatus;
   /** @nullable */
   duplicateDismissedAt: string | null;
   calls: TrackedOrderCallDto[];
@@ -37,10 +36,12 @@ export interface TrackedOrderDetailDto {
   customerSales: number;
   customerOtherOrders: number;
   /** @nullable */
-  customerShopNote: string | null;
+  customerTenantNote: string | null;
   source: null | OrderLinkDto;
   copies: OrderLinkDto[];
   canResend: boolean;
   canRepair: boolean;
   canDelete: boolean;
+  canReopen: boolean;
+  dhlDoorGap: null | DhlDoorGapDto;
 }

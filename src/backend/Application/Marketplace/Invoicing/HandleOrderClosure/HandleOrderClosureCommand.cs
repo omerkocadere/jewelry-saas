@@ -21,7 +21,11 @@ internal sealed class HandleOrderClosureCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        var invoice = await orders.FindInShopModeAsync(currentUser.TenantId!.Value, request.OrderId, cancellationToken);
+        var invoice = await orders.FindInTenantModeAsync(
+            currentUser.TenantId!.Value,
+            request.OrderId,
+            cancellationToken
+        );
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
         if (!invoice.InClosureTab)

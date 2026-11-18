@@ -9,15 +9,18 @@ public sealed class OrderTrackingSettingsConfiguration : IEntityTypeConfiguratio
     {
         builder.Property(s => s.MerchantId).HasMaxLength(OrderTrackingSettings.MerchantIdMaxLength);
 
-        // Each a JSON array, read and written whole with the row: a few dozen short strings never queried by.
+        // Each a JSON array, read and written whole with the row: a few dozen short strings never queried by. The cancel
+        // reasons and the payment notes an order holds by id are rows of their own (OrderChoiceConfigurations).
         builder.PrimitiveCollection(s => s.PlatingChoices).HasDefaultValueSql("N'[]'");
-        builder.PrimitiveCollection(s => s.PaymentNoteChoices).HasDefaultValueSql("N'[]'");
         builder.PrimitiveCollection(s => s.OrderNoteChoices).HasDefaultValueSql("N'[]'");
 
-        // A shop whose row is older than the column reads the default — the migration adds it with the same value.
+        // A tenant whose row is older than the column reads the default — the migration adds it with the same value.
         builder.Property(s => s.DuplicateWindowDays).HasDefaultValue(OrderTrackingSettings.DefaultDuplicateWindowDays);
 
-        // One row per shop. Leading with TenantId, it also serves the tenant filter.
+        // Off until the owner turns it on; a row older than the column reads off — the migration adds it with the same value.
+        builder.Property(s => s.DhlExportOn).HasDefaultValue(false);
+
+        // One row per tenant. Leading with TenantId, it also serves the tenant filter.
         builder.HasIndex(s => s.TenantId).IsUnique();
     }
 }

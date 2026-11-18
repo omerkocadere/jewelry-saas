@@ -12,7 +12,6 @@ export interface TrackedOrderCallDto {
   calledAt: string;
   /** @nullable */
   note: string | null;
-  /** @nullable */
-  callBackOn: string | null;
+  canDelete: boolean;
   calledBy: null | UserDisplay;
 }

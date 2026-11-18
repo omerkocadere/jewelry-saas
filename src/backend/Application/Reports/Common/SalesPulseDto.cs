@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.Reports.Common;
 /// </summary>
 /// <remarks>
 /// <b>The daily series is sparse.</b> Only days that sold something are on the wire; the client
-/// spreads them onto a dense axis. A shop with three months of history and 59 trading days sends 59
+/// spreads them onto a dense axis. A tenant with three months of history and 59 trading days sends 59
 /// rows, not 400 — and a day with no sales carries no information a zero does not.
 /// </remarks>
 public record SalesDayDto
@@ -59,13 +59,13 @@ public record SalesDayDto
 }
 
 /// <summary>
-/// Sales in one hour of the day, aggregated across the recent window — the shop's daily rhythm.
+/// Sales in one hour of the day, aggregated across the recent window — the tenant's daily rhythm.
 /// </summary>
 /// <remarks>
 /// <b><see cref="Hour"/> is UTC, and stays UTC.</b> The client shifts it to the reader's zone. Doing
 /// it here would need a timezone the tenant does not have, and would contradict the UTC-bucketing
 /// decision the monthly window already documents. The browser is the only party that knows its own
-/// offset, and unlike the daily buckets — where the shop's opening hours keep UTC and local days
+/// offset, and unlike the daily buckets — where the tenant's opening hours keep UTC and local days
 /// aligned — here the hour <i>is</i> the information, so it has to be shifted somewhere.
 /// </remarks>
 public record SalesHourDto
@@ -89,7 +89,7 @@ public record SalesRecordDto
     public decimal FineValueSilverGrams { get; init; }
 }
 
-/// <summary>One metric's three records. Each is null until the shop has traded at all.</summary>
+/// <summary>One metric's three records. Each is null until the tenant has traded at all.</summary>
 public record SalesRecordSetDto
 {
     public SalesRecordDto? Day { get; init; }
@@ -171,7 +171,7 @@ public record PeriodBreakdownRowDto
 /// </summary>
 /// <remarks>
 /// <para><b>Four short lists rather than one cross-product.</b> The query groups on all four keys at
-/// once, and that grid is bounded only by what the shop sold in five weeks; folded along each edge it is
+/// once, and that grid is bounded only by what the tenant sold in five weeks; folded along each edge it is
 /// a dozen rows a list. The client ranks them — which row leads depends on the period and the metric
 /// the reader has selected, and neither is known here.</para>
 ///
@@ -222,11 +222,11 @@ public record SalesPeriodStartsDto
 /// chart.</b> The client plots this opposite <see cref="SalesDayDto"/>'s shelf figures as "what came in
 /// against what went out": the sold side is what each fiş sealed its pieces at and this side is what <c>StockValuation</c>
 /// says the day's intake counts for — both <c>net gram × (milyem + işçilik)</c>. Measured in nominal metal
-/// here instead, a shop that took in exactly what it sold would read as emptying out by its own labour
+/// here instead, a tenant that took in exactly what it sold would read as emptying out by its own labour
 /// bill every week, on the chart whose whole job is to answer whether it is.</para>
 ///
 /// <para><b>Read off the cards rather than off a seal, and it has to be</b> — nothing has valued a piece
-/// the shop has only just taken in. So this side moves if a card is edited, where the sold side cannot;
+/// the tenant has only just taken in. So this side moves if a card is edited, where the sold side cannot;
 /// that asymmetry is the price of having a figure for intake at all, and it is the intake half of the
 /// same figure the case is counted in.</para>
 /// </remarks>
@@ -240,7 +240,7 @@ public record InventoryDayDto
     /// </summary>
     /// <remarks>
     /// A card missing a field contributes nothing rather than a nought — <c>SUM</c> skips it — so a day
-    /// whose intake nobody finished reads quieter than it was. How many such cards the shop has is
+    /// whose intake nobody finished reads quieter than it was. How many such cards the tenant has is
     /// <see cref="TenantReportDto.TotalIncompleteProducts"/>, over active stock; this series is not
     /// counted there because it spans every state.
     /// </remarks>

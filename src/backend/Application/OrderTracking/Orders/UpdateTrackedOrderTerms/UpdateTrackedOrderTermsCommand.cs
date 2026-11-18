@@ -4,8 +4,8 @@ using KuyumSmart.Domain.OrderTracking;
 namespace KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
 
 /// <summary>
-/// What the shop decides about any order — a web order's only editable part: the day it may not ship before, urgency,
-/// the shop's note and the payment note. The kind is how the order came to be, never set here.
+/// What the tenant decides about any order — a web order's only editable part: the day it may not ship before, urgency,
+/// the tenant's note and the payment note. The kind is how the order came to be, never set here.
 /// </summary>
 /// <param name="GiftNote">A WhatsApp order's gift note; ignored on a web order, whose gift note is the web shop's.</param>
 public sealed record UpdateTrackedOrderTermsCommand(
@@ -28,18 +28,18 @@ internal sealed class UpdateTrackedOrderTermsCommandHandler(
         var order = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == request.Id, cancellationToken);
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
-        var noted = await PaymentNotes.CheckAsync(
+        var noted = await PaymentNotes.ResolveAsync(
             context,
             localizer,
             request.PaymentNote,
-            order.PaymentNote,
+            order.PaymentNoteId,
             cancellationToken
         );
         if (noted.IsFailure)
-            return noted;
+            return Result.Failure(noted.Error);
 
         var edited = order.EditTerms(
-            new OrderTerms(request.SpecialShipDate, request.IsUrgent, request.Note, request.PaymentNote),
+            new OrderTerms(request.SpecialShipDate, request.IsUrgent, request.Note, noted.Value),
             request.GiftNote,
             timeProvider.GetUtcNow()
         );

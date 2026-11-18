@@ -79,7 +79,8 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         builder
             .HasOne<Vault>()
             .WithMany()
-            .HasForeignKey(m => m.VaultId)
+            .HasForeignKey(m => new { m.TenantId, m.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             // The ledger outlives the drawer's usefulness. A drawer is closed, never deleted out from
             // under the movements that explain where its contents went.
             .OnDelete(DeleteBehavior.Restrict);

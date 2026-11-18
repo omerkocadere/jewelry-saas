@@ -12,7 +12,7 @@ thresholds are judgment.
 | 2   | Overstocked coverage        | `> 6` months                         | `stock-coverage.ts`       | Judgment |
 | 3   | Selling-rate window         | `clamp(tenant age, 30, 90)` days     | `GetTenantReportQuery.cs` | Grounded |
 | 4   | Shares counted as level     | `±10%`, relative                     | `stock-action.ts`         | Judgment |
-| 5   | Shelf life counted as slow  | `> 1.25 ×` shop mean                 | `stock-action.ts`         | Grounded |
+| 5   | Shelf life counted as slow  | `> 1.25 ×` tenant mean                 | `stock-action.ts`         | Grounded |
 | 6   | Minimum sales for a verdict | `10` in 12 months                    | `stock-action.ts`         | Judgment |
 | 7   | Dead category evidence      | expected `>= 5` sales                | `todo-items.ts`           | Grounded |
 | 8   | Ageing stock warning        | `> 20%` past 181 days                | `todo-items.ts`           | Judgment |
@@ -28,26 +28,26 @@ thresholds are judgment.
 ## Rules behind the values
 
 - **#3** — `monthlyRate = recentSaleCount ÷ (recentSalesDays ÷ 30)`. Days, not calendar months. Capped at
-  tenant age (from first *stocked* product); floored at 30 so a three-day-old shop is not divided by 0.1
+  tenant age (from first *stocked* product); floored at 30 so a three-day-old tenant is not divided by 0.1
   months. The window ships as `TenantReportDto.RecentSalesDays` — a rate needs both halves.
 - **#4** — relative, not fixed points: 20% vs 19% is level, 0.9% vs 0.7% is a third clear.
-- **#5** — the shop's own mean, not a day count. The mean is unit-weighted, so half the rows sit just
+- **#5** — the tenant's own mean, not a day count. The mean is unit-weighted, so half the rows sit just
   above it and the 1.25 margin is what stops "two days over" reading as a problem. Applied both ways
   (`d > 1.25B` slow, `1.25d < B` fast). It averages sold pieces only, so it is optimistic.
 - **#4 / #5 / #6** — measured on shelf sales: barcoded pieces. A çeyrek sold out of the drawer is in
   every sales figure and in none of the three, because nothing in the case stands behind it.
 - **#6 / #14** — one constant (`MIN_SALES`), two uses. Raising one raises both.
 - **#7** — `expected = (category's share of the case) × (everything sold in the window)`. Self-calibrates
-  on shop size, volume and window; fixed-proportion guards do not, and declare every category dead on a
-  16-product shop. Five, not three: at an expectation of 3 a Poisson zero has 5% odds, a coin flip across
+  on tenant size, volume and window; fixed-proportion guards do not, and declare every category dead on a
+  16-product tenant. Five, not three: at an expectation of 3 a Poisson zero has 5% odds, a coin flip across
   ten categories; 5 drops it under 1% each.
-- **#8** — cannot fire in a shop's first six months; #7 covers that gap.
+- **#8** — cannot fire in a tenant's first six months; #7 covers that gap.
 - **#9** — the *complete* prior month, or the rule fires on the 1st of every month.
 - **#11** — a sold-out category with one sale computes to zero months of cover and would open the urgent
   group ahead of one that genuinely empties next week.
 - **#13** — the period selector changes the **unit, not the window**: `Günlük`/`Haftalık`/`Aylık` divide
   the same 30-day measurement by 30, 30/7 and 1, so the comparison badge is identical at every grain.
-  Every rate prints its window in the card subtitle. Suppressed when the shop is younger than two windows.
+  Every rate prints its window in the card subtitle. Suppressed when the tenant is younger than two windows.
 - **#14** — the second condition is not redundant: 10 sales in one bucket is at most 31 days of history.
   The rate strip sits **outside** this gate so a first-month tenant sees something true.
 - **#15** — measured on the *rounded* percentage the badge prints, so "5%" is never blue in one tile and
@@ -60,9 +60,9 @@ thresholds are judgment.
   line is judged both ways. The tiles' badges, all over completed days, keep both. **A percentage is
   printed under the figure it was measured against, or not at all** — never beside a headline, against a baseline the
   screen does not show.
-- **#16** — a sales report speaks of the metals the shop *sells*: stock alone earns no column, tile or
+- **#16** — a sales report speaks of the metals the tenant *sells*: stock alone earns no column, tile or
   button (the stock report has its own rule and still shows it). Before the first sale of anything, what
-  the shop holds stands in. One function, asked by the panel and the analysis alike.
+  the tenant holds stands in. One function, asked by the panel and the analysis alike.
 
 ## Presentation constants
 

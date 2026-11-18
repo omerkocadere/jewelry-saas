@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
@@ -9,16 +10,16 @@ using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// The owner's side of the one place a shop's invoicing settings are read and changed.
+/// The owner's side of the one place a tenant's invoicing settings are read and changed.
 /// </summary>
 /// <remarks>
-/// <para>The service names the shop on every read and write and sets the tenant filter aside — it has to, for the
+/// <para>The service names the tenant on every read and write and sets the tenant filter aside — it has to, for the
 /// platform admin (<see cref="TenantInvoicingTests"/>) and for the automatic run, which has no session at all. What is
-/// pinned here is that the same road is right for the session that <i>has</i> a shop: an owner's first save makes
-/// their own shop's row and no other, the next one finds that row rather than making a second, and the shop next
+/// pinned here is that the same road is right for the session that <i>has</i> a tenant: an owner's first save makes
+/// their own tenant's row and no other, the next one finds that row rather than making a second, and the tenant next
 /// door comes out as it went in.</para>
-/// <para><b>Against a real server</b>, for the reason the platform's tests are: which row a query finds and which shop
-/// a new row is stamped with are the filter's, the unique index's and the interceptor's to say.</para>
+/// <para><b>Against a real server</b>, for the reason the platform's tests are: which row a query finds and which
+/// tenant a new row is stamped with are the filter's, the unique index's and the context's stamp's to say.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
@@ -32,10 +33,10 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
         );
 
     [RequiresDockerFact]
-    public async Task AnOwnersFirstSave_MakesTheirShopsRow_TheNextChangesIt_AndNoOtherShopsIsTouched()
+    public async Task AnOwnersFirstSave_MakesTheirTenantsRow_TheNextChangesIt_AndNoOtherTenantsIsTouched()
     {
-        var owner = FakeCurrentUser.AShop();
-        var neighbour = FakeCurrentUser.AShop();
+        var owner = FakeCurrentUser.ATenant();
+        var neighbour = FakeCurrentUser.ATenant();
         var mine = owner.TenantId!.Value;
         var theirs = neighbour.TenantId!.Value;
 
@@ -77,7 +78,8 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
 
         await using var check = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         var rows = await check
-            .InvoicingSettings.AsNoTracking()
+            .InvoicingSettings.AcrossTenants()
+            .AsNoTracking()
             .Where(s => s.TenantId == mine || s.TenantId == theirs)
             .ToListAsync();
 
@@ -87,16 +89,15 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The mode a list or a badge reads is the named shop's, whoever is asking — the two halves of
-    /// <c>InvoicingSettingsExtensions.OfShop</c>, which every read of one shop's settings starts from. Without the
-    /// filter set aside, the shop next door asking after this one would find no row and read the demo; without the
-    /// shop named, a platform admin — for whom the filter narrows nothing — would read whichever row came first.
+    /// The mode a list or a badge reads, through <c>InvoicingSettingsExtensions.InvoicingSettingsOf</c>, which every
+    /// read of one tenant's settings starts from: a tenant reads its own and never finds another's, and the platform
+    /// admin reads the tenant it names — never whichever row comes first.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AShopsMode_IsTheNamedShops_WhoeverAsks()
+    public async Task ATenantsMode_IsReadInItsOwnScope_OrNamedByThePlatform()
     {
-        var owner = FakeCurrentUser.AShop();
-        var neighbour = FakeCurrentUser.AShop();
+        var owner = FakeCurrentUser.ATenant();
+        var neighbour = FakeCurrentUser.ATenant();
         var mine = owner.TenantId!.Value;
         var theirs = neighbour.TenantId!.Value;
 
@@ -119,26 +120,32 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        foreach (var asking in new[] { owner, neighbour, FakeCurrentUser.SuperAdmin() })
-        {
-            await using var db = fixture.CreateContext(asking);
+        await using (var db = fixture.CreateContext(owner))
+            Assert.Equal(InvoicingMode.PayFlexTest, await db.GetInvoicingModeAsync(mine, CancellationToken.None));
 
+        // The tenant next door never finds this tenant's row: it reads the demo, as for a tenant that saved nothing.
+        await using (var db = fixture.CreateContext(neighbour))
+            Assert.Equal(InvoicingMode.Simulation, await db.GetInvoicingModeAsync(mine, CancellationToken.None));
+
+        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
+        {
             Assert.Equal(InvoicingMode.PayFlexTest, await db.GetInvoicingModeAsync(mine, CancellationToken.None));
             Assert.Equal(InvoicingMode.Simulation, await db.GetInvoicingModeAsync(theirs, CancellationToken.None));
         }
 
-        // A shop that never saved any settings invoices in the demo.
-        await using var none = fixture.CreateContext(owner);
+        // A tenant that never saved any settings invoices in the demo.
+        var newcomer = FakeCurrentUser.ATenant();
+        await using var none = fixture.CreateContext(newcomer);
         Assert.Equal(
             InvoicingMode.Simulation,
-            await none.GetInvoicingModeAsync(FakeCurrentUser.AShop().TenantId!.Value, CancellationToken.None)
+            await none.GetInvoicingModeAsync(newcomer.TenantId!.Value, CancellationToken.None)
         );
     }
 
     [RequiresDockerFact]
     public async Task AChangeThatRefuses_SavesNothing()
     {
-        var owner = FakeCurrentUser.AShop();
+        var owner = FakeCurrentUser.ATenant();
         var mine = owner.TenantId!.Value;
 
         await using var db = fixture.CreateContext(owner);
@@ -155,13 +162,13 @@ public class InvoicingSettingsServiceTests(SqlServerFixture fixture)
         Assert.Equal(InvoicingErrors.PayFlexAccountMissing, refused.Error);
 
         await using var check = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
-        Assert.False(await check.InvoicingSettings.AsNoTracking().AnyAsync(s => s.TenantId == mine));
+        Assert.False(await check.InvoicingSettings.AcrossTenants().AsNoTracking().AnyAsync(s => s.TenantId == mine));
     }
 
     [RequiresDockerFact]
     public async Task TheOwnersScreen_IsToldTheRunIsNotRunning_ByTheServersClock()
     {
-        var owner = FakeCurrentUser.AShop();
+        var owner = FakeCurrentUser.ATenant();
         var mine = owner.TenantId!.Value;
 
         await using var db = fixture.CreateContext(owner);

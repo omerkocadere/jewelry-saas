@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import type {
   GetTransferRequestsParams,
@@ -10,7 +10,7 @@ import { TransferRequestsService } from '@core/api/transfer-requests/transfer-re
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { TableState, TableStateDirective } from '@core/ui';
+import { TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { GramPipe } from '@shared/money';
 import { openOnQueryParam } from '@shared/routing/open-on-query-param';
@@ -71,11 +71,16 @@ const noFilters = (): TransferFilters => ({
     UserFilter,
     UserName,
     SIGNAL_FORM,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './transfer-list.html',
+  host: { class: 'block' },
 })
 export class TransferList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly client = inject(TransferRequestsService);
   protected readonly sessionStore = inject(SessionStore);
   protected readonly lookup = inject(LookupData);

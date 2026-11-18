@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Directions;
@@ -82,10 +83,10 @@ public interface IApplicationDbContext
     DbSet<TenantCurrencyRate> TenantCurrencyRates { get; }
     DbSet<TenantPureGoldRate> TenantPureGoldRates { get; }
 
-    // Price screens — the TVs a shop pairs to show its own buy and sell prices
+    // Price screens — the TVs a tenant pairs to show its own buy and sell prices
     DbSet<PriceScreen> PriceScreens { get; }
 
-    // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
+    // Marketplace — a tenant's credentials for its online channels (ikas); the orders themselves are read live
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
 
     // The order-tracking panel (Sipariş Takip). An order's lines, calls and timeline are reached through the order; a
@@ -98,10 +99,17 @@ public interface IApplicationDbContext
     DbSet<OrderProductGroup> OrderProductGroups { get; }
     DbSet<VariantFieldMapping> VariantFieldMappings { get; }
     DbSet<ProductionStage> ProductionStages { get; }
+    DbSet<OrderCancelReason> OrderCancelReasons { get; }
+    DbSet<OrderPaymentNote> OrderPaymentNotes { get; }
     DbSet<OrderTrackingSettings> OrderTrackingSettings { get; }
     DbSet<TrackedOrderCounter> TrackedOrderCounters { get; }
 
-    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
+    // DHL's shipment export: the tenant's parcels as DHL last told them, and the uploads that told it.
+    DbSet<DhlParcel> DhlParcels { get; }
+    DbSet<DhlUpload> DhlUploads { get; }
+
+    // Invoicing — how a tenant invoices its sales, and the one record kept of each invoice: an online order's, or a
+    // fiş's
     DbSet<InvoicingSettings> InvoicingSettings { get; }
     DbSet<Invoice> Invoices { get; }
 
@@ -152,6 +160,9 @@ public interface IApplicationDbContext
     /// Cast to ApplicationUser in Infrastructure layer when needed.
     /// </summary>
     IQueryable<IUser> Users { get; }
+
+    /// <summary>Whose rows this context reads and writes: what its global tenant filter compares against.</summary>
+    DataScope DataScope { get; }
 
     /// <summary>
     /// Provides access to database-related information and operations (for execution strategy).

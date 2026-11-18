@@ -8,7 +8,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -27,14 +26,14 @@ namespace KuyumSmart.Tests.Counterparties;
 /// owner's.</para>
 ///
 /// <para>Mehmet bought a gold ring (1,714 has) and a silver bracelet (45,000 has gümüş), a watch, and
-/// once sold the shop a hurda for ₺10.000 — metal that went the other way, and must not count. Ahmet
+/// once sold the tenant a hurda for ₺10.000 — metal that went the other way, and must not count. Ahmet
 /// bought a ring too, which is not Mehmet's. Zeynep bought a valued ring and a piece nobody could
 /// value.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class Counterparty360QueryTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset ReadAt = new(2026, 9, 14, 9, 0, 0, TimeSpan.Zero);
 
@@ -59,13 +58,13 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
 
     private sealed record People(int Mehmet, int Ahmet, int Zeynep);
 
-    private sealed record Shop(int StoreId, int VaultId);
+    private sealed record Seeded(int StoreId, int VaultId);
 
     private static SaleDocumentTender LiraIn(decimal amount, FineSettlement settlement) =>
         SaleDocumentTender.Take(TenderKind.Cash, Lira, LinePricing.Of(PriceBasis.PerUnit, amount, 1m), 0m, settlement);
 
     private static SaleDocument Close(
-        Shop shop,
+        Seeded tenant,
         string no,
         int counterpartyId,
         SaleKind kind,
@@ -75,8 +74,8 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
     {
         var fis = SaleDocument.Complete(
             no,
-            shop.StoreId,
-            shop.VaultId,
+            tenant.StoreId,
+            tenant.VaultId,
             counterpartyId,
             DisplayCurrency.TRY,
             kind,
@@ -108,12 +107,6 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         var category = new Category { Code = "YZK", Name = "Yüzük" };
@@ -159,11 +152,11 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
         db.Products.AddRange(ring, otherRing, zeynepsRing, unvalued, bracelet, watch);
         await db.SaveChangesAsync();
 
-        var shop = new Shop(store.Id, vault.Id);
+        var tenant = new Seeded(store.Id, vault.Id);
 
         db.SaleDocuments.AddRange(
             Close(
-                shop,
+                tenant,
                 "2026-00001",
                 mehmet.Id,
                 SaleKind.Gold,
@@ -171,7 +164,7 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
                 [LiraIn(12_000m, GoldFis)]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00002",
                 mehmet.Id,
                 SaleKind.Silver,
@@ -179,7 +172,7 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
                 [LiraIn(3_000m, SilverFis)]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00003",
                 mehmet.Id,
                 SaleKind.FixedCost,
@@ -193,9 +186,9 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
                 ],
                 [LiraIn(9_000m, FixedCostFis)]
             ),
-            // Mehmet sells the shop a hurda: the lira is an item line, the metal a tender.
+            // Mehmet sells the tenant a hurda: the lira is an item line, the metal a tender.
             Close(
-                shop,
+                tenant,
                 "2026-00004",
                 mehmet.Id,
                 SaleKind.Gold,
@@ -218,7 +211,7 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
                 ]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00005",
                 ahmet.Id,
                 SaleKind.Gold,
@@ -226,7 +219,7 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
                 [LiraIn(20_000m, GoldFis)]
             ),
             Close(
-                shop,
+                tenant,
                 "2026-00006",
                 zeynep.Id,
                 SaleKind.Gold,
@@ -266,7 +259,7 @@ public class Counterparty360QueryTests(SqlServerFixture fixture)
         var card = await CardAsync(people.Mehmet, new FakeCurrentUser());
 
         // The ring's has and the bracelet's, each in its own register. Not the hurda they sold the
-        // shop, not the lira handed back for it, not the watch, and not Ahmet's ring.
+        // tenant, not the lira handed back for it, not the watch, and not Ahmet's ring.
         Assert.Equal(
             [
                 new FineTotalDto(SettlementUnit.PureGoldGram, 1.714m),

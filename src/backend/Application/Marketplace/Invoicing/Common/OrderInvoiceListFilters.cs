@@ -10,8 +10,8 @@ public static class OrderInvoiceListFilters
     /// </summary>
     /// <remarks>
     /// A prefix, not a substring: <c>LIKE 'term%'</c> is answered from the <c>(TenantId, SourceNumber)</c> index, where
-    /// <c>'%term%'</c> would read the shop's every invoice on each keystroke. The term is trimmed and nothing more: an
-    /// order's number is digits, so there are no Turkish marks to fold to the column's collation.
+    /// <c>'%term%'</c> would read the tenant's every invoice on each keystroke. The term is trimmed and nothing more:
+    /// an order's number is digits, so there are no Turkish marks to fold to the column's collation.
     /// </remarks>
     public static IQueryable<Invoice> WithNumberStartingWith(this IQueryable<Invoice> invoices, string? search)
     {

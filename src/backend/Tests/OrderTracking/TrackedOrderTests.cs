@@ -1,15 +1,19 @@
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
-/// Two owners, never crossing: the web shop rewrites what it owns and keeps the shop's own decisions; the shop edits only
+/// Two owners, never crossing: the web shop rewrites what it owns and keeps the tenant's own decisions; the tenant edits only
 /// what it owns on a web order.
 /// </summary>
 public class TrackedOrderTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 15, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The tenant's reason a cancel here is made with: the domain reads only its id and its words.</summary>
+    private static readonly OrderCancelReason Reason = TestChoices.Reason();
 
     private static OrderLineDraft Draft(string lineId, string personalization = "N K C", string size = "50 cm") =>
         new(
@@ -76,7 +80,7 @@ public class TrackedOrderTests
         return order;
     }
 
-    /// <summary>A web order the shop has marked "Güncellendi" — the panel's from then on.</summary>
+    /// <summary>A web order the tenant has marked "Güncellendi" — the panel's from then on.</summary>
     private static TrackedOrder Marked()
     {
         var order = Imported();
@@ -110,7 +114,7 @@ public class TrackedOrderTests
         );
 
     /// <summary>
-    /// The web shop's same version, filed anew by the shop (a variant type moved to another column): the piece takes the
+    /// The web shop's same version, filed anew by the tenant (a variant type moved to another column): the piece takes the
     /// new filing, and the history says nothing the web shop did not do.
     /// </summary>
     [Fact]
@@ -242,7 +246,7 @@ public class TrackedOrderTests
         Assert.DoesNotContain("Gül sk. 3", step.Detail);
     }
 
-    /// <summary>A typed order, as the shop entered it from a chat.</summary>
+    /// <summary>A typed order, as the tenant entered it from a chat.</summary>
     private static TrackedOrder Typed()
     {
         var order = TrackedOrder
@@ -264,9 +268,9 @@ public class TrackedOrderTests
         return order;
     }
 
-    /// <summary>What the shop edits is recorded the way the web shop's changes are: by what it touched.</summary>
+    /// <summary>What the tenant edits is recorded the way the web shop's changes are: by what it touched.</summary>
     [Fact]
-    public void TheShopsEditOfTheTerms_NamesWhatItTouched()
+    public void TheTenantsEditOfTheTerms_NamesWhatItTouched()
     {
         var order = Imported();
 
@@ -456,17 +460,229 @@ public class TrackedOrderTests
         Assert.Equal("PaymentStatus", order.Events.Last().Detail);
     }
 
-    /// <summary>The latest call decides whether the customer is to be called again: a later call without a day ends it.</summary>
+    /// <summary>
+    /// The order has one call-back day. A call sets it ("Tekrar ara"), closes it ("Aradım, iş bitti") or leaves it as it
+    /// is ("Aynı kalsın"): the call is a row of the log either way, and only a day that changes is a step.
+    /// </summary>
     [Fact]
-    public void TheLatestCall_DecidesTheCallBack()
+    public void ACall_SetsTheCallBack_AndTheNextCallClosesIt()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        Assert.True(order.RecordCall("Havale yapacak", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now).IsSuccess);
+        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+        // The call, then the day it named — the day's detail is culture-free.
+        Assert.Equal(steps + 2, order.Events.Count);
+        var set = order.Events.Last();
+        Assert.Equal(TrackedOrderEventKind.CallBackSet, set.Kind);
+        Assert.Equal("2026-10-31", set.Detail);
+
+        steps = order.Events.Count;
+        Assert.True(order.RecordCall("Havale geldi", CallBackChoice.Done, null, Now.AddDays(1)).IsSuccess);
+        Assert.Null(order.CallBackOn);
+        // Closing by a call is no step of its own: the call's is enough.
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.Called, order.Events.Last().Kind);
+        Assert.Equal(2, order.Calls.Count);
+    }
+
+    /// <summary>"Aynı kalsın": a second call adds its own note and leaves the one day where it is — no day typed twice.</summary>
+    [Fact]
+    public void AKeptCallBack_StaysWhenAnotherCallOnlyAddsANote()
+    {
+        var order = Typed();
+        order.RecordCall("Açmadı", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now);
+        var steps = order.Events.Count;
+
+        Assert.True(
+            order.RecordCall("Tekrar denedim, yine açmadı", CallBackChoice.Keep, null, Now.AddHours(1)).IsSuccess
+        );
+
+        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.Called, order.Events.Last().Kind);
+        Assert.Equal(2, order.Calls.Count);
+    }
+
+    /// <summary>One plan, set in place: a new day replaces the old, and the same day again is no step.</summary>
+    [Fact]
+    public void SetCallBack_MovesTheDayInPlace_AndTheSameDayAgainRecordsNothing()
     {
         var order = Typed();
 
-        order.RecordCall("Havale yapacak", new DateOnly(2026, 10, 31), Now);
-        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+        order.SetCallBack(new DateOnly(2026, 10, 31), null, Now);
+        order.SetCallBack(new DateOnly(2026, 11, 2), null, Now.AddHours(1));
+        Assert.Equal(new DateOnly(2026, 11, 2), order.CallBackOn);
+        var steps = order.Events.Count;
 
-        order.RecordCall("Havale geldi", null, Now.AddDays(1));
+        order.SetCallBack(new DateOnly(2026, 11, 2), null, Now.AddHours(2));
+        order.RecordCall("Aynı gün", CallBackChoice.Set, new DateOnly(2026, 11, 2), Now.AddHours(3));
+
+        // Only the call is a step: its day was the day it already held.
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(
+            ["2026-10-31", "2026-11-02"],
+            order.Events.Where(e => e.Kind == TrackedOrderEventKind.CallBackSet).Select(e => e.Detail)
+        );
+    }
+
+    /// <summary>
+    /// The day is set with a line on why. It is the day's: written again it replaces the old one (a blank one clears it),
+    /// and the step carries it, so the timeline says why each day was set. Nothing written twice is no step.
+    /// </summary>
+    [Fact]
+    public void ACallBackNote_IsSetWithTheDay_AndReplacedWithIt()
+    {
+        var order = Typed();
+        var day = new DateOnly(2026, 10, 31);
+
+        order.SetCallBack(day, "  Maaş yatınca arayın  ", Now);
+        Assert.Equal("Maaş yatınca arayın", order.CallBackNote);
+        Assert.Equal("2026-10-31 Maaş yatınca arayın", order.Events.Last().Detail);
+        var steps = order.Events.Count;
+
+        // The same day and the same words: nothing changed.
+        order.SetCallBack(day, "Maaş yatınca arayın", Now.AddHours(1));
+        Assert.Equal(steps, order.Events.Count);
+
+        // Only the words changed: the plan was set again, and the step says to what.
+        order.SetCallBack(day, "Kargo gelince arayın", Now.AddHours(2));
+        Assert.Equal("Kargo gelince arayın", order.CallBackNote);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal("2026-10-31 Kargo gelince arayın", order.Events.Last().Detail);
+
+        // Moved with no words: the old ones go with the old day.
+        order.SetCallBack(new DateOnly(2026, 11, 2), "   ", Now.AddHours(3));
+        Assert.Null(order.CallBackNote);
+        Assert.Equal("2026-11-02", order.Events.Last().Detail);
+    }
+
+    [Fact]
+    public void ACallBackNote_IsClippedToItsLimit_SoItsStepIsNeverCut()
+    {
+        var order = Typed();
+
+        order.SetCallBack(new DateOnly(2026, 10, 31), new string('a', TrackedOrder.CallBackNoteMaxLength + 50), Now);
+
+        Assert.Equal(TrackedOrder.CallBackNoteMaxLength, order.CallBackNote!.Length);
+        Assert.Equal($"2026-10-31 {order.CallBackNote}", order.Events.Last().Detail);
+    }
+
+    /// <summary>The note goes with the day: a call that closes the plan or the tenant giving it up takes both.</summary>
+    [Fact]
+    public void TheNote_GoesWhenTheCallBackDoes_AndStaysWhenACallOnlyMovesIt()
+    {
+        var order = Typed();
+        order.SetCallBack(new DateOnly(2026, 10, 31), "Kargo gelince arayın", Now);
+
+        // "Başka güne al" from a call window: the plan survives the move, and so do its words.
+        order.RecordCall("Henüz gelmemiş", CallBackChoice.Set, new DateOnly(2026, 11, 3), Now.AddHours(1));
+        Assert.Equal(new DateOnly(2026, 11, 3), order.CallBackOn);
+        Assert.Equal("Kargo gelince arayın", order.CallBackNote);
+
+        order.RecordCall("Konuştum", CallBackChoice.Keep, null, Now.AddHours(2));
+        Assert.Equal("Kargo gelince arayın", order.CallBackNote);
+
+        order.RecordCall("Geldi, hallettik", CallBackChoice.Done, null, Now.AddHours(3));
         Assert.Null(order.CallBackOn);
+        Assert.Null(order.CallBackNote);
+
+        order.SetCallBack(new DateOnly(2026, 11, 9), "Tekrar sor", Now.AddHours(4));
+        order.CancelCallBack(Now.AddHours(5));
+        Assert.Null(order.CallBackOn);
+        Assert.Null(order.CallBackNote);
+    }
+
+    /// <summary>A call that sets a day without one, or leaves it as it is with nothing said, is refused and records nothing.</summary>
+    [Fact]
+    public void ACall_ThatNamesNoDayToSet_OrSaysNothingToKeep_IsRefused()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        Assert.Equal(
+            OrderTrackingErrors.CallBackDayMissing,
+            order.RecordCall("Arayacağız", CallBackChoice.Set, null, Now).Error
+        );
+        Assert.Equal(OrderTrackingErrors.CallEmpty, order.RecordCall("  ", CallBackChoice.Keep, null, Now).Error);
+
+        Assert.Empty(order.Calls);
+        Assert.Equal(steps, order.Events.Count);
+        // "Aradım, iş bitti" needs nothing said: that the tenant called is the row.
+        Assert.True(order.RecordCall(null, CallBackChoice.Done, null, Now).IsSuccess);
+        Assert.Single(order.Calls);
+    }
+
+    /// <summary>
+    /// The tenant can give up a call-back without logging a call: the day goes, the step says so, and the calls already
+    /// logged stay — they are what was said.
+    /// </summary>
+    [Fact]
+    public void CancellingTheCallBack_EndsIt_AndKeepsTheCalls()
+    {
+        var order = Typed();
+        order.RecordCall("Havale yapacak", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now);
+        var steps = order.Events.Count;
+
+        order.CancelCallBack(Now.AddDays(1));
+
+        Assert.Null(order.CallBackOn);
+        Assert.Equal(steps + 1, order.Events.Count);
+        Assert.Equal(TrackedOrderEventKind.CallBackCancelled, order.Events.Last().Kind);
+        Assert.Equal("Havale yapacak", Assert.Single(order.Calls).Note);
+    }
+
+    /// <summary>
+    /// A call logged by mistake is taken out whole: the row and the step that repeated its note go, so what was written is
+    /// gone from the order; a step saying a call was deleted — without the note — takes their place, and the other calls
+    /// and the order's call-back day are untouched.
+    /// </summary>
+    [Fact]
+    public void DeletingACall_TakesTheRowAndItsNoteOut_AndLeavesAStepWithoutIt()
+    {
+        var order = Typed();
+        order.RecordCall("Yanlış müşterinin bilgisi", CallBackChoice.Set, new DateOnly(2026, 10, 31), Now);
+        order.RecordCall("Havale geldi", CallBackChoice.Keep, null, Now.AddHours(1));
+        var wrong = order.Calls.First();
+
+        Assert.True(order.DeleteCall(wrong, Now.AddHours(2)).IsSuccess);
+
+        Assert.Equal("Havale geldi", Assert.Single(order.Calls).Note);
+        Assert.DoesNotContain(order.Events, e => e.Detail == "Yanlış müşterinin bilgisi");
+        Assert.Contains(order.Events, e => e.Kind == TrackedOrderEventKind.Called && e.Detail == "Havale geldi");
+        var step = order.Events.Last();
+        Assert.Equal(TrackedOrderEventKind.CallDeleted, step.Kind);
+        Assert.Null(step.Detail);
+        Assert.Equal(new DateOnly(2026, 10, 31), order.CallBackOn);
+    }
+
+    [Fact]
+    public void DeletingACallThatIsNotOnTheOrder_IsRefused_AndRecordsNothing()
+    {
+        var order = Typed();
+        var other = Typed();
+        other.RecordCall("Başka siparişin", CallBackChoice.Done, null, Now);
+        var steps = order.Events.Count;
+
+        Assert.Equal(OrderTrackingErrors.CallNotFound, order.DeleteCall(other.Calls.Single(), Now).Error);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>A click that changes nothing records nothing: no call-back, no step.</summary>
+    [Fact]
+    public void CancellingNoCallBack_RecordsNothing()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        order.CancelCallBack(Now);
+        Assert.Equal(steps, order.Events.Count);
+
+        order.RecordCall("Konuştuk", CallBackChoice.Done, null, Now);
+        steps = order.Events.Count;
+        order.CancelCallBack(Now.AddDays(1));
+        Assert.Equal(steps, order.Events.Count);
     }
 
     /// <summary>Ticked pieces move together, one step for the order; a piece not ticked stays where it is.</summary>
@@ -526,9 +742,9 @@ public class TrackedOrderTests
         Assert.Equal("Count", order.Events.Last().Detail);
     }
 
-    /// <summary>The web shop's change never takes away what the shop decided: the stage, the punta mark, urgency, its note.</summary>
+    /// <summary>The web shop's change never takes away what the tenant decided: the stage, the punta mark, urgency, its note.</summary>
     [Fact]
-    public void TheWebShopsChange_KeepsTheShopsDecisions()
+    public void TheWebShopsChange_KeepsTheTenantsDecisions()
     {
         var order = Imported();
         var line = Assert.Single(order.Lines);
@@ -565,8 +781,8 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// A web order edited in the form: what the shop typed is kept, the total as the shop gave it — a web order's is
-    /// the web shop's figure, never its pieces summed — and the change marks it, the switch notwithstanding.
+    /// A web order edited in the form: what the tenant typed is kept, the total as the tenant gave it — a web order's
+    /// is the web shop's figure, never its pieces summed — and the change marks it, the switch notwithstanding.
     /// </summary>
     [Fact]
     public void AWebOrderEditedInTheForm_IsMarked_AndTakesTheTotalAsGiven()
@@ -597,6 +813,41 @@ public class TrackedOrderTests
         EditWeb(order, address: "Yeni adres", total: null);
 
         Assert.Equal(1859m, order.Total);
+    }
+
+    /// <summary>
+    /// A web order's piece price set right in the form — its box is there on a web order as on any other: the piece keeps
+    /// it and the order is marked, the price being the web shop's to rewrite otherwise. The total stays as typed: the web
+    /// shop's figure carries a discount no piece price does, so the pieces are never summed into it.
+    /// </summary>
+    [Fact]
+    public void AWebOrdersPiecePriceSetRight_IsKept_MarksTheOrder_AndLeavesTheTotal()
+    {
+        var order = Imported();
+
+        var edited = order.Edit(
+            new OrderCustomer("Naz Çalışkan", "05377778899", "İstanbul", "Başakşehir", "Gül sk. 3"),
+            new OrderTerms(null, false, null, null),
+            OrderPaymentMethod.CardOnDelivery,
+            0m,
+            null,
+            [Draft("l-1") with { UnitPrice = 1500m }],
+            [1],
+            Now,
+            paymentStatus: null,
+            orderedAt: null,
+            total: null,
+            markUpdated: false
+        );
+
+        Assert.True(edited.IsSuccess);
+        Assert.Equal(1500m, order.Lines.Single().UnitPrice);
+        Assert.Equal(1859m, order.Total);
+        Assert.Equal(Now, order.MarkedUpdatedAt);
+        Assert.Equal(
+            [(TrackedOrderEventKind.Edited, "Pieces"), (TrackedOrderEventKind.OrderMarkedUpdated, (string?)null)],
+            order.Events.Skip(1).Select(e => (e.Kind, e.Detail))
+        );
     }
 
     /// <summary>
@@ -688,7 +939,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// ikas no longer rewrites a marked web order — the address the shop typed stays — but a parcel field the panel left
+    /// ikas no longer rewrites a marked web order — the address the tenant typed stays — but a parcel field the panel left
     /// empty is filled; one the panel holds is never replaced.
     /// </summary>
     [Fact]
@@ -729,7 +980,7 @@ public class TrackedOrderTests
 
         Assert.Equal("Aras", typedParcel.Carrier);
         Assert.Equal("123", typedParcel.TrackingNumber);
-        Assert.Null(typedParcel.TrackingLink); // ikas's link follows ikas's parcel, not the one the shop typed
+        Assert.Null(typedParcel.TrackingLink); // ikas's link follows ikas's parcel, not the one the tenant typed
         Assert.Equal(Now, typedParcel.ShippedAt);
     }
 
@@ -751,8 +1002,8 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// Whether the money came is the shop's own record, which the sync never writes: setting it marks no web order. The
-    /// payment method is the web shop's, and changing it does.
+    /// Whether the money came is the tenant's own record, which the sync never writes: setting it marks no web order.
+    /// The payment method is the web shop's, and changing it does.
     /// </summary>
     [Fact]
     public void APaymentStatus_MarksNoWebOrder_AndAPaymentMethodDoes()
@@ -769,7 +1020,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// ikas's facts about the order the shop never edits — its number in the web shop, the customer's order count — stay
+    /// ikas's facts about the order the tenant never edits — its number in the web shop, the customer's order count — stay
     /// current on a marked order.
     /// </summary>
     [Fact]
@@ -816,8 +1067,8 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// A status ikas reports with no day behind it is a floor for the shop's parcel edits: a carrier set right keeps a
-    /// dateless "Delivered", and a later day still moves the order on.
+    /// A status ikas reports with no day behind it is a floor for the tenant's parcel edits: a carrier set right keeps
+    /// a dateless "Delivered", and a later day still moves the order on.
     /// </summary>
     [Fact]
     public void AParcelChangedOnADatelessIkasStatus_KeepsThatStatus()
@@ -837,6 +1088,34 @@ public class TrackedOrderTests
     }
 
     /// <summary>
+    /// "Kargo bilgisini kaldır": every field of the parcel emptied puts a typed order back where it stood before the
+    /// parcel — open — and the timeline says so; the same save again changes nothing.
+    /// </summary>
+    [Fact]
+    public void ATakenOutParcel_PutsATypedOrderBackToOpen()
+    {
+        var order = Typed();
+        Assert.True(order.RecordShipment(new OrderShipment("DHL", "123", null, Now, null), Now).IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
+
+        var none = new OrderShipment(null, null, null, null, null);
+        Assert.True(order.RecordShipment(none, Now.AddHours(1)).IsSuccess);
+
+        Assert.Equal(TrackedOrderStatus.Open, order.Status);
+        Assert.Null(order.Carrier);
+        Assert.Null(order.TrackingNumber);
+        Assert.Null(order.ShippedAt);
+        Assert.Equal(
+            (TrackedOrderEventKind.ShipmentUpdated, "Open"),
+            (order.Events.Last().Kind, order.Events.Last().Detail)
+        );
+
+        var steps = order.Events.Count;
+        Assert.True(order.RecordShipment(none, Now.AddHours(2)).IsSuccess);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>
     /// A tracking number of spaces is stored as none, so it ships nothing: typed in "Kargo bilgisi" beside a carrier, or
     /// reported by ikas for a marked order with no number of its own.
     /// </summary>
@@ -853,7 +1132,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// The shop's terms — urgency, ship-after day, its notes — saved in the form mark nothing, as in the drawer: the sync
+    /// The tenant's terms — urgency, ship-after day, its notes — saved in the form mark nothing, as in the drawer: the sync
     /// never touches them. The edit is still a step, and the save reads the switch as on any save that changes nothing the
     /// web shop owns: the form opens on the order's own mark, so the mark held stays, and one turned off is cleared.
     /// </summary>
@@ -932,7 +1211,7 @@ public class TrackedOrderTests
     public void AWebOrderCancelledInThePanel_StaysCancelled_UnmarkedOrNot()
     {
         var order = Imported();
-        Assert.True(order.Cancel(Now).IsSuccess);
+        Assert.True(order.Cancel(Now, Reason).IsSuccess);
         Assert.Null(order.MarkedUpdatedAt);
 
         var later = Now.AddDays(1);
@@ -944,7 +1223,7 @@ public class TrackedOrderTests
         Assert.Equal("Yeni adres", order.AddressLine); // unmarked: everything else still follows ikas
 
         var marked = Marked();
-        Assert.True(marked.Cancel(Now).IsSuccess);
+        Assert.True(marked.Cancel(Now, Reason).IsSuccess);
         marked.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: later), later);
         Assert.Equal(TrackedOrderStatus.Cancelled, marked.Status);
         Assert.Equal(Now, marked.CancelledAt);
@@ -958,7 +1237,7 @@ public class TrackedOrderTests
     public void IkasCancellingAnOrderCancelledInThePanel_ChangesOnlyItsOwnStatus()
     {
         var order = Imported();
-        order.Cancel(Now);
+        order.Cancel(Now, Reason);
         var steps = order.Events.Count;
 
         var later = Now.AddDays(1);
@@ -974,6 +1253,236 @@ public class TrackedOrderTests
         Assert.Equal(TrackedOrderStatus.Cancelled, order.ChannelStatus);
         Assert.Equal(Now, order.CancelledAt);
         Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>
+    /// Cancelled in the panel while ikas does not say cancelled is a conflict: the cancel there is still to be made — and
+    /// when the parcel has left, on its way or delivered, there is a parcel to stop. Two answers leave nothing to do:
+    /// ikas cancelled it too, and ikas has it returned (the parcel is back, and the flag could never go).
+    /// </summary>
+    [Theory]
+    [InlineData(TrackedOrderStatus.Open, true)]
+    [InlineData(TrackedOrderStatus.Shipped, true)]
+    [InlineData(TrackedOrderStatus.Delivered, true)]
+    [InlineData(TrackedOrderStatus.Returned, false)]
+    [InlineData(TrackedOrderStatus.Cancelled, false)]
+    public void ACancelledWebOrder_IsInConflict_WhileIkasHasNotCancelledItNorTakenItBack(
+        TrackedOrderStatus ikas,
+        bool conflict
+    )
+    {
+        var order = Imported();
+        order.Cancel(Now, Reason);
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(ikas, "1", changedAt: later), later);
+
+        Assert.Equal(ikas, order.ChannelStatus);
+        Assert.Equal(conflict, order.HasChannelConflict);
+    }
+
+    /// <summary>
+    /// ikas catching up with the panel's cancel — the tenant cancelled it there too — is what ends a conflict that was only
+    /// a cancel still to be made: the sync turn writes ikas's status, and the flag goes with no step of its own.
+    /// </summary>
+    [Fact]
+    public void ACancelNotYetMadeInIkas_IsAConflict_UntilIkasCancelsItToo()
+    {
+        var order = Imported();
+        order.Cancel(Now, Reason);
+        Assert.True(order.HasChannelConflict);
+
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later) with { CancelledAt = later }, later);
+
+        Assert.False(order.HasChannelConflict);
+    }
+
+    /// <summary>A marked web order whose parcel the tenant typed as returned — the panel says Returned.</summary>
+    private static TrackedOrder ReturnedHere()
+    {
+        var order = Marked();
+        order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(1)), Now.AddDays(1));
+        return order;
+    }
+
+    /// <summary>
+    /// Returned in the panel is as closed as cancelled: the panel never writes to ikas, so an order ikas still has open
+    /// — or shipped, or delivered — is a return still to be made there (a refund, which ikas reads as Returned). Two
+    /// answers leave nothing to do: ikas has it returned, and ikas cancelled it (the way it closes an order it never
+    /// shipped and was not paid).
+    /// </summary>
+    [Theory]
+    [InlineData(TrackedOrderStatus.Open, true)]
+    [InlineData(TrackedOrderStatus.Shipped, true)]
+    [InlineData(TrackedOrderStatus.Delivered, true)]
+    [InlineData(TrackedOrderStatus.Returned, false)]
+    [InlineData(TrackedOrderStatus.Cancelled, false)]
+    public void AReturnedWebOrder_IsInConflict_WhileIkasHasNotClosedItEither(TrackedOrderStatus ikas, bool conflict)
+    {
+        var order = ReturnedHere();
+        Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+
+        var later = Now.AddDays(2);
+        order.ApplyChannel(Channel(ikas, "1", changedAt: later), later);
+
+        Assert.Equal(ikas, order.ChannelStatus);
+        Assert.Equal(conflict, order.HasChannelConflict);
+    }
+
+    /// <summary>
+    /// The way to close an unpaid order that was never shipped is a cancel in ikas. On an order the panel holds returned
+    /// that cancel is only ikas catching up: the return stands, with its day and its place in the customer's returns,
+    /// and the history says nothing new.
+    /// </summary>
+    [Fact]
+    public void IkasCancellingAnOrderReturnedInThePanel_LeavesItReturned()
+    {
+        var order = ReturnedHere();
+        var steps = order.Events.Count;
+
+        var later = Now.AddDays(2);
+        var changed = order.ApplyChannel(
+            Channel(TrackedOrderStatus.Cancelled, changedAt: later) with
+            {
+                CancelledAt = later,
+            },
+            later
+        );
+
+        Assert.False(changed);
+        Assert.Equal(TrackedOrderStatus.Returned, order.Status);
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.ChannelStatus);
+        Assert.Null(order.CancelledAt);
+        Assert.Null(order.CancelReasonId);
+        Assert.Null(order.CancelSystemReason);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>Nothing disagrees about an order that is not closed here, and a typed order has no web shop to disagree.</summary>
+    [Fact]
+    public void AnOrderNotClosedHere_OrATypedOne_IsInNoConflict()
+    {
+        var sent = Imported();
+        var later = Now.AddDays(1);
+        sent.ApplyChannel(Channel(TrackedOrderStatus.Shipped, "1", changedAt: later), later);
+        Assert.False(sent.HasChannelConflict);
+
+        var typed = Typed();
+        typed.Cancel(Now, Reason);
+        Assert.False(typed.HasChannelConflict);
+
+        var typedReturned = Typed();
+        typedReturned.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(1)), Now.AddDays(1));
+        Assert.Equal(TrackedOrderStatus.Returned, typedReturned.Status);
+        Assert.False(typedReturned.HasChannelConflict);
+    }
+
+    [Fact]
+    public void ReopeningATypedOrder_PutsItWhereItsParcelSays_AndItCanBeCancelledAgain()
+    {
+        var order = Typed();
+        order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null), Now);
+        Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
+        order.Cancel(Now.AddHours(1), Reason);
+
+        var reopened = order.Reopen(Now.AddHours(2));
+
+        Assert.True(reopened.IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Shipped, order.Status);
+        Assert.Null(order.CancelledAt);
+        Assert.Equal(TrackedOrderEventKind.Reopened, order.Events.Last().Kind);
+        Assert.Equal(Now.AddHours(2), order.LastActivityAt);
+        Assert.True(order.Cancel(Now.AddHours(3), Reason).IsSuccess);
+    }
+
+    [Fact]
+    public void ReopeningATypedOrderWithNoParcel_OpensIt()
+    {
+        var order = Typed();
+        order.Cancel(Now, Reason);
+
+        Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
+
+        Assert.Equal(TrackedOrderStatus.Open, order.Status);
+    }
+
+    /// <summary>
+    /// A web order is ikas's whole while unmarked: reopened, it stands where ikas says — what the sync's next turn would
+    /// set — and the conflict is over.
+    /// </summary>
+    [Fact]
+    public void ReopeningAnUnmarkedWebOrder_TakesIkasStatus_AndEndsTheConflict()
+    {
+        var order = Imported();
+        order.Cancel(Now, Reason);
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Delivered, "1", changedAt: later), later);
+        Assert.True(order.HasChannelConflict);
+
+        Assert.True(order.Reopen(later).IsSuccess);
+
+        Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
+        Assert.Null(order.CancelledAt);
+        Assert.False(order.HasChannelConflict);
+    }
+
+    /// <summary>A marked order is the panel's: its parcel counts beside ikas's, the further of the two — never below either.</summary>
+    [Fact]
+    public void ReopeningAMarkedWebOrder_TakesTheFurtherOfItsParcelAndIkas()
+    {
+        var ikasFurther = Marked();
+        ikasFurther.Cancel(Now, Reason);
+        var later = Now.AddDays(1);
+        ikasFurther.ApplyChannel(Channel(TrackedOrderStatus.Delivered, changedAt: later), later);
+        Assert.True(ikasFurther.Reopen(later).IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Delivered, ikasFurther.Status);
+
+        var parcelFurther = Marked();
+        parcelFurther.RecordShipment(new OrderShipment("MNG", "7", null, Now, Now.AddDays(1)), Now);
+        parcelFurther.Cancel(Now.AddDays(2), Reason);
+        parcelFurther.ApplyChannel(Channel(TrackedOrderStatus.Open, changedAt: later), later);
+        Assert.True(parcelFurther.Reopen(later).IsSuccess);
+        Assert.Equal(TrackedOrderStatus.Delivered, parcelFurther.Status);
+    }
+
+    [Fact]
+    public void ReopeningAnOrderThatIsNotCancelled_IsRefused_AndRecordsNothing()
+    {
+        var order = Typed();
+        var steps = order.Events.Count;
+
+        Assert.Equal(OrderTrackingErrors.NotCancelledToReopen, order.Reopen(Now).Error);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>Reopened here, ikas's cancel would close it again on the sync's next turn — so it is not reopened.</summary>
+    [Fact]
+    public void ReopeningAnOrderIkasCancelledToo_IsRefused()
+    {
+        var order = Imported();
+        order.Cancel(Now, Reason);
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later) with { CancelledAt = later }, later);
+        var steps = order.Events.Count;
+
+        Assert.Equal(OrderTrackingErrors.ChannelCancelled, order.CanReopen().Error);
+        Assert.Equal(OrderTrackingErrors.ChannelCancelled, order.Reopen(later).Error);
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
+        Assert.Equal(steps, order.Events.Count);
+    }
+
+    /// <summary>Reopening hands the order back to the sync, not to the panel: ikas can still cancel it later.</summary>
+    [Fact]
+    public void AReopenedWebOrder_FollowsIkasAgain_ItsCancelIncluded()
+    {
+        var order = Imported();
+        order.Cancel(Now, Reason);
+        Assert.True(order.Reopen(Now.AddHours(1)).IsSuccess);
+
+        var later = Now.AddDays(1);
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, changedAt: later) with { CancelledAt = later }, later);
+
+        Assert.Equal(TrackedOrderStatus.Cancelled, order.Status);
     }
 
     /// <summary>An unmarked web order — never marked, or handed back — follows ikas entirely, as before.</summary>
@@ -1098,7 +1607,7 @@ public class TrackedOrderTests
     }
 
     /// <summary>
-    /// "Güncellendi" is the order's, a switch the shop turns on and off: set once — the first moment stays — and cleared
+    /// "Güncellendi" is the order's, a switch the tenant turns on and off: set once — the first moment stays — and cleared
     /// when the switch goes off, each change a step of its own.
     /// </summary>
     [Fact]
@@ -1140,7 +1649,7 @@ public class TrackedOrderTests
         Assert.Equal(steps + 1, order.Events.Count);
     }
 
-    /// <summary>The mark is on a web order too — "Güncellendi" is how the shop takes one over.</summary>
+    /// <summary>The mark is on a web order too — "Güncellendi" is how the tenant takes one over.</summary>
     [Fact]
     public void AWebOrder_CanBeMarked()
     {
@@ -1154,7 +1663,7 @@ public class TrackedOrderTests
     public void ACancelledOrder_IsNotMarked()
     {
         var order = Typed();
-        Assert.True(order.Cancel(Now).IsSuccess);
+        Assert.True(order.Cancel(Now, Reason).IsSuccess);
 
         Assert.Equal(OrderTrackingErrors.Cancelled.Code, order.SetMarkedUpdated(true, Now).Error.Code);
         Assert.Null(order.MarkedUpdatedAt);
@@ -1166,7 +1675,7 @@ public class TrackedOrderTests
     {
         var order = Typed();
         order.SetMarkedUpdated(true, Now);
-        Assert.True(order.Cancel(Now.AddHours(1)).IsSuccess);
+        Assert.True(order.Cancel(Now.AddHours(1), Reason).IsSuccess);
         Assert.Equal(Now, order.MarkedUpdatedAt);
 
         Assert.Equal(OrderTrackingErrors.Cancelled.Code, order.SetMarkedUpdated(false, Now.AddHours(2)).Error.Code);
@@ -1193,23 +1702,41 @@ public class TrackedOrderTests
         );
     }
 
+    /// <summary>A cancelled order's pieces are not made any more: one piece is refused as the list's ticked ones are.</summary>
+    [Fact]
+    public void ACancelledOrder_TakesNoStage()
+    {
+        var order = Imported();
+        order.ApplyChannel(Channel(TrackedOrderStatus.Cancelled, null, [Draft("l-1")]), Now);
+        var line = Assert.Single(order.Lines);
+
+        var set = order.SetLineStage(line.Id, 4, "P18", Now);
+
+        Assert.Equal(OrderTrackingErrors.Cancelled, set.Error);
+        Assert.Null(line.ProductionStageId);
+    }
+
     /// <summary>
-    /// A cancelled order's pieces are not made any more, and a parcel that has left is past production: one piece is
-    /// refused as the list's ticked ones are.
+    /// A parcel that has left may still hold the stage its pieces were last given: the tenant sets it right, with the day
+    /// and the step a move on an open order takes.
     /// </summary>
     [Theory]
-    [InlineData(TrackedOrderStatus.Cancelled)]
     [InlineData(TrackedOrderStatus.Shipped)]
-    public void OnlyAnOpenOrder_TakesAStage(TrackedOrderStatus status)
+    [InlineData(TrackedOrderStatus.Delivered)]
+    [InlineData(TrackedOrderStatus.Returned)]
+    public void AnOrderWhoseParcelHasLeft_StillTakesAStage(TrackedOrderStatus status)
     {
         var order = Imported();
         order.ApplyChannel(Channel(status, null, [Draft("l-1")]), Now);
         var line = Assert.Single(order.Lines);
 
-        var set = order.SetLineStage(line.Id, 4, "P18", Now);
+        var set = order.SetLineStage(line.Id, 4, "P18", Now.AddDays(3));
 
-        Assert.Equal(OrderTrackingErrors.NotOpen, set.Error);
-        Assert.Null(line.ProductionStageId);
+        Assert.True(set.IsSuccess);
+        Assert.Equal(status, order.Status);
+        Assert.Equal(4, line.ProductionStageId);
+        Assert.Equal(Now.AddDays(3), line.StageSetAt);
+        Assert.Equal(TrackedOrderEventKind.StageChanged, order.Events.Last().Kind);
     }
 
     /// <summary>A customer's note longer than its column is clipped, never a failed sync.</summary>

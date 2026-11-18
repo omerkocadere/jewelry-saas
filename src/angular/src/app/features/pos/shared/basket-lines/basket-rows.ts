@@ -205,7 +205,7 @@ function says(row: BasketRow): string {
  *   key that in, so it is the figure that matters and it is printed.</li>
  *   <li><b>Store bears</b> — the terminal is given the total itself, and it is the bank's deposit
  *   that falls short. Printing "Çekilen 1.000" beside a total of 1.000 would say nothing; what the
- *   shop has not been told yet is that only 975 arrives.</li>
+ *   tenant has not been told yet is that only 975 arrives.</li>
  * </ul>
  *
  * <p>Null when there is no commission at all — then all three figures agree and any of them repeated

@@ -1,6 +1,11 @@
 import type { ValuableRef } from '@shared/valuables/valuable';
 import { describe, expect, it, vi } from 'vitest';
-import { LineNotRepriced, readShopPrices, renewalOf, type ShopPriceReader } from './rate-renewal';
+import {
+  LineNotRepriced,
+  readTenantPrices,
+  renewalOf,
+  type TenantPriceReader,
+} from './rate-renewal';
 import { isAtLabel, type DraftItem, type DraftTender } from './sale-draft';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
@@ -73,14 +78,14 @@ const cash = (amount: number): DraftTender => ({
   label: 'TL',
 });
 
-describe('readShopPrices', () => {
+describe('readTenantPrices', () => {
   it('asks every line on the new lock — a piece by its id, a valuable by what it is and which way it moves', async () => {
-    const reader: ShopPriceReader = {
+    const reader: TenantPriceReader = {
       product: vi.fn(async () => 21_240.02),
       valuable: vi.fn(async (_ref, side) => (side === 'Sell' ? 11_300 : 5_905)),
     };
 
-    const prices = await readShopPrices(
+    const prices = await readTenantPrices(
       { items: [piece(7, 21_233.14), coins(2, 11_250)], tenders: [scrap(10, 5_900), cash(500)] },
       'TRY',
       'lock-2',
@@ -97,12 +102,12 @@ describe('readShopPrices', () => {
 
   it('reads a line that never had a label too', async () => {
     // Added while nothing quoted it. A new lock may quote it, and then it has a label again.
-    const reader: ShopPriceReader = {
+    const reader: TenantPriceReader = {
       product: vi.fn(),
       valuable: vi.fn(async () => 11_300),
     };
 
-    const prices = await readShopPrices(
+    const prices = await readTenantPrices(
       { items: [coins(1, null, 11_000)], tenders: [] },
       'TRY',
       'lock-2',
@@ -115,12 +120,12 @@ describe('readShopPrices', () => {
   it('reads a piece nothing can price on the new lock as having no price', async () => {
     // The lock holds no rate for the piece's metal. That is "nothing quotes this line" — the answer
     // a valuable gives in the same silence — and never a price of nothing.
-    const reader: ShopPriceReader = {
+    const reader: TenantPriceReader = {
       product: vi.fn(async () => null),
       valuable: vi.fn(),
     };
 
-    const prices = await readShopPrices(
+    const prices = await readTenantPrices(
       { items: [piece(7, 21_233.14)], tenders: [] },
       'TRY',
       'lock-2',
@@ -132,7 +137,7 @@ describe('readShopPrices', () => {
 
   it('gives the whole renewal up when one line cannot be read, and names that line', async () => {
     const lost = piece(8, 9_000);
-    const reader: ShopPriceReader = {
+    const reader: TenantPriceReader = {
       product: vi.fn(async (productId: number) => {
         if (productId === 8) throw new Error('gone');
 
@@ -141,7 +146,7 @@ describe('readShopPrices', () => {
       valuable: vi.fn(),
     };
 
-    const reading = readShopPrices(
+    const reading = readTenantPrices(
       { items: [piece(7, 21_233.14), lost], tenders: [] },
       'TRY',
       'lock-2',
@@ -163,12 +168,12 @@ describe('readShopPrices', () => {
     it('asks once for two rows of one valuable on one side, and hands both the one answer', async () => {
       // On a lock every answer to one question is the same figure: four hurda rows were four
       // requests for it.
-      const reader: ShopPriceReader = {
+      const reader: TenantPriceReader = {
         product: vi.fn(),
         valuable: vi.fn(async (_ref, side) => (side === 'Sell' ? 11_300 : 5_905)),
       };
 
-      const prices = await readShopPrices(
+      const prices = await readTenantPrices(
         {
           items: [coins(2, 11_250), lot(5, 55_000)],
           tenders: [scrap(10, 5_900), scrap(4, 5_900, 5_800), scrap(1, 5_900, 5_750)],
@@ -184,7 +189,7 @@ describe('readShopPrices', () => {
       expect(reader.valuable).toHaveBeenCalledWith(scrap22, 'Buy', 'lock-2');
     });
 
-    it('asks what the shop sells a thing for and what it pays for it as two questions', async () => {
+    it('asks what the tenant sells a thing for and what it pays for it as two questions', async () => {
       // The same çeyrek on both sides of the counter: the board has a price for each.
       const taken: DraftTender = {
         ...scrap(1, 11_100),
@@ -193,12 +198,12 @@ describe('readShopPrices', () => {
         goldCoinId: ceyrek.goldCoinId,
         label: 'Yeni Çeyrek',
       };
-      const reader: ShopPriceReader = {
+      const reader: TenantPriceReader = {
         product: vi.fn(),
         valuable: vi.fn(async (_ref, side) => (side === 'Sell' ? 11_300 : 11_150)),
       };
 
-      const prices = await readShopPrices(
+      const prices = await readTenantPrices(
         { items: [coins(2, 11_250)], tenders: [taken] },
         'TRY',
         'lock-2',
@@ -211,12 +216,12 @@ describe('readShopPrices', () => {
 
     it('asks for each valuable of its own, however alike the rows', async () => {
       const scrap14: DraftTender = { ...scrap(3, 3_700), purity: '14K', label: '14K Hurda Altın' };
-      const reader: ShopPriceReader = {
+      const reader: TenantPriceReader = {
         product: vi.fn(),
         valuable: vi.fn(async (ref: ValuableRef) => (ref.purity === '14K' ? 3_750 : 5_905)),
       };
 
-      const prices = await readShopPrices(
+      const prices = await readTenantPrices(
         { items: [], tenders: [scrap(10, 5_900), scrap14] },
         'TRY',
         'lock-2',
@@ -228,12 +233,12 @@ describe('readShopPrices', () => {
     });
 
     it('asks every barcoded piece for itself: one row is one piece', async () => {
-      const reader: ShopPriceReader = {
+      const reader: TenantPriceReader = {
         product: vi.fn(async (productId: number) => productId * 1_000),
         valuable: vi.fn(),
       };
 
-      const prices = await readShopPrices(
+      const prices = await readTenantPrices(
         { items: [piece(7, 6_900), piece(8, 7_900)], tenders: [] },
         'TRY',
         'lock-2',
@@ -246,14 +251,14 @@ describe('readShopPrices', () => {
 
     it('gives the renewal up when the one ask fails, naming the first row that wanted it', async () => {
       const first = scrap(10, 5_900);
-      const reader: ShopPriceReader = {
+      const reader: TenantPriceReader = {
         product: vi.fn(),
         valuable: vi.fn(async () => {
           throw new Error('offline');
         }),
       };
 
-      const reading = readShopPrices(
+      const reading = readTenantPrices(
         { items: [], tenders: [first, scrap(4, 5_900, 5_800)] },
         'TRY',
         'lock-2',
@@ -266,7 +271,7 @@ describe('readShopPrices', () => {
     });
 
     it('remembers nothing for the next renewal: another lock is asked again', async () => {
-      const reader: ShopPriceReader = {
+      const reader: TenantPriceReader = {
         product: vi.fn(),
         valuable: vi.fn(async (_ref, _side, rateLockId) =>
           rateLockId === 'lock-2' ? 5_905 : 5_950,
@@ -274,8 +279,8 @@ describe('readShopPrices', () => {
       };
       const basket = { items: [], tenders: [scrap(10, 5_900)] };
 
-      const second = await readShopPrices(basket, 'TRY', 'lock-2', reader);
-      const third = await readShopPrices(basket, 'TRY', 'lock-3', reader);
+      const second = await readTenantPrices(basket, 'TRY', 'lock-2', reader);
+      const third = await readTenantPrices(basket, 'TRY', 'lock-3', reader);
 
       expect(second.tenders).toEqual([5_905]);
       expect(third.tenders).toEqual([5_950]);
@@ -355,7 +360,7 @@ describe('renewalOf', () => {
   });
 
   it('states the difference as a magnitude when the till takes more than it gives', () => {
-    // A çeyrek out against ten grams of hurda in: the net runs the other way, and the shop is the
+    // A çeyrek out against ten grams of hurda in: the net runs the other way, and the tenant is the
     // one paying it. The two buttons show what that comes to — "Yeni fiyat ₺47.800,00" — and never
     // a figure under zero.
     const renewal = renewalOf(
@@ -372,7 +377,7 @@ describe('renewalOf', () => {
 
   it('states a new figure that runs the other way under zero, whichever way the old one ran', () => {
     // A ring out against hurda in, ₺10 apart: the customer was to pay ten. On the new lock the
-    // hurda has outrun the ring and the shop is the one paying fifteen. Two bare magnitudes —
+    // hurda has outrun the ring and the tenant is the one paying fifteen. Two bare magnitudes —
     // "Yeni fiyat ₺15,00", "Eski fiyat ₺10,00 kalsın" — would read as the same payment grown by five.
     const customerPaid = renewalOf(
       { items: [piece(7, 1_000)], tenders: [scrap(1, 990)] },
@@ -383,15 +388,15 @@ describe('renewalOf', () => {
     expect(customerPaid.keptTotal).toBe(10);
     expect(customerPaid.movedTotal).toBe(-15);
 
-    // And from the other side: the shop was to pay fifty, and now the customer pays eighty.
-    const shopPaid = renewalOf(
+    // And from the other side: the tenant was to pay fifty, and now the customer pays eighty.
+    const tenantPaid = renewalOf(
       { items: [coins(1, 11_250)], tenders: [scrap(2, 5_650)] },
       { items: [11_400], tenders: [5_660] },
     );
 
-    expect(shopPaid.changed).toBe(true);
-    expect(shopPaid.keptTotal).toBe(50);
-    expect(shopPaid.movedTotal).toBe(-80);
+    expect(tenantPaid.changed).toBe(true);
+    expect(tenantPaid.keptTotal).toBe(50);
+    expect(tenantPaid.movedTotal).toBe(-80);
   });
 
   it('states the new figure as a magnitude when the old one was nought, which runs neither way', () => {
@@ -407,7 +412,7 @@ describe('renewalOf', () => {
 
   it('shows what is paid for the metal on a purchase, with nothing given at all', () => {
     // Hurda bought over the counter and nothing sold: the fiş has one side, and the figure asked
-    // about is what the shop pays for it.
+    // about is what the tenant pays for it.
     const renewal = renewalOf(
       { items: [], tenders: [scrap(10, 5_900)] },
       { items: [], tenders: [5_905] },

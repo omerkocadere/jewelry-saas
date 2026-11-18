@@ -60,7 +60,7 @@ public class ExchangeRates : IEndpointGroup
 
     /// <summary>Get a foreign note's market kur against lira</summary>
     /// <remarks>
-    /// The bid and ask the counter trades a dollar or euro note from, before the shop's own spread — for the
+    /// The bid and ask the counter trades a dollar or euro note from, before the tenant's own spread — for the
     /// valuation settings page to preview what a spread charges. Null prices mean no usable rate.
     /// </remarks>
     internal static async Task<IResult> GetCashRate(

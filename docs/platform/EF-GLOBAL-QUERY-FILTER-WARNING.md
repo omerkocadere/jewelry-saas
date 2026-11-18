@@ -4,7 +4,8 @@
 
 `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` fires at startup when a
 **principal** carries a global query filter (soft-delete or tenant), a **dependent** references it
-through a non-nullable FK, and the dependent has no matching filter:
+through a required navigation, and the dependent has **no filter at all** (EF 10,
+`ModelValidator.ValidateQueryFilters`):
 
 ```
 Entity 'InventoryStock' has a global query filter defined and is the required end of a
@@ -12,55 +13,51 @@ relationship with entity 'InventoryStockDetail'. This may lead to unexpected res
 when the required entity is filtered out.
 ```
 
-`Include(...)` across a required navigation is an `INNER JOIN`, so parent rows silently disappear once
-the principal filter eliminates them.
+Every tenant-owned table carries its own `TenantId` and the tenant filter since `TenantOwnedChildTables`
+(2026-10-30, spec §8.5 of the tenant-isolation design), so no tenant entity can trigger it. A dependent with no
+filter of its own under a filtered principal still would.
 
-## The fix — `IsRequired(false)` on the model side
+## What is left: the rows of a binned principal
 
-[Microsoft's primary recommendation](https://learn.microsoft.com/ef/core/querying/filters#query-filters-and-required-navigations):
-mark the dependent → principal navigation optional **at the EF model level**. The FK column stays
-`NOT NULL` (NRT keeps the C# FK property non-nullable); EF just stops treating the relationship as
-required when reasoning about query shape. One line, no migration.
+`Include(...)` across a required navigation is an `INNER JOIN`, and the principal's **soft-delete** filter, which
+a dependent row does not carry, then drops the dependents of a binned principal along with it. Where those rows must
+survive — a scan's read of a piece binned since, the items of a binned transfer — the relationship is optional **at the
+EF model level** ([Microsoft's recommendation](https://learn.microsoft.com/ef/core/querying/filters#query-filters-and-required-navigations)):
+the `Include` stays a `LEFT JOIN`. The FK column stays `NOT NULL`; no migration.
 
 ```csharp
 // ProductImageConfiguration.cs
-builder.HasOne(pi => pi.Product).WithMany(p => p.Images).IsRequired(false);
+builder.HasOne(pi => pi.Product).WithMany(p => p.Images)
+    .HasForeignKey(pi => new { pi.TenantId, pi.ProductId }).HasPrincipalKey(p => new { p.TenantId, p.Id })
+    .IsRequired(false);
 ```
 
-**Why not the matching-filter pattern** (mirroring the principal's filter onto the dependent, which EF
-docs list as the alternative — KuyumSmart used to do it):
-
-- Every direct dependent query we have is already guarded by a principal tenant check. Only
-  `GetInventoryScanProductsQuery` queries dependents directly, and it first verifies the parent
-  `InventoryStock` through the tenant-filtered `dbContext.InventoryStocks.AnyAsync(...)`. Everything
-  else is `Add`/`RemoveRange` (which bypass filters anyway) or `Include` from the principal.
-- It costs a dummy `ApplicationDbContext` field per config plus an `internal CurrentTenantId` accessor
-  on the DbContext — three concepts to solve something the call site already solves.
-- It forces an extra `INNER JOIN` to the principal on every dependent query.
-
-> **New direct dependent queries must apply the same parent-existence guard, or denormalize `TenantId`
-> onto the dependent.** If a feature genuinely needs unguarded direct queries (e.g. an admin tool
-> listing every `ProductImage` in a tenant), switch that one entity to matching filters and say why in
-> its config file.
+Mirroring the principal's soft-delete filter onto the dependent instead would hide exactly the rows the `LEFT JOIN`
+keeps, from every direct read, and costs a join to the principal on each. A read of a dependent that must not see a
+binned principal's rows asks the principal.
 
 ## Entities currently using `IsRequired(false)`
 
-| Dependent                       | Principal        | Principal filters that triggered the warning |
-| ------------------------------- | ---------------- | -------------------------------------------- |
-| `ProductImage`                  | `Product`        | `SoftDelete` + `TenantFilter`                |
-| `InventoryStockDetail`          | `InventoryStock` | `TenantFilter`                               |
-| `InventoryStockDetail`          | `Product`        | `SoftDelete` + `TenantFilter`                |
-| `InventoryStockParticipant`     | `InventoryStock` | `TenantFilter`                               |
-| `InventoryStockProductSnapshot` | `InventoryStock` | `TenantFilter`                               |
-| `SubscriptionPeriod`            | `Subscription`   | `TenantFilter`                               |
-| `TransferRequestItem`           | `Product`        | `SoftDelete` + `TenantFilter`                |
-| `TransferRequestItem`           | `TransferRequest`| `SoftDelete` + `TenantFilter`                |
-| `AiStudioInspirationFavorite`   | `AiStudioInspiration` | `SoftDelete` (principal is platform-owned, so no `TenantFilter`) |
+A relationship whose principal has only the tenant filter is required: `InventoryStockDetail`,
+`InventoryStockParticipant`, `InventoryStockProductSnapshot` → `InventoryStock`; `SubscriptionPeriod` →
+`Subscription`. These keep the rows of a binned (soft-deleted) principal:
 
-**Adding a new dependent:** if its principal triggers a filter and the dependent implements none of
-those interfaces itself, add the `IsRequired(false)` line to its `IEntityTypeConfiguration<T>`. If the
-dependent *does* implement `ITenantEntity` / `ISoftDeletable` (its own denormalized columns), nothing is
-needed — `BuildQueryFilters` auto-discovery handles it.
+| Dependent                     | Principal (soft-deletable) |
+| ----------------------------- | -------------------------- |
+| `ProductImage`                | `Product`                  |
+| `InventoryStockDetail`        | `Product`                  |
+| `TransferRequestItem`         | `Product`                  |
+| `TransferRequestItem`         | `TransferRequest`          |
+| `CounterpartyTagLink`         | `Counterparty`             |
+| `CounterpartyTagLink`         | `CounterpartyTag`          |
+| `VaultUser`                   | `Vault`                    |
+| `InventoryStockParticipant`   | `ApplicationUser`          |
+| `VaultUser`                   | `ApplicationUser`          |
+| `AiStudioInspirationFavorite` | `AiStudioInspiration`      |
+
+**Adding a dependent:** under a soft-deletable principal whose binned rows it must outlive, make it
+`IsRequired(false)` and add it here. Anything else is a required relationship, and a tenant-owned dependent is an
+`ITenantEntity` with its own filter.
 
 ## `IgnoreQueryFilters` is query-level, not per-subquery
 
@@ -87,5 +84,5 @@ codebase that lifts `SoftDelete` off users — rules in
 > blanks it. Project the **ID** and resolve afterwards. `ParticipantMappingConfig` was deleted for
 > exactly this reason; `ParticipantEnrichment.WithNames` replaced it.
 
-`IgnoreQueryFilters([QueryFilters.Tenant])` still disables the principal's tenant filter exactly as
-before — `IsRequired(false)` only changes the dependent's relationship metadata.
+`AcrossTenants()` still lifts the principal's tenant filter as it lifts the dependent's — `IsRequired(false)`
+only changes the dependent's relationship metadata.

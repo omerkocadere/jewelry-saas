@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
-/// <summary>The shop admin's side: pair a TV, change what it shows, take it down.</summary>
+/// <summary>The tenant admin's side: pair a TV, change what it shows, take it down.</summary>
 [Collection(SqlServerCollection.Name)]
 public class PriceScreenAdminTests(SqlServerFixture fixture)
 {
@@ -27,16 +27,16 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task APhoneClaimsAPendingCode_AndTheTvLearnsItsScreen()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
         var ticket = _pairings.Open()!;
 
-        var result = await PairAsync(shop.Admin, ticket.Code, shop.StoreId);
+        var result = await PairAsync(tenant.Admin, ticket.Code, tenant.StoreId);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         var poll = _pairings.Poll(ticket.Code, ticket.Secret);
-        Assert.Equal(new PairedScreen(shop.Us, shop.StoreId, result.Value), poll?.Screen);
+        Assert.Equal(new PairedScreen(tenant.Us, tenant.StoreId, result.Value), poll?.Screen);
 
-        await using var db = fixture.CreateContext(shop.Admin);
+        await using var db = fixture.CreateContext(tenant.Admin);
         var screen = await db.PriceScreens.SingleAsync(s => s.Id == result.Value);
         Assert.Equal(("Vitrin TV", PriceScreenTheme.Dark), (screen.Name, screen.Theme));
         Assert.Contains("GOLD:24", screen.VisibleAssets);
@@ -45,23 +45,23 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnUnknownCode_CreatesNoScreen()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        var result = await PairAsync(shop.Admin, "123456", shop.StoreId);
+        var result = await PairAsync(tenant.Admin, "123456", tenant.StoreId);
 
         Assert.Equal("PriceScreen.Pair.CodeNotFound", result.Error.Code);
-        await using var db = fixture.CreateContext(shop.Admin);
+        await using var db = fixture.CreateContext(tenant.Admin);
         Assert.False(await db.PriceScreens.AnyAsync());
     }
 
-    /// <summary>A screen hangs in one of the admin's own stores, never the shop next door's.</summary>
+    /// <summary>A screen hangs in one of the admin's own stores, never the tenant next door's.</summary>
     [RequiresDockerFact]
-    public async Task AnotherShopsStore_IsRefused_AndTheCodeStillWaits()
+    public async Task AnotherTenantsStore_IsRefused_AndTheCodeStillWaits()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
         var ticket = _pairings.Open()!;
 
-        var result = await PairAsync(shop.Admin, ticket.Code, shop.TheirStoreId);
+        var result = await PairAsync(tenant.Admin, ticket.Code, tenant.TheirStoreId);
 
         Assert.Equal("Store.Get.NotFound", result.Error.Code);
         Assert.True(_pairings.IsPending(ticket.Code));
@@ -70,53 +70,73 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnEdit_ChangesWhatTheScreenShows()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
 
-        await using (var db = fixture.CreateContext(shop.Admin))
+        await using (var db = fixture.CreateContext(tenant.Admin))
         {
             var result = await new UpdatePriceScreenCommandHandler(db).Handle(
-                new UpdatePriceScreenCommand(id, "Kasa arkası", shop.StoreId, PriceScreenTheme.Light, "  Açığız  ", ["GOLD:22", "GOLD:22", "GOLD:24"]),
+                new UpdatePriceScreenCommand(
+                    id,
+                    "Kasa arkası",
+                    tenant.StoreId,
+                    PriceScreenTheme.Light,
+                    "  Açığız  ",
+                    ["GOLD:22", "GOLD:22", "GOLD:24"]
+                ),
                 CancellationToken.None
             );
             Assert.True(result.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop.Admin);
+        await using var read = fixture.CreateContext(tenant.Admin);
         var screen = await read.PriceScreens.SingleAsync(s => s.Id == id);
-        Assert.Equal(("Kasa arkası", PriceScreenTheme.Light, "Açığız"), (screen.Name, screen.Theme, screen.Announcement));
+        Assert.Equal(
+            ("Kasa arkası", PriceScreenTheme.Light, "Açığız"),
+            (screen.Name, screen.Theme, screen.Announcement)
+        );
         Assert.Equal(["GOLD:22", "GOLD:24"], screen.VisibleAssets);
     }
 
     [RequiresDockerFact]
     public async Task AnEmptyAnnouncement_Clears()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
 
-        await using (var db = fixture.CreateContext(shop.Admin))
+        await using (var db = fixture.CreateContext(tenant.Admin))
             await new UpdatePriceScreenCommandHandler(db).Handle(
-                new UpdatePriceScreenCommand(id, "Vitrin TV", shop.StoreId, PriceScreenTheme.Dark, "   ", ["GOLD:24"]),
+                new UpdatePriceScreenCommand(
+                    id,
+                    "Vitrin TV",
+                    tenant.StoreId,
+                    PriceScreenTheme.Dark,
+                    "   ",
+                    ["GOLD:24"]
+                ),
                 CancellationToken.None
             );
 
-        await using var read = fixture.CreateContext(shop.Admin);
+        await using var read = fixture.CreateContext(tenant.Admin);
         Assert.Null((await read.PriceScreens.SingleAsync(s => s.Id == id)).Announcement);
     }
 
     [RequiresDockerFact]
-    public async Task AnotherShopsScreen_CannotBeEditedOrRemoved()
+    public async Task AnotherTenantsScreen_CannotBeEditedOrRemoved()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
-        var stranger = FakeCurrentUser.OnTenant(shop.TheOtherShop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
+        var stranger = FakeCurrentUser.OnTenant(tenant.TheOtherTenant);
 
         await using var db = fixture.CreateContext(stranger);
         var edit = await new UpdatePriceScreenCommandHandler(db).Handle(
-            new UpdatePriceScreenCommand(id, "x", shop.TheirStoreId, PriceScreenTheme.Dark, null, []),
+            new UpdatePriceScreenCommand(id, "x", tenant.TheirStoreId, PriceScreenTheme.Dark, null, []),
             CancellationToken.None
         );
-        var remove = await new DeletePriceScreenCommandHandler(db).Handle(new DeletePriceScreenCommand(id), CancellationToken.None);
+        var remove = await new DeletePriceScreenCommandHandler(db).Handle(
+            new DeletePriceScreenCommand(id),
+            CancellationToken.None
+        );
 
         Assert.Equal("PriceScreen.Get.NotFound", edit.Error.Code);
         Assert.Equal("PriceScreen.Get.NotFound", remove.Error.Code);
@@ -125,13 +145,20 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Removing_TakesTheScreenDown()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
 
-        await using (var db = fixture.CreateContext(shop.Admin))
-            Assert.True((await new DeletePriceScreenCommandHandler(db).Handle(new DeletePriceScreenCommand(id), CancellationToken.None)).IsSuccess);
+        await using (var db = fixture.CreateContext(tenant.Admin))
+            Assert.True(
+                (
+                    await new DeletePriceScreenCommandHandler(db).Handle(
+                        new DeletePriceScreenCommand(id),
+                        CancellationToken.None
+                    )
+                ).IsSuccess
+            );
 
-        await using var read = fixture.CreateContext(shop.Admin);
+        await using var read = fixture.CreateContext(tenant.Admin);
         Assert.False(await read.PriceScreens.AnyAsync(s => s.Id == id));
     }
 
@@ -139,29 +166,37 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task DeletingAStore_TakesItsScreensDown()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
 
-        await using (var db = fixture.CreateContext(shop.Admin))
-            Assert.True((await new DeleteStoreCommandHandler(db, shop.Admin).Handle(new DeleteStoreCommand(shop.StoreId), CancellationToken.None)).IsSuccess);
+        await using (var db = fixture.CreateContext(tenant.Admin))
+            Assert.True(
+                (
+                    await new DeleteStoreCommandHandler(db, tenant.Admin).Handle(
+                        new DeleteStoreCommand(tenant.StoreId),
+                        CancellationToken.None
+                    )
+                ).IsSuccess
+            );
 
         await using var read = fixture.CreateContext();
         Assert.False(await read.PriceScreens.IgnoreQueryFilters().AnyAsync(s => s.Id == id));
     }
 
     /// <summary>
-    /// A deleted shop reaches its stores only through the soft-delete cascade — no store's own delete runs —
-    /// so the cascade is where their screens go too, or every TV of a deleted shop stays a row forever.
+    /// A deleted tenant reaches its stores only through the soft-delete cascade — no store's own delete runs —
+    /// so the cascade is where their screens go too, or every TV of a deleted tenant stays a row forever. The
+    /// platform deletes a tenant, so the platform's scope runs the cascade.
     /// </summary>
     [RequiresDockerFact]
-    public async Task DeletingAShop_TakesItsScreensDown()
+    public async Task DeletingATenant_TakesItsScreensDown()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
 
-        await using (var db = fixture.CreateContext())
+        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
         {
-            db.Tenants.Remove(await db.Tenants.SingleAsync(t => t.Id == shop.Us));
+            db.Tenants.Remove(await db.Tenants.SingleAsync(t => t.Id == tenant.Us));
             await db.SaveChangesAsync();
         }
 
@@ -170,12 +205,12 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task TheList_ShowsThisShopsScreens_TheLogo_AndWhatAScreenCanShow()
+    public async Task TheList_ShowsThisTenantsScreens_TheLogo_AndWhatAScreenCanShow()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
 
-        var list = await ListAsync(shop, TimeProvider.System);
+        var list = await ListAsync(tenant, TimeProvider.System);
 
         var screen = Assert.Single(list.Screens);
         Assert.Equal((id, "Vitrin TV", "Avcılar"), (screen.Id, screen.Name, screen.StoreName));
@@ -184,24 +219,27 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         Assert.DoesNotContain(list.Assets, asset => asset.AssetKey == "CASH:TRY");
 
         // Has heads the checklist as it heads a board.
-        Assert.Equal((PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold), (list.Assets[0].AssetKey, list.Assets[0].Kind));
+        Assert.Equal(
+            (PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold),
+            (list.Assets[0].AssetKey, list.Assets[0].Kind)
+        );
     }
 
     /// <summary>
-    /// The checklist offers only what the shop's boards can draw, by the board's own rule: a dollar shop's
+    /// The checklist offers only what the tenant's boards can draw, by the board's own rule: a dollar tenant's
     /// board draws no notes at all, so none is offered — not only its own currency.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheChecklist_OfAShopThatPricesInDollars_OffersNoNotes()
+    public async Task TheChecklist_OfATenantThatPricesInDollars_OffersNoNotes()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
         await using (var db = fixture.CreateContext())
             await db
                 .TenantSettings.IgnoreQueryFilters()
-                .Where(s => s.TenantId == shop.Us)
+                .Where(s => s.TenantId == tenant.Us)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.PreferredCurrency, DisplayCurrency.USD));
 
-        var list = await ListAsync(shop, TimeProvider.System);
+        var list = await ListAsync(tenant, TimeProvider.System);
 
         Assert.DoesNotContain(list.Assets, asset => asset.Kind == PriceScreenLineKind.Cash);
         Assert.Contains(list.Assets, asset => asset.AssetKey == PriceScreenLines.PureGoldKey);
@@ -215,17 +253,17 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheList_LeavesOutALineTheCatalogNoLongerHas()
     {
-        var shop = await SeedAsync();
-        var id = await PairedScreenAsync(shop);
+        var tenant = await SeedAsync();
+        var id = await PairedScreenAsync(tenant);
 
-        await using (var db = fixture.CreateContext(shop.Admin))
+        await using (var db = fixture.CreateContext(tenant.Admin))
         {
             var screen = await db.PriceScreens.SingleAsync(s => s.Id == id);
             screen.VisibleAssets = ["GOLD:24", "COIN:999", "CASH:USD"];
             await db.SaveChangesAsync();
         }
 
-        var listed = Assert.Single((await ListAsync(shop, TimeProvider.System)).Screens);
+        var listed = Assert.Single((await ListAsync(tenant, TimeProvider.System)).Screens);
 
         Assert.Equal(["GOLD:24", "CASH:USD"], listed.VisibleAssets);
     }
@@ -237,21 +275,28 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheList_SaysWhichScreensAreConnected()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
         var now = new DateTimeOffset(2026, 9, 28, 11, 0, 0, TimeSpan.Zero);
         var (on, justOff, never) = (
-            await PairedScreenAsync(shop),
-            await PairedScreenAsync(shop),
-            await PairedScreenAsync(shop)
+            await PairedScreenAsync(tenant),
+            await PairedScreenAsync(tenant),
+            await PairedScreenAsync(tenant)
         );
 
-        await using (var db = fixture.CreateContext(shop.Admin))
+        await using (var db = fixture.CreateContext(tenant.Admin))
         {
-            await db.PriceScreens.Where(s => s.Id == on).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-1.5)));
-            await db.PriceScreens.Where(s => s.Id == justOff).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-2.5)));
+            await db
+                .PriceScreens.Where(s => s.Id == on)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-1.5)));
+            await db
+                .PriceScreens.Where(s => s.Id == justOff)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-2.5)));
         }
 
-        var online = (await ListAsync(shop, new ManualTimeProvider(now))).Screens.ToDictionary(s => s.Id, s => s.IsOnline);
+        var online = (await ListAsync(tenant, new ManualTimeProvider(now))).Screens.ToDictionary(
+            s => s.Id,
+            s => s.IsOnline
+        );
 
         Assert.True(online[on]);
         Assert.False(online[justOff]);
@@ -261,7 +306,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [Fact]
     public async Task AnEdit_ThatNamesSomethingNoBoardQuotes_IsRefused()
     {
-        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
+        var validator = new UpdatePriceScreenCommandValidator(
+            new FakeLocalizer(),
+            new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty))
+        );
 
         var result = await validator.TestValidateAsync(
             new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, ["GOLD:24", "BAR:18", "COIN:999"])
@@ -283,7 +331,14 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         );
 
         var result = await validator.TestValidateAsync(
-            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [PriceScreenLines.PureGoldKey, "GOLD:24"])
+            new UpdatePriceScreenCommand(
+                1,
+                "Vitrin",
+                1,
+                PriceScreenTheme.Dark,
+                null,
+                [PriceScreenLines.PureGoldKey, "GOLD:24"]
+            )
         );
 
         result.ShouldNotHaveAnyValidationErrors();
@@ -292,7 +347,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [Fact]
     public async Task AnAnnouncementLongerThanAScreenCanRun_IsRefused()
     {
-        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
+        var validator = new UpdatePriceScreenCommandValidator(
+            new FakeLocalizer(),
+            new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty))
+        );
 
         var result = await validator.TestValidateAsync(
             new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, new string('a', 281), ["GOLD:24"])
@@ -301,7 +359,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         result.ShouldHaveValidationErrorFor(x => x.Announcement);
     }
 
-    private sealed record Shop(int Us, int TheOtherShop, int StoreId, int TheirStoreId, ICurrentUser Admin);
+    private sealed record Seeded(int Us, int TheOtherTenant, int StoreId, int TheirStoreId, ICurrentUser Admin);
 
     private async Task<Result<int>> PairAsync(ICurrentUser admin, string code, int storeId)
     {
@@ -312,12 +370,12 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         );
     }
 
-    private async Task<int> PairedScreenAsync(Shop shop) =>
-        (await PairAsync(shop.Admin, _pairings.Open()!.Code, shop.StoreId)).Value;
+    private async Task<int> PairedScreenAsync(Seeded tenant) =>
+        (await PairAsync(tenant.Admin, _pairings.Open()!.Code, tenant.StoreId)).Value;
 
-    private async Task<PriceScreenListDto> ListAsync(Shop shop, TimeProvider time)
+    private async Task<PriceScreenListDto> ListAsync(Seeded tenant, TimeProvider time)
     {
-        await using var db = fixture.CreateContext(shop.Admin);
+        await using var db = fixture.CreateContext(tenant.Admin);
         return (
             await new GetPriceScreensQueryHandler(
                 db,
@@ -325,7 +383,6 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
                 new PriceScreenSheet(
                     db,
                     new RecordingCache(),
-                    shop.Admin,
                     new FixedSubscription(AccessLevel.Full),
                     new PrefixUrlSigner()
                 ),
@@ -334,22 +391,22 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         ).Value;
     }
 
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await using var db = fixture.CreateContext();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
 
         var us = new Tenant { Name = "Goldman", LogoImageKey = "logos/goldman.webp" };
-        var theOtherShop = new Tenant { Name = "Silverman" };
-        db.Tenants.AddRange(us, theOtherShop);
+        var theOtherTenant = new Tenant { Name = "Silverman" };
+        db.Tenants.AddRange(us, theOtherTenant);
         await db.SaveChangesAsync();
 
         db.TenantSettings.Add(new TenantSettings { TenantId = us.Id });
         var store = new Store { TenantId = us.Id, Name = "Avcılar" };
-        var theirStore = new Store { TenantId = theOtherShop.Id, Name = "Kadıköy" };
+        var theirStore = new Store { TenantId = theOtherTenant.Id, Name = "Kadıköy" };
         db.Stores.AddRange(store, theirStore);
         await db.SaveChangesAsync();
 
-        return new Shop(us.Id, theOtherShop.Id, store.Id, theirStore.Id, FakeCurrentUser.OnTenant(us.Id));
+        return new Seeded(us.Id, theOtherTenant.Id, store.Id, theirStore.Id, FakeCurrentUser.OnTenant(us.Id));
     }
 }

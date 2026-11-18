@@ -7,8 +7,11 @@ namespace KuyumSmart.Domain.SubscriptionPeriods;
 /// Represents a single billing period within a subscription.
 /// Each period has a start date, end date, grace period, and optional payment.
 /// </summary>
-public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
+public sealed class SubscriptionPeriod : BaseAuditableEntity<int>, ITenantEntity
 {
+    /// <summary>The tenant of the subscription it belongs to, held to it by the database.</summary>
+    public int TenantId { get; set; }
+
     /// <summary>
     /// Foreign key to the parent Subscription.
     /// </summary>
@@ -31,8 +34,8 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     public DateOnly GracePeriodEnd { get; set; }
 
     /// <summary>
-    /// What this period cost the shop: the amount agreed with it and said by the platform as the period was
-    /// opened. 0 for a trial, and for a shop that pays nothing.
+    /// What this period cost the tenant: the amount agreed with it and said by the platform as the period was
+    /// opened. 0 for a trial, and for a tenant that pays nothing.
     /// </summary>
     public decimal Amount { get; set; }
 

@@ -3,11 +3,11 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Domain.Vaults;
 
 /// <summary>
-/// What drawers hold — has altın, has gümüş, and cash kept apart by currency — for the shop-wide stock
+/// What drawers hold — has altın, has gümüş, and cash kept apart by currency — for the tenant-wide stock
 /// screen (Varlıklarım).
 /// </summary>
 /// <param name="FineGoldGrams">
-/// Every gold row at what the shop counts it at, summed. The one total that means anything across rows —
+/// Every gold row at what the tenant counts it at, summed. The one total that means anything across rows —
 /// çeyrek, hurda and külçe are only comparable once each is has.
 /// </param>
 /// <param name="IsFineGoldComplete">
@@ -31,7 +31,7 @@ public readonly record struct VaultHoldings(
 {
     /// <summary>Reduces a set of holdings to their has totals.</summary>
     /// <param name="board">
-    /// The request's <see cref="ValuationBoard"/> — this shop's has çarpanı per coin and has milyemi per
+    /// The request's <see cref="ValuationBoard"/> — this tenant's has çarpanı per coin and has milyemi per
     /// hallmark, or the catalog convention where it has set neither.
     /// </param>
     /// <remarks>

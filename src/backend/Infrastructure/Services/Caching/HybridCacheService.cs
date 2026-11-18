@@ -48,8 +48,8 @@ public sealed class HybridCacheService(HybridCache hybridCache) : ICacheService
         //
         // Handed a cancellable token, HybridCache runs the factory on a thread-pool work item that does not
         // flow the ExecutionContext. The factory then runs without the request's HttpContext, so
-        // ICurrentUser reads no shop, every tenant query filter falls open (CurrentTenantId == null reads
-        // every shop's rows), and the result is cached under this shop's key. Handed CancellationToken.None,
+        // ICurrentUser reads no one and anything the factory decides by it answers for no tenant — and the
+        // result is cached under this tenant's key. Handed CancellationToken.None,
         // HybridCache runs the factory inline, on the caller's own flow, while the caller awaits it.
         //
         // The factory does not get the caller's token either: callers asking for the same key at once share

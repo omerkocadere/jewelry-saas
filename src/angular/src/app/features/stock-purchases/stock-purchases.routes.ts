@@ -7,7 +7,7 @@ import { recordIdParam } from '@shared/routing/record-id';
  *
  * No guard here either: `app.routes.ts` puts `canManageStoreGuard` on the `loadChildren` boundary,
  * so this chunk is never downloaded for a seller. The endpoints draw the same line — the owner and
- * the stock officer, reads included, because a purchase says what the shop paid for its goods.
+ * the stock officer, reads included, because a purchase says what the tenant paid for its goods.
  */
 export const stockPurchasesRoutes: Routes = [
   {

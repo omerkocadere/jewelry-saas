@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
@@ -19,7 +19,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { heldValue } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
@@ -64,7 +64,7 @@ interface TotalCell {
 /** One line of the totals strip: whose side it is, and a figure for every register the list holds. */
 interface TotalSide {
   readonly label: string;
-  /** `1` for what the cards owe the shop, `-1` for what it owes them — the sign {@link balanceToneClass} reads. */
+  /** `1` for what the cards owe the tenant, `-1` for what it owes them — the sign {@link balanceToneClass} reads. */
   readonly direction: 1 | -1;
   readonly cells: readonly TotalCell[];
   /** Nothing on this side in any register — the line says so once instead of drawing a row of dashes. */
@@ -72,7 +72,7 @@ interface TotalSide {
 }
 
 /**
- * Who owes the shop, oldest debt first — the call list.
+ * Who owes the tenant, oldest debt first — the call list.
  *
  * Ageing answers what a balance cannot: two customers owing 50,000 are not the same customer if one
  * bought yesterday and the other stopped paying in March. It is shown for one register at a time
@@ -103,11 +103,16 @@ interface TotalSide {
     TableModule,
     TableStateDirective,
     Tag,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './balance-list.html',
+  host: { class: 'block' },
 })
 export class BalanceList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(CurrentAccountsService);
   private readonly router = inject(Router);
   private readonly lookup = inject(LookupData);
@@ -125,7 +130,7 @@ export class BalanceList {
    * its Clear button count only what actually narrows the list, and so clearing the filters does not
    * throw away the register the user is reading. `params` reads it, which is all it takes to refetch.
    *
-   * Seeded from the tenant's preferred currency, not a hard `'TRY'`: a USD-preferring shop's call
+   * Seeded from the tenant's preferred currency, not a hard `'TRY'`: a USD-preferring tenant's call
    * list used to open sorted by an all-zero lira register. A linked signal, because the lookup may
    * resolve after this screen is already up — but the reseed only lands while the value still
    * equals the previous seed. Once the jeweler has picked a register themselves, a late lookup (or
@@ -207,7 +212,7 @@ export class BalanceList {
   private readonly totals = heldValue(this.totalsResource);
 
   /**
-   * The two lines of the totals strip — what the listed cards owe the shop, and what the shop owes
+   * The two lines of the totals strip — what the listed cards owe the tenant, and what the tenant owes
    * them (a workshop's has and its labour among it) — over **one column per register the list holds**,
    * so a register's figure on one line has the other line's figure for the same register under it.
    * Never netted: two lines, and a column per unit because grams and lira share no scale.

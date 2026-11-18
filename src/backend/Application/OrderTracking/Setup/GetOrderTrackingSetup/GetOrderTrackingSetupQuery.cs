@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.OrderTracking;
@@ -6,12 +7,15 @@ namespace KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 
 /// <summary>
 /// What the panel's forms and its settings screen choose from: kinds with their groups, the production stages, the
-/// variant mappings, the shop's ready-made choices, and where the web-shop sync stands.
+/// variant mappings, the tenant's ready-made choices, and where the web-shop sync stands.
 /// </summary>
 public sealed record GetOrderTrackingSetupQuery : IQuery<OrderTrackingSetupDto>, ITenantScoped;
 
-internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetOrderTrackingSetupQuery, OrderTrackingSetupDto>
+internal sealed class GetOrderTrackingSetupQueryHandler(
+    IApplicationDbContext context,
+    TimeProvider timeProvider,
+    IOptions<DhlExportOptions> dhlOptions
+) : IQueryHandler<GetOrderTrackingSetupQuery, OrderTrackingSetupDto>
 {
     public async Task<Result<OrderTrackingSetupDto>> Handle(
         GetOrderTrackingSetupQuery request,
@@ -37,10 +41,26 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
             .ToListAsync(cancellationToken);
         var stages = await context
             .ProductionStages.AsNoTracking()
-            // Alphabetical, as the database's Turkish collation sorts — the shop has no order of its own to give them.
+            // Alphabetical, as the database's Turkish collation sorts — the tenant has no order of its own to give
+            // them.
             .OrderBy(s => s.Name)
             .ThenBy(s => s.Id)
-            .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.IsReadyToShip, s.IsActive))
+            .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.Color, s.IsActive))
+            .ToListAsync(cancellationToken);
+
+        // A tenant that never chose a cancel reason starts with the defaults — a cancel is picked from the list.
+        await OrderChoiceStore.EnsureCancelReasonsAsync(context, cancellationToken);
+        var cancelReasons = await context
+            .OrderCancelReasons.AsNoTracking()
+            .OrderBy(r => r.Name)
+            .ThenBy(r => r.Id)
+            .Select(r => new OrderChoiceDto(r.Id, r.Name, r.IsActive))
+            .ToListAsync(cancellationToken);
+        var paymentNotes = await context
+            .OrderPaymentNotes.AsNoTracking()
+            .OrderBy(n => n.Name)
+            .ThenBy(n => n.Id)
+            .Select(n => new OrderChoiceDto(n.Id, n.Name, n.IsActive))
             .ToListAsync(cancellationToken);
 
         // How many products carry each variant type — read off the catalogue's variants, a few hundred rows at most.
@@ -87,18 +107,23 @@ internal sealed class GetOrderTrackingSetupQueryHandler(IApplicationDbContext co
             ],
             new OrderTrackingStatusDto(
                 connected,
-                DateOnly.FromDateTime(importFrom.AtShop().DateTime),
+                DateOnly.FromDateTime(importFrom.AtTenant().DateTime),
                 settings?.OrdersCheckedUntil,
                 settings?.CatalogSyncedAt,
                 settings?.ConnectionRefusedAt
             ),
             new OrderChoicesDto(
                 settings?.PlatingChoices ?? [],
-                settings?.PaymentNoteChoices ?? [],
                 settings?.OrderNoteChoices ?? [],
-                // Before the first sync there is no row: the window is the one a new row starts with.
-                settings?.DuplicateWindowDays
-                    ?? OrderTrackingSettings.DefaultDuplicateWindowDays
+                cancelReasons,
+                paymentNotes,
+                settings?.DuplicateWindowDays ?? OrderTrackingSettings.DefaultDuplicateWindowDays
+            ),
+            TrackedOrder.SystemCancelReasons,
+            new DhlExportSetupDto(
+                settings?.DhlExportOn ?? false,
+                dhlOptions.Value.LastRefusedShipDay,
+                dhlOptions.Value.MatchWindowDays
             )
         );
     }

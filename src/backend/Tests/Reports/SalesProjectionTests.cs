@@ -221,7 +221,12 @@ public class SalesProjectionTests
     {
         using var db = CreateContext();
 
-        var covered = Covered<SaleDocumentItem>(db, nameof(SaleDocumentItem.SaleDocumentId));
+        // Keyed by the pair the foreign key to the fiş is made of: every read of the lines names the tenant too.
+        var covered = Covered<SaleDocumentItem>(
+            db,
+            nameof(SaleDocumentItem.TenantId),
+            nameof(SaleDocumentItem.SaleDocumentId)
+        );
 
         Assert.Contains(nameof(SaleDocumentItem.ProductId), covered);
         Assert.Contains(nameof(SaleDocumentItem.Kind), covered);

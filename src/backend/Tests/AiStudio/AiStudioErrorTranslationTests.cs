@@ -7,14 +7,14 @@ namespace KuyumSmart.Tests.AiStudio;
 /// <para>
 /// That every code has a translation is asserted for the whole Domain in <c>ErrorTranslationTests</c>. This class
 /// covers what that test cannot: a translation whose text is just the developer message pasted across would
-/// satisfy key-coverage and still reproduce the original defect — a shop owner reading
+/// satisfy key-coverage and still reproduce the original defect — an owner reading
 /// "AiStudio.Provider.AccountUnusable: The image provider account cannot serve requests (no balance, or a
 /// revoked/expired key)…" for a fault that was ours, not theirs.
 /// </para>
 /// </summary>
 public class AiStudioErrorTranslationTests
 {
-    /// <summary>Vocabulary that has no business on a jewellery shop's screen: the vendors we buy capacity from,
+    /// <summary>Vocabulary that has no business on a jeweler's screen: the vendors we buy capacity from,
     /// an error code echoed back verbatim, and the operational language of our own account.</summary>
     private static readonly string[] Forbidden =
     [
@@ -36,9 +36,7 @@ public class AiStudioErrorTranslationTests
     {
         var offenders = TranslationFiles
             .Load(language)
-            .Where(entry =>
-                entry.Key.StartsWith("AiStudio.Render.") || entry.Key.StartsWith("AiStudio.Provider.")
-            )
+            .Where(entry => entry.Key.StartsWith("AiStudio.Render.") || entry.Key.StartsWith("AiStudio.Provider."))
             .SelectMany(entry =>
                 Forbidden
                     .Where(word => entry.Value.Contains(word, StringComparison.OrdinalIgnoreCase))
@@ -59,9 +57,7 @@ public class AiStudioErrorTranslationTests
     {
         var tooTerse = TranslationFiles
             .Load(language)
-            .Where(entry =>
-                entry.Key.StartsWith("AiStudio.Render.") || entry.Key.StartsWith("AiStudio.Provider.")
-            )
+            .Where(entry => entry.Key.StartsWith("AiStudio.Render.") || entry.Key.StartsWith("AiStudio.Provider."))
             .Where(entry => entry.Value.Length < 30 || !entry.Value.TrimEnd().EndsWith('.'))
             .Select(entry => $"{entry.Key}: \"{entry.Value}\"")
             .ToArray();

@@ -29,6 +29,22 @@
           <span>{{ t('orderTracking.list.sound') }}</span>
         }
       </button>
+      <!-- Kargolar: DHL's report in, the parcels it could not tie tied by hand — only while the owner reads DHL's export. -->
+      @if (dhlOn()) {
+        <a
+          pButton
+          severity="secondary"
+          [text]="true"
+          [iconOnly]="mobile"
+          routerLink="/order-tracking/parcels"
+          [attr.aria-label]="t('orderTracking.dhl.parcels.title')"
+        >
+          <i class="pi pi-truck" aria-hidden="true"></i>
+          @if (!mobile) {
+            <span>{{ t('orderTracking.dhl.parcels.title') }}</span>
+          }
+        </a>
+      }
       @if (isOwner()) {
         <a
           pButton
@@ -82,7 +98,7 @@
 
   <!-- The search stays in reach while the panel is folded, in the header's line on a wide card. Nothing else
        does: a filter set there by default hid orders nobody asked to hide. On a desk Enter — or the icon at the
-       box's end — sends the search to a tab of its own and this list lets go of it: the shop's Alt+Tab between
+       box's end — sends the search to a tab of its own and this list lets go of it: the tenant's Alt+Tab between
        its main list and a lookup. A phone has no second tab to go to; there Enter only puts the keyboard away. -->
   <app-filter-panel barInline [exportFn]="exportFn" [exportFileName]="exportFileName">
     <div filterBar>
@@ -118,7 +134,10 @@
     <div
       class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
     >
-      <!-- The order day — the Faturalar list's presets; "Aralık" opens its two days beside it. -->
+      <!-- The period — the Faturalar list's presets; "Aralık" opens its two days beside it. A period chosen asks which
+           day it reads: the order day, the day the parcel went ("3 gün önce kargoya verdiklerim"), the day the customer
+           asked it not to go before ("Özel tarih"), the day the order came into the panel, or its latest step. An order
+           with no such day is in no period read by it. -->
       <div class="flex flex-col gap-2 sm:col-span-full sm:flex-row sm:flex-wrap sm:items-center">
         <p-selectbutton
           [ngModel]="filterForm.period().value() ?? 'all'"
@@ -127,38 +146,63 @@
           optionLabel="label"
           optionValue="value"
           [allowEmpty]="false"
-          [attr.aria-label]="t('orderTracking.field.orderedAt')"
+          [attr.aria-label]="t('orderTracking.list.dateOf.label')"
           [pt]="{ root: { class: 'flex flex-wrap' } }"
         />
+        @if (filterForm.period().value()) {
+          <p-select
+            [ngModel]="filterForm.dateOf().value() ?? 'Ordered'"
+            (ngModelChange)="onDateOfChange($event)"
+            [options]="dateOfOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ariaLabel]="t('orderTracking.list.dateOf.label')"
+            class="sm:w-52"
+            fluid
+          />
+        }
         @if (filterForm.period().value() === 'custom') {
           <!-- `selectOtherMonths`: opened on the first of a month, the very first cell is otherwise a dead day. -->
+          <!-- One tap to a day back ("3 gün önce"): every day the period reads is behind us. -->
           <p-datepicker
+            #rangeFrom
             inputId="ot-from"
             [formField]="filterForm.from"
             [maxDate]="filterForm.to().value()"
             [showIcon]="true"
             [showClear]="true"
+            [showButtonBar]="true"
             [selectOtherMonths]="true"
             [placeholder]="t('orderTracking.list.from')"
             [ariaLabel]="t('orderTracking.list.from')"
             class="sm:w-44"
             fluid
-          />
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="rangeFrom" [days]="[0, -1, -3, -7]" />
+            </ng-template>
+          </p-datepicker>
           <p-datepicker
+            #rangeTo
             inputId="ot-to"
             [formField]="filterForm.to"
             [minDate]="filterForm.from().value()"
             [showIcon]="true"
             [showClear]="true"
+            [showButtonBar]="true"
             [selectOtherMonths]="true"
             [placeholder]="t('orderTracking.list.to')"
             [ariaLabel]="t('orderTracking.list.to')"
             class="sm:w-44"
             fluid
-          />
+          >
+            <ng-template #buttonbar>
+              <app-date-presets [picker]="rangeTo" [days]="[0, -1]" />
+            </ng-template>
+          </p-datepicker>
         }
       </div>
-      <!-- Where the parcel is, one state at a time — delivered, returned and cancelled each on its own. -->
+      <!-- The order's own state, one at a time — delivered, returned and cancelled each on its own. -->
       <p-select
         [formField]="filterForm.status"
         [options]="statusOptions()"
@@ -169,6 +213,27 @@
         [showClear]="true"
         fluid
       />
+      @if (dhlOn()) {
+        <!-- Where DHL says the parcel is, a box of its own: DHL's step and the order's state are two questions (a cancelled
+             order's parcel may still be on the road). Several at once — "who do I call today" is not delivered and coming
+             back. -->
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.carrierSteps"
+          [options]="stepOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('orderTracking.dhl.stepFilter')"
+          [ariaLabel]="t('orderTracking.dhl.stepFilter')"
+          [showClear]="true"
+          fluid
+        >
+          <!-- The default is every name joined, cut off by the box's edge: the count says more. -->
+          <ng-template #selectedItem>{{
+            stepsLabel(filterForm.carrierSteps().value())
+          }}</ng-template>
+        </p-select>
+      }
       <p-select
         [ngModel]="filterForm.productKindId().value()"
         (ngModelChange)="onKindChange($event)"
@@ -244,18 +309,42 @@
         [showClear]="true"
         fluid
       />
+      <!-- Several stages at once: a batch's "punta" days are one stage each, and what is in the workshop is all of them.
+           The stages no longer in use are listed too, under a heading — pieces still stand on them. -->
       <p-select
-        [formField]="filterForm.stageId"
-        [options]="stageOptions()"
+        [multiple]="true"
+        [formField]="filterForm.stageIds"
+        [options]="stageFilterOptions()"
+        [group]="stagesGrouped()"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
         optionLabel="name"
         optionValue="id"
+        [filter]="true"
+        filterLocale="en"
+        [filterPlaceholder]="t('orderTracking.list.stageSearch')"
+        [emptyFilterMessage]="t('orderTracking.list.stageNone')"
         [placeholder]="t('orderTracking.field.stage')"
         [ariaLabel]="t('orderTracking.field.stage')"
         [showClear]="true"
         fluid
       >
-        <!-- "No stage yet" is always there to pick; with no stage set up it is the only one, and says why. -->
+        <!-- The default is every name joined, cut off by the box's edge: the count says more. -->
+        <ng-template #selectedItem>{{ stagesLabel(filterForm.stageIds().value()) }}</ng-template>
+        <!-- "No stage yet" is always there to pick; with no stage set up it is the only one, and says why. The stages
+             no longer in use stay out of the list until asked for here. -->
         <ng-template #footer>
+          @if (hasRetiredStages()) {
+            <div class="flex items-center gap-2 px-3 py-2 text-sm">
+              <p-toggleswitch
+                inputId="ot-show-retired-stages"
+                [ngModel]="stagesGrouped()"
+                (ngModelChange)="retiredStagesAsked.set($event)"
+                [disabled]="holdsRetiredStage()"
+              />
+              <label for="ot-show-retired-stages">{{ t('orderTracking.list.stageShowRetired') }}</label>
+            </div>
+          }
           @if (!anyStage()) {
             <div class="px-3 pb-2">
               <ng-container
@@ -310,6 +399,9 @@
       <p-select
         [formField]="filterForm.paymentNote"
         [options]="paymentNoteOptions()"
+        [group]="paymentNoteGrouped()"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
         optionLabel="name"
         optionValue="name"
         [placeholder]="t('orderTracking.field.paymentNote')"
@@ -317,9 +409,32 @@
         [showClear]="true"
         fluid
       />
+      <p-select
+        [formField]="filterForm.orderNote"
+        [options]="orderNoteOptions()"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.orderNote')"
+        [ariaLabel]="t('orderTracking.field.orderNote')"
+        [showClear]="true"
+        fluid
+      />
+      <p-select
+        [formField]="filterForm.cancelReason"
+        [options]="cancelReasonOptions()"
+        [group]="cancelReasonGrouped()"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
+        optionLabel="name"
+        optionValue="name"
+        [placeholder]="t('orderTracking.field.cancelReason')"
+        [ariaLabel]="t('orderTracking.field.cancelReason')"
+        [showClear]="true"
+        fluid
+      />
       <!-- The parcel's province and district — the sheet's "ALICI İL / İLÇE" — never typed into the search box,
            where "Ordu" or "Adana" would answer for every name that holds it.
-           Every filtered box here compares with `filterLocale="en"`: given none, PrimeNG lowers with the browser's
+           Every filtered box here sets `filterLocale` to `en`: given none, PrimeNG lowers with the browser's
            own locale, and Chrome does that unevenly for Turkish text — measured, "isimli" found "İsimli Yüzük" but
            not "İsimli Bileklik" in the same list. `en` folds İ, I, ı and i alike every time. -->
       <p-select
@@ -355,15 +470,18 @@
         />
         <label for="ot-urgent">{{ t('orderTracking.list.urgentOnly') }}</label>
       </div>
-      <!-- The call log's "tekrar arama tarihi": the customers to call today. -->
-      <div class="flex items-center gap-2">
-        <p-toggleswitch
-          [ngModel]="filterForm.callBackDue().value() === true"
-          (ngModelChange)="setCallBackDue($event)"
-          inputId="ot-callback"
-        />
-        <label for="ot-callback">{{ t('orderTracking.list.callBackDue') }}</label>
-      </div>
+      <!-- The calls: the orders to call (every one with a day, or the ones whose day has come), the ones called, the ones
+           nobody has called. The line over the list is a shortcut to "Günü gelmiş" and counts it. -->
+      <p-select
+        [formField]="filterForm.call"
+        [options]="callOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('orderTracking.field.call')"
+        [ariaLabel]="t('orderTracking.field.call')"
+        [showClear]="true"
+        fluid
+      />
       <div class="flex items-center gap-2">
         <p-toggleswitch
           [ngModel]="filterForm.updatedOnly().value() === true"
@@ -372,7 +490,7 @@
         />
         <label for="ot-updated">{{ t('orderTracking.list.updatedOnly') }}</label>
       </div>
-      <!-- "Mükerrerler": the orders that may be the same purchase taken twice. Its "?" says the rule with the shop's
+      <!-- "Mükerrerler": the orders that may be the same purchase taken twice. Its "?" says the rule with the tenant's
            own number of days. -->
       <div class="flex items-center gap-2">
         <p-toggleswitch
@@ -385,28 +503,89 @@
           <app-explain key="orderTracking.duplicate.explain" [params]="{ days }" />
         }
       </div>
+      <!-- "Çakışmalar": cancelled here while ikas's parcel has left. Its "?" says what the tenant does about one. -->
+      <div class="flex items-center gap-2">
+        <p-toggleswitch
+          [ngModel]="filterForm.conflictsOnly().value() === true"
+          (ngModelChange)="setConflictsOnly($event)"
+          inputId="ot-conflicts"
+        />
+        <label for="ot-conflicts">{{ t('orderTracking.conflict.filter') }}</label>
+        <app-explain key="orderTracking.conflict.explain" />
+      </div>
+      <!-- "DHL çakışmaları": cancelled here while DHL's parcel is still tied to the order — another question than ikas's, so
+           another switch. Its "?" says what the tenant does about one. -->
+      @if (dhlOn()) {
+        <div class="flex items-center gap-2">
+          <p-toggleswitch
+            [ngModel]="filterForm.dhlConflictsOnly().value() === true"
+            (ngModelChange)="setDhlConflictsOnly($event)"
+            inputId="ot-dhl-conflicts"
+          />
+          <label for="ot-dhl-conflicts">{{ t('orderTracking.dhlConflict.filter') }}</label>
+          <app-explain key="orderTracking.dhlConflict.explain" />
+        </div>
+      }
     </div>
   </app-filter-panel>
 
-  <!-- The lines under the panel — folded or not — side by side, wrapping on a phone: the orders that may be one purchase
-       taken twice, shown with one tap (counted over the whole shop, so it stays while other filters narrow the list),
-       and one customer's orders, let go of with one tap. -->
-  @if (duplicateCount() || filterForm.customerKey().value()) {
+  <!-- The line under the panel — folded or not — one row, wrapping when the width is short. On its left, the orders that
+       may be one purchase taken twice, shown with one tap (counted over the whole tenant, so it stays while other
+       filters narrow the list), and one customer's orders, let go of with one tap. On its right, the view's own
+       control — "Seç" on a phone, "Sütunlar" on a desk — which would otherwise take a row of its own. A failed list
+       has no view to control. -->
+  @if (
+    duplicateCount() ||
+    conflictCount() ||
+    dhlConflictCount() ||
+    filterForm.customerKey().value() ||
+    !listFailure()
+  ) {
     <div class="-mt-2 flex flex-wrap items-center gap-2 px-1">
-      @if (duplicateCount(); as count) {
-        <button
-          pButton
-          type="button"
-          size="small"
-          severity="warn"
-          [outlined]="true"
-          data-testid="duplicates-line"
-          (click)="showDuplicates()"
-        >
-          <i class="pi pi-clone" aria-hidden="true"></i>
-          <span>{{ t('orderTracking.duplicate.count', { count }) }}</span>
-        </button>
-      }
+      <!-- Three chips, one behaviour (`OrderCountChip`): each counts over the whole tenant, so the number stays while
+           other filters narrow the list; pressed, it shows only those orders and stays, filled with a ✕, as the way to
+           let go of them; pressed again, it does. The calls to make now — their day has come, the overdue with them. -->
+      <app-order-count-chip
+        testId="call-backs-line"
+        severity="info"
+        icon="pi pi-phone"
+        [count]="callBackDueCount()"
+        [on]="callBackDueOn()"
+        [label]="t('orderTracking.list.callBackChip', { count: callBackDueCount() })"
+        (pressed)="toggleCallBacksDue()"
+      />
+      <!-- The orders that may be one purchase taken twice. -->
+      <app-order-count-chip
+        testId="duplicates-line"
+        severity="warn"
+        icon="pi pi-clone"
+        [count]="duplicateCount()"
+        [on]="duplicatesOn()"
+        [label]="t('orderTracking.duplicate.count', { count: duplicateCount() })"
+        (pressed)="toggleDuplicates()"
+      />
+      <!-- Cancelled here while ikas's parcel has left: the one thing in this row that is already wrong, so it is red. -->
+      <app-order-count-chip
+        testId="conflicts-line"
+        severity="danger"
+        icon="pi pi-exclamation-triangle"
+        [count]="conflictCount()"
+        [on]="conflictsOn()"
+        [label]="t('orderTracking.conflict.count', { count: conflictCount() })"
+        (pressed)="toggleConflicts()"
+      />
+      <!-- Cancelled here while DHL's parcel is still tied to the order — a parcel to stop, its own line apart from ikas's:
+           another place to settle it, so its own number. -->
+      <app-order-count-chip
+        testId="dhl-conflicts-line"
+        severity="danger"
+        icon="pi pi-truck"
+        [count]="dhlConflictCount()"
+        [on]="dhlConflictsOn()"
+        [label]="t('orderTracking.dhlConflict.count', { count: dhlConflictCount() })"
+        (pressed)="toggleDhlConflicts()"
+      />
+      <!-- The orders of one customer — reached from their drawer or the customers page — let go of with one tap. -->
       @if (filterForm.customerKey().value()) {
         <button
           pButton
@@ -421,16 +600,57 @@
           <i class="pi pi-times" aria-hidden="true"></i>
         </button>
       }
+      @if (!listFailure()) {
+        <div class="ms-auto flex items-center gap-2">
+          @if (nav.isMobile()) {
+            <!-- "Sırala": what the desk's column heads do, as one choice — the order's day, the customer's name, the latest step. -->
+            <p-select
+              [ngModel]="phoneSort()"
+              (ngModelChange)="setPhoneSort($event)"
+              [options]="phoneSortOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [placeholder]="t('orderTracking.list.sort.label')"
+              [ariaLabel]="t('orderTracking.list.sort.label')"
+              size="small"
+            />
+            <!-- "Seç": the pieces become checkboxes, a tap ticks one, and the bar under the list moves them all. -->
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [text]="!selecting()"
+              [outlined]="selecting()"
+              [attr.aria-pressed]="selecting()"
+              (click)="toggleSelecting()"
+            >
+              <i
+                [class]="selecting() ? 'pi pi-check' : 'pi pi-check-square'"
+                aria-hidden="true"
+              ></i>
+              <span>{{
+                t(selecting() ? 'orderTracking.batch.finish' : 'orderTracking.batch.pick')
+              }}</span>
+            </button>
+          } @else {
+            <app-column-picker [choice]="columns" />
+          }
+        </div>
+      }
     </div>
   }
 
   <!-- Where the box looks, while something is typed — under the panel, so it shows with the panel folded too:
-       everywhere, or only what is written, the customer, the phone or the numbers ("nkc" in what is written
-       only does not bring Cüneyt Dinkçi). Beside it, what the choice cannot say: that the product's name is
-       never searched, and which pieces the letters are looked for on. -->
+       everywhere, or only what is written, by its letters in any order, the customer, the phone or the numbers
+       ("nkc" in what is written only does not bring Cüneyt Dinkçi). Six choices wrap on a phone rather than
+       push the page sideways. Beside it, what the choice cannot say: that the product's name is never searched,
+       that the letters may come in any order, and which pieces they are looked for on — and, by letters with one
+       typed, that the list waits for a second. -->
   @if (searching()) {
     <div class="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
       <p-selectbutton
+        class="flex-wrap"
         [options]="scopeOptions()"
         optionLabel="label"
         optionValue="value"
@@ -439,16 +659,22 @@
         size="small"
         [attr.aria-label]="t('orderTracking.list.searchIn.label')"
       />
+      @if (lettersMissing()) {
+        <output class="text-accent-warn flex min-w-0 items-start gap-2 text-sm">
+          <i class="pi pi-exclamation-circle mt-0.5 shrink-0" aria-hidden="true"></i>
+          <span>{{ t('orderTracking.list.searchNote.tooFewLetters', { count: minLetters }) }}</span>
+        </output>
+      }
       @if (searchNote(); as note) {
-        <p class="text-muted-color flex min-w-0 items-start gap-2 text-sm" role="status">
+        <output class="text-muted-color flex min-w-0 items-start gap-2 text-sm">
           <i class="pi pi-info-circle mt-0.5 shrink-0" aria-hidden="true"></i>
           <span>{{ note }}</span>
-        </p>
+        </output>
       }
     </div>
   }
 
-  <!-- A filter with nothing to choose from: the shop has not set the list up yet. The owner is shown where;
+  <!-- A filter with nothing to choose from: the tenant has not set the list up yet. The owner is shown where;
        a member of staff only that it is not set up, since the settings are the owner's. -->
   <ng-template #notSetUp let-what let-tab="tab">
     <span class="flex flex-col gap-1 text-sm">
@@ -496,6 +722,52 @@
     }
   </ng-template>
 
+  <!-- The parcel's two days, on both layouts and one above the other: "Kargo: 30.10.2026" the day it went to the
+       carrier, "Özel tarih: 03.11.2026" the day the customer asked it not to go before. -->
+  <ng-template #shipDays let-order>
+    @if (order.shippedAt; as at) {
+      <span class="text-muted-color block text-sm whitespace-nowrap tabular-nums">
+        {{ t('orderTracking.list.shippedOn', { date: (at | date: 'dd.MM.yyyy') }) }}
+      </span>
+    }
+    @if (order.specialShipDate; as day) {
+      <span class="text-accent-info block text-sm whitespace-nowrap tabular-nums">
+        {{ t('orderTracking.list.specialOn', { date: (day | date: 'dd.MM.yyyy') }) }}
+      </span>
+    }
+  </ng-template>
+
+  <!-- The day to call the customer again, on both layouts: red once overdue, blue today, quiet while still ahead. The
+       distance is the server's, counted on the tenant's day. -->
+  <ng-template #callBack let-order let-compact="compact">
+    @if (order.callBackOn; as day) {
+      <app-call-back-day
+        [day]="day"
+        [inDays]="order.callBackInDays ?? 0"
+        [compact]="compact === true"
+      />
+    }
+  </ng-template>
+
+  <!-- DHL's own sentence beside the order's status, and the tenant's day it was read: what DHL said, never typed. -->
+  <ng-template #carrierLine let-order let-desk="desk">
+    @if (order.carrierStatusText; as text) {
+      @let line =
+        t('orderTracking.dhl.line', {
+          text: carrierSentence(t, order.carrierStep, text),
+          day: order.carrierStatusAt ? (carrierDay(order.carrierStatusAt) | date: 'd MMM') : '',
+        });
+      <!-- DHL writes the sentence, so it never stretches its place: it wraps in the phone's head, and is cut short on the
+           desk's parcel cell (which never wraps) with the whole sentence on hover. -->
+      <p-tag
+        [value]="line"
+        [severity]="order.carrierStep ? carrierStepSeverity(order.carrierStep) : 'secondary'"
+        [pt]="desk ? carrierTagPt.truncate : carrierTagPt.wrap"
+        [attr.title]="desk ? line : null"
+      />
+    }
+  </ng-template>
+
   <!-- The phone's order head: who, how long it has waited, and where its parcel is — always shown. -->
   <ng-template #orderHead let-order>
     <span class="flex min-w-0 items-baseline gap-2">
@@ -504,15 +776,17 @@
         <!-- Above the row's stretched link, so its tap opens the words and never the order. -->
         <app-duplicate-icon class="relative z-10" [duplicates]="order.duplicates" />
       }
-      <span class="truncate font-medium">{{ order.customerName }}</span>
+      <span class="truncate font-medium" [title]="order.customerName">{{
+        order.customerName
+      }}</span>
       @if (order.isUrgent) {
         <i class="pi pi-bolt text-accent-warn shrink-0" aria-hidden="true"></i>
         <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
       }
-      @if (order.callBackDue) {
-        <i class="pi pi-phone text-accent-info shrink-0" aria-hidden="true"></i>
-        <span class="sr-only">{{ t('orderTracking.list.callBackIcon') }}</span>
-      }
+      <ng-container
+        [ngTemplateOutlet]="callBack"
+        [ngTemplateOutletContext]="{ $implicit: order, compact: true }"
+      />
       <span class="ms-auto shrink-0 text-sm">
         <ng-container [ngTemplateOutlet]="delay" [ngTemplateOutletContext]="{ $implicit: order }" />
       </span>
@@ -522,11 +796,34 @@
         [value]="t('orderTracking.status.' + order.status)"
         [severity]="statusSeverity(order.status)"
       />
+      <ng-container
+        [ngTemplateOutlet]="carrierLine"
+        [ngTemplateOutletContext]="{ $implicit: order }"
+      />
+      @if (order.hasChannelConflict) {
+        <!-- Red when a cancel's parcel has left in ikas, amber while it is only the cancel or the return in ikas still to be made. -->
+        <p-tag
+          [value]="t('orderTracking.conflict.chip')"
+          [severity]="conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'"
+          icon="pi pi-exclamation-triangle"
+        />
+      }
+      @if (order.hasDhlConflict) {
+        <!-- A chip of its own, for another question: red while DHL's parcel is still out, amber once it is back. -->
+        <p-tag
+          [value]="t('orderTracking.dhlConflict.chip')"
+          [severity]="dhlConflictIsUrgent(order.carrierStep) ? 'danger' : 'warn'"
+          icon="pi pi-truck"
+        />
+      }
       @if (order.channel === 'Web') {
         <p-tag [value]="t('orderTracking.channel.Web')" severity="secondary" />
       }
       @if (order.kind !== 'NewSale') {
-        <p-tag [value]="t('orderTracking.kind.' + order.kind)" severity="warn" />
+        <p-tag
+          [value]="t('orderTracking.kind.' + order.kind)"
+          [severity]="kindSeverity(order.kind)"
+        />
       }
       @if (paymentTag(order); as payment) {
         <p-tag [value]="payment" severity="warn" />
@@ -534,12 +831,15 @@
       @if (order.customerOrderCount > 1) {
         <p-tag
           [value]="t('orderTracking.list.orderCount', { count: order.customerOrderCount })"
-          severity="info"
+          [pt]="markPt.repeatCustomer"
         />
       }
       <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: order }" />
-      <span class="text-muted-color truncate">{{ order.district }} / {{ order.city }}</span>
+      <span class="text-muted-color truncate" [title]="order.district + ' / ' + order.city">
+        {{ order.district }} / {{ order.city }}
+      </span>
     </span>
+    <ng-container [ngTemplateOutlet]="shipDays" [ngTemplateOutletContext]="{ $implicit: order }" />
     <ng-container
       [ngTemplateOutlet]="orderNotes"
       [ngTemplateOutletContext]="{ $implicit: order }"
@@ -547,7 +847,7 @@
   </ng-template>
 
   <!-- The order's notes, seen without opening it: the gift note, for the card in the parcel, then each line of the
-       shop's order note ("Kargo öncesi görsel atılacak", "Görseldeki gibi aynı olacak"). One line each here, the whole
+       tenant's order note ("Kargo öncesi görsel atılacak", "Görseldeki gibi aynı olacak"). One line each here, the whole
        of it on hover and in the drawer. -->
   <ng-template #orderNotes let-order>
     @if (order.giftNote) {
@@ -570,9 +870,11 @@
   <ng-template #pieceBody let-line let-order="order">
     <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: line }" />
     <span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-      <span class="truncate">{{ pieceName(line) }}</span>
+      <span class="truncate" [title]="pieceName(line)">{{ pieceName(line) }}</span>
       @if (line.personalization) {
-        <span class="truncate font-semibold">{{ line.personalization }}</span>
+        <span class="truncate font-semibold" [title]="line.personalization">{{
+          line.personalization
+        }}</span>
       }
       @if (line.fontByImage) {
         <span class="text-accent-info font-medium">{{ t('orderTracking.field.fontByImage') }}</span>
@@ -590,17 +892,38 @@
     @if (line.stageName || order.status === 'Open') {
       <span class="inline-flex flex-wrap items-center gap-1.5 self-start">
         @if (line.stageName) {
-          <p-tag [value]="line.stageName" [severity]="line.isReadyToShip ? 'success' : 'warn'" />
+          @let look = stageTag(line.stageColor);
+          <p-tag [value]="line.stageName" [severity]="look.severity" [pt]="look.pt" />
           @if (line.stageSetAt) {
             <span class="text-muted-color text-sm tabular-nums">{{
               line.stageSetAt | date: 'dd.MM'
             }}</span>
           }
         } @else {
-          <p-tag [value]="t('orderTracking.list.withoutStage')" severity="warn" />
+          <p-tag [value]="t('orderTracking.list.withoutStage')" severity="secondary" />
         }
       </span>
     }
+  </ng-template>
+
+  <!-- A moment in a desk cell: the day and the hour, then what happened and who did it, each on a line of its own —
+       three lines at most, the customer cell's height, so the row grows no taller. No one is the web shop's sync, as
+       in the drawer's timeline. -->
+  <ng-template #stamp let-at let-by="by" let-what="what">
+    <div class="whitespace-nowrap tabular-nums">
+      {{ at | date: 'dd.MM.yyyy' }}
+      <span class="text-muted-color ms-1">{{ at | date: 'HH:mm' }}</span>
+    </div>
+    @if (what) {
+      <div class="text-sm">{{ what }}</div>
+    }
+    <div class="text-muted-color text-sm">
+      @if (by) {
+        <app-user-name [name]="by.displayName" [deleted]="by.isDeleted" />
+      } @else {
+        {{ t('orderTracking.detail.byWebShop') }}
+      }
+    </div>
   </ng-template>
 
   <!-- "Güncellendi": the order changed after it was taken — once, on the order, as the drawer shows it. -->
@@ -610,7 +933,7 @@
         [value]="
           t('orderTracking.detail.markedOn', { date: (order.markedUpdatedAt | date: 'dd.MM') })
         "
-        severity="info"
+        [pt]="markPt.updated"
         icon="pi pi-pencil"
       />
     }
@@ -620,24 +943,6 @@
     <app-load-error [message]="message" (retry)="orders.retry()" />
   } @else if (nav.isMobile()) {
     <!-- ── Phone: an order's head — who, where its parcel is — then a line per piece with its stage ── -->
-    <!-- "Seç": the pieces become checkboxes, a tap ticks one, and the bar under the list moves them all. -->
-    <div class="-mt-2 flex justify-end">
-      <button
-        pButton
-        type="button"
-        size="small"
-        severity="secondary"
-        [text]="!selecting()"
-        [outlined]="selecting()"
-        [attr.aria-pressed]="selecting()"
-        (click)="toggleSelecting()"
-      >
-        <i [class]="selecting() ? 'pi pi-check' : 'pi pi-check-square'" aria-hidden="true"></i>
-        <span>{{
-          t(selecting() ? 'orderTracking.batch.finish' : 'orderTracking.batch.pick')
-        }}</span>
-      </button>
-    </div>
     @if (orders.visibleItems().length) {
       <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
         @for (order of orders.visibleItems(); track order.id) {
@@ -653,6 +958,7 @@
                     [for]="'ot-pick-' + line.id"
                     class="flex min-w-0 cursor-pointer items-start gap-3"
                   >
+                    <span class="sr-only">{{ t('orderTracking.batch.pick') }}</span>
                     <p-checkbox
                       [inputId]="'ot-pick-' + line.id"
                       [binary]="true"
@@ -682,13 +988,13 @@
                   [ngTemplateOutletContext]="{ $implicit: order }"
                 />
                 @for (line of order.lines; track line.id) {
-                  <!-- Its edge: the piece the search chose, else a piece whose letters follow the picture. -->
+                  <!-- Its edge marks the piece the search chose; a piece whose letters follow the picture is tinted. -->
                   <span
                     class="flex min-w-0 items-start gap-3"
-                    [class.border-s-4]="line.isMatch || line.fontByImage"
+                    [class.border-s-4]="line.isMatch"
                     [class.border-primary]="line.isMatch"
-                    [class.border-accent-info]="!line.isMatch && line.fontByImage"
-                    [class.ps-2]="line.isMatch || line.fontByImage"
+                    [class.ps-2]="line.isMatch"
+                    [class.bg-accent-info-surface]="line.fontByImage"
                   >
                     <ng-container
                       [ngTemplateOutlet]="pieceBody"
@@ -735,6 +1041,10 @@
         rowGroupMode="rowspan"
         [groupRowsBy]="pieceGroup"
         (onSort)="sortOrders($event)"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         size="small"
         showGridlines
       >
@@ -746,37 +1056,58 @@
             <th scope="col" pSortableColumn="number">
               {{ t('orderTracking.field.number') }} <p-sorticon field="number" />
             </th>
-            <th scope="col" pSortableColumn="orderedAt">
-              {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
-            </th>
+            @if (shows('orderedAt')) {
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="orderedAt">
+                {{ t('orderTracking.field.orderedAt') }} <p-sorticon field="orderedAt" />
+              </th>
+            }
+            @if (shows('created')) {
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="created">
+                {{ t('orderTracking.list.column.created') }} <p-sorticon field="created" />
+              </th>
+            }
             <!-- `w-px`: the column is as wide as the box inside it, and what a wide screen has over goes to the others.
                  Never narrower than its heading on one line: an empty list has no box to hold it open. -->
-            <th scope="col" class="w-px whitespace-nowrap">
-              {{ t('orderTracking.field.customer') }}
+            <th scope="col" class="w-px whitespace-nowrap" pSortableColumn="customerName">
+              {{ t('orderTracking.field.customer') }} <p-sorticon field="customerName" />
             </th>
             <th scope="col" class="whitespace-nowrap" pSortableColumn="status">
               {{ t('orderTracking.field.status') }} <p-sorticon field="status" />
             </th>
             <th scope="col">{{ t('orderTracking.field.product') }}</th>
-            <th scope="col">{{ t('orderTracking.field.stage') }}</th>
-            <th scope="col" class="text-right" pSortableColumn="total">
-              {{ t('orderTracking.field.total') }} <p-sorticon field="total" />
-            </th>
+            @if (shows('stage')) {
+              <th scope="col">{{ t('orderTracking.field.stage') }}</th>
+            }
+            @if (shows('lastActivity')) {
+              <th scope="col" class="whitespace-nowrap" pSortableColumn="lastActivityAt">
+                {{ t('orderTracking.list.column.lastActivity') }}
+                <p-sorticon field="lastActivityAt" />
+              </th>
+            }
+            @if (shows('total')) {
+              <th scope="col" class="text-right" pSortableColumn="total">
+                {{ t('orderTracking.field.total') }} <p-sorticon field="total" />
+              </th>
+            }
           </tr>
         </ng-template>
 
         <ng-template #body let-row let-rowgroup="rowgroup" let-rowspan="rowspan">
           @let order = row.order;
           @let line = row.line;
-          <tr class="cursor-pointer" (click)="openRow($event, order.id)">
-            <!-- A tick is not a click on the order: the cell keeps it from opening the drawer. A piece whose letters
-                 follow the picture ("Görsele göre punta") is striped at its edge, as the inventory list marks a row. -->
-            <td
-              class="border-l-4"
-              [class.border-l-accent-info]="line.fontByImage"
-              [class.border-l-transparent]="!line.fontByImage"
-              (click)="$event.stopPropagation()"
-            >
+          <!-- A piece whose letters follow the picture ("Görsele göre punta") tints its whole row; its lines take the
+               tint's own edge, since the table's grey is the tint's lightness and would not show on it. -->
+          <tr
+            class="cursor-pointer"
+            [class]="
+              line.fontByImage
+                ? 'bg-accent-info-surface [&>td]:border-accent-info-surface-edge'
+                : ''
+            "
+            (click)="openRow($event, order.id)"
+          >
+            <!-- A tick is not a click on the order: the cell keeps it from opening the drawer. -->
+            <td (click)="$event.stopPropagation()">
               <p-table-checkbox [value]="row" [ariaLabel]="pieceName(line)" />
             </td>
             @if (rowgroup) {
@@ -812,52 +1143,60 @@
                   </div>
                 }
               </td>
-              <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap tabular-nums">
-                {{ order.orderedAt | date: 'dd.MM.yyyy' }}
-                <span class="text-muted-color ms-2">{{ order.orderedAt | date: 'HH:mm' }}</span>
-                @if (order.specialShipDate) {
-                  <div class="text-accent-info text-sm">
-                    {{
-                      t('orderTracking.list.shipAfter', {
-                        date: (order.specialShipDate | date: 'dd.MM'),
-                      })
-                    }}
-                  </div>
-                }
-              </td>
+              @if (shows('orderedAt')) {
+                <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap tabular-nums">
+                  {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+                  <div class="text-muted-color text-sm">{{ order.orderedAt | date: 'HH:mm' }}</div>
+                </td>
+              }
+              <!-- When it came into the panel, and who typed it; the sync's says the web shop, as the timeline does. -->
+              @if (shows('created')) {
+                <td [attr.rowspan]="rowspan" class="align-top">
+                  <ng-container
+                    [ngTemplateOutlet]="stamp"
+                    [ngTemplateOutletContext]="{ $implicit: order.created, by: order.createdBy }"
+                  />
+                </td>
+              }
               <td [attr.rowspan]="rowspan" class="align-top">
                 <div class="w-56">
-                  <div class="flex items-center gap-1.5">
-                    <!-- The customer's drawer — their note and orders — the row does not open. A web customer with
-                         no WhatsApp record has none. -->
-                    @if (order.customerId) {
-                      <button
-                        type="button"
-                        class="text-primary min-w-0 cursor-pointer truncate font-medium hover:underline"
-                        (click)="openCustomer(order.customerId, $event)"
-                      >
-                        {{ order.customerName }}
-                      </button>
-                    } @else {
-                      <span class="truncate font-medium">{{ order.customerName }}</span>
-                    }
-                    @if (order.isUrgent) {
-                      <i class="pi pi-bolt text-accent-warn" aria-hidden="true"></i>
-                      <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
-                    }
-                    @if (order.callBackDue) {
-                      <i class="pi pi-phone text-accent-info" aria-hidden="true"></i>
-                      <span class="sr-only">{{ t('orderTracking.list.callBackIcon') }}</span>
-                    }
+                  <!-- The name and its bolt are one item that may fill the line; the tags wrap beneath it when they
+                       do not fit beside it, so a long name is never squeezed to "Arzu Sa…" by the chips after it. -->
+                  <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span class="flex max-w-full min-w-0 items-center gap-1.5">
+                      <!-- The customer's drawer — their note and orders — the row does not open. A web customer with
+                           no WhatsApp record has none. -->
+                      @if (order.customerId) {
+                        <button
+                          type="button"
+                          class="text-primary min-w-0 cursor-pointer truncate font-medium hover:underline"
+                          [title]="order.customerName"
+                          (click)="openCustomer(order.customerId, $event)"
+                        >
+                          {{ order.customerName }}
+                        </button>
+                      } @else {
+                        <span class="truncate font-medium" [title]="order.customerName">{{
+                          order.customerName
+                        }}</span>
+                      }
+                      @if (order.isUrgent) {
+                        <i class="pi pi-bolt text-accent-warn shrink-0" aria-hidden="true"></i>
+                        <span class="sr-only">{{ t('orderTracking.field.urgent') }}</span>
+                      }
+                    </span>
                     @if (order.kind !== 'NewSale') {
-                      <p-tag [value]="t('orderTracking.kind.' + order.kind)" severity="warn" />
+                      <p-tag
+                        [value]="t('orderTracking.kind.' + order.kind)"
+                        [severity]="kindSeverity(order.kind)"
+                      />
                     }
                     @if (order.customerOrderCount > 1) {
                       <p-tag
                         [value]="
                           t('orderTracking.list.orderCount', { count: order.customerOrderCount })
                         "
-                        severity="info"
+                        [pt]="markPt.repeatCustomer"
                       />
                     }
                   </div>
@@ -867,21 +1206,57 @@
                       {{ order.district }} / {{ order.city }}
                     </span>
                     <span class="whitespace-nowrap tabular-nums">{{ order.phone | phone }}</span>
+                    <!-- A line of its own, so the name keeps the width and the distance can be said whole. -->
+                    <ng-container
+                      [ngTemplateOutlet]="callBack"
+                      [ngTemplateOutletContext]="{ $implicit: order }"
+                    />
                   </div>
                 </div>
               </td>
-              <!-- Where the parcel is — the order's — and how long it has waited to leave. -->
+              <!-- Where the parcel is — the order's — whether its money is awaited, and how long it has waited to leave and
+                   the day it may leave after. A column that can be hidden carries none of these: they show at every
+                   choice of columns, as the phone's head shows them. -->
               <td [attr.rowspan]="rowspan" class="align-top whitespace-nowrap">
-                <p-tag
-                  [value]="t('orderTracking.status.' + order.status)"
-                  [severity]="statusSeverity(order.status)"
-                />
+                <span class="flex flex-wrap items-center gap-1.5">
+                  <p-tag
+                    [value]="t('orderTracking.status.' + order.status)"
+                    [severity]="statusSeverity(order.status)"
+                  />
+                  <ng-container
+                    [ngTemplateOutlet]="carrierLine"
+                    [ngTemplateOutletContext]="{ $implicit: order, desk: true }"
+                  />
+                  @if (order.hasChannelConflict) {
+                    <p-tag
+                      [value]="t('orderTracking.conflict.chip')"
+                      [severity]="
+                        conflictIsUrgent(order.status, order.channelStatus) ? 'danger' : 'warn'
+                      "
+                      icon="pi pi-exclamation-triangle"
+                    />
+                  }
+                  @if (order.hasDhlConflict) {
+                    <p-tag
+                      [value]="t('orderTracking.dhlConflict.chip')"
+                      [severity]="dhlConflictIsUrgent(order.carrierStep) ? 'danger' : 'warn'"
+                      icon="pi pi-truck"
+                    />
+                  }
+                  @if (paymentTag(order); as payment) {
+                    <p-tag [value]="payment" severity="warn" />
+                  }
+                </span>
                 <div class="mt-1 text-sm">
                   <ng-container
                     [ngTemplateOutlet]="delay"
                     [ngTemplateOutletContext]="{ $implicit: order }"
                   />
                 </div>
+                <ng-container
+                  [ngTemplateOutlet]="shipDays"
+                  [ngTemplateOutletContext]="{ $implicit: order }"
+                />
                 <!-- The order's notes under the parcel: the gift note rides in it as a card, and the order note says what
                      to do before it leaves. The customer cell keeps to who and where. -->
                 <div class="mt-1 max-w-64">
@@ -904,11 +1279,13 @@
                   [ngTemplateOutletContext]="{ $implicit: line }"
                 />
                 <div class="min-w-0">
-                  <div class="truncate">{{ pieceName(line) }}</div>
+                  <div class="truncate" [title]="pieceName(line)">{{ pieceName(line) }}</div>
                   @if (line.personalization) {
-                    <div class="truncate font-semibold">{{ line.personalization }}</div>
+                    <div class="truncate font-semibold" [title]="line.personalization">
+                      {{ line.personalization }}
+                    </div>
                   }
-                  <div class="text-muted-color truncate text-sm">
+                  <div class="text-muted-color truncate text-sm" [title]="attributesOf(line)">
                     {{ attributesOf(line) }}
                   </div>
                   @if (line.fontByImage) {
@@ -919,18 +1296,33 @@
                 </div>
               </div>
             </td>
-            <td class="whitespace-nowrap">
-              <ng-container
-                [ngTemplateOutlet]="pieceStage"
-                [ngTemplateOutletContext]="{ $implicit: line, order: order }"
-              />
-              @if (line.fulfilment) {
-                <div class="text-muted-color mt-1 text-sm">
-                  {{ t('orderTracking.fulfilment.' + line.fulfilment) }}
-                </div>
-              }
-            </td>
-            @if (rowgroup) {
+            @if (shows('stage')) {
+              <td class="whitespace-nowrap">
+                <ng-container
+                  [ngTemplateOutlet]="pieceStage"
+                  [ngTemplateOutletContext]="{ $implicit: line, order: order }"
+                />
+                @if (line.fulfilment) {
+                  <div class="text-muted-color mt-1 text-sm">
+                    {{ t('orderTracking.fulfilment.' + line.fulfilment) }}
+                  </div>
+                }
+              </td>
+            }
+            <!-- The order's latest step: when, what, and who — the top line of the drawer's timeline. -->
+            @if (rowgroup && shows('lastActivity')) {
+              <td [attr.rowspan]="rowspan" class="align-top">
+                <ng-container
+                  [ngTemplateOutlet]="stamp"
+                  [ngTemplateOutletContext]="{
+                    $implicit: order.lastActivity.at,
+                    by: order.lastActivity.by,
+                    what: t('orderTracking.event.' + order.lastActivity.kind),
+                  }"
+                />
+              </td>
+            }
+            @if (rowgroup && shows('total')) {
               <td
                 [attr.rowspan]="rowspan"
                 class="text-right align-top whitespace-nowrap tabular-nums"
@@ -941,9 +1333,6 @@
                     {{ t('orderTracking.payment.' + order.paymentMethod) }}
                   </div>
                 }
-                @if (paymentTag(order); as payment) {
-                  <p-tag [value]="payment" severity="warn" class="mt-1" />
-                }
               </td>
             }
           </tr>
@@ -951,7 +1340,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td colspan="8">
+            <td [attr.colspan]="colspan()">
               <app-empty-state icon="pi pi-list-check" [message]="t('orderTracking.list.none')" />
             </td>
           </tr>
@@ -972,9 +1361,8 @@
   }
   @if (selected().length) {
     <!-- Sticky at the foot of the screen while pieces are ticked: the action stays under the thumb. -->
-    <div
+    <section
       class="bg-content border-surface rounded-border sticky bottom-2 z-20 flex flex-wrap items-center gap-2 border p-3 shadow-lg"
-      role="region"
       [attr.aria-label]="t('orderTracking.batch.title')"
     >
       <span class="font-medium">{{
@@ -985,6 +1373,10 @@
         [options]="stageOptions()"
         optionLabel="name"
         optionValue="id"
+        [filter]="true"
+        filterLocale="en"
+        [filterPlaceholder]="t('orderTracking.list.stageSearch')"
+        [emptyFilterMessage]="t('orderTracking.list.stageNone')"
         [placeholder]="t('orderTracking.field.stage')"
         [ariaLabel]="t('orderTracking.field.stage')"
         class="min-w-44 flex-1 sm:flex-none"
@@ -1010,7 +1402,7 @@
           {{ t('orderTracking.batch.apply') }}
         </button>
       </div>
-    </div>
+    </section>
   }
 </div>
 
@@ -1020,6 +1412,7 @@
   [stages]="stages()"
   [noteChoices]="noteChoices()"
   (changed)="onOrderSaved()"
+  (editOpened)="leaveForEdit($event)"
   (customerOpened)="onCustomerOpened($event)"
 />
 

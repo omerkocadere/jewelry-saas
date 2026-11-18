@@ -60,7 +60,7 @@ export class LookupData {
 
   /**
    * Categories, settings and margins belong to the counter — the `Core` module — and its endpoints
-   * refuse a plan without it. A shop that bought only the online orders would otherwise start every
+   * refuse a plan without it. A tenant that bought only the online orders would otherwise start every
    * session on three 403s, each one an error toast. Stores and users are the account's, open on
    * every plan.
    */
@@ -149,7 +149,7 @@ export class LookupData {
   readonly allowPublicProducts = computed<boolean>(
     () => this.tenantSettings()?.allowPublicProducts ?? true,
   );
-  /** Whether the shop's price screens show kurlar — off until the owner accepts the legal notice. */
+  /** Whether the tenant's price screens show kurlar — off until the owner accepts the legal notice. */
   readonly showCurrenciesOnPriceScreens = computed<boolean>(
     () => this.tenantSettings()?.showCurrenciesOnPriceScreens ?? false,
   );

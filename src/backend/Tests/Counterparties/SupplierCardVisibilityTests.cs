@@ -18,7 +18,6 @@ using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
@@ -49,13 +48,13 @@ namespace KuyumSmart.Tests.Counterparties;
 [Collection(SqlServerCollection.Name)]
 public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifetime
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Morning = new(2026, 10, 6, 9, 0, 0, TimeSpan.Zero);
 
     private static readonly FakeCurrentUser Owner = new();
 
-    private sealed record Shop(int StoreId, int KasaId, int WorkshopId, int CounterpartyId)
+    private sealed record Seeded(int StoreId, int KasaId, int WorkshopId, int CounterpartyId)
     {
         public FakeCurrentUser Seller { get; } =
             new()
@@ -90,7 +89,7 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
         await db.CurrentAccounts.ExecuteDeleteAsync();
     }
 
-    private async Task<Shop> SeedAsync()
+    private async Task<Seeded> SeedAsync()
     {
         await using (var db = fixture.CreateContext())
         {
@@ -101,15 +100,9 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.IgnoreQueryFilters().ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
         }
 
-        Shop shop;
+        Seeded tenant;
 
         await using (var db = fixture.CreateContext())
         {
@@ -145,7 +138,7 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
 
             await db.SaveChangesAsync();
 
-            shop = new Shop(store.Id, kasa.Id, workshop.Id, counterparty.Id);
+            tenant = new Seeded(store.Id, kasa.Id, workshop.Id, counterparty.Id);
         }
 
         // The workshop's debt comes from a real delivery, so what a seller must not see is exactly
@@ -160,8 +153,8 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
                 FakeScreening.Passing()
             ).Handle(
                 new RecordStockPurchaseCommand(
-                    shop.WorkshopId,
-                    shop.KasaId,
+                    tenant.WorkshopId,
+                    tenant.KasaId,
                     [
                         new(
                             Karat.Karat14,
@@ -184,12 +177,12 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
         // The customer owes ₺5.000 from before the books were kept here.
         await using (var db = fixture.CreateContext(Owner))
         {
-            var posted = await PostEntryAsync(db, Owner, shop.CounterpartyId, LedgerDirection.Debit);
+            var posted = await PostEntryAsync(db, Owner, tenant.CounterpartyId, LedgerDirection.Debit);
 
             Assert.True(posted.IsSuccess, posted.IsFailure ? posted.Error.Code : null);
         }
 
-        return shop;
+        return tenant;
     }
 
     private static Task<Result<int>> PostEntryAsync(
@@ -224,28 +217,28 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
     [RequiresDockerFact]
     public async Task TheListAndThePicker_ShowASellerTheCustomersOnly()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        Assert.Equal(["Mehmet Demir"], await ListedAsync(shop.Seller, role: null));
+        Assert.Equal(["Mehmet Demir"], await ListedAsync(tenant.Seller, role: null));
         Assert.Equal(["Ahmet Atölye", "Mehmet Demir"], await ListedAsync(Owner, role: null));
-        Assert.Equal(["Ahmet Atölye", "Mehmet Demir"], await ListedAsync(shop.Officer, role: null));
+        Assert.Equal(["Ahmet Atölye", "Mehmet Demir"], await ListedAsync(tenant.Officer, role: null));
         Assert.Equal(["Ahmet Atölye"], await ListedAsync(Owner, CounterpartyRole.Workshop));
 
         // Asking for the workshops by name gets a seller nothing, not a refusal that confirms there are some.
-        Assert.Empty(await ListedAsync(shop.Seller, CounterpartyRole.Workshop));
+        Assert.Empty(await ListedAsync(tenant.Seller, CounterpartyRole.Workshop));
 
         // The two lists the screens draw: the customers' holds no supplier, the suppliers' no customer.
         Assert.Equal(["Mehmet Demir"], await ListedAsync(Owner, CounterpartyRole.Customer));
         Assert.Equal(["Ahmet Atölye"], await ListedAsync(Owner, role: null, suppliersOnly: true));
-        Assert.Equal(["Ahmet Atölye"], await ListedAsync(shop.Officer, role: null, suppliersOnly: true));
-        Assert.Empty(await ListedAsync(shop.Seller, role: null, suppliersOnly: true));
+        Assert.Equal(["Ahmet Atölye"], await ListedAsync(tenant.Officer, role: null, suppliersOnly: true));
+        Assert.Empty(await ListedAsync(tenant.Seller, role: null, suppliersOnly: true));
 
         Assert.Equal(["Ahmet Atölye"], await FoundAsync(Owner, "Ahmet", suppliersOnly: true));
         Assert.Equal(["Ahmet Atölye"], await FoundAsync(Owner, "Ahmet", suppliersOnly: false));
         Assert.Empty(await FoundAsync(Owner, "Mehmet", suppliersOnly: true));
-        Assert.Empty(await FoundAsync(shop.Seller, "Ahmet", suppliersOnly: true));
-        Assert.Empty(await FoundAsync(shop.Seller, "Ahmet", suppliersOnly: false));
-        Assert.Equal(["Mehmet Demir"], await FoundAsync(shop.Seller, "Mehmet", suppliersOnly: false));
+        Assert.Empty(await FoundAsync(tenant.Seller, "Ahmet", suppliersOnly: true));
+        Assert.Empty(await FoundAsync(tenant.Seller, "Ahmet", suppliersOnly: false));
+        Assert.Equal(["Mehmet Demir"], await FoundAsync(tenant.Seller, "Mehmet", suppliersOnly: false));
     }
 
     /// <summary>
@@ -255,39 +248,39 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
     [RequiresDockerFact]
     public async Task TheWorkshopsCardAndAccount_ReadAsNotFound_ToASeller()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
         var from = Morning.AddDays(-30);
         var to = Morning.AddDays(1);
 
-        await using var asSeller = fixture.CreateContext(shop.Seller);
+        await using var asSeller = fixture.CreateContext(tenant.Seller);
 
         var card = await new GetCounterpartyByIdQueryHandler(
             asSeller,
-            shop.Seller,
+            tenant.Seller,
             new FixedTimeProvider(Morning)
-        ).Handle(new GetCounterpartyByIdQuery(shop.WorkshopId), CancellationToken.None);
+        ).Handle(new GetCounterpartyByIdQuery(tenant.WorkshopId), CancellationToken.None);
         var entries = await new GetCurrentAccountEntriesQueryHandler(
             asSeller,
-            shop.Seller,
-            new SaleInvoiceBadges(asSeller, shop.Seller)
-        ).Handle(new GetCurrentAccountEntriesQuery { CounterpartyId = shop.WorkshopId }, CancellationToken.None);
+            tenant.Seller,
+            new SaleInvoiceBadges(asSeller, tenant.Seller)
+        ).Handle(new GetCurrentAccountEntriesQuery { CounterpartyId = tenant.WorkshopId }, CancellationToken.None);
         var statement = await StatementLoader.LoadAsync(
             asSeller,
-            shop.Seller,
-            shop.WorkshopId,
+            tenant.Seller,
+            tenant.WorkshopId,
             SettlementUnit.PureGoldGram,
             from,
             to,
             CancellationToken.None
         );
-        var standing = await new GetCounterpartyCreditStandingQueryHandler(asSeller, shop.Seller).Handle(
-            new GetCounterpartyCreditStandingQuery { CounterpartyId = shop.WorkshopId },
+        var standing = await new GetCounterpartyCreditStandingQueryHandler(asSeller, tenant.Seller).Handle(
+            new GetCounterpartyCreditStandingQuery { CounterpartyId = tenant.WorkshopId },
             CancellationToken.None
         );
 
-        Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, card.Error.Code);
-        Assert.Equal(CurrentAccountErrors.NotFound(shop.WorkshopId).Code, entries.Error.Code);
-        Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, statement.Error.Code);
+        Assert.Equal(CounterpartyErrors.NotFound(tenant.WorkshopId).Code, card.Error.Code);
+        Assert.Equal(CurrentAccountErrors.NotFound(tenant.WorkshopId).Code, entries.Error.Code);
+        Assert.Equal(CounterpartyErrors.NotFound(tenant.WorkshopId).Code, statement.Error.Code);
         // No account is an answer the counter can use, and it is the one a hidden account gives too.
         Assert.Empty(standing.Value.Balances);
 
@@ -298,11 +291,11 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             asOwner,
             Owner,
             new FixedTimeProvider(Morning)
-        ).Handle(new GetCounterpartyByIdQuery(shop.WorkshopId), CancellationToken.None);
+        ).Handle(new GetCounterpartyByIdQuery(tenant.WorkshopId), CancellationToken.None);
         var ownersStatement = await StatementLoader.LoadAsync(
             asOwner,
             Owner,
-            shop.WorkshopId,
+            tenant.WorkshopId,
             SettlementUnit.PureGoldGram,
             from,
             to,
@@ -315,26 +308,26 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
         // And the customer's own card is the seller's to read, as it always was.
         var counterpartiesCard = await new GetCounterpartyByIdQueryHandler(
             asSeller,
-            shop.Seller,
+            tenant.Seller,
             new FixedTimeProvider(Morning)
-        ).Handle(new GetCounterpartyByIdQuery(shop.CounterpartyId), CancellationToken.None);
+        ).Handle(new GetCounterpartyByIdQuery(tenant.CounterpartyId), CancellationToken.None);
 
         Assert.Equal(CounterpartyRole.Customer, counterpartiesCard.Value.Role);
     }
 
     /// <summary>
     /// The balance list and its totals: a seller's list has no workshop on it, and its totals carry
-    /// nothing the shop owes one — under any filter.
+    /// nothing the tenant owes one — under any filter.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheBalanceListAndItsTotals_LeaveTheWorkshopOut_ForASeller()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        Assert.Equal(["Mehmet Demir"], await BalanceRowsAsync(shop.Seller, role: null));
-        Assert.Empty(await BalanceRowsAsync(shop.Seller, CounterpartyRole.Workshop));
+        Assert.Equal(["Mehmet Demir"], await BalanceRowsAsync(tenant.Seller, role: null));
+        Assert.Empty(await BalanceRowsAsync(tenant.Seller, CounterpartyRole.Workshop));
 
-        var sellers = await TotalsAsync(shop.Seller, role: null);
+        var sellers = await TotalsAsync(tenant.Seller, role: null);
         Assert.Equal(new CurrentAccountBalanceTotalDto(SettlementUnit.TRY, 5_000.00m, 0m), Assert.Single(sellers));
 
         // The owner's book: who to call and whom to pay, never netted, never across units.
@@ -364,15 +357,15 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
     [RequiresDockerFact]
     public async Task TheRole_IsTheOwnersToSet_AndIsLockedOnceGoodsWereBought()
     {
-        var shop = await SeedAsync();
+        var tenant = await SeedAsync();
 
-        await using (var asSeller = fixture.CreateContext(shop.Seller))
+        await using (var asSeller = fixture.CreateContext(tenant.Seller))
         {
             // Money over the counter is the one thing a seller may post to an account, into the kasa
             // they work — so it is the posting that has to be refused by the card, not by their role.
             var posted = await new PostCurrentAccountEntryCommandHandler(
                 asSeller,
-                shop.Seller,
+                tenant.Seller,
                 new VaultPosting(asSeller),
                 new FixedTimeProvider(Morning),
                 FakeScreening.Passing(),
@@ -380,22 +373,22 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
                 IdentificationGates.For(asSeller, new FixedTimeProvider(Morning))
             ).Handle(
                 new PostCurrentAccountEntryCommand(
-                    shop.WorkshopId,
+                    tenant.WorkshopId,
                     SettlementUnit.TRY,
                     100m,
                     CurrentAccountEntryType.Collection,
                     Direction: null,
                     OccurredAt: null,
-                    VaultId: shop.KasaId,
+                    VaultId: tenant.KasaId,
                     Description: null
                 ),
                 CancellationToken.None
             );
-            Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, posted.Error.Code);
+            Assert.Equal(CounterpartyErrors.NotFound(tenant.WorkshopId).Code, posted.Error.Code);
 
             var created = await new CreateCounterpartyCommandHandler(
                 asSeller,
-                shop.Seller,
+                tenant.Seller,
                 new FixedTimeProvider(Morning),
                 FakeScreening.Passing(),
                 NullLogger<CreateCounterpartyCommandHandler>.Instance
@@ -405,7 +398,7 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             // A seller may still add the customer in front of them.
             var counterparty = await new CreateCounterpartyCommandHandler(
                 asSeller,
-                shop.Seller,
+                tenant.Seller,
                 new FixedTimeProvider(Morning),
                 FakeScreening.Passing(),
                 NullLogger<CreateCounterpartyCommandHandler>.Instance
@@ -414,20 +407,20 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
 
             var promoted = await new UpdateCounterpartyCommandHandler(
                 asSeller,
-                shop.Seller,
+                tenant.Seller,
                 FakeScreening.Passing(),
                 NullLogger<UpdateCounterpartyCommandHandler>.Instance
-            ).Handle(Edit(shop.CounterpartyId, "Mehmet Demir", CounterpartyRole.Wholesaler), CancellationToken.None);
+            ).Handle(Edit(tenant.CounterpartyId, "Mehmet Demir", CounterpartyRole.Wholesaler), CancellationToken.None);
             Assert.Equal(CounterpartyErrors.RoleIsSupervised.Code, promoted.Error.Code);
 
             // The workshop's card is not there for a seller to edit at all.
             var edited = await new UpdateCounterpartyCommandHandler(
                 asSeller,
-                shop.Seller,
+                tenant.Seller,
                 FakeScreening.Passing(),
                 NullLogger<UpdateCounterpartyCommandHandler>.Instance
-            ).Handle(Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Workshop), CancellationToken.None);
-            Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, edited.Error.Code);
+            ).Handle(Edit(tenant.WorkshopId, "Ahmet Atölye", CounterpartyRole.Workshop), CancellationToken.None);
+            Assert.Equal(CounterpartyErrors.NotFound(tenant.WorkshopId).Code, edited.Error.Code);
         }
 
         await using var asOwner = fixture.CreateContext(Owner);
@@ -438,7 +431,7 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             Owner,
             FakeScreening.Passing(),
             NullLogger<UpdateCounterpartyCommandHandler>.Instance
-        ).Handle(Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Wholesaler), CancellationToken.None);
+        ).Handle(Edit(tenant.WorkshopId, "Ahmet Atölye", CounterpartyRole.Wholesaler), CancellationToken.None);
         Assert.True(relabelled.IsSuccess, relabelled.IsFailure ? relabelled.Error.Code : null);
 
         var demoted = await new UpdateCounterpartyCommandHandler(
@@ -446,7 +439,7 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
             Owner,
             FakeScreening.Passing(),
             NullLogger<UpdateCounterpartyCommandHandler>.Instance
-        ).Handle(Edit(shop.WorkshopId, "Ahmet Atölye", CounterpartyRole.Customer), CancellationToken.None);
+        ).Handle(Edit(tenant.WorkshopId, "Ahmet Atölye", CounterpartyRole.Customer), CancellationToken.None);
         Assert.Equal(CounterpartyErrors.RoleLockedByPurchases.Code, demoted.Error.Code);
     }
 

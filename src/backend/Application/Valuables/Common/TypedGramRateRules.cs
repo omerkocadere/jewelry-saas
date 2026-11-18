@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Valuables.Common;
 
-/// <summary>What a has gram rate somebody typed is allowed to be — at the counter or on the shop's board.</summary>
+/// <summary>What a has gram rate somebody typed is allowed to be — at the counter or on the tenant's board.</summary>
 /// <remarks>
 /// <para><b>Three rules rather than one</b>, because three different things can be wrong with a number
 /// and a person told the wrong one retypes the same figure: zero (a divisor, and a board valued at zero
@@ -14,7 +14,7 @@ namespace KuyumSmart.Application.Valuables.Common;
 ///
 /// <para><b>One copy for both places a rate can be typed.</b> Written per validator the two drifted: one
 /// answered a zero with FluentValidation's stock sentence instead of the app's own. A <c>null</c> rate
-/// passes all three — on the shop's board that is "follow the feed" — and the last-known read, a single
+/// passes all three — on the tenant's board that is "follow the feed" — and the last-known read, a single
 /// indexed row, runs only for a figure above zero.</para>
 /// </remarks>
 internal static class TypedGramRateRules

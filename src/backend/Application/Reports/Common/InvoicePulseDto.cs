@@ -12,7 +12,8 @@ public record InvoicePulseTotalsDto
 }
 
 /// <summary>
-/// What the shop invoiced today, this week and this month — the dashboard's answer to "kaç fatura kestim, kaç liralık".
+/// What the tenant invoiced today, this week and this month — the dashboard's answer to "kaç fatura kestim, kaç
+/// liralık".
 /// </summary>
 /// <remarks>
 /// <para><b>Issued only.</b> An invoice still on its way, one PayFlex refused and one that could not be made are not
@@ -25,8 +26,8 @@ public record InvoicePulseTotalsDto
 public record InvoicePulseDto
 {
     /// <summary>
-    /// The mode the shop invoices in. A demo's invoices and a test's are counted like any other, and the screen has to
-    /// be able to say which they are — "3 fatura" over a demo is not three invoices at the tax office.
+    /// The mode the tenant invoices in. A demo's invoices and a test's are counted like any other, and the screen has
+    /// to be able to say which they are — "3 fatura" over a demo is not three invoices at the tax office.
     /// </summary>
     public InvoicingMode Mode { get; init; }
 

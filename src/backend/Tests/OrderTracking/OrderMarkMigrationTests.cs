@@ -15,7 +15,7 @@ public class OrderMarkMigrationTests(SqlServerFixture fixture)
     private static readonly DateTimeOffset Late = new(2026, 10, 20, 10, 0, 0, TimeSpan.Zero);
 
     /// <summary>
-    /// An order whose pieces were marked at 10:00 and 09:00 is marked from 09:00 — the moment the shop first marked any of
+    /// An order whose pieces were marked at 10:00 and 09:00 is marked from 09:00 — the moment the tenant first marked any of
     /// it; an order with no marked piece stays unmarked.
     /// </summary>
     [RequiresDockerFact]

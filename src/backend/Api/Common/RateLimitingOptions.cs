@@ -37,15 +37,15 @@ public sealed class RateLimitingOptions
     public RateLimit Register { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromHours(1) };
 
     /// <summary>Anonymous product scan, per client IP — enumerating codes to scrape another tenant's catalog. A
-    /// signed-in seller reading the shop's own pieces spends <see cref="StaffScan"/> instead; a request that asks for
+    /// signed-in seller reading the tenant's own pieces spends <see cref="StaffScan"/> instead; a request that asks for
     /// another tenant's catalogue stays here, signed in or not.</summary>
     [ValidateObjectMembers]
     public RateLimit PublicScan { get; init; } = new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) };
 
     /// <summary>
-    /// The same scan, read by a signed-in caller for the shop's own pieces (not <c>codeType=AnyTenant</c>) — a till
+    /// The same scan, read by a signed-in caller for the tenant's own pieces (not <c>codeType=AnyTenant</c>) — a till
     /// sweeping barcodes, a seller counting a shelf with a reader — per user. A seller sweeping a tray reads one to two pieces a
-    /// second in bursts, so the public budget would refuse the counter it was never meant for; and a whole shop sits
+    /// second in bursts, so the public budget would refuse the counter it was never meant for; and a whole tenant sits
     /// behind one address, so counting by network would pool its tills and its customers into one bucket. Sized below <see cref="Global"/> (300 a minute across
     /// every endpoint), which still stands above it.
     /// </summary>
@@ -65,28 +65,40 @@ public sealed class RateLimitingOptions
     [ValidateObjectMembers]
     public RateLimit AiGeneration { get; init; } = new() { PermitLimit = 15, Window = TimeSpan.FromMinutes(1) };
 
-    /// <summary>forgotPassword and resendConfirmationEmail, per client IP — inbox-bombing a victim.</summary>
+    /// <summary>
+    /// A signed-in account changing its own password, per user. Each attempt checks the current password, and a wrong
+    /// one does not count towards the account's lockout, so a stolen session could otherwise guess the password it does
+    /// not know at the global rate. The owner changes it once and retries a typo or two.
+    /// </summary>
     [ValidateObjectMembers]
-    public RateLimit SensitiveEmail { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) };
+    public RateLimit PasswordChange { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) };
+
+    /// <summary>
+    /// An admin resetting another account's password, per user. Each reset sets a password with no current one and ends
+    /// that account's sessions, so a session that is not its admin's could take a whole staff's accounts in a minute. An
+    /// admin resets one or two at a time, a few for a new store.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit PasswordReset { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) };
 
     /// <summary>
     /// A TV opening a pairing code, per client network. Each code holds server memory for ten minutes; a TV
-    /// opens one every ten minutes, and a shop setting up ten TVs opens ten at once. Polling for a claim is
+    /// opens one every ten minutes, and a tenant setting up ten TVs opens ten at once. Polling for a claim is
     /// not counted here — it holds nothing and answers only to the code's own secret.
     /// </summary>
     [ValidateObjectMembers]
     public RateLimit PriceScreenCode { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) };
 
     /// <summary>
-    /// A shop admin claiming a TV's code, per user. A jeweler types a code or two; a script guessing codes
-    /// that other shops' TVs are showing types hundreds.
+    /// A tenant admin claiming a TV's code, per user. A jeweler types a code or two; a script guessing codes
+    /// that other tenants' TVs are showing types hundreds.
     /// </summary>
     [ValidateObjectMembers]
     public RateLimit PriceScreenClaim { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) };
 
     /// <summary>
     /// Saving an integration's credentials (ikas), per tenant. Each attempt calls the channel with the typed
-    /// credentials; a wrong secret tried over and over is how a shop trips ikas's error-rate block (over 25% failed
+    /// credentials; a wrong secret tried over and over is how a tenant trips ikas's error-rate block (over 25% failed
     /// calls in an hour locks the app out for an hour) and how a script would probe secrets through us. An owner
     /// connects once and retries a typo or two.
     /// </summary>
@@ -95,11 +107,11 @@ public sealed class RateLimitingOptions
         new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) };
 
     /// <summary>
-    /// A platform admin saving a shop's PayFlex account, per user. Each attempt logs in at PayFlex with the typed
+    /// A platform admin saving a tenant's PayFlex account, per user. Each attempt logs in at PayFlex with the typed
     /// password and asks it for every prefix; a wrong password tried over and over — a retry loop, a script, a stolen
-    /// session — can get the shop's institution locked, or this server's address blocked by PayFlex. An admin sets up a
-    /// few shops in a row and retries a typo or two. Per user rather than per shop: the caller has no shop, and the
-    /// budget follows whoever is typing.
+    /// session — can get the tenant's institution locked, or this server's address blocked by PayFlex. An admin sets up
+    /// a few tenants in a row and retries a typo or two. Per user rather than per tenant: the caller has no tenant, and
+    /// the budget follows whoever is typing.
     /// </summary>
     [ValidateObjectMembers]
     public RateLimit PlatformCredentials { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) };

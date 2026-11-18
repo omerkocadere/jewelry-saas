@@ -3,7 +3,7 @@ import { isMetalUnit } from '@shared/money';
 import { fromMilyem, toMilyem } from '@shared/utils/product-helpers';
 
 /**
- * The units a line's labour may be quoted in: milyem of fine gold, or a money the shop prices in.
+ * The units a line's labour may be quoted in: milyem of fine gold, or a money the tenant prices in.
  *
  * <p>Mirrors `StockPurchaseLine.IsLabourUnit`. Fine silver is out because the goods are gold, and
  * sterling because nothing quotes it — offering either would be a choice the server only refuses.</p>

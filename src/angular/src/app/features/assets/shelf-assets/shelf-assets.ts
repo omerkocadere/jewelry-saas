@@ -15,16 +15,16 @@ import { RegisterHeading } from '../register-heading/register-heading';
  * <p><b>Two figures a hallmark row and no third between them.</b> The gram is what a scale read; the has
  * is what a fiş would count those pieces at — net gram × (ayar + işçilik), the same figure the dashboard
  * counts the same case at. The row deliberately carries no <i>third</i> figure for the physical metal
- * inside the pieces, so there is nothing to subtract: the difference between the two is the shop's own
+ * inside the pieces, so there is nothing to subtract: the difference between the two is the tenant's own
  * labour, and side by side it reads as a permanent fake loss on every piece it has ever made.</p>
  *
- * <p><b>The has is absent, not nought, for a reader who may not see what the shop paid.</b> It spends
+ * <p><b>The has is absent, not nought, for a reader who may not see what the tenant paid.</b> It spends
  * each piece's işçilik, which is the cost, so the server withholds it (<c>ProductConfidentiality</c>) and
  * sends <code>null</code>; the pieces and the grams stay. A withheld figure printed as 0,000 would be the
  * dishonest half of an honest gate — and so would a bar, which is the same figure drawn.</p>
  *
  * <p><b>Fixed-cost stock is an asset here, not an apology.</b> A watch, a strap, a gift item: priced by
- * the piece, holding no gold to weigh, and still stock the shop owns. Its cost may sit here for the
+ * the piece, holding no gold to weigh, and still stock the tenant owns. Its cost may sit here for the
  * reason it may not sit on a hallmark row: there is no metal figure beside it to be subtracted from.</p>
  *
  * <p><b>A missing ayar is a fault, and reads as one.</b> A gram-based piece with no metal, hallmark,
@@ -56,7 +56,7 @@ export class ShelfAssets {
   protected readonly fixed = computed(() => this.shelf().fixed);
 
   /**
-   * Whether the shelves hold nothing at all. Fixed-cost stock counts: a shop selling only watches has a
+   * Whether the shelves hold nothing at all. Fixed-cost stock counts: a tenant selling only watches has a
    * full shelf and no hallmark row, and "rafta ürün yok" over a dozen of them would erase them.
    */
   protected readonly isEmpty = computed(

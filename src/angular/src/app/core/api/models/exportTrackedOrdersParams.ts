@@ -5,9 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CallFilter } from './callFilter';
+import type { CarrierStep } from './carrierStep';
 import type { CatalogFulfilment } from './catalogFulfilment';
 import type { ExportFormat } from './exportFormat';
 import type { OrderChannel } from './orderChannel';
+import type { OrderDate } from './orderDate';
 import type { OrderKind } from './orderKind';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderPaymentStatus } from './orderPaymentStatus';
@@ -18,11 +21,14 @@ export type ExportTrackedOrdersParams = {
   Statuses?: TrackedOrderStatus[];
   From?: string;
   To?: string;
-  CallBackDue?: boolean;
+  DateOf?: OrderDate;
+  Call?: CallFilter;
   CustomerKey?: string;
   PaymentMethod?: OrderPaymentMethod;
   PaymentStatus?: OrderPaymentStatus;
   PaymentNote?: string;
+  OrderNote?: string;
+  CancelReason?: string;
   Channel?: OrderChannel;
   Kind?: OrderKind;
   ProductKindId?: number;
@@ -32,12 +38,16 @@ export type ExportTrackedOrdersParams = {
   ChainType?: string;
   Size?: string;
   Figure?: string;
+  Plating?: string;
   SearchIn?: OrderSearchScope;
-  StageId?: number;
+  StageIds?: number[];
   WithoutStage?: boolean;
   UpdatedOnly?: boolean;
   UrgentOnly?: boolean;
   DuplicatesOnly?: boolean;
+  ConflictsOnly?: boolean;
+  DhlConflictsOnly?: boolean;
+  CarrierSteps?: CarrierStep[];
   City?: string;
   District?: string;
   SearchTerm?: string;

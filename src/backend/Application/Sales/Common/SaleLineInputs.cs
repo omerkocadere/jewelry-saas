@@ -17,7 +17,7 @@ namespace KuyumSmart.Application.Sales.Common;
 /// </param>
 /// <remarks>
 /// The pure-gold weight is deliberately <b>not</b> here. It is physics, computable from the karat or
-/// the coin catalog, and a client that could send it could tell the shop it received more metal than
+/// the coin catalog, and a client that could send it could tell the tenant it received more metal than
 /// it did.
 /// </remarks>
 public sealed record SaleItemInput(
@@ -61,7 +61,7 @@ public sealed record SaleItemInput(
 /// <remarks>
 /// <see cref="SaleDocumentTender.RateUsed"/> is not here either — the handler asks
 /// <c>IValuationService</c> for the market rate at the moment the fiş closes. A client-supplied rate
-/// would be a record of what the shop was told it was quoted.
+/// would be a record of what the tenant was told it was quoted.
 /// </remarks>
 public sealed record SaleTenderInput(
     TenderKind TenderKind,
@@ -145,9 +145,9 @@ internal static class SaleLines
     ///
     /// <para><b>Every tender counts, wherever it settles.</b> Card and transfer lines were exempt once,
     /// on the grounds that they never reach a drawer — true of the çekmece, and never the reason the
-    /// rule exists. What washes is the <i>shop's</i> holding: money at the shop's bank is the same
+    /// rule exists. What washes is the <i>tenant's</i> holding: money at the tenant's bank is the same
     /// <c>CASH:TRY</c> as money in the till. So ₺5.000 counted out of the drawer against ₺5.000 arriving
-    /// on a card leaves the shop holding what it held, to the lira — the banknote-for-banknote wash at a
+    /// on a card leaves the tenant holding what it held, to the lira — the banknote-for-banknote wash at a
     /// smaller scale, and refused as the same thing.</para>
     ///
     /// <para><b>What is not a collision:</b> two tenders. The intersection is taken between what the

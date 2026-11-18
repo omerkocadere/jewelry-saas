@@ -1,8 +1,8 @@
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.GetSettings;
+using KuyumSmart.Application.Tenants.Logo;
 using KuyumSmart.Application.Tenants.UpdateAllowPublicProducts;
 using KuyumSmart.Application.Tenants.UpdateCurrency;
-using KuyumSmart.Application.Tenants.Logo;
 using KuyumSmart.Application.Tenants.UpdateLabelDefaults;
 using KuyumSmart.Application.Tenants.UpdatePriceScreenCurrencies;
 using KuyumSmart.Application.Tenants.UpdateSellerLatitude;
@@ -63,10 +63,10 @@ public class Settings : IEndpointGroup
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
-    /// <summary>Upload or replace the shop's logo</summary>
+    /// <summary>Upload or replace the tenant's logo</summary>
     /// <remarks>
     /// PNG, JPEG or WebP; kept as WebP at most 512 px on its longest side, transparency preserved. Returns
-    /// its URL. Shown in the header of the shop's price screens. Requires TenantAdmin.
+    /// its URL. Shown in the header of the tenant's price screens. Requires TenantAdmin.
     /// </remarks>
     internal static async Task<IResult> UploadTenantLogo(IFormFile file, ISender sender, CancellationToken ct)
     {
@@ -75,29 +75,32 @@ public class Settings : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Remove the shop's logo</summary>
-    /// <remarks>Price screens show the shop's name in its place. Requires TenantAdmin.</remarks>
+    /// <summary>Remove the tenant's logo</summary>
+    /// <remarks>Price screens show the tenant's name in its place. Requires TenantAdmin.</remarks>
     internal static async Task<IResult> RemoveTenantLogo(ISender sender)
     {
         var result = await sender.Send(new RemoveTenantLogoCommand());
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Turn the dollar and euro rows on the shop's price screens on or off</summary>
+    /// <summary>Turn the dollar and euro rows on the tenant's price screens on or off</summary>
     /// <remarks>
     /// Turning them on requires acceptLegalNotice: a screen quoting exchange rates can be taken as evidence
     /// of unlicensed currency trade. Who accepted and when is recorded. Requires TenantAdmin.
     /// </remarks>
-    internal static async Task<IResult> UpdatePriceScreenCurrencies(ISender sender, UpdatePriceScreenCurrenciesCommand command)
+    internal static async Task<IResult> UpdatePriceScreenCurrencies(
+        ISender sender,
+        UpdatePriceScreenCurrenciesCommand command
+    )
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Set how far outside the shop's own price staff may close a deal</summary>
+    /// <summary>Set how far outside the tenant's own price staff may close a deal</summary>
     /// <remarks>
-    /// A percentage, both directions: selling, the floor is the label less this; buying, the ceiling is the shop's
-    /// standard plus it. Zero means the shop's figure is the limit. Owners are not bound by it. Requires TenantAdmin.
+    /// A percentage, both directions: selling, the floor is the label less this; buying, the ceiling is the tenant's
+    /// standard plus it. Zero means the tenant's figure is the limit. Owners are not bound by it. Requires TenantAdmin.
     /// </remarks>
     internal static async Task<IResult> UpdateSellerLatitude(ISender sender, UpdateSellerLatitudeCommand command)
     {

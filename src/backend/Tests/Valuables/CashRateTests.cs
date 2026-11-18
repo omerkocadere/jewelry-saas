@@ -18,15 +18,15 @@ public class CashRateTests
     };
 
     [Fact]
-    public void TakingANoteIn_PaysTheBid_LessTheShopsMargin() =>
+    public void TakingANoteIn_PaysTheBid_LessTheTenantsMargin() =>
         Assert.Equal(40.90m, ValuationRates.CashPayableRate(Bid, Ask, Spread, ValuationSide.Buy));
 
     [Fact]
-    public void HandingANoteOut_ChargesTheAsk_PlusTheShopsMargin() =>
+    public void HandingANoteOut_ChargesTheAsk_PlusTheTenantsMargin() =>
         Assert.Equal(41.45m, ValuationRates.CashPayableRate(Bid, Ask, Spread, ValuationSide.Sell));
 
     [Fact]
-    public void WithoutAShopRow_TheMarketsOwnSidesApply()
+    public void WithoutATenantRow_TheMarketsOwnSidesApply()
     {
         Assert.Equal(Bid, ValuationRates.CashPayableRate(Bid, Ask, rate: null, ValuationSide.Buy));
         Assert.Equal(Ask, ValuationRates.CashPayableRate(Bid, Ask, rate: null, ValuationSide.Sell));

@@ -21,7 +21,7 @@ import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { InvoicingSettings } from './invoicing-settings';
 
-/** A shop invoicing by itself, its rule and seller saved. */
+/** A tenant invoicing by itself, its rule and seller saved. */
 const SAVED: InvoicingSettingsDto = {
   mode: 'Simulation',
   laborSharePercent: 20,
@@ -51,7 +51,7 @@ const SAVED: InvoicingSettingsDto = {
   vatPercent: 20,
 };
 
-/** A shop that only sells over the counter: no share set, no site, nothing shipped. */
+/** A tenant that only sells over the counter: no share set, no site, nothing shipped. */
 const COUNTER_ONLY: InvoicingSettingsDto = {
   ...SAVED,
   laborSharePercent: null,
@@ -165,7 +165,7 @@ describe('InvoicingSettings', () => {
     expect(page.ruleForm.seller.taxOffice().value()).toBe('Erenköy');
   });
 
-  it('asks a shop with online orders for the site, the carrier and the automatic run', async () => {
+  it('asks a tenant with online orders for the site, the carrier and the automatic run', async () => {
     const { el } = await render(['Core', 'Marketplace']);
 
     expect(el.querySelector('#sellerWeb')).not.toBeNull();
@@ -192,12 +192,16 @@ describe('InvoicingSettings', () => {
   it('starts the run from the day picked, and says so before it does', async () => {
     const { page } = await render(['Core', 'Marketplace'], { ...SAVED, autoIssueEnabled: false });
     const confirm = TestBed.inject(ConfirmDialogHelper).confirmAction as Mock;
-    const switchOn = TestBed.inject(MarketplaceInvoicingService).setInvoiceAutoIssue as unknown as Mock;
+    const switchOn = TestBed.inject(MarketplaceInvoicingService)
+      .setInvoiceAutoIssue as unknown as Mock;
 
     page.autoFrom.set(new Date(2026, 9, 18));
     page.turnAutoOn();
 
-    const [action, options] = confirm.mock.calls[0] as [() => Observable<unknown>, { message: string }];
+    const [action, options] = confirm.mock.calls[0] as [
+      () => Observable<unknown>,
+      { message: string },
+    ];
     expect(options.message).toContain('invoicing.auto.confirm.from.day');
     await firstValueFrom(action());
     expect(switchOn).toHaveBeenCalledWith({ enabled: true, fromDay: '2026-10-18' });
@@ -207,11 +211,15 @@ describe('InvoicingSettings', () => {
   it('starts the run from the moment it is switched on when no day is picked', async () => {
     const { page } = await render(['Core', 'Marketplace'], { ...SAVED, autoIssueEnabled: false });
     const confirm = TestBed.inject(ConfirmDialogHelper).confirmAction as Mock;
-    const switchOn = TestBed.inject(MarketplaceInvoicingService).setInvoiceAutoIssue as unknown as Mock;
+    const switchOn = TestBed.inject(MarketplaceInvoicingService)
+      .setInvoiceAutoIssue as unknown as Mock;
 
     page.turnAutoOn();
 
-    const [action, options] = confirm.mock.calls[0] as [() => Observable<unknown>, { message: string }];
+    const [action, options] = confirm.mock.calls[0] as [
+      () => Observable<unknown>,
+      { message: string },
+    ];
     expect(options.message).toContain('invoicing.auto.confirm.from.now');
     await firstValueFrom(action());
     expect(switchOn).toHaveBeenCalledWith({ enabled: true, fromDay: undefined });
@@ -256,7 +264,7 @@ describe('InvoicingSettings', () => {
     expect(el.querySelector('p-accordion-header')?.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('asks a counter-only shop for none of what only an online order’s invoice needs', async () => {
+  it('asks a counter-only tenant for none of what only an online order’s invoice needs', async () => {
     const { el } = await render(['Core'], COUNTER_ONLY);
 
     expect(el.querySelector('#sellerTitle')).not.toBeNull();
@@ -278,7 +286,7 @@ describe('InvoicingSettings', () => {
     expect(update.mock.calls[0][0].onlineItemName).toBe('Özel tasarım takı');
   });
 
-  it('does not save a shop with online orders whose product name was emptied', async () => {
+  it('does not save a tenant with online orders whose product name was emptied', async () => {
     const { page, update, submit } = await render(['Core', 'Marketplace']);
 
     page.ruleForm.onlineItemName().value.set('');
@@ -298,7 +306,7 @@ describe('InvoicingSettings', () => {
     expect(said('counter-law')).toBe('invoicing.rule.law');
   });
 
-  it('saves a counter-only shop’s seller with no share, no site and no carrier', async () => {
+  it('saves a counter-only tenant’s seller with no share, no site and no carrier', async () => {
     const { update, submit } = await render(['Core'], COUNTER_ONLY);
 
     await submit();
@@ -311,7 +319,7 @@ describe('InvoicingSettings', () => {
     });
   });
 
-  it('does not save a shop with online orders without the share its orders are split by', async () => {
+  it('does not save a tenant with online orders without the share its orders are split by', async () => {
     const { update, submit } = await render(['Marketplace'], COUNTER_ONLY);
 
     await submit();
@@ -322,7 +330,7 @@ describe('InvoicingSettings', () => {
   /**
    * The share typed through the box PrimeNG draws, not written to the field. A bound handed to that
    * box is a clamp: as focus leaves it, and on Enter, a figure outside the bound becomes the bound and
-   * the form is told the bound. Here that was the shop's rule saved at the bound by an owner who typed
+   * the form is told the bound. Here that was the tenant's rule saved at the bound by an owner who typed
    * 150 (then the bound, now 30 %), and at 0,01 % by one who typed 0 — the share every online order's
    * invoice is then split by.
    */
@@ -471,8 +479,8 @@ describe('InvoicingSettings', () => {
       expect(el.querySelector('[data-testid="counter-not-ready"]')).toBeNull();
     });
 
-    it('asks nothing of the counter for a shop that has none', async () => {
-      // Online orders only: a fiş is no concern of this shop's, so neither is whether it can be invoiced.
+    it('asks nothing of the counter for a tenant that has none', async () => {
+      // Online orders only: a fiş is no concern of this tenant's, so neither is whether it can be invoiced.
       const { el } = await render(['Marketplace'], { ...SAVED, canIssueCounter: false });
 
       expect(el.querySelector('[data-testid="counter-not-ready"]')).toBeNull();

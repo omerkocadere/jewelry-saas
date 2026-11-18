@@ -105,7 +105,7 @@ export class TransferAlertsStore {
   readonly pendingCount = heldCount(() => this.session.canManageStore(), this.pendingCountResource);
 
   /**
-   * Kasa transfers awaiting this user. Every shop role may have one — whoever works a target kasa
+   * Kasa transfers awaiting this user. Every tenant role may have one — whoever works a target kasa
    * accepts — so this asks `hasTenantRole`, the mirror of the endpoint's policy, and not
    * `canManageStore`, which keeps a seller out of the product queue they have no part in.
    */

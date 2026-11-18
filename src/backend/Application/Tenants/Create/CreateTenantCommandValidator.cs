@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Users.Common;
+
 namespace KuyumSmart.Application.Tenants.Create;
 
 public sealed class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
@@ -14,7 +16,7 @@ public sealed class CreateTenantCommandValidator : AbstractValidator<CreateTenan
             .MaximumLength(256)
             .WithName(localizer["PropertyName.Email"]);
 
-        RuleFor(x => x.AdminPassword).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.Password"]);
+        RuleFor(x => x.AdminPassword).NewPassword(localizer).WithName(localizer["PropertyName.Password"]);
 
         RuleFor(x => x.AdminFirstName).MaximumLength(50).WithName(localizer["PropertyName.FirstName"]);
 

@@ -5,7 +5,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -32,7 +31,7 @@ namespace KuyumSmart.Tests.Reports;
 [Collection(SqlServerCollection.Name)]
 public class SalesDayBoundaryTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Now = new(2026, 9, 19, 9, 0, 0, TimeSpan.Zero);
 
@@ -67,12 +66,6 @@ public class SalesDayBoundaryTests(SqlServerFixture fixture)
             await db.Categories.ExecuteDeleteAsync();
             await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.ExecuteDeleteAsync();
-
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
 
             var store = new Store { TenantId = Tenant, Name = "Avcılar" };
             var rings = new Category { Code = "YUZ", Name = "Yüzük" };
@@ -139,7 +132,6 @@ public class SalesDayBoundaryTests(SqlServerFixture fixture)
         await using var context = fixture.CreateContext();
         var handler = new GetSalesReportQueryHandler(
             context,
-            new FakeCurrentUser(),
             SeededGoldCoinCatalog.Over(context),
             new FixedTimeProvider(Now)
         );
@@ -169,7 +161,6 @@ public class SalesDayBoundaryTests(SqlServerFixture fixture)
         await using var context = fixture.CreateContext();
         var handler = new GetSalesReportQueryHandler(
             context,
-            new FakeCurrentUser(),
             SeededGoldCoinCatalog.Over(context),
             new FixedTimeProvider(Now)
         );

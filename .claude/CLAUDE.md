@@ -1,7 +1,12 @@
 # KuyumSmart
 
-**Multi-tenant B2B SaaS** for jewelry stores — the counter (stock, sales, kasa, cari), AI product
-visuals, marketing content, online orders. Many shops share one instance under **strict tenant isolation**.
+**Multi-tenant B2B SaaS** for jewelers — the counter (stock, sales, kasa, cari), AI product
+visuals, marketing content, online orders. Many tenants share one instance under **strict tenant isolation**.
+
+**Vocabulary.** **Tenant** = the jeweler's business, the SaaS customer (`TenantId`). **Store** = one of its
+branches, a şube (`StoreId`). Code never calls the tenant "shop"; only ikas's web shop keeps that word
+(`IkasShop*`). `TenantVocabularyTests` and an ESLint rule refuse any other name that says it; the ESLint
+rule reads TypeScript only, so a template (`@let`, a template variable) is held by review.
 
 **Stack:** .NET 10 / C# 14 (Minimal API, EF Core, MediatR, Mapster) + Angular 22 (standalone, zoneless,
 PrimeNG 22, Tailwind v4, Signal Forms) + Orval.
@@ -21,41 +26,20 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
 > **AI Studio north-star — the world's #1 jewelry AI image tool.** Judge every AI Studio decision by
 > the **quality of the generated image**, not by whether the pipeline runs.
 
-> [!IMPORTANT]
-> **Mobile-first.** The jeweler works from a phone at the counter, customer waiting. Build the 375 px
-> layout first and widen it; a flow that needs a wide screen is broken. Verify at 375×667 before
-> calling a screen done (`frontend.md` → **Mobile-first**).
-
-- **Write it right, not patched.** Fix root causes; if the old shape is in the way, rewrite it.
-  Improve what you pass through, pragmatically.
-- **Verify, never assert.** No "this should work". Run the checks below and show the output.
-  Run every test and probe yourself, never hand the user homework; fix real review minors in the same
-  run (a skill's "defer minors" rule loses here). The closing report's open list holds only product
-  decisions, each as one plain yes/no.
-- **Judge against best practice, not convention.** A convention that is itself a smell (records under
-  `Interfaces/`, a god-component, a type that wraps nothing, logic in an endpoint or template) gets
-  fixed, not copied. Convention only breaks ties between equally correct options.
-- **Don't blindly agree**, the user's own instructions included. Check the source, say the verdict,
-  then act. Never delete an existing pattern until you've confirmed it isn't deliberate.
-- **No premature abstraction.** Before adding a type, layer or marker, show the simple version is wrong.
-- Latest .NET 10 / C# 14 / Angular 22 idioms only. Business logic stays out of endpoints, components
-  and templates. Raise real risks (tenant leaks, races, N+1), not theoretical ones.
-
-**Check the live source before writing code** — training data is stale even for familiar tech:
-
-| Area           | Source                                                                       |
-| -------------- | ---------------------------------------------------------------------------- |
-| .NET / EF / C# | `#context7` · `#microsoft-docs`                                              |
-| Angular        | `angular-developer` skill (carries `#angular-cli` and `ng`)                  |
-| PrimeNG        | `#primeng` MCP · `primeng:*` skills — majors break, so check `version` first |
+The jeweler works from a phone at the counter, customer waiting: mobile-first (the noktacode plugin's working rules) is the first test of
+every screen (`frontend.md` → **Mobile-first**).
 
 ## Never do
 
-- **Never trust a client-supplied tenant ID** — read `ICurrentUser.TenantId` from the auth claims. It
-  is **null for SuperAdmin**. `ITenantScoped` refuses every caller without one, so `TenantId!.Value` is
-  safe behind it and nowhere else; a request that also declares `IOpenToSuperAdmin` admits a shopless
-  SuperAdmin, so null-check there and in anything not tenant-scoped. Backend FluentValidation is
-  authoritative; frontend validation is UX.
+- **Never trust a client-supplied tenant ID** — read `ICurrentUser.TenantId` from the auth claims.
+  `ICurrentUser` says who is asking and is for authorization; its `TenantId` is **null for
+  SuperAdmin**. The data scope (`IDataScope`: `None`, `Tenant`, `Platform`) says whose rows a unit of
+  work reads and writes: the tenant filter, the stamp on a new row and the cache key all take it, and
+  a SuperAdmin's request runs in `Platform`, where it reads no tenant's rows unless it says
+  `AcrossTenants()` (`docs/platform/TENANT-ISOLATION.md`). `ITenantScoped` refuses every caller
+  without a tenant, so `TenantId!.Value` is safe behind it and nowhere else; a request that also
+  declares `IOpenToSuperAdmin` admits a tenantless SuperAdmin, so null-check there and in anything not
+  tenant-scoped. Backend FluentValidation is authoritative; frontend validation is UX.
 - **Never hand-edit `src/angular/src/app/core/api/`** — Orval generates it with `clean: true`, so
   anything added there is wiped. Regenerate it yourself after a contract change; never ask the user to.
 - **5122 and 4201 are the user's: use them if the work needs it, but leave them as you found
@@ -66,10 +50,7 @@ a matching file. Deep dives live in `docs/` (topic subfolders, `ls -R` it). Read
   5122 or the port empty: the user's own start then fails with "address already in use". Check
   the port first, another session may be on it; when 5122 is not needed, use another port
   (5123+, 4300+) and close it by PID.
-- **Every Claude session shares one working tree.** Never switch or create a branch unasked, never
-  leave anything staged in the real index. Commit through a private index (`GIT_INDEX_FILE` as a
-  Windows path inside the git dir — `mktemp` under Git Bash writes to the REAL index), then reset
-  the real index to the new HEAD for your paths.
+- **This repo is one shared working tree:** never switch or create a branch unasked.
 
 ---
 

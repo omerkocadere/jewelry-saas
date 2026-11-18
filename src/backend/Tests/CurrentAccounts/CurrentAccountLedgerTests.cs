@@ -12,7 +12,7 @@ namespace KuyumSmart.Tests.CurrentAccounts;
 /// </summary>
 /// <remarks>
 /// <para><b>One convention, everywhere: positive means the customer owes us.</b> A sign flipped in one
-/// handler does not fail, it reverses a balance — the shop chases a customer who is owed money, or
+/// handler does not fail, it reverses a balance — the tenant chases a customer who is owed money, or
 /// writes off a debt that is real. Nothing downstream can detect it, because a reversed balance is a
 /// perfectly valid number.</para>
 ///
@@ -42,7 +42,7 @@ public class CurrentAccountLedgerTests
     [Fact]
     public void Sale_PutsTheCustomerInDebt()
     {
-        // Goods left the shop unpaid for. The customer owes.
+        // Goods went out unpaid for. The customer owes.
         Assert.Equal(1, CurrentAccountEntryType.Sale.NaturalSign());
     }
 
@@ -54,14 +54,14 @@ public class CurrentAccountLedgerTests
     }
 
     [Fact]
-    public void Purchase_PutsTheShopInDebt()
+    public void Purchase_PutsTheTenantInDebt()
     {
-        // The shop bought scrap and has not paid for it yet — it owes the customer.
+        // The tenant bought scrap and has not paid for it yet — it owes the customer.
         Assert.Equal(-1, CurrentAccountEntryType.Purchase.NaturalSign());
     }
 
     [Fact]
-    public void Payment_ReducesWhatTheShopOwes()
+    public void Payment_ReducesWhatTheTenantOwes()
     {
         Assert.Equal(1, CurrentAccountEntryType.Payment.NaturalSign());
     }
@@ -250,7 +250,7 @@ public class CurrentAccountLedgerTests
         decimal expected
     )
     {
-        // A cancelled fiş takes its debt back off the customer; a cancelled purchase takes the shop's
+        // A cancelled fiş takes its debt back off the customer; a cancelled purchase takes the tenant's
         // back off the supplier. Flipped, either would double what it meant to cancel.
         var reversal = Entry(type, amount).Reverse(DateTimeOffset.UnixEpoch, actorId: 2, "Owner", "İade");
 
@@ -311,7 +311,7 @@ public class CurrentAccountLedgerTests
     }
 
     [Fact]
-    public void Balance_GoesNegative_WhenTheShopOwesTheCustomer()
+    public void Balance_GoesNegative_WhenTheTenantOwesTheCustomer()
     {
         // The scrap a customer brought was worth more than what they bought. Perfectly ordinary.
         var balance = CurrentAccountBalance.Open(AccountId, SettlementUnit.TRY);

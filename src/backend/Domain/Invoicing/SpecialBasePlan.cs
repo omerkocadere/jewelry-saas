@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Domain.Invoicing;
 
 /// <summary>
-/// A sale's total split the way the shop invoices gold and silver: a share of it is workmanship, VAT included — the
+/// A sale's total split the way the tenant invoices gold and silver: a share of it is workmanship, VAT included — the
 /// special base and the VAT on it — and the rest is the metal, which carries no VAT. One line each.
 /// </summary>
 /// <remarks>

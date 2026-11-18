@@ -2,9 +2,9 @@ namespace KuyumSmart.Application.Common;
 
 /// <summary>
 /// Names of the global query filters configured in <c>ApplicationDbContext</c>.
-/// Use these constants with <c>IgnoreQueryFilters([...])</c> to selectively bypass a single
-/// filter while keeping others active — e.g. SuperAdmin cross-tenant queries that must still
-/// honour soft-delete.
+/// Use these constants with <c>IgnoreQueryFilters([...])</c> to lift a single filter while keeping
+/// the other. Only <c>TenancyQueryExtensions</c> lifts <see cref="Tenant"/> (<c>AcrossTenants()</c>, in
+/// the platform scope); the soft-delete helpers in <c>QueryableExtensions</c> lift <see cref="SoftDelete"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,11 +19,12 @@ namespace KuyumSmart.Application.Common;
 /// </item>
 /// <item>
 ///   <term><see cref="Tenant"/></term>
-///   <description>Restricts rows to <c>CurrentTenantId</c> (or all rows when SuperAdmin
-///   bypass mode is active and no tenant is set). Applied only to entities that themselves
+///   <description>Restricts rows to the tenant the data scope names: <c>TenantId = @tenant</c>. A scope
+///   that names no tenant reads no tenant's rows, and the accounts' nullable column reads the platform's
+///   own (<c>TenantId IS NULL</c>). Applied only to entities that themselves
 ///   implement <c>ITenantEntity</c> / <c>IMayBelongToTenant</c>. Dependents without a
 ///   tenant column must be scoped by querying through their principal — see
-///   <c>docs/EF-GLOBAL-QUERY-FILTER-WARNING.md</c>.</description>
+///   <c>docs/platform/EF-GLOBAL-QUERY-FILTER-WARNING.md</c>.</description>
 /// </item>
 /// </list>
 /// </para>
@@ -37,6 +38,6 @@ public static class QueryFilters
     /// <summary>Soft-delete filter: <c>!e.IsDeleted</c>.</summary>
     public const string SoftDelete = "SoftDelete";
 
-    /// <summary>Multi-tenancy filter: <c>CurrentTenantId == null || e.TenantId == CurrentTenantId</c>.</summary>
+    /// <summary>Multi-tenancy filter: <c>e.TenantId == TenantId</c>, the tenant the data scope names.</summary>
     public const string Tenant = "TenantFilter";
 }

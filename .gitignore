@@ -21,6 +21,9 @@ obj/
 # Claude Code local worktrees (session-scoped checkouts, never committed)
 .claude/worktrees/
 
+# Superpowers scratch: session worktrees (wt7b…), notes and throwaway checks, never committed
+.superpowers/
+
 # Angular CLI build cache (appears wherever ng runs, e.g. the repo root via the angular-cli MCP)
 .angular/
 
@@ -29,3 +32,6 @@ obj/
 
 # Demo veri kopyalama aracinin geri-alma durumu (prod'daki Id araligini tasir)
 tools/demo-data/.clone-tenant1*-state.json
+
+# Claude Code local settings (test credentials, per machine)
+.claude/settings.local.json

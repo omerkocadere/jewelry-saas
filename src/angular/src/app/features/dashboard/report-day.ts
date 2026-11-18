@@ -46,7 +46,7 @@ export function reportDay(param: string | undefined | null, today: string): stri
  *
  * **Never hand the formatter the string.** Angular reads a date-only string as midnight in the
  * reader's own zone, and every day on this dashboard is printed in UTC — so anywhere ahead of UTC,
- * which is where every shop using this is, the bare string prints as the evening before: a page
+ * which is where every tenant using this is, the bare string prints as the evening before: a page
  * headed "3 Ekim" over the report for the 4th. Built from the string with its zone spelled out, the
  * day prints as itself everywhere.
  */

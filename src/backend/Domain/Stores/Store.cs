@@ -4,8 +4,7 @@ using KuyumSmart.Domain.Tenants;
 namespace KuyumSmart.Domain.Stores;
 
 /// <summary>
-/// Store entity representing a jewelry shop.
-/// Belongs to a tenant and contains products.
+/// A branch (şube) of a tenant: where its products are kept and sold.
 /// </summary>
 public class Store : FullAuditableEntity<int>, ITenantEntity
 {

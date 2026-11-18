@@ -1,5 +1,7 @@
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application.Products.GetProductImage;
 
@@ -19,6 +21,8 @@ namespace KuyumSmart.Application.Products.GetProductImage;
 /// ShortCode is the authorization ("secret link" semantics). Gating on public visibility would blank
 /// the photo for Draft and non-public stock, which is precisely the inventory the operator is holding.
 /// The response carries a single image URL — no pricing, cost, or any confidential field.</para>
+/// <para><b>Read in the tenant the code names</b> (<see cref="IDataScopeRunner.InTenantAsync{T}"/>): the caller
+/// is anonymous and has no scope of its own to read in.</para>
 /// <para>Not cached: the lookup is one PK seek, and caching would serve a stale photo for the TTL
 /// after a merchant replaces a product image.</para>
 /// </remarks>
@@ -31,9 +35,9 @@ namespace KuyumSmart.Application.Products.GetProductImage;
 public sealed record GetProductImageQuery(string ShortCode, string? Size) : IQuery<string>;
 
 internal sealed class GetProductImageQueryHandler(
-    IApplicationDbContext context,
     IShortCodeService shortCodeService,
-    ICloudFrontSigningService cfSigningService
+    ICloudFrontSigningService cfSigningService,
+    IDataScopeRunner scopes
 ) : IQueryHandler<GetProductImageQuery, string>
 {
     public async Task<Result<string>> Handle(GetProductImageQuery request, CancellationToken cancellationToken)
@@ -45,17 +49,20 @@ internal sealed class GetProductImageQueryHandler(
         if (!shortCodeService.TryDecode(request.ShortCode.Trim(), out int tenantId, out int productId))
             return Result.Failure<string>(ProductErrors.ImageNotFound);
 
-        // Cross-tenant point lookup on the decoded IDs — same shape as ScanProductQuery's
-        // ShortCode path. The tenant filter is bypassed because the caller is anonymous; the
-        // decoded TenantId is what scopes the seek.
-        var imageKey = await context
-            .Products.IgnoreQueryFilters([QueryFilters.Tenant])
-            .OnlyScannable()
-            .Where(p => p.Id == productId && p.TenantId == tenantId)
-            .SelectMany(p => p.Images)
-            .OrderBy(i => i.DisplayOrder) // lowest DisplayOrder is the primary image
-            .Select(i => i.ImageKey)
-            .FirstOrDefaultAsync(cancellationToken);
+        // Point lookup on the decoded IDs, in the tenant the code names — same shape as ScanProductQuery's
+        // ShortCode path.
+        var imageKey = await scopes.InTenantAsync(
+            tenantId,
+            services =>
+                services
+                    .GetRequiredService<IApplicationDbContext>()
+                    .Products.OnlyScannable()
+                    .Where(p => p.Id == productId)
+                    .SelectMany(p => p.Images)
+                    .OrderBy(i => i.DisplayOrder) // lowest DisplayOrder is the primary image
+                    .Select(i => i.ImageKey)
+                    .FirstOrDefaultAsync(cancellationToken)
+        );
 
         // Empty, not just null: ImageKey is a non-nullable column defaulting to "", so a placeholder row
         // left by an interrupted upload would otherwise sign the bare suffix and hand the device a

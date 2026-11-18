@@ -23,27 +23,27 @@ internal sealed record ShelfGroup(
 
 /// <summary>Fixed-cost shelf stock in one currency, as SQL hands it over.</summary>
 /// <remarks>
-/// Grouped by currency because the costs of two currencies do not add. A shop that has only ever
+/// Grouped by currency because the costs of two currencies do not add. A tenant that has only ever
 /// bought in lira yields exactly one of these.
 /// </remarks>
 internal sealed record FixedCostGroup(DisplayCurrency Currency, int ProductCount, decimal Cost);
 
 /// <summary>
-/// Adding up what the shop physically holds — the drawers, the envelope between them, and the shelves.
+/// Adding up what the tenant physically holds — the drawers, the envelope between them, and the shelves.
 /// </summary>
 /// <remarks>
 /// <para>Pure and tested without a database, for the same reason <c>SaleFlow</c> and
 /// <c>TenderBreakdown</c> are: this is the arithmetic behind the one figure a jeweler opens the screen
 /// to read, and it should be provable in milliseconds.</para>
 ///
-/// <para><b>Two substances, added once and only where the shop adds them.</b> A drawer's valuables are
+/// <para><b>Two substances, added once and only where the tenant adds them.</b> A drawer's valuables are
 /// physical metal and a shelf piece's has spends its işçilik, and they may be summed because both answer
 /// "what would a fiş count this at" — a coin's or a hurda's labour is nought. What may not be summed, and
 /// what this refuses to, is listed on <see cref="AssetsDto"/>. Fixed-cost stock carries its own money
 /// through untouched: it holds no metal to be confused with, which is exactly why it may.</para>
 ///
 /// <para><b>Every total rounds once, from unrounded parts.</b> Rounding each hallmark and adding the
-/// results drifts by up to half a milligram a row, so a shop with nine hallmarks would find its
+/// results drifts by up to half a milligram a row, so a tenant with nine hallmarks would find its
 /// headline disagreeing with the rows printed under it. The rows carry the rounded figure because that
 /// is what is read; the totals are folded from the raw one. <c>GetTenantReportQuery</c> rounds the same
 /// sum in the same place.</para>
@@ -52,10 +52,10 @@ internal static class AssetFold
 {
     /// <param name="inTransit">
     /// Pending transfer items — metal that left a drawer and has not been accepted into the next. In
-    /// the totals because the shop owns it, on rows of its own because it is in no drawer.
+    /// the totals because the tenant owns it, on rows of its own because it is in no drawer.
     /// </param>
     /// <param name="bankAccounts">
-    /// The shop's bank accounts. Every one of them gets a line, whether anything has reached it or not
+    /// The tenant's bank accounts. Every one of them gets a line, whether anything has reached it or not
     /// — see <see cref="BankBalanceDto.Amount"/>.
     /// </param>
     /// <param name="bankBalances">
@@ -64,7 +64,7 @@ internal static class AssetFold
     /// person can open and count.
     /// </param>
     /// <param name="board">
-    /// The request's valuation board — this shop's has çarpanı per coin and has milyemi per hallmark. Every
+    /// The request's valuation board — this tenant's has çarpanı per coin and has milyemi per hallmark. Every
     /// drawer figure below is measured against it, so a çeyrek counts here at exactly what a fiş counts it
     /// at. See <see cref="VaultHoldings.Of"/>.
     /// </param>
@@ -138,7 +138,7 @@ internal static class AssetFold
         var held = balances.Select(b => (b.Asset, b.Quantity));
 
         return new VaultAssetsDto(
-            // The drawers and the envelope together: both are the shop's, and the headline above adds
+            // The drawers and the envelope together: both are the tenant's, and the headline above adds
             // the shelf to exactly this figure.
             ValuationMath.RoundFineGrams(drawers.FineGoldGrams + carried.FineGoldGrams),
             ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams),
@@ -245,9 +245,9 @@ internal static class AssetFold
     /// <para><b>One row per valuable, not per drawer.</b> A balance is a drawer's row, and the same çeyrek
     /// in two drawers printed as "Çeyrek · 14 adet" over "Çeyrek · 5 adet" — two coins, as far as anyone
     /// reading it could tell. Which drawer holds what is the Kasa screen's question; this one asks what
-    /// the shop holds. Folded before the nought filter, so a valuable is listed by what it adds up to.
+    /// the tenant holds. Folded before the nought filter, so a valuable is listed by what it adds up to.
     /// A balance that reached nought is kept in the table so the history stays addressable; it is not
-    /// worth a line on a screen listing what the shop holds.</para>
+    /// worth a line on a screen listing what the tenant holds.</para>
     /// </remarks>
     private static List<VaultAssetRowDto> MetalRows(
         IEnumerable<(ValuableRef Asset, decimal Quantity)> holdings,

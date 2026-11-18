@@ -164,12 +164,10 @@ A fourth transition, `POST /{id}/cancel`, withdraws a still-`Pending` request. I
 
 ### Recipient Discovery
 
-`CreateTransferRequestCommand` queries ASP.NET Core Identity tables directly (not through EF global filters, which don't apply to Identity):
-
-- `GetUserIdsByRoleAndTenantAsync(Roles.TenantAdmin, tenantId)` — all TenantAdmins in the tenant
-- `GetUserIdsByRoleAndStoreAsync(Roles.StockOfficer, targetStoreId)` — StockOfficers whose `store_id` claim matches
-
-This avoids cross-tenant leakage because both lookups are scoped by tenant or store.
+`CreateTransferRequestCommand` and `ReviewTransferRequestCommand` ask
+`IUserManager.GetTenantAdminsAndTargetStoreOfficersAsync(targetStoreId)`: the tenant's TenantAdmins, and the
+StockOfficers whose account's `StoreId` is the target store. The role links carry no tenant, but the accounts do, and
+the tenant filter narrows them to the request's tenant, so no other tenant's admin is found.
 
 ---
 
@@ -389,7 +387,7 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 
 - `pendingCount` signal; `refreshProducts()` re-reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
 - Recounts on a live transfer-request notification (covers cross-reviewer activity), when the notification stream reconnects, on login, and after the user's own approve/reject/create (`transfer-list` calls `refreshProducts()`).
-- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every shop role rather than `canManageStore`. **Each count re-asks only for its own kind of event** (`refreshVaults()` is the kasa one's): a product approval cannot move the kasa count, nor the other way round. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
+- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every tenant role rather than `canManageStore`. **Each count re-asks only for its own kind of event** (`refreshVaults()` is the kasa one's): a product approval cannot move the kasa count, nor the other way round. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
 
 ### Product Move Dialog (modified)
 

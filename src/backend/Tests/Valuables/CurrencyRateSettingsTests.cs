@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.Valuables;
 
-/// <summary>The shop's spread on dollars and euros, as the valuation sheet reads and writes it.</summary>
+/// <summary>The tenant's spread on dollars and euros, as the valuation sheet reads and writes it.</summary>
 [Collection(SqlServerCollection.Name)]
 public class CurrencyRateSettingsTests(SqlServerFixture fixture)
 {
@@ -70,10 +70,10 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using (var db = fixture.CreateContext(user))
-            Assert.True((await SaveAsync(db, user, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m))).IsSuccess);
+            Assert.True((await SaveAsync(db, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m))).IsSuccess);
 
         await using var read = fixture.CreateContext(user);
-        var sheet = await SheetAsync(read, user);
+        var sheet = await SheetAsync(read);
 
         Assert.Equal(
             [new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m), new CurrencyRateDto(SettlementUnit.EUR, 0m, 0m)],
@@ -82,14 +82,14 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// Every fiş is in the shop's own currency, and only a lira fiş trades a note at the shop's spread. A
-    /// dollar shop is offered no spread it could never charge — and keeps what it saved in lira, hidden rather
+    /// Every fiş is in the tenant's own currency, and only a lira fiş trades a note at the tenant's spread. A
+    /// dollar tenant is offered no spread it could never charge — and keeps what it saved in lira, hidden rather
     /// than deleted, for the day it switches back.
     /// </summary>
     [RequiresDockerFact]
-    public async Task AShopNotInLira_IsOfferedNoNoteSpreads_AndKeepsTheOnesItSaved()
+    public async Task ATenantNotInLira_IsOfferedNoNoteSpreads_AndKeepsTheOnesItSaved()
     {
-        int shop;
+        int tenantId;
         await using (var db = fixture.CreateContext())
         {
             var tenant = new Tenant { Name = "Dollar Kuyum" };
@@ -107,22 +107,25 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
                 }
             );
             await db.SaveChangesAsync();
-            shop = tenant.Id;
+            tenantId = tenant.Id;
         }
 
-        var user = FakeCurrentUser.OnTenant(shop);
+        var user = FakeCurrentUser.OnTenant(tenantId);
 
         await using (var read = fixture.CreateContext(user))
-            Assert.Empty((await SheetAsync(read, user)).CurrencyRates);
+            Assert.Empty((await SheetAsync(read)).CurrencyRates);
 
         await using (var db = fixture.CreateContext())
             await db
                 .TenantSettings.IgnoreQueryFilters()
-                .Where(s => s.TenantId == shop)
+                .Where(s => s.TenantId == tenantId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.PreferredCurrency, DisplayCurrency.TRY));
 
         await using (var read = fixture.CreateContext(user))
-            Assert.Contains(new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m), (await SheetAsync(read, user)).CurrencyRates);
+            Assert.Contains(
+                new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m),
+                (await SheetAsync(read)).CurrencyRates
+            );
     }
 
     /// <summary>Zero on both sides is "no spread of our own", which is what having no row already means.</summary>
@@ -133,10 +136,10 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
 
         await using (var db = fixture.CreateContext(user))
-            await SaveAsync(db, user, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m));
+            await SaveAsync(db, new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m));
 
         await using (var db = fixture.CreateContext(user))
-            await SaveAsync(db, user, new CurrencyRateDto(SettlementUnit.USD, 0m, 0m));
+            await SaveAsync(db, new CurrencyRateDto(SettlementUnit.USD, 0m, 0m));
 
         await using var read = fixture.CreateContext();
         Assert.False(await read.TenantCurrencyRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us));
@@ -149,23 +152,20 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
 
     private static Task<Result> SaveAsync(
         Application.Common.Interfaces.IApplicationDbContext db,
-        ICurrentUser user,
         CurrencyRateDto rate
     ) =>
-        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
+        new SaveValuationSettingsCommandHandler(db, TimeProvider.System, new TenantRatesVersion()).Handle(
             Command(rate),
             CancellationToken.None
         );
 
     private static async Task<ValuationSettingsDto> SheetAsync(
-        Application.Common.Interfaces.IApplicationDbContext db,
-        ICurrentUser user
+        Application.Common.Interfaces.IApplicationDbContext db
     ) =>
         (
             await new GetValuationSettingsQueryHandler(
                 db,
-                user,
-                RateSheets.Fresh(db, user),
+                RateSheets.Fresh(db),
                 new StubExchangeRateService(gramRate: 7_000m)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)
         ).Value;

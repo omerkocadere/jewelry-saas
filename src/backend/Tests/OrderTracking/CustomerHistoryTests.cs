@@ -39,18 +39,18 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     }
 
     private async Task<int> EnterAsync(
-        FakeCurrentUser shop,
+        FakeCurrentUser tenant,
         string name,
         string phone,
         string address = "Çınarlı mah.",
         DateTimeOffset? orderedAt = null
     )
     {
-        await using var write = fixture.CreateContext(shop);
+        await using var write = fixture.CreateContext(tenant);
         var product = await write.OrderCatalogProducts.FirstAsync();
         var created = await new CreateTrackedOrderCommandHandler(
             write,
-            shop,
+            tenant,
             new Bus(),
             new FakeLocalizer(),
             new FixedTimeProvider(Now)
@@ -71,13 +71,13 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
         return created.Value;
     }
 
-    private async Task<FakeCurrentUser> ShopAsync()
+    private async Task<FakeCurrentUser> TenantAsync()
     {
-        var shop = FakeCurrentUser.AShop();
-        await using var db = fixture.CreateContext(shop);
+        var tenant = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(tenant);
         db.OrderCatalogProducts.Add(Product());
         await db.SaveChangesAsync();
-        return shop;
+        return tenant;
     }
 
     [Fact]
@@ -97,13 +97,13 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASecondOrder_OfTheSameNameAndPhone_IsTheSecond_AndAnotherNameIsTheFirst()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
 
-        await EnterAsync(shop, "Gönül polat", "0537 777 00 11");
-        var again = await EnterAsync(shop, "GÖNÜL POLAT", "0537 777 00 11");
-        var other = await EnterAsync(shop, "asdasd", "0537 777 00 11");
+        await EnterAsync(tenant, "Gönül polat", "0537 777 00 11");
+        var again = await EnterAsync(tenant, "GÖNÜL POLAT", "0537 777 00 11");
+        var other = await EnterAsync(tenant, "asdasd", "0537 777 00 11");
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var counts = await read.TrackedOrders.ToDictionaryAsync(o => o.Id, o => o.CustomerOrderCount);
         Assert.Equal(2, counts[again]);
         Assert.Equal(1, counts[other]);
@@ -113,17 +113,17 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AReturn_OfTheSameCustomer_IsCounted_InEitherChannel()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
+        await using (var db = fixture.CreateContext(tenant))
         {
             var order = await db.TrackedOrders.SingleAsync(o => o.Id == first);
             order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now);
             await db.SaveChangesAsync();
         }
-        var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+        var second = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var halil = await read.WhatsAppCustomers.SingleAsync();
         Assert.Equal(1, await CustomerHistory.ReturnsAsync(read, halil.Id, halil.Key, second, CancellationToken.None));
         Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, halil.Id, halil.Key, first, CancellationToken.None));
@@ -136,12 +136,12 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Customers_AreOnePerKey_WithTheLatestAddress()
     {
-        var shop = await ShopAsync();
-        await EnterAsync(shop, "Gönül Polat", "0537 777 00 11", "Eski adres");
-        await EnterAsync(shop, "gönül polat", "0537 777 00 11", "Yeni adres");
-        await EnterAsync(shop, "Kemal Aksoy", "0537 656 58 40");
+        var tenant = await TenantAsync();
+        await EnterAsync(tenant, "Gönül Polat", "0537 777 00 11", "Eski adres");
+        await EnterAsync(tenant, "gönül polat", "0537 777 00 11", "Yeni adres");
+        await EnterAsync(tenant, "Kemal Aksoy", "0537 656 58 40");
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var page = await new GetOrderCustomersQueryHandler(read).Handle(
             new GetOrderCustomersQuery { SearchTerm = "gonul" },
             CancellationToken.None
@@ -172,11 +172,11 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACustomersLatestAddress_IsTheLastOrdered_NotTheLastTyped()
     {
-        var shop = await ShopAsync();
-        await EnterAsync(shop, "Gönül Polat", "0537 777 00 11", "Yeni adres");
-        await EnterAsync(shop, "Gönül Polat", "0537 777 00 11", "Eski adres", Now.AddDays(-7));
+        var tenant = await TenantAsync();
+        await EnterAsync(tenant, "Gönül Polat", "0537 777 00 11", "Yeni adres");
+        await EnterAsync(tenant, "Gönül Polat", "0537 777 00 11", "Eski adres", Now.AddDays(-7));
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var page = await new GetOrderCustomersQueryHandler(read).Handle(
             new GetOrderCustomersQuery(),
             CancellationToken.None
@@ -194,21 +194,22 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ACancelledSale_CountsNoOneAfterIt()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33", orderedAt: Now.AddDays(-2));
-        var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33", orderedAt: Now.AddDays(-1));
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33", orderedAt: Now.AddDays(-2));
+        var second = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33", orderedAt: Now.AddDays(-1));
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
-            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new CancelTrackedOrderCommand(first),
-                CancellationToken.None
-            );
+            var cancelled = await new CancelTrackedOrderCommandHandler(
+                write,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(new CancelTrackedOrderCommand(first, "Müşteri vazgeçti"), CancellationToken.None);
             Assert.True(cancelled.IsSuccess);
         }
-        var third = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
+        var third = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var counts = await read.TrackedOrders.ToDictionaryAsync(o => o.Id, o => o.CustomerOrderCount);
         Assert.Equal(1, counts[first]);
         Assert.Equal(1, counts[second]);
@@ -222,10 +223,10 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnOrderWithoutAKey_HasNoHistory()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Eski Müşteri", "0532 999 88 77");
-        await EnterAsync(shop, "Başka Müşteri", "0532 999 88 66");
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Eski Müşteri", "0532 999 88 77");
+        await EnterAsync(tenant, "Başka Müşteri", "0532 999 88 66");
+        await using (var db = fixture.CreateContext(tenant))
         {
             var order = await db.TrackedOrders.SingleAsync(o => o.Id == first);
             order.RecordShipment(new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)), Now);
@@ -235,9 +236,9 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             );
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         Assert.Equal(0, await CustomerHistory.ReturnsAsync(read, null, "", null, CancellationToken.None));
-        Assert.Equal(0, await CustomerHistory.NewSalesAsync(read, null, CancellationToken.None));
+        Assert.Equal(0, await CustomerHistory.PurchasesAsync(read, null, "", CancellationToken.None));
     }
 
     /// <summary>
@@ -247,8 +248,8 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheEntryFormsLookup_CountsAWebReturn()
     {
-        var shop = await ShopAsync();
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        await using (var db = fixture.CreateContext(tenant))
         {
             db.TrackedOrders.Add(
                 TrackedOrder.Import(
@@ -287,14 +288,15 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var history = await new GetCustomerHistoryQueryHandler(read).Handle(
             new GetCustomerHistoryQuery("ayşe yılmaz", "0532 000 11 22"),
             CancellationToken.None
         );
 
+        // The web order that came back is an order of theirs, and a return: "1 sipariş / 1 iade".
         Assert.Equal(1, history.Value.ReturnCount);
-        Assert.Equal(0, history.Value.OrderCount);
+        Assert.Equal(1, history.Value.OrderCount);
         // The key the list narrows to, so the warning can open those orders.
         Assert.Equal(await read.TrackedOrders.Select(o => o.CustomerKey).SingleAsync(), history.Value.CustomerKey);
         // A web return with no WhatsApp record: warned of all the same, with no customer to open.
@@ -309,10 +311,10 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheEditFormsLookup_CountsTheEditedOrder_ButNotItsOwnReturn()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
-        var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
+        var second = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
+        await using (var db = fixture.CreateContext(tenant))
         {
             (await db.TrackedOrders.SingleAsync(o => o.Id == second)).RecordShipment(
                 new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)),
@@ -322,7 +324,7 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var history = (
             await new GetCustomerHistoryQueryHandler(read).Handle(
                 new GetCustomerHistoryQuery("Halil Çetintaş", "0532 111 22 33", second),
@@ -343,11 +345,11 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TheOrderDrawer_CountsTheCustomersSales_AndOtherReturns()
     {
-        var shop = await ShopAsync();
-        var first = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
-        var second = await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
-        await EnterAsync(shop, "Halil Çetintaş", "0532 111 22 33");
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var first = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
+        var second = await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
+        await EnterAsync(tenant, "Halil Çetintaş", "0532 111 22 33");
+        await using (var db = fixture.CreateContext(tenant))
         {
             (await db.TrackedOrders.SingleAsync(o => o.Id == second)).RecordShipment(
                 new OrderShipment("DHL", "1", null, Now, null, Now.AddDays(3)),
@@ -356,9 +358,9 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var detail = (
-            await new GetTrackedOrderQueryHandler(read, new FixedTimeProvider(Now)).Handle(
+            await new GetTrackedOrderQueryHandler(read, tenant, new FixedTimeProvider(Now)).Handle(
                 new GetTrackedOrderQuery(first),
                 CancellationToken.None
             )
@@ -374,16 +376,16 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task EveryListedOrder_NamesTheCustomerToOpen()
     {
-        var shop = await ShopAsync();
-        var whatsApp = await EnterAsync(shop, "Ayşe Yılmaz", "0532 000 11 22");
-        await using (var db = fixture.CreateContext(shop))
+        var tenant = await TenantAsync();
+        var whatsApp = await EnterAsync(tenant, "Ayşe Yılmaz", "0532 000 11 22");
+        await using (var db = fixture.CreateContext(tenant))
         {
             db.TrackedOrders.Add(Web(501, "ikas-1", "AYŞE YILMAZ", "+905320001122"));
             db.TrackedOrders.Add(Web(502, "ikas-2", "Başka Biri", "+905320001199"));
             await db.SaveChangesAsync();
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var record = (await read.WhatsAppCustomers.SingleAsync()).Id;
         var items = (
             await new GetTrackedOrdersQueryHandler(read, new FixedTimeProvider(Now)).Handle(
@@ -404,9 +406,9 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AWebOrderCancelledInThePanel_KeepsTheWebShopsCount()
     {
-        var shop = await ShopAsync();
+        var tenant = await TenantAsync();
         int id;
-        await using (var db = fixture.CreateContext(shop))
+        await using (var db = fixture.CreateContext(tenant))
         {
             var web = Web(503, "ikas-3", "Ayşe Yılmaz", "+905320001122", customerOrderCount: 7);
             db.TrackedOrders.Add(web);
@@ -414,16 +416,17 @@ public class CustomerHistoryTests(SqlServerFixture fixture)
             id = web.Id;
         }
 
-        await using (var write = fixture.CreateContext(shop))
+        await using (var write = fixture.CreateContext(tenant))
         {
-            var cancelled = await new CancelTrackedOrderCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-                new CancelTrackedOrderCommand(id),
-                CancellationToken.None
-            );
+            var cancelled = await new CancelTrackedOrderCommandHandler(
+                write,
+                new FakeLocalizer(),
+                new FixedTimeProvider(Now)
+            ).Handle(new CancelTrackedOrderCommand(id, "Müşteri vazgeçti"), CancellationToken.None);
             Assert.True(cancelled.IsSuccess);
         }
 
-        await using var read = fixture.CreateContext(shop);
+        await using var read = fixture.CreateContext(tenant);
         var order = await read.TrackedOrders.SingleAsync(o => o.Id == id);
         Assert.Equal((TrackedOrderStatus.Cancelled, 7), (order.Status, order.CustomerOrderCount));
     }

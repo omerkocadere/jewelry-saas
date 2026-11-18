@@ -4,12 +4,12 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Domain.CurrentAccounts;
 
 /// <summary>
-/// A customer's running account (cari hesap) — their standing position with the shop.
+/// A customer's running account (cari hesap) — their standing position with the tenant.
 /// </summary>
 /// <remarks>
 /// <para>Opened automatically with the customer, one to one. It exists as its own aggregate rather
 /// than as columns on <see cref="Counterparty"/> because it owns things a contact card does not: a set
-/// of balances in different units, an immutable ledger behind them, and the shop's risk limit on
+/// of balances in different units, an immutable ledger behind them, and the tenant's risk limit on
 /// this particular customer.</para>
 ///
 /// <para>Balances are never netted across units — see <see cref="CurrentAccountBalance"/>.</para>
@@ -23,7 +23,7 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
     public Counterparty? Counterparty { get; set; }
 
     /// <summary>
-    /// Most the customer may owe before the shop flags them as over the line. <c>null</c> — the
+    /// Most the customer may owe before the tenant flags them as over the line. <c>null</c> — the
     /// default — means no ceiling.
     /// </summary>
     /// <remarks>
@@ -83,7 +83,7 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
     /// is a flag, not a block — see <see cref="CreditLimit"/>.</para>
     ///
     /// <para>The limit is a ceiling the customer may reach, not one they must stay under, and a
-    /// credit balance (the shop owing them) can never exceed it — there is no risk in that
+    /// credit balance (the tenant owing them) can never exceed it — there is no risk in that
     /// direction.</para>
     /// </remarks>
     public bool ExceedsCreditLimit(SettlementUnit unit, decimal balance) =>

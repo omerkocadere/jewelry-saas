@@ -7,7 +7,7 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 
 /// <summary>One WCF channel factory per PayFlex environment, built once — a channel is cheap, a factory is not.</summary>
 /// <remarks>
-/// The addresses are the server's (<see cref="InvoicingOptions"/>), never a shop's: a shop picks test or live, not where
+/// The addresses are the server's (<see cref="InvoicingOptions"/>), never a tenant's: a tenant picks test or live, not where
 /// its password is sent. The message size is raised from WCF's 64 KB: a downloaded invoice comes back as base64 PDF.
 /// </remarks>
 internal sealed class PayFlexChannels(IOptions<InvoicingOptions> options) : IDisposable
@@ -28,10 +28,12 @@ internal sealed class PayFlexChannels(IOptions<InvoicingOptions> options) : IDis
     public IClientInterfaceService Open(PayFlexEnvironment environment)
     {
         // The last line, where every call to the live service passes. Each caller refuses a locked live mode first, with
-        // an answer the owner can read; one that forgot is a bug, and stops here rather than at a shop's real account —
-        // the test database is restored from production, live accounts and all.
+        // an answer the owner can read; one that forgot is a bug, and stops here rather than at a tenant's real account
+        // — the test database is restored from production, live accounts and all.
         if (environment == PayFlexEnvironment.Live && !options.Value.AllowLive)
-            throw new InvalidOperationException("Live invoicing is not enabled on this server; nothing is sent to PayFlex's live service.");
+            throw new InvalidOperationException(
+                "Live invoicing is not enabled on this server; nothing is sent to PayFlex's live service."
+            );
 
         return (environment == PayFlexEnvironment.Live ? _live : _test).Value.CreateChannel();
     }

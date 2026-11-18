@@ -28,7 +28,7 @@
   </app-page-header>
 
   <!-- Says out loud what an untouched sheet costs. A screen full of hallmarks looks configured; it is
-       the one state in which the shop earns nothing on metal. -->
+       the one state in which the tenant earns nothing on metal. -->
   <p-message severity="info" class="w-full">
     {{ t('valuationSettings.hint') }}
   </p-message>
@@ -106,7 +106,7 @@
                       <span class="font-medium">{{ row.name }}</span>
 
                       <!-- What the counter will quote, at today's has rate and at the figure being typed
-                     rather than the one last saved. Quiet when the feed has nothing: a shop can set
+                     rather than the one last saved. Quiet when the feed has nothing: a tenant can set
                      its figures perfectly well with the rate down. -->
                       @if (row.buyPrice && row.sellPrice) {
                         <span class="text-muted-color text-sm tabular-nums">
@@ -179,7 +179,7 @@
       </div>
 
       <div class="flex min-w-0 flex-col gap-4">
-        <!-- Has altın: the has line of the shop's price boards — the live has rate × these two milyem. Its own
+        <!-- Has altın: the has line of the tenant's price boards — the live has rate × these two milyem. Its own
              card because it is no valuable: nothing at the counter is sold as has, so it has no çarpan and
              prices only the boards. Alış may not pass 1000 and satış may not fall under it. -->
         <form [formRoot]="pureGoldForm" class="flex flex-col">
@@ -288,7 +288,7 @@
         </form>
 
         <!-- Günün has fiyatı: not a çarpan and never a price — the day's has is counted at it, for that
-         day only. Last, because it is the one a shop may never touch. -->
+         day only. Last, because it is the one a tenant may never touch. -->
         <form [formRoot]="fineForm" class="flex flex-col">
           <p-card [pt]="stickyFooter">
             <div class="flex flex-col gap-3">
@@ -350,13 +350,13 @@
                       </button>
                     </div>
 
-                    <!-- Which of the three answers is in force, and how old it is. A shop figure that wins
+                    <!-- Which of the three answers is in force, and how old it is. A tenant figure that wins
                    over a live quote is the one number here that can go stale while looking fine, so
                    the date rides beside it everywhere it is printed. -->
                     <p class="text-muted-color text-xs">
                       @if (row.setAt) {
                         {{
-                          t('valuationSettings.shopSetAt', {
+                          t('valuationSettings.tenantSetAt', {
                             time: row.setAt | date: 'dd.MM.yyyy HH:mm',
                           })
                         }}
@@ -386,7 +386,7 @@
                       <p class="text-accent-warn text-xs">{{ t('valuationSettings.feedStale') }}</p>
                     }
 
-                    <!-- The answer to a shop price going stale without a chore every morning: the drift is
+                    <!-- The answer to a tenant price going stale without a chore every morning: the drift is
                    measured against the market and printed the minute it matters. -->
                     @if (row.deviation !== null && row.deviation >= deviationWarningPercent) {
                       <p class="text-accent-warn text-xs">
@@ -407,9 +407,9 @@
           </p-card>
         </form>
 
-        <!-- Dövizde alış/satış farkı: the shop's own trade against lira. The counter buys a note at the
-             market's bid less the first figure and sells at its ask plus the second, and the shop's price
-             screens show the same two numbers — one sheet, so the two can never disagree. A shop not in
+        <!-- Dövizde alış/satış farkı: the tenant's own trade against lira. The counter buys a note at the
+             market's bid less the first figure and sells at its ask plus the second, and the tenant's price
+             screens show the same two numbers — one sheet, so the two can never disagree. A tenant not in
              lira trades no note at a spread, so the card is not there to fill in. -->
         @if (tradesNotes()) {
           <form [formRoot]="currencyForm" class="flex flex-col">

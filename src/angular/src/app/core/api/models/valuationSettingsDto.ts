@@ -9,13 +9,13 @@ import type { CoinRateDto } from './coinRateDto';
 import type { CurrencyRateDto } from './currencyRateDto';
 import type { FinenessRateDto } from './finenessRateDto';
 import type { PureGoldRateDto } from './pureGoldRateDto';
-import type { ShopFineRateDto } from './shopFineRateDto';
+import type { TenantFineRateDto } from './tenantFineRateDto';
 
 export interface ValuationSettingsDto {
   goldRates: FinenessRateDto[];
   coinRates: CoinRateDto[];
   silverBarRates: FinenessRateDto[];
-  fineRates: ShopFineRateDto[];
+  fineRates: TenantFineRateDto[];
   currencyRates: CurrencyRateDto[];
   pureGoldRate: PureGoldRateDto;
 }

@@ -8,7 +8,7 @@ public readonly record struct LedgerMovement(DateOnly OccurredOn, decimal Amount
 
 /// <summary>A customer's outstanding debt split by how long it has been outstanding.</summary>
 /// <remarks>
-/// Only debt is aged. When the shop owes the customer there is nothing to chase, so every bucket is
+/// Only debt is aged. When the tenant owes the customer there is nothing to chase, so every bucket is
 /// zero and the credit balance is reported as a balance instead.
 /// </remarks>
 public readonly record struct AgingBuckets(decimal UpTo30, decimal Days31To60, decimal Days61To90, decimal Over90)
@@ -32,7 +32,7 @@ public readonly record struct AgingBuckets(decimal UpTo30, decimal Days31To60, d
 /// <para>Payments settle the oldest debt first, which is what both sides assume when nobody says
 /// otherwise — money handed over the counter clears the oldest open slip. Under any other rule a
 /// customer who pays a token amount every month would still show 90-day debt forever, and the one
-/// number the shop acts on would be the one number it could not trust.</para>
+/// number the tenant acts on would be the one number it could not trust.</para>
 /// </remarks>
 public static class CurrentAccountAging
 {
@@ -61,7 +61,10 @@ public static class CurrentAccountAging
 
                 // Partial settlement leaves the remainder at its original date. That is the point of
                 // ageing: paying 2,000 off a three-month-old 5,000 does not make the other 3,000 new.
-                oldest.Value = oldest.Value with { Amount = oldest.Value.Amount - Math.Sign(oldest.Value.Amount) * settled };
+                oldest.Value = oldest.Value with
+                {
+                    Amount = oldest.Value.Amount - Math.Sign(oldest.Value.Amount) * settled,
+                };
                 amount -= Math.Sign(amount) * settled;
 
                 if (oldest.Value.Amount == 0)

@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.Counterparties.Common;
 /// The single writer for "may this user see this card?".
 /// </summary>
 /// <remarks>
-/// <para><b>A supplier's card says what the shop paid.</b> Its account is debited with the has and the
+/// <para><b>A supplier's card says what the tenant paid.</b> Its account is debited with the has and the
 /// labour of every delivery, so its balance and its statement are the cost of the goods on the shelf —
 /// the figure withheld from the counter everywhere else (<see cref="ICurrentUser.CanSeeProductCost"/>).
 /// A card that is not a <see cref="CounterpartyRole.Customer"/> is therefore read only by those who may

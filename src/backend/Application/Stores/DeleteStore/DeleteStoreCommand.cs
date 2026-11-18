@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.Stores.DeleteStore;
 ///
 /// <para><b>Refused while any of its drawers holds something.</b> Every store has at least one drawer —
 /// its kasa is opened with it — so a store cannot go without its drawers going too, and a drawer is
-/// only removed empty: a balance left behind would stay in the shop's totals with no store to stand
+/// only removed empty: a balance left behind would stay in the tenant's totals with no store to stand
 /// in. <c>VaultConfiguration</c>'s restrict rule does not answer this — it guards a hard delete, and
 /// this one is soft.</para>
 ///
@@ -46,7 +46,7 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
             return Result.Failure(StoreErrors.NotFound(request.Id));
 
         var hasProducts = await context
-            .Products.IgnoreQueryFilters()
+            .Products.WithDeleted()
             .AnyAsync(p => p.StoreId == request.Id, cancellationToken);
 
         if (hasProducts)
@@ -55,7 +55,12 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
         var drawers = await context.Vaults.Drawers().Where(v => v.StoreId == request.Id).ToListAsync(cancellationToken);
         var drawerIds = drawers.Select(v => v.Id).ToList();
 
-        if (await context.VaultBalances.AnyAsync(b => drawerIds.Contains(b.VaultId) && b.Quantity != 0, cancellationToken))
+        if (
+            await context.VaultBalances.AnyAsync(
+                b => drawerIds.Contains(b.VaultId) && b.Quantity != 0,
+                cancellationToken
+            )
+        )
             return Result.Failure(StoreErrors.VaultsNotEmpty);
 
         var hasPendingTransfer = await context.VaultTransfers.AnyAsync(

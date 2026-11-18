@@ -19,7 +19,7 @@ public sealed record GetOrderCatalogQuery : QueryParamsBase, IQuery<PaginatedLis
     /// <summary>Only the products new orders may pick.</summary>
     public bool? ActiveOnly { get; init; }
 
-    /// <summary>Only the products the shop has not given a kind or a stock-or-drawing yet.</summary>
+    /// <summary>Only the products the tenant has not given a kind or a stock-or-drawing yet.</summary>
     public bool? UnclassifiedOnly { get; init; }
 
     /// <summary>These products and no others — an order being edited reads its pieces' products, retired ones too.</summary>
@@ -34,7 +34,7 @@ internal sealed class GetOrderCatalogQueryHandler(IApplicationDbContext context)
         CancellationToken cancellationToken
     )
     {
-        // A shop's catalogue is its web shop's products — tens, a few hundred — so a name is matched anywhere in it, the
+        // A tenant's catalogue is its web shop's products — tens, a few hundred — so a name is matched anywhere in it, the
         // way the staff remember a piece: "kesisen". Word by word, every word somewhere: "aile 3" finds
         // "Aile Kolyesi ( 3 harfli )", where the whole term folded to one would not.
         var products = context.OrderCatalogProducts.AsNoTracking();

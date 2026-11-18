@@ -8,7 +8,7 @@ using KuyumSmart.Tests.TestSupport;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// Pins the one figure a drawer's contents <i>can</i> be totalled into: the has the shop counts them at.
+/// Pins the one figure a drawer's contents <i>can</i> be totalled into: the has the tenant counts them at.
 /// </summary>
 /// <remarks>
 /// <para>Five çeyrek, 28.25 g of 22K scrap and a 24K bar are three unrelated numbers until each is
@@ -16,7 +16,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// refuse to include things that are not gold, and it has to agree with what a fiş counted the same
 /// valuables at.</para>
 ///
-/// <para><b>Which is why the board is the argument and the catalog is not.</b> The fixture's shop counts
+/// <para><b>Which is why the board is the argument and the catalog is not.</b> The fixture's tenant counts
 /// 22 ayar at 900 milyem where the metal assays to 916, and a çeyrek at 1,610 where the market settles it
 /// at 1,605 — so every figure below would come back different if this fold reached past the board to
 /// either default. That is the whole point: the Kasa card, a transfer and a fiş read those same two rows,
@@ -29,7 +29,7 @@ public class VaultHoldingsTests
 {
     private const int CeyrekId = 3;
 
-    /// <summary>This shop's own figures — deliberately neither default.</summary>
+    /// <summary>This tenant's own figures — deliberately neither default.</summary>
     private static readonly ValuationBoard Board = new()
     {
         GoldRates = new Dictionary<DisplayCurrency, FineRate>(),
@@ -41,11 +41,11 @@ public class VaultHoldingsTests
     };
 
     [Fact]
-    public void Scrap_ReducesToTheShopsOwnHasMilyemi()
+    public void Scrap_ReducesToTheTenantsOwnHasMilyemi()
     {
-        // 28.25 g of 22K at this shop's 900 milyem is 25.425 g of has — not the 25.877 the metal assays
+        // 28.25 g of 22K at this tenant's 900 milyem is 25.425 g of has — not the 25.877 the metal assays
         // to, and not the buy margin either, which is a pricing decision with no business in a stock
-        // figure. The spread between 900 and 916 is what the shop earns the moment the chain crosses the
+        // figure. The spread between 900 and 916 is what the tenant earns the moment the chain crosses the
         // counter, and the fiş books exactly this side of it.
         var holdings = VaultHoldings.Of([(ValuableRef.Gold(Karat.Karat22), 28.25m)], Board);
 
@@ -53,9 +53,9 @@ public class VaultHoldingsTests
     }
 
     [Fact]
-    public void Scrap_FallsBackToTheHallmark_WhenTheShopHasSetNoMilyem()
+    public void Scrap_FallsBackToTheHallmark_WhenTheTenantHasSetNoMilyem()
     {
-        // The board answers the hallmark for a purity nobody configured, so a shop that has set nothing
+        // The board answers the hallmark for a purity nobody configured, so a tenant that has set nothing
         // counts its metal at what it is — it earns nothing, and it never trades at an accidental loss.
         var holdings = VaultHoldings.Of([(ValuableRef.Gold(Karat.Karat14), 10m)], Board);
 
@@ -63,9 +63,9 @@ public class VaultHoldingsTests
     }
 
     [Fact]
-    public void Coins_ReduceByTheShopsOwnCarpan_NotByKarat()
+    public void Coins_ReduceByTheTenantsOwnCarpan_NotByKarat()
     {
-        // A çeyrek's has is a figure the shop sets: five at 1,610 is 8.050 g — not the catalog's 8.025,
+        // A çeyrek's has is a figure the tenant sets: five at 1,610 is 8.050 g — not the catalog's 8.025,
         // and not the 8.033 the metal assays to.
         var holdings = VaultHoldings.Of([(ValuableRef.Coin(CeyrekId), 5m)], Board);
 

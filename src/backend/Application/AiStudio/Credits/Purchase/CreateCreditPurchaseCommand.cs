@@ -35,12 +35,15 @@ internal sealed class CreateCreditPurchaseCommandHandler(IApplicationDbContext d
         // Idempotency: a tenant cannot record two payments sharing one transaction reference.
         // The filtered unique index on Payments(TenantId, TransactionReference) is the hard guarantee;
         // this pre-check turns the common case into a clean 409 instead of a DbUpdateException.
+        // The platform's request: the tenant it names, read across tenants.
         if (!string.IsNullOrWhiteSpace(request.TransactionReference))
         {
-            var duplicateExists = await dbContext.Payments.AnyAsync(
-                p => p.TenantId == request.TenantId && p.TransactionReference == request.TransactionReference,
-                cancellationToken
-            );
+            var duplicateExists = await dbContext
+                .Payments.AcrossTenants()
+                .AnyAsync(
+                    p => p.TenantId == request.TenantId && p.TransactionReference == request.TransactionReference,
+                    cancellationToken
+                );
 
             if (duplicateExists)
                 return Result.Failure<int>(CreditErrors.DuplicateTransactionReference);
@@ -71,8 +74,8 @@ internal sealed class CreateCreditPurchaseCommandHandler(IApplicationDbContext d
                 dbContext.Payments.Add(payment);
                 await dbContext.SaveChangesAsync(ct); // assigns payment.Id — the lot snapshot links to it
 
-                // Explicit TenantId: this purchase is recorded by SuperAdmin on behalf of a tenant, so the
-                // TenantEntityInterceptor (which derives TenantId from the current user) must not apply.
+                // Explicit TenantId: this purchase is recorded by SuperAdmin on behalf of a tenant, in the platform
+                // scope, which stamps no tenant on a new row.
                 var (lot, transaction) = CreditGrant.Create(
                     request.TenantId,
                     package.Credits,

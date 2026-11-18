@@ -30,7 +30,7 @@ public class PriceScreenCatalogTests
 
     /// <summary>
     /// Gold is one line per karat, and gram altın is the 24K one — not a second line beside a "24 Ayar". Every
-    /// karat is on the list, so a shop can put 18 ayar on its wall by ticking it.
+    /// karat is on the list, so a tenant can put 18 ayar on its wall by ticking it.
     /// </summary>
     [Fact]
     public async Task EveryKaratOfGold_IsALine_AndGramAltinIsTheTwentyFourKaratOne()

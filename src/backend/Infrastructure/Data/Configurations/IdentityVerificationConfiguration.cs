@@ -21,8 +21,12 @@ public sealed class IdentityVerificationConfiguration : IEntityTypeConfiguration
         builder
             .HasOne<Counterparty>()
             .WithMany()
-            .HasForeignKey(v => v.CounterpartyId)
+            .HasForeignKey(v => new { v.TenantId, v.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
+
+        // The fişler and entries it identified carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(v => new { v.TenantId, v.Id });
 
         // "This card's last identification" — the identity screen asks it; so does the audit.
         builder.HasIndex(v => new

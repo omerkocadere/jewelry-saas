@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
@@ -18,12 +19,14 @@ namespace KuyumSmart.Infrastructure.Services.Telemetry;
 /// All status-derived counts use the domain method
 /// <see cref="Subscription.GetStatusSnapshot(int, DateOnly)"/> so the metric stays consistent
 /// with the dashboard and middleware computations.
+/// <para>Counts across every tenant: the refresh runs in the platform scope and says so with <c>AcrossTenants()</c>,
+/// which lifts the tenant filter for the included periods and payments too.</para>
 /// </remarks>
 public sealed class BusinessMetricsService : BackgroundService
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(180);
 
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IDataScopeRunner _scopes;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BusinessMetricsService> _logger;
     private readonly int _suspensionPeriodDays;
@@ -45,13 +48,13 @@ public sealed class BusinessMetricsService : BackgroundService
     private readonly Lock _gate = new();
 
     public BusinessMetricsService(
-        IServiceScopeFactory scopeFactory,
+        IDataScopeRunner scopes,
         TimeProvider timeProvider,
         IOptions<SubscriptionOptions> subscriptionOptions,
         ILogger<BusinessMetricsService> logger
     )
     {
-        _scopeFactory = scopeFactory;
+        _scopes = scopes;
         _timeProvider = timeProvider;
         _logger = logger;
         _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
@@ -113,56 +116,62 @@ public sealed class BusinessMetricsService : BackgroundService
         }
     }
 
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
         try
         {
-            using var scope = _scopeFactory.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-
-            var tenantCount = await dbContext.Tenants.AsNoTracking().CountAsync(cancellationToken);
-
-            var activeProductCount = await dbContext
-                .Products.AsNoTracking()
-                .Where(p => p.State == ProductState.Active)
-                .CountAsync(cancellationToken);
-
-            var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
-
-            // Cartesian explosion guard: AsSplitQuery (see plan §Future Plans #1).
-            var subscriptions = await dbContext
-                .Subscriptions.AsNoTracking()
-                .AsSplitQuery()
-                .Include(s => s.Periods)
-                    .ThenInclude(p => p.Payments)
-                .ToListAsync(cancellationToken);
-
-            var counts = new Dictionary<SubscriptionStatus, int>
-            {
-                [SubscriptionStatus.Active] = 0,
-                [SubscriptionStatus.Overdue] = 0,
-                [SubscriptionStatus.Suspended] = 0,
-                [SubscriptionStatus.Inactive] = 0,
-            };
-
-            foreach (var sub in subscriptions)
-            {
-                var snapshot = sub.GetStatusSnapshot(_suspensionPeriodDays, today);
-                counts[snapshot.Status]++;
-            }
-
-            Volatile.Write(ref _activeTenantCount, tenantCount);
-            Volatile.Write(ref _activeProductCount, activeProductCount);
-            lock (_gate)
-            {
-                foreach (var kv in counts)
-                    _statusCounts[kv.Key] = kv.Value;
-            }
+            await _scopes.InPlatformAsync(services => RefreshInScopeAsync(services, cancellationToken));
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "BusinessMetricsService refresh failed; gauges will retain previous values.");
             KuyumSmartTelemetry.Metrics.MetricsRefreshFailures.Add(1);
+        }
+    }
+
+    private async Task RefreshInScopeAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var dbContext = services.GetRequiredService<IApplicationDbContext>();
+
+        var tenantCount = await dbContext.Tenants.AsNoTracking().CountAsync(cancellationToken);
+
+        var activeProductCount = await dbContext
+            .Products.AcrossTenants()
+            .AsNoTracking()
+            .Where(p => p.State == ProductState.Active)
+            .CountAsync(cancellationToken);
+
+        var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+
+        // Cartesian explosion guard: AsSplitQuery (see plan §Future Plans #1).
+        var subscriptions = await dbContext
+            .Subscriptions.AcrossTenants()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(s => s.Periods)
+                .ThenInclude(p => p.Payments)
+            .ToListAsync(cancellationToken);
+
+        var counts = new Dictionary<SubscriptionStatus, int>
+        {
+            [SubscriptionStatus.Active] = 0,
+            [SubscriptionStatus.Overdue] = 0,
+            [SubscriptionStatus.Suspended] = 0,
+            [SubscriptionStatus.Inactive] = 0,
+        };
+
+        foreach (var sub in subscriptions)
+        {
+            var snapshot = sub.GetStatusSnapshot(_suspensionPeriodDays, today);
+            counts[snapshot.Status]++;
+        }
+
+        Volatile.Write(ref _activeTenantCount, tenantCount);
+        Volatile.Write(ref _activeProductCount, activeProductCount);
+        lock (_gate)
+        {
+            foreach (var kv in counts)
+                _statusCounts[kv.Key] = kv.Value;
         }
     }
 }

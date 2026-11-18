@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import type {
@@ -13,7 +13,7 @@ import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { invoiceKindText, invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
 import { SettlementPipe } from '@shared/money';
@@ -49,7 +49,7 @@ interface InvoiceRow {
 }
 
 /**
- * Faturalar — every invoice the shop's counter and online orders have drawn, newest first. The owner's
+ * Faturalar — every invoice the tenant's counter and online orders have drawn, newest first. The owner's
  * list: it carries what was invoiced and how far each has come, and the sale it is for is one tap away
  * (a fiş opens the fiş, an order opens its drawer over this list), which is where the invoice itself is
  * read, issued again and downloaded.
@@ -84,11 +84,16 @@ interface InvoiceRow {
     TableStateDirective,
     Tag,
     SIGNAL_FORM,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './invoice-list.html',
+  host: { class: 'block' },
 })
 export class InvoiceList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(InvoicingService);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
@@ -142,7 +147,7 @@ export class InvoiceList {
     ),
   );
 
-  /** Asked only of a shop that sells both ways: one with a single channel has nothing to tell apart. */
+  /** Asked only of a tenant that sells both ways: one with a single channel has nothing to tell apart. */
   protected readonly choosesSource = computed(
     () => this.session.canUseModule('Core') && this.session.canUseModule('Marketplace'),
   );
@@ -195,7 +200,7 @@ export class InvoiceList {
 
   /**
    * A fiş opens on its own screen; an online order opens in its drawer, over this list. The drawer reads
-   * from ikas only once an order is opened, so a shop without the Marketplace module never asks it.
+   * from ikas only once an order is opened, so a tenant without the Marketplace module never asks it.
    */
   protected open({ invoice }: InvoiceRow): void {
     if (invoice.saleDocumentId !== null && invoice.saleDocumentId !== undefined) {

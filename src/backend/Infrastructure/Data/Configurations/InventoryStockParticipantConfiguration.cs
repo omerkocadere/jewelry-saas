@@ -13,11 +13,12 @@ public sealed class InventoryStockParticipantConfiguration : IEntityTypeConfigur
         builder.Property(p => p.JoinedAt).IsRequired();
         builder.Property(p => p.ScansCount).HasDefaultValue(0);
 
+        // A counter carries the count's tenant and is held to it by the pair.
         builder
             .HasOne(p => p.InventoryStock)
             .WithMany(s => s.Participants)
-            .HasForeignKey(p => p.InventoryStockId)
-            .IsRequired(false)
+            .HasForeignKey(p => new { p.TenantId, p.InventoryStockId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
         builder

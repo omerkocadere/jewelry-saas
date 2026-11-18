@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
@@ -13,7 +13,7 @@ import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore, TransferAlertsStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { InfiniteScroll, TableState, TableStateDirective, ViewportFit } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
@@ -107,11 +107,16 @@ const noFilters = (): TransferFilters => ({
     TransferDialog,
     UserFilter,
     UserName,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './transfer-list.html',
+  host: { class: 'block' },
 })
 export class TransferList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   private readonly api = inject(VaultTransfersService);
   private readonly alerts = inject(TransferAlertsStore);
   protected readonly transfers = inject(TableState<VaultTransferDto>);

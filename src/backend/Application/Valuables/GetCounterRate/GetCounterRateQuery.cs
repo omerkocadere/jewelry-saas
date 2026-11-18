@@ -34,7 +34,7 @@ public sealed record CounterRateDto(
 /// <para><b>Read through <see cref="FineGramRates.ForAsync"/>, the reading the completing handler's
 /// document board is built from</b> — one pair of it, so nothing else is loaded.</para>
 ///
-/// <para><b>The market's, never the shop's own has fiyatı.</b> That figure counts what the shop holds
+/// <para><b>The market's, never the tenant's own has fiyatı.</b> That figure counts what the tenant holds
 /// — the Kasa card, Varlıklarım — and seals no fiş (<see cref="Valuer"/>). The read-out and the seal
 /// have to be one number: "kalan ≈ 4,580 has" worked out at one rate and written at another is a
 /// figure the seller said out loud and the fiş then contradicts.</para>

@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Counterparties.Common;
-using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Counterparties;
+using KuyumSmart.Domain.CurrentAccounts;
 
 namespace KuyumSmart.Application.CurrentAccounts.Common;
 
@@ -29,7 +29,7 @@ internal static class BalanceFilters
     /// </param>
     /// <param name="user">
     /// Who is reading. Applied here rather than left to each caller because the tenant filter knows
-    /// nothing of roles: forget it and a seller reads what the shop owes every workshop — see
+    /// nothing of roles: forget it and a seller reads what the tenant owes every workshop — see
     /// <see cref="CounterpartyAccess"/>.
     /// </param>
     /// <remarks>

@@ -20,8 +20,8 @@ public class Stores : IEndpointGroup
     {
         var reads = groupBuilder.MapGroup(string.Empty).RequireAuthorization();
 
-        // A branch holds stock and opens a kasa, so adding, renaming or closing one is the counter's work. A shop that
-        // bought only the online orders keeps the branch it was opened with and has no counter to put another on.
+        // A branch holds stock and opens a kasa, so adding, renaming or closing one is the counter's work. A tenant
+        // that bought only the online orders keeps the branch it was opened with and has no counter to put another on.
         var writes = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy)

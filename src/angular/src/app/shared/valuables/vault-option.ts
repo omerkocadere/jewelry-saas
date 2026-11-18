@@ -3,7 +3,7 @@ import type { VaultOptionDto } from '@core/api/models';
 /**
  * How a drawer is named in a picker: `Ön Kasa (A1)`, or just `Ön Kasa` when it carries no code.
  *
- * <p>One recipe, because four pickers across three features spelled it out and a shop that starts
+ * <p>One recipe, because four pickers across three features spelled it out and a tenant that starts
  * coding its drawers would have seen the code appear on some screens and not others — on screens the
  * same seller moves between mid-sale.</p>
  *
@@ -27,7 +27,7 @@ interface StoredVault {
  * store beside it — `Ön Kasa · Merkez` — once the drawers on offer belong to more than one.
  *
  * <p>An admin looking across two branches has to see which one a sale will be rung up in, or which
- * one goods will land in, before it is; a shop with one branch has nothing to tell apart and is
+ * one goods will land in, before it is; a tenant with one branch has nothing to tell apart and is
  * shown bare names. The till and the purchase dialog each decided that for themselves.</p>
  *
  * <p>Returns the namer rather than the names, because the two pickers build different options

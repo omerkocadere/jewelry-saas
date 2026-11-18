@@ -27,7 +27,7 @@ internal static class SaleDocumentNumbering
     /// <para><b>The price is the lock's lifetime, and it is deliberate.</b> The range lock is held
     /// until <c>WriteAsync</c> commits — past the document insert, every drawer movement and the
     /// ledger entry — so a tenant's fiş completions serialise on this row. That is a few short
-    /// transactions deep at one shop's counter, and it is what buys gapless numbering. Moving the
+    /// transactions deep at one tenant's counter, and it is what buys gapless numbering. Moving the
     /// call outside the transaction would release the lock immediately and reintroduce the gaps.</para>
     /// </remarks>
     public static async Task<string> NextAsync(

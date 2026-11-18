@@ -31,14 +31,14 @@ public sealed record ProfitAmountDto(SettlementUnit Unit, decimal Amount)
 /// <remarks>
 /// <b>One meaning of "has" on every screen.</b> This is the figure the profit is the difference of,
 /// never the nominal fine metal a hallmark implies: a piece's has includes its işçilik, a hurda's is
-/// counted at the shop's has milyem, and a screen that printed the other number beside the profit
+/// counted at the tenant's has milyem, and a screen that printed the other number beside the profit
 /// would show two different "has" for the same goods.
 /// </remarks>
 public sealed record FineTotalDto(SettlementUnit Unit, decimal? Amount);
 
 /// <summary>One fiş as the list shows it.</summary>
 /// <param name="CurrentAccountAmount">
-/// Positive: the customer owes. Negative: the shop owes. Zero on every fiş that closed, which is most
+/// Positive: the customer owes. Negative: the tenant owes. Zero on every fiş that closed, which is most
 /// of them — so a list draws it where a fiş left something open and nowhere else.
 /// </param>
 /// <param name="PureGoldOut">
@@ -196,7 +196,7 @@ public sealed record SaleDocumentDto(
 /// <param name="Net">
 /// What this account actually received. The figure its own bank statement is reconciled against,
 /// which is the whole reason the split exists — a pooled total could never give it.
-/// <para>It is also what this terminal cost the shop, as <c>Amount − Net</c>: the question the
+/// <para>It is also what this terminal cost the tenant, as <c>Amount − Net</c>: the question the
 /// per-account commission sheets were built to let a jeweler ask — "which POS is the expensive one" —
 /// is answered by the pair, without a third figure that would only ever repeat their difference.</para>
 /// </param>
@@ -222,7 +222,7 @@ public sealed record TenderBankTotalDto(
 /// </param>
 /// <param name="Net">
 /// What the banks actually deposited — <paramref name="Charged"/> less their cut. Short of
-/// <paramref name="Amount"/> by exactly the fees the shop absorbed, which is why no separate
+/// <paramref name="Amount"/> by exactly the fees the tenant absorbed, which is why no separate
 /// "commission borne" figure rides beside it: <c>Amount − Net</c> <b>is</b> that number, per
 /// instrument and per account alike. A customer-borne card leaves the two equal, so the subtraction
 /// picks out the store-borne lines by itself and the bearer never has to travel on a total.
@@ -230,7 +230,7 @@ public sealed record TenderBankTotalDto(
 /// <param name="ByBank">
 /// Which accounts this instrument's money went to, biggest first — and empty for every instrument the
 /// drawer takes physically, where there is no such question. "Kart geldi" is half an answer for a
-/// shop running three terminals: the reconciliation is per statement, so the split has to be too.
+/// tenant running three terminals: the reconciliation is per statement, so the split has to be too.
 /// </param>
 /// <remarks>
 /// <para><b>Three money figures, three different questions, and no two of them answer the third.</b>
@@ -261,7 +261,7 @@ public sealed record TenderTotalDto(
 /// </summary>
 /// <remarks>
 /// <para>A drawer with nothing on the rails today is <b>absent</b> rather than present and empty. The
-/// block leaves the card entirely when there is nothing to say, so a shop that takes no card sees
+/// block leaves the card entirely when there is nothing to say, so a tenant that takes no card sees
 /// exactly what it saw before the block existed, and a list of empty shapes would only make the caller
 /// filter them out again.</para>
 /// <para><paramref name="Currency"/> is repeated per drawer rather than hoisted: it is the money every
@@ -307,29 +307,29 @@ public sealed record GoodsSideDto(decimal Amount, IReadOnlyList<FineTotalDto> Fi
 
 /// <summary>Goods across the counter over a period, and how their has moved.</summary>
 /// <param name="Net">
-/// <c>Bought − Sold</c> in has, per register that moved, gold first: how much heavier in goods the shop
+/// <c>Bought − Sold</c> in has, per register that moved, gold first: how much heavier in goods the tenant
 /// is. A register missing on one side counts as nothing crossed that way; a <c>null</c> on either side
 /// makes it <c>null</c>. Empty for a reader who may not see earnings.
 /// <para><b>Not the profit.</b> The day's işlem kârı also counts the has of the money taken and paid
-/// out, and of what was left on account, so the two are different figures — a shop that sells gold
+/// out, and of what was left on account, so the two are different figures — a tenant that sells gold
 /// for cash runs this negative on its best days.</para>
 /// </param>
 public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, IReadOnlyList<FineTotalDto> Net);
 
-/// <summary>What the shop was paid over a period, and how it arrived.</summary>
+/// <summary>What the tenant was paid over a period, and how it arrived.</summary>
 /// <param name="Amount">
 /// Every instrument together. Sums <c>LineAmount</c>, so it reconciles against the fişler.
 /// </param>
 /// <param name="CommissionBorne">
-/// The bank fees the shop agreed to swallow rather than pass on. Money that was rung up and never
-/// arrived — and the one figure here a shop can act on, by moving the rate or the bearer.
+/// The bank fees the tenant agreed to swallow rather than pass on. Money that was rung up and never
+/// arrived — and the one figure here a tenant can act on, by moving the rate or the bearer.
 /// <para>Exactly <c>Amount − Net</c> summed over every row in <paramref name="ByInstrument"/>, folded
 /// from those rows so the headline and the breakdown beneath it cannot drift apart. A customer-borne
 /// card leaves the two equal, so the subtraction picks out the store-borne lines on its own.</para>
 /// </param>
 /// <param name="ByInstrument">
 /// Nakit, kart, havale — biggest first, each card and havale row split by the account it landed in.
-/// "Kart geldi" is half an answer for a shop running three terminals: a reconciliation happens
+/// "Kart geldi" is half an answer for a tenant running three terminals: a reconciliation happens
 /// against one statement at a time, so the split has to as well.
 /// </param>
 public sealed record MoneyReceivedDto(
@@ -338,7 +338,7 @@ public sealed record MoneyReceivedDto(
     IReadOnlyList<TenderTotalDto> ByInstrument
 );
 
-/// <summary>What the shop handed over in money — the cash side of a hurda alımı.</summary>
+/// <summary>What the tenant handed over in money — the cash side of a hurda alımı.</summary>
 /// <param name="LineCount">
 /// How many separate payouts made up <paramref name="Amount"/>.
 ///
@@ -358,7 +358,7 @@ public sealed record MoneyPaidDto(decimal Amount, int LineCount);
 /// Received − paid. Negative on a buying day, which is a fact about the day and not a fault in it.
 /// </param>
 /// <param name="OnAccount">
-/// What is still owed either way after the period's fişler: positive, the customers owe the shop.
+/// What is still owed either way after the period's fişler: positive, the customers owe the tenant.
 /// </param>
 public sealed record MoneyFlowDto(MoneyReceivedDto Received, MoneyPaidDto Paid, decimal Net, decimal OnAccount);
 

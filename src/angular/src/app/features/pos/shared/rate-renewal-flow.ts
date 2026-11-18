@@ -1,10 +1,10 @@
 import { computed, signal } from '@angular/core';
 import {
   LineNotRepriced,
-  readShopPrices,
+  readTenantPrices,
   renewalOf,
   type Renewal,
-  type ShopPriceReader,
+  type TenantPriceReader,
 } from './rate-renewal';
 import type { Baskets, DraftItem, DraftTender, SaleDraft } from './sale-draft';
 
@@ -13,7 +13,7 @@ import type { Baskets, DraftItem, DraftTender, SaleDraft } from './sale-draft';
  * the translation, the flow owns when one is due — and each is said once.
  */
 export interface RenewalReports {
-  /** A line's shop price could not be read on the new lock, so the renewal did not happen. */
+  /** A line's tenant price could not be read on the new lock, so the renewal did not happen. */
   lineNotRepriced(line: DraftItem | DraftTender): void;
   /**
    * The basket was no longer the one the renewal was read for — a line added, dropped or corrected,
@@ -54,7 +54,7 @@ interface Question {
  * and installs nothing.</p>
  *
  * <p><b>The question is put before anything is written.</b> A renewal opens a new lock and reads
- * every line's shop price on it. Where the lines at their label come to the same money as before
+ * every line's tenant price on it. Where the lines at their label come to the same money as before
  * there is nothing to ask, and they are moved. Where the total changed, the seller told the
  * customer a figure and whether it stands is theirs to say — so the basket is left exactly as it
  * was, old labels and old prices, until they do. Renewing the labels first and asking after left
@@ -81,7 +81,7 @@ export class RateRenewalFlow {
 
   constructor(
     private readonly draft: SaleDraft,
-    private readonly reader: ShopPriceReader,
+    private readonly reader: TenantPriceReader,
     private readonly reports: RenewalReports,
   ) {}
 
@@ -145,7 +145,7 @@ export class RateRenewalFlow {
   );
 
   /**
-   * Opens a new lock, reads every line's shop price on it, and either moves the lines or puts the
+   * Opens a new lock, reads every line's tenant price on it, and either moves the lines or puts the
    * question — see the class note.
    *
    * <p>Never rejects: a lock that would not open has been reported by the interceptor and leaves
@@ -169,7 +169,7 @@ export class RateRenewalFlow {
       const readFor: Baskets = { items: this.draft.items(), tenders: this.draft.tenders() };
       const renewal = renewalOf(
         readFor,
-        await readShopPrices(readFor, this.draft.currency(), rateLockId, this.reader),
+        await readTenantPrices(readFor, this.draft.currency(), rateLockId, this.reader),
       );
 
       if (!renewal.changed) {

@@ -10,11 +10,12 @@ namespace KuyumSmart.Application.Sales.Invoicing.Common;
 /// it from here, so all three say the same of one fiş.
 /// </summary>
 /// <remarks>
-/// <para>Serves <see cref="ITenantScoped"/> reads: the rows are the session's shop's, through the tenant filter.</para>
+/// <para>Serves <see cref="ITenantScoped"/> reads: the rows are the session's tenant's, through the tenant
+/// filter.</para>
 /// <para><b>The drawer decides here too.</b> A customer's ledger lists every fiş that left a debt, whichever store rang
 /// it; a fiş the reader could not open (<see cref="VaultAccess"/>) says nothing of its invoice and is offered to nobody
 /// — every invoice endpoint would refuse them.</para>
-/// <para><b>The invoice of the mode the shop is in — or its real one, whatever the mode</b>
+/// <para><b>The invoice of the mode the tenant is in — or its real one, whatever the mode</b>
 /// (<see cref="InvoiceQueries"/>), as an order's is shown. A badge names the mode its invoice was issued in, so a real
 /// one read from the demo is not taken for a demo; with no invoice, the mode one would be issued in.</para>
 /// <para><b>"May issue" is asked only for whoever issues</b> — an owner or a stock officer. A seller's rows cost no
@@ -112,7 +113,7 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
                 refusal
             );
 
-    /// <summary>The shop's mode, and the invoice each of these fişler has for a shop in it.</summary>
+    /// <summary>The tenant's mode, and the invoice each of these fişler has for a tenant in it.</summary>
     private async Task<(InvoicingMode Mode, Dictionary<int, InvoiceRow> Invoices)> InvoicesOfAsync(
         IReadOnlyCollection<int> saleDocumentIds,
         CancellationToken cancellationToken

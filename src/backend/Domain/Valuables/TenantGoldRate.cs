@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>
-/// One tenant's three milyem figures for gold at one karat — what the shop pays for a gram, what it charges
+/// One tenant's three milyem figures for gold at one karat — what the tenant pays for a gram, what it charges
 /// for one, and what it counts one as.
 /// </summary>
 /// <remarks>
@@ -12,12 +12,12 @@ namespace KuyumSmart.Domain.Valuables;
 /// is no separate hurda sheet and no separate bar sheet to disagree about the same ten grams.</para>
 ///
 /// <para>A jeweler buys 22K at around 890‰ rather than its 916‰ hallmark. That 26‰ gap is where the money
-/// is made, and it is shop policy rather than a property of the metal, so it lives per tenant.
+/// is made, and it is tenant policy rather than a property of the metal, so it lives per tenant.
 /// <see cref="PureMetal"/> keeps booking stock at the hallmark regardless.</para>
 ///
 /// <para><b>Satış is a price, and not every karat is sold by the gram.</b> The counter hands gold out at 24 ayar
 /// only (<see cref="KaratFineness.GramGoldKarat"/>); at any other karat the satış is the figure a board shows
-/// beside the alış, the way a market board does, and no fiş reads it. A shop that sets nothing shows the
+/// beside the alış, the way a market board does, and no fiş reads it. A tenant that sets nothing shows the
 /// hallmark, which earns it nothing.</para>
 ///
 /// <para>Shaped after <c>TenantCategorySetting</c>: a flat per-tenant override row keyed by what it
@@ -37,12 +37,12 @@ public class TenantGoldRate : BaseAuditableEntity<int>, ITenantEntity, IFineness
     public decimal SellFineness { get; set; }
 
     /// <summary>
-    /// Fineness the shop counts a gram of this gold as — the has milyemi a fiş's profit is measured in.
+    /// Fineness the tenant counts a gram of this gold as — the has milyemi a fiş's profit is measured in.
     /// </summary>
     /// <remarks>
     /// <para><b>Separate from the two prices, and that separation is the whole point.</b> A fiş earns
     /// the has difference between what came in and what went out, so the figure the trade is
-    /// <i>counted</i> at decides the profit while the buy and sell milyem only decide the money. A shop
+    /// <i>counted</i> at decides the profit while the buy and sell milyem only decide the money. A tenant
     /// that buys 22K at 890 and counts it at 900 books its margin the moment the chain crosses the
     /// counter.</para>
     ///

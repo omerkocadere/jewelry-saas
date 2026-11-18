@@ -58,8 +58,8 @@ async function render() {
 }
 
 /**
- * A plan says what a shop may open and how many products it may hold. What a shop pays is agreed shop
- * by shop and typed as its period is opened, so a plan is asked for no price and shows none.
+ * A plan says what a tenant may open and how many products it may hold. What a tenant pays is agreed tenant
+ * by tenant and typed as its period is opened, so a plan is asked for no price and shows none.
  */
 describe('SubscriptionPlans', () => {
   it('asks a new plan for its name and what it opens — not for a price', async () => {

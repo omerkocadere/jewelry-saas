@@ -34,6 +34,7 @@ public sealed record ProvisionedTenant(int TenantId, int UserId);
 /// </summary>
 public sealed class TenantProvisioningService(
     IUserManager userManager,
+    IIdentityDirectory directory,
     IApplicationDbContext dbContext,
     ILocalizer localizer,
     IOptions<SubscriptionOptions> subscriptionOptions,
@@ -54,8 +55,8 @@ public sealed class TenantProvisioningService(
     )
     {
         // Check before entering the transaction — avoids creating a Tenant unnecessarily.
-        // IsEmailTakenAsync covers soft-deleted accounts via IgnoreQueryFilters() internally.
-        if (await userManager.IsEmailTakenAsync(request.AdminEmail, cancellationToken: cancellationToken))
+        // Every tenant's accounts count, deleted ones included.
+        if (await directory.IsEmailTakenAsync(request.AdminEmail, null, cancellationToken))
             return Result.Failure<ProvisionedTenant>(UserErrors.EmailAlreadyExists);
 
         // All work here is DB-only, so a transient-failure replay (handled by the execution strategy inside
@@ -110,8 +111,8 @@ public sealed class TenantProvisioningService(
                     return Result.Failure<ProvisionedTenant>(UserErrors.RoleAssignmentFailed);
                 }
 
-                // 4. Create the Store and its kasa. TenantId is explicit on both: neither caller has a
-                //    tenant for the interceptor to derive — the kasa takes it from the store.
+                // 4. Create the Store and its kasa. TenantId is explicit on both: neither caller's scope
+                //    names a tenant to stamp — the kasa takes it from the store.
                 var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
                 dbContext.Stores.Add(store);
                 StoreKasa.OpenInNewTenant(dbContext, localizer, store);
@@ -137,8 +138,8 @@ public sealed class TenantProvisioningService(
                 //    AI Studio before buying. Trial tenants only — a paid (SuperAdmin-provisioned) tenant has
                 //    already committed, so the try-before-you-buy incentive doesn't apply. No Payment row —
                 //    the PromoGrant transaction type is the audit trail. Explicit TenantId: neither an
-                //    anonymous registrant nor the SuperAdmin caller has a tenant for the interceptor to
-                //    derive. Only Add() here — the final SaveChangesAsync below flushes this together with
+                //    anonymous registrant's scope nor the SuperAdmin's names a tenant to stamp. Only Add()
+                //    here — the final SaveChangesAsync below flushes this together with
                 //    Store/Subscription in one round-trip.
                 if (_welcomeCredit.Enabled && request.IsTrial)
                 {

@@ -619,7 +619,7 @@ describe('groupByDay', () => {
   });
 
   it("files a transaction under the reader's own calendar day, not the UTC one", () => {
-    // The server writes UTC. 22:30 UTC on the 7th is 01:30 on the 8th in Istanbul: the same shop
+    // The server writes UTC. 22:30 UTC on the 7th is 01:30 on the 8th in Istanbul: the same tenant
     // morning as the 08:00 sale, and a different day from the 23:00 one the evening before.
     const days = groupByDay([
       at(1, '2026-09-07T20:00:00+00:00'),

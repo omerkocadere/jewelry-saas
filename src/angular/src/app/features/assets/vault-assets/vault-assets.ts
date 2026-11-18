@@ -13,9 +13,9 @@ import { RegisterHeading } from '../register-heading/register-heading';
  * Kasada — what the drawers hold: their metal, whatever metal is walking between two counters, and
  * their cash.
  *
- * <p><b>Every row is the has the shop counts it at</b>, not the metal assayed inside it: the tenant's own
+ * <p><b>Every row is the has the tenant counts it at</b>, not the metal assayed inside it: the tenant's own
  * has çarpanı for a çeyrek and its has milyemi for hurda, off the same board the Kasa card, a transfer and
- * a fiş read. The spread between that and the hallmark is the shop's margin rather than a cost, which is
+ * a fiş read. The spread between that and the hallmark is the tenant's margin rather than a cost, which is
  * why these figures stay visible to every role while the shelf's has does not.</p>
  *
  * <p><b>The cash is here, and outside the total.</b> The card is the place, so everything in the drawers
@@ -25,7 +25,7 @@ import { RegisterHeading } from '../register-heading/register-heading';
  * figure is printed here and nowhere else; the money tile carries only the has.</p>
  *
  * <p><b>In-transit gets its own block rather than being folded into the matching drawer row.</b>
- * A pending transfer is in the totals because the shop owns it, and on separate rows because it is
+ * A pending transfer is in the totals because the tenant owns it, and on separate rows because it is
  * in no drawer: added to the row, the screen would print 25 gr where the çekmece card prints 20 and
  * neither figure would be wrong. Money in an envelope is listed there too, with the money tile counting
  * it — it used to be in no figure at all until someone accepted the transfer.</p>

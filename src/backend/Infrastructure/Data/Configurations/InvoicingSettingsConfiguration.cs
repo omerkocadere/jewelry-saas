@@ -7,7 +7,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
 {
     public void Configure(EntityTypeBuilder<InvoicingSettings> builder)
     {
-        // A percentage to the hundredth, as the shop's other percentages are.
+        // A percentage to the hundredth, as the tenant's other percentages are.
         builder.Property(s => s.LaborSharePercent).HasPrecision(5, 2);
 
         builder.Property(s => s.OnlineItemName).HasMaxLength(100);
@@ -44,7 +44,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         // "v1." + base64url(12 + password + 16): a 200-character password stays well inside this.
         builder.Property(s => s.PayFlexProtectedPassword).HasMaxLength(500);
 
-        // One row per shop.
+        // One row per tenant.
         builder.HasIndex(s => s.TenantId).IsUnique();
     }
 

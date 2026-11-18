@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.BankAccounts.DeleteBankAccount;
 /// </summary>
 /// <remarks>
 /// Refused once any transfer points at it: the fiş has to keep printing where the money landed. The
-/// shop closes it instead, which keeps it off the picker and on the old documents.
+/// tenant closes it instead, which keeps it off the picker and on the old documents.
 /// </remarks>
 public sealed record DeleteBankAccountCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {

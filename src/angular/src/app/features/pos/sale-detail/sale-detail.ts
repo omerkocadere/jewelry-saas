@@ -49,7 +49,7 @@ import { SaleLegs } from './sale-legs/sale-legs';
  * come from {@link ValuableNamer}, the i18n catalog and the locale's own number formatting, and a
  * second renderer on the server would have to reproduce all three and would drift from this one the
  * first time a coin was renamed. `styles/print.css` drops the shell and forces black on white; what
- * the customer gets on paper is what the jeweler is looking at, less the shop's own reasoning.</p>
+ * the customer gets on paper is what the jeweler is looking at, less the tenant's own reasoning.</p>
  */
 @Component({
   selector: 'app-sale-detail',
@@ -99,8 +99,8 @@ export class SaleDetail {
     this.resource.reload();
   }
 
-  /** The shop's own name, off the session profile — the heading on the page the customer keeps. */
-  protected readonly shopName = computed(() => this.session.user()?.tenantName ?? '');
+  /** The tenant's own name, off the session profile — the heading on the page the customer keeps. */
+  protected readonly tenantName = computed(() => this.session.user()?.tenantName ?? '');
 
   /** Undefined until the fiş lands, so the header does not print a lone separator while loading. */
   protected readonly headerSubtitle = computed(() => {
@@ -263,7 +263,7 @@ export class SaleDetail {
   protected readonly residualDirection = computed(() => {
     const amount = this.sale()?.currentAccountAmount ?? 0;
     if (amount > 0) return this.t('sale.customerOwes');
-    if (amount < 0) return this.t('sale.shopOwes');
+    if (amount < 0) return this.t('sale.tenantOwes');
 
     return null;
   });
@@ -305,7 +305,7 @@ export class SaleDetail {
     if (!s?.counterpartyPhoneNumber) return null;
 
     const lines = [
-      `${this.shopName()} — ${this.t('sale.documentNo')}: ${s.documentNo}`,
+      `${this.tenantName()} — ${this.t('sale.documentNo')}: ${s.documentNo}`,
       `${this.t('sale.itemsTotal')}: ${formatMoney(s.itemsTotal, this.locale, s.currency)}`,
       `${this.t('sale.tendersTotal')}: ${formatMoney(s.tendersTotal, this.locale, s.currency)}`,
     ];
@@ -341,7 +341,7 @@ export class SaleDetail {
    *
    * <p><b>An invoiced fiş is still cancelled — and its invoice is not.</b> Cancelling takes back the
    * drawer and the debt; an invoice that went out is taken back where it was issued, by hand. So the
-   * confirm names the invoice and says so, rather than leave the shop believing both are undone.</p>
+   * confirm names the invoice and says so, rather than leave the tenant believing both are undone.</p>
    */
   protected cancel(): void {
     const sale = this.sale();

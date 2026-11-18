@@ -21,6 +21,7 @@ public sealed record CreateTrackedOrderCommand : ICommand<int>, ITenantScoped, I
     public OrderPaymentMethod? PaymentMethod { get; init; }
     public OrderPaymentStatus? PaymentStatus { get; init; }
     public string? PaymentNote { get; init; }
+    public decimal? RemainingCollection { get; init; }
     public decimal ShippingFee { get; init; }
     public string? GiftNote { get; init; }
     public string? Note { get; init; }
@@ -45,7 +46,7 @@ internal sealed class CreateTrackedOrderCommandHandler(
             repairOf = await context.TrackedOrders.FirstOrDefaultAsync(o => o.Id == sourceId, cancellationToken);
             if (repairOf is null)
                 return Result.Failure<int>(OrderTrackingErrors.OrderNotFound);
-            // Refused before the number is reserved: a refusal leaves no gap in the shop's numbers.
+            // Refused before the number is reserved: a refusal leaves no gap in the tenant's numbers.
             if (repairOf.CanRepair() is { IsFailure: true } refused)
                 return Result.Failure<int>(refused.Error);
         }
@@ -53,7 +54,7 @@ internal sealed class CreateTrackedOrderCommandHandler(
         var drafts = await TrackedOrderLineDrafts.BuildAsync(context, request.Lines, [], localizer, cancellationToken);
         if (drafts.IsFailure)
             return Result.Failure<int>(drafts.Error);
-        var noted = await PaymentNotes.CheckAsync(context, localizer, request.PaymentNote, null, cancellationToken);
+        var noted = await PaymentNotes.ResolveAsync(context, localizer, request.PaymentNote, null, cancellationToken);
         if (noted.IsFailure)
             return Result.Failure<int>(noted.Error);
 
@@ -63,10 +64,11 @@ internal sealed class CreateTrackedOrderCommandHandler(
 
         // The customer's record — found by the phone and folded name, or made with this order.
         var record = await WhatsAppCustomers.FindOrMakeAsync(context, customer.Name, customer.Phone, cancellationToken);
-        // The customer's own WhatsApp purchases, this one included — the sheet's "müşteri sipariş sayısı".
-        var earlier = await CustomerHistory.NewSalesAsync(
+        // The customer's purchases before this one, web orders too — the sheet's "müşteri sipariş sayısı".
+        var earlier = await CustomerHistory.PurchasesAsync(
             context,
             record.Id == 0 ? null : record.Id,
+            record.Key,
             cancellationToken
         );
         // A repair is no new purchase: the customer's count is what it was.
@@ -77,7 +79,7 @@ internal sealed class CreateTrackedOrderCommandHandler(
             number,
             request.OrderedAt ?? now,
             customer,
-            TrackedOrderFormRules.TermsOf(request),
+            TrackedOrderFormRules.TermsOf(request, noted.Value),
             request.PaymentMethod,
             request.ShippingFee,
             request.GiftNote,
@@ -85,7 +87,8 @@ internal sealed class CreateTrackedOrderCommandHandler(
             customerOrderCount,
             now,
             request.PaymentStatus,
-            repairOf
+            repairOf,
+            request.RemainingCollection
         );
         if (order.IsFailure)
             return Result.Failure<int>(order.Error);

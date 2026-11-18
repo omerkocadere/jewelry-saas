@@ -102,8 +102,8 @@ public static class PayFlexCodes
     /// <summary>
     /// What a refusal kept under <paramref name="code"/> (<see cref="OfRefusal"/>) tells the owner, at the send and at the
     /// preview alike. A code that blames the account — the password, a prefix, a sender unit — is the account's fault, and
-    /// says so: no invoice of the shop's would fare better until it is fixed. Anything else is PayFlex's own words, any
-    /// identity number in them masked.
+    /// says so: no invoice of the tenant's would fare better until it is fixed. Anything else is PayFlex's own words,
+    /// any identity number in them masked.
     /// </summary>
     public static Error ErrorOf(string? code, string? reason, string senderAlias, string prefix) =>
         code switch
@@ -233,8 +233,8 @@ public sealed record OnlineSale(
 );
 
 /// <summary>The three prefixes of a PayFlex account as its owner types them, before PayFlex has confirmed any.</summary>
-/// <param name="OnlineEArchive">For the e-Arşiv invoices of online orders — an internet-sale prefix. Null when the shop has none.</param>
-/// <param name="CounterEArchive">For the e-Arşiv invoices of counter sales — a normal-sale prefix. Null when the shop has none.</param>
+/// <param name="OnlineEArchive">For the e-Arşiv invoices of online orders — an internet-sale prefix. Null when the tenant has none.</param>
+/// <param name="CounterEArchive">For the e-Arşiv invoices of counter sales — a normal-sale prefix. Null when the tenant has none.</param>
 /// <param name="EInvoice">For e-Fatura invoices, wherever the sale was made.</param>
 public sealed record PayFlexPrefixes(string? OnlineEArchive, string? CounterEArchive, string EInvoice);
 

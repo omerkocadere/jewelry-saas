@@ -5,7 +5,6 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -25,7 +24,7 @@ namespace KuyumSmart.Tests.Reports;
 ///
 /// <para><b>The fixture is built so that reading the card instead would fail.</b> The ring's card now
 /// says 2,170 g and its sale sealed 1,714: somebody edited the işçilik afterwards, which is exactly
-/// what must not restate a closed sale. One shop, six sales, and each one is a case — two sealed on a
+/// what must not restate a closed sale. One tenant, six sales, and each one is a case — two sealed on a
 /// gold fiş, one on a silver one, one whose fiş was cancelled and was then rung up again at a different
 /// işçilik, a watch that carries no has by its nature, and a card nobody finished. And a seventh piece
 /// that is no sale at all: a card carrying a sale stamp with no fiş behind it.</para>
@@ -34,7 +33,7 @@ namespace KuyumSmart.Tests.Reports;
 public class SalesReportQueryTests(SqlServerFixture fixture)
 {
     /// <summary><see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.</summary>
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     private static readonly DateTimeOffset Now = new(2026, 9, 19, 9, 0, 0, TimeSpan.Zero);
 
@@ -74,7 +73,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
     /// <summary>What every piece but the watch was rung up for, in lira.</summary>
     private const decimal PieceSoldFor = 12_000m;
 
-    /// <summary>What the watch was rung up for — in dollars, while the shop priced in them.</summary>
+    /// <summary>What the watch was rung up for — in dollars, while the tenant priced in them.</summary>
     private const decimal WatchPriceUsd = 500m;
 
     /// <summary>Five sales in lira. The watch is the sixth, and is in no lira total.</summary>
@@ -160,12 +159,6 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
             await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.ExecuteDeleteAsync();
 
-            if (!await db.Tenants.AnyAsync())
-            {
-                db.Tenants.Add(new Tenant { Name = "Goldman" });
-                await db.SaveChangesAsync();
-            }
-
             var store = new Store { TenantId = Tenant, Name = "Avcılar" };
             var rings = new Category { Code = "YUZ", Name = "Yüzük" };
             var watches = new Category { Code = "SAT", Name = "Saat" };
@@ -234,7 +227,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
                     SaleKind.Gold,
                     [SaleDocumentItem.ForProduct(unfinished, PieceSoldFor, 1.170m, fineValue: null)]
                 ),
-                // Rung up while the shop priced in dollars. One of the six sales in every count; what it
+                // Rung up while the tenant priced in dollars. One of the six sales in every count; what it
                 // sold for is in no lira total.
                 Fis(
                     store.Id,
@@ -288,7 +281,6 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
 
         var handler = new GetSalesReportQueryHandler(
             context,
-            new FakeCurrentUser(),
             SeededGoldCoinCatalog.Over(context),
             new FixedTimeProvider(Now)
         );
@@ -365,7 +357,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
     {
         var (report, _) = await ReadAsync();
 
-        // Six pieces left the shop and exactly one has no has: the card with no işçilik on it. Every
+        // Six pieces went out and exactly one has no has: the card with no işçilik on it. Every
         // other line of a metal fiş is sealed — which is what makes this count a to-do list rather than
         // a permanent shortfall.
         Assert.Equal(Sales, report.TotalSaleCount);
@@ -380,7 +372,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
 
         // The watch is one of the six sales and is not the unvalued one: a fixed-cost piece earns
         // money, and reporting it as a card somebody has to go and fix would be a false alarm on every
-        // watch the shop ever sells.
+        // watch the tenant ever sells.
         Assert.Equal(1, report.UnvaluedSaleCount);
 
         // It does land in the no-purity bucket, so the purity rows still sum to every sale.
@@ -465,7 +457,6 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
 
         var handler = new GetSalesReportQueryHandler(
             context,
-            new FakeCurrentUser(),
             SeededGoldCoinCatalog.Over(context),
             new FixedTimeProvider(Now)
         );
@@ -481,7 +472,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
         var (report, _) = await ReadAsync();
 
         // SUM over no valued row is NULL in SQL, and the twenty-four month grid is added up rather than
-        // reported — so every bucket the shop did not trade in has to arrive as a figure, not a hole.
+        // reported — so every bucket the tenant did not trade in has to arrive as a figure, not a hole.
         Assert.Equal(SalesWindow.MonthCount, report.Monthly.Count);
 
         var sold = Assert.Single(report.Monthly, m => m.SaleCount > 0);
@@ -499,7 +490,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task Revenue_IsWhatThePiecesSoldFor_InTheShopsOwnCurrency()
+    public async Task Revenue_IsWhatThePiecesSoldFor_InTheTenantsOwnCurrency()
     {
         var (report, _) = await ReadAsync();
 

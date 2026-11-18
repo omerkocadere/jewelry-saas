@@ -32,6 +32,7 @@ const customer: WhatsAppCustomerDto = {
 const order = {
   id: 5,
   number: 1005,
+  kind: 'NewSale',
   status: 'Open',
   orderedAt: '2026-10-20T10:00:00Z',
   total: 1500,
@@ -39,12 +40,27 @@ const order = {
   duplicates: [{ id: 6, number: 1006, kind: 'NewSale', status: 'Open' }],
 } as unknown as TrackedOrderListItemDto;
 
-async function render(isMobile = false) {
+const repair = {
+  ...order,
+  id: 7,
+  number: 1007,
+  kind: 'Repair',
+  duplicates: [],
+} as TrackedOrderListItemDto;
+const resend = {
+  ...order,
+  id: 8,
+  number: 1008,
+  kind: 'ResendAfterReturn',
+  duplicates: [],
+} as TrackedOrderListItemDto;
+
+async function render(isMobile = false, items: TrackedOrderListItemDto[] = [order]) {
   const page: PaginatedListOfTrackedOrderListItemDto = {
-    items: [order],
+    items,
     pageNumber: 1,
     totalPages: 1,
-    totalCount: 1,
+    totalCount: items.length,
     hasPreviousPage: false,
     hasNextPage: false,
   } as PaginatedListOfTrackedOrderListItemDto;
@@ -126,5 +142,22 @@ describe('CustomerDrawer — an order row', () => {
     expect(open.textContent).toContain('#1005');
     open.click();
     expect(opened).toHaveBeenCalledWith(order.id);
+  });
+
+  // The customer's "2 sipariş" counts no repair, yet its row is listed: the row must say what it is, or three rows
+  // beside a count of two read as a mistake. An ordinary sale says nothing — it is the rule, not a kind to name.
+  it.each([
+    ['at a desk', false, 'tr'],
+    ['on a phone', true, 'li'],
+  ])('names a repair or a resend on its row, a sale not, %s', async (_, isMobile, rowTag) => {
+    await render(isMobile, [order, repair, resend]);
+
+    const kindOf = (number: number) =>
+      [...document.querySelectorAll(rowTag)]
+        .find((row) => row.textContent?.includes(`#${number}`))
+        ?.textContent?.match(/orderTracking\.kind\.\w+/)?.[0];
+    expect(kindOf(order.number)).toBeUndefined();
+    expect(kindOf(repair.number)).toBe('orderTracking.kind.Repair');
+    expect(kindOf(resend.number)).toBe('orderTracking.kind.ResendAfterReturn');
   });
 });

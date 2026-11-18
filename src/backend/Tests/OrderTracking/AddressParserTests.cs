@@ -243,7 +243,7 @@ public class AddressParserTests
     }
 
     /// <summary>
-    /// A wrong name is worse than none: a line of places, a shop, a branch or a site is never taken for the person — and
+    /// A wrong name is worse than none: a line of places, a tenant, a branch or a site is never taken for the person — and
     /// with no person in the message, the name stays empty for the form to ask.
     /// </summary>
     [Theory]

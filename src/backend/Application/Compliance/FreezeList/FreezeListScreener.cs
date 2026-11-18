@@ -11,9 +11,11 @@ namespace KuyumSmart.Application.Compliance.FreezeList;
 /// as it reads holds nothing; a hit that has left the list is no hit.</para>
 /// <para><b>Recorded either way.</b> Every screening is a row naming the version read, so an audit can be shown what the
 /// sale was checked against.</para>
-/// <para><b>A shop's own.</b> Reads and writes name the tenant: the daily rescan has no session.</para>
-/// <para><b>Not for a shop MASAK is off for</b> (<see cref="TenantSettings.ComplianceEnabled"/>): nothing is screened,
-/// recorded or held there, and a review opened while it was on holds nothing either.</para>
+/// <para><b>A tenant's own.</b> Runs in the scope of the tenant whose card it is — its own request's, or the one the
+/// daily rescan opens for the card. The tenant filter narrows what it reads, and the scope's tenant is the one its rows
+/// name; outside a tenant's scope there is no card to screen, and it refuses.</para>
+/// <para><b>Not for a tenant MASAK is off for</b> (<see cref="TenantSettings.ComplianceEnabled"/>): nothing is
+/// screened, recorded or held there, and a review opened while it was on holds nothing either.</para>
 /// </remarks>
 internal sealed class FreezeListScreener(
     IApplicationDbContext context,
@@ -25,13 +27,16 @@ internal sealed class FreezeListScreener(
 ) : IComplianceScreening
 {
     public async Task<bool> ScreenAsync(
-        int tenantId,
         int counterpartyId,
         ScreeningTrigger trigger,
         CancellationToken cancellationToken
     )
     {
-        if (!await context.IsComplianceEnabledAsync(tenantId, cancellationToken))
+        var tenantId =
+            context.DataScope.TenantId
+            ?? throw new InvalidOperationException("A card is screened in the scope of the tenant it belongs to.");
+
+        if (!await context.IsComplianceEnabledAsync(cancellationToken))
             return false;
 
         var freshness =
@@ -42,8 +47,8 @@ internal sealed class FreezeListScreener(
         // A deleted card too: an invoice for its old fiş still goes to that person, and a held card deleted afterwards is
         // still held — only the owner's decision lets it go.
         var card = await context
-            .Counterparties.IgnoreQueryFilters([QueryFilters.Tenant, QueryFilters.SoftDelete])
-            .Where(c => c.TenantId == tenantId && c.Id == counterpartyId)
+            .Counterparties.WithDeleted()
+            .Where(c => c.Id == counterpartyId)
             .Select(c => new CardIdentity(c.FullName, c.NationalId, c.TaxNumber))
             .FirstOrDefaultAsync(cancellationToken);
         if (card is null)
@@ -69,10 +74,10 @@ internal sealed class FreezeListScreener(
             RecordAsync(tenantId, counterpartyId, trigger, card, index, hits, freshness, cancellationToken);
 
         if (outcome.Opened is { } matchId)
-            await notifier.ReviewRequestedAsync(tenantId, matchId, cancellationToken);
+            await notifier.ReviewRequestedAsync(matchId, cancellationToken);
 
         if (freshness is { Stale: true } && trigger is ScreeningTrigger.SaleCompletion or ScreeningTrigger.InvoiceIssue)
-            await notifier.ListUnavailableAsync(tenantId, freshness.LastConfirmedAt, cancellationToken);
+            await notifier.ListUnavailableAsync(freshness.LastConfirmedAt, cancellationToken);
 
         return outcome.Held;
     }
@@ -90,8 +95,7 @@ internal sealed class FreezeListScreener(
     {
         var now = timeProvider.GetUtcNow();
         var reviews = await context
-            .FreezeListMatches.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(m => m.TenantId == tenantId && m.CounterpartyId == counterpartyId)
+            .FreezeListMatches.Where(m => m.CounterpartyId == counterpartyId)
             .ToListAsync(cancellationToken);
 
         // A card held for an entry — waiting for the owner, or confirmed by them — stays held for it when somebody edits

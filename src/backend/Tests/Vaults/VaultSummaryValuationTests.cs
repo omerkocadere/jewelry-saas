@@ -181,34 +181,30 @@ public class VaultSummaryValuationTests
     }
 
     /// <summary>
-    /// <b>A shop's own has fiyatı reaches the card as such.</b> It outranks the feed and stays in force
+    /// <b>A tenant's own has fiyatı reaches the card as such.</b> It outranks the feed and stays in force
     /// until its owner changes it, so a drawer measured by one is measured by a decision rather than a
     /// reading — printed without saying which, the two look identical and only one needs revisiting.
     /// </summary>
     [Fact]
-    public void AShopsOwnHasFiyati_IsMarkedAsTheShopsOnTheCard()
+    public void ATenantsOwnHasFiyati_IsMarkedAsTheTenantsOnTheCard()
     {
         var setAt = new DateTimeOffset(2026, 9, 20, 9, 15, 0, TimeSpan.Zero);
         var ownBoard = Board with
         {
             GoldRates = new Dictionary<DisplayCurrency, FineRate>
             {
-                [DisplayCurrency.TRY] = new(6_800m, PureGoldRateSource.Shop, setAt),
+                [DisplayCurrency.TRY] = new(6_800m, PureGoldRateSource.Tenant, setAt),
             },
         };
 
-        var summary = VaultSummaryMapper.Map(
-            Vault.OpenDrawer("Çekmece 1", storeId: 1),
-            [(Lira, 2_000m)],
-            ownBoard
-        );
+        var summary = VaultSummaryMapper.Map(Vault.OpenDrawer("Çekmece 1", storeId: 1), [(Lira, 2_000m)], ownBoard);
 
         Assert.Equal(
-            [new PureGoldRateQuoteDto(DisplayCurrency.TRY, 6_800m, setAt, PureGoldRateSource.Shop)],
+            [new PureGoldRateQuoteDto(DisplayCurrency.TRY, 6_800m, setAt, PureGoldRateSource.Tenant)],
             summary.Rates
         );
 
-        // And the cash is valued at the shop's figure, not the market's: 2.000 ÷ 6.800 = 0,294.
+        // And the cash is valued at the tenant's figure, not the market's: 2.000 ÷ 6.800 = 0,294.
         Assert.Equal(0.294m, summary.TotalPureGold);
     }
 

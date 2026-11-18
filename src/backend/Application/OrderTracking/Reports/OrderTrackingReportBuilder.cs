@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.OrderTracking.Reports;
 
 /// <summary>
 /// The one place the owner's order report is defined — every figure, series and breakdown, read off the stored orders
-/// in shop days. No database: the handler hands it what it loaded, so each rule is tested on its own.
+/// in tenant days. No database: the handler hands it what it loaded, so each rule is tested on its own.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
@@ -23,10 +23,10 @@ public static class OrderTrackingReportBuilder
 {
     public static OrderTrackingReportDto Build(ReportInput input, ReportWindow window, DateOnly today)
     {
-        var firstDay = input.Orders.Count == 0 ? (DateOnly?)null : input.Orders.Min(o => ShopDay(o.OrderedAt));
+        var firstDay = input.Orders.Count == 0 ? (DateOnly?)null : input.Orders.Min(o => o.OrderedAt.TenantDay());
         var observedFrom = firstDay?.AddDays(ShipHorizonDays);
         var orders = input
-            .Orders.Select(o => new Dated(o, ShopDay(o.OrderedAt), ShipTimeOf(o, observedFrom, today)))
+            .Orders.Select(o => new Dated(o, o.OrderedAt.TenantDay(), ShipTimeOf(o, observedFrom, today)))
             .ToList();
         var placed = orders.Where(o => window.Contains(o.Day)).ToList();
         var counted = placed.Where(o => o.Counts).ToList();
@@ -60,13 +60,14 @@ public static class OrderTrackingReportBuilder
             Share(pieces, p => p.Line.Platings.Count > 0 ? [.. p.Line.Platings.Distinct()] : [null]),
             Products(placed, catalog, input.MerchantId),
             Cities(counted),
+            CancelReasons(placed),
             Customers(counted),
             Records(orders)
         );
     }
 
     /// <summary>
-    /// How far back the shop's normal pace to the carrier is read, and how many parcels it takes to call it normal —
+    /// How far back the tenant's normal pace to the carrier is read, and how many parcels it takes to call it normal —
     /// both judgment, recorded in <c>docs/DASHBOARD-THRESHOLDS.md</c>.
     /// </summary>
     private const int NormalWindowDays = 90;
@@ -76,16 +77,16 @@ public static class OrderTrackingReportBuilder
     /// <summary>
     /// The history's first days whose shipments are left out of every days-to-the-carrier figure. The import holds orders
     /// from its first day on, so a parcel shipped in the first weeks is there only if it was quick: counted, it would
-    /// make the shop look fast at the start and slower after. Three weeks covers Eli Star's slowest parcels (22 days,
+    /// make the tenant look fast at the start and slower after. Three weeks covers Eli Star's slowest parcels (22 days,
     /// October 2026) — judgment, in <c>docs/DASHBOARD-THRESHOLDS.md</c>.
     /// </summary>
     public const int ShipHorizonDays = 21;
 
-    /// <summary>Stage names read the way the shop reads them everywhere: in Turkish alphabetical order.</summary>
+    /// <summary>Stage names read the way the tenant reads them everywhere: in Turkish alphabetical order.</summary>
     private static readonly StringComparer TurkishOrder = StringComparer.Create(new CultureInfo("tr-TR"), false);
 
     /// <summary>
-    /// An order with its shop day and, once it has shipped after the history's first weeks, its days to the carrier.
+    /// An order with its tenant day and, once it has shipped after the history's first weeks, its days to the carrier.
     /// </summary>
     private sealed record Dated(ReportOrder Order, DateOnly Day, int? ShipTime)
     {
@@ -97,10 +98,8 @@ public static class OrderTrackingReportBuilder
         /// <summary>Its total is ciro: any kind, neither cancelled nor returned.</summary>
         public bool Earns => Order.Status is not (TrackedOrderStatus.Cancelled or TrackedOrderStatus.Returned);
 
-        public DateOnly? ShippedOn => Order.ShippedAt is { } at ? ShopDay(at) : null;
+        public DateOnly? ShippedOn => Order.ShippedAt is { } at ? at.TenantDay() : null;
     }
-
-    private static DateOnly ShopDay(DateTimeOffset instant) => DateOnly.FromDateTime(instant.AtShop().DateTime);
 
     /// <summary>The list's "sevk gecikme" of an order — to the day it left, or to today while it is here.</summary>
     private static int? DelayDays(ReportOrder o, DateOnly today) =>
@@ -116,7 +115,7 @@ public static class OrderTrackingReportBuilder
 
     /// <summary>Days to the carrier of a shipped order — none for one shipped before <paramref name="observedFrom"/>.</summary>
     private static int? ShipTimeOf(ReportOrder o, DateOnly? observedFrom, DateOnly today) =>
-        o.ShippedAt is { } at && ShopDay(at) >= observedFrom ? DelayDays(o, today) : null;
+        o.ShippedAt is { } at && at.TenantDay() >= observedFrom ? DelayDays(o, today) : null;
 
     private static int PiecesOf(IEnumerable<Dated> orders) => orders.Sum(o => o.Order.Lines.Sum(l => l.Quantity));
 
@@ -259,7 +258,7 @@ public static class OrderTrackingReportBuilder
     }
 
     /// <summary>
-    /// Every stage the shop has, by name, with the pieces of open orders on it; then the pieces on none, when there
+    /// Every stage the tenant has, by name, with the pieces of open orders on it; then the pieces on none, when there
     /// are any.
     /// </summary>
     private static List<ReportStageDto> Stages(
@@ -275,7 +274,7 @@ public static class OrderTrackingReportBuilder
             {
                 var on = byStage[s.Id].ToList();
                 var setDays = on.Where(l => l.StageSetAt is not null)
-                    .Select(l => ShopDay(l.StageSetAt!.Value))
+                    .Select(l => l.StageSetAt!.Value.TenantDay())
                     .ToList();
                 return new ReportStageDto(
                     s.Id,
@@ -319,7 +318,7 @@ public static class OrderTrackingReportBuilder
 
     private static List<ReportHourDto> Hours(IReadOnlyList<Dated> all, ReportWindow window) =>
         all.Where(o => window.Contains(o.Day))
-            .Select(o => (o.Order.Channel, At: o.Order.OrderedAt.AtShop()))
+            .Select(o => (o.Order.Channel, At: o.Order.OrderedAt.AtTenant()))
             .GroupBy(o => (o.Channel, Weekday: ((int)o.At.DayOfWeek + 6) % 7 + 1, o.At.Hour))
             .Select(g => new ReportHourDto(g.Key.Channel, g.Key.Weekday, g.Key.Hour, g.Count()))
             .OrderBy(h => h.Channel)
@@ -386,6 +385,22 @@ public static class OrderTrackingReportBuilder
             .Select(g => new ReportCityDto(g.Key, g.Count(), RevenueOf(g)))
             .OrderByDescending(c => c.Orders)
             .ThenBy(c => c.City, TurkishOrder)
+            .ToList();
+
+    /// <summary>
+    /// Why the window's cancelled sales were cancelled — each reason's orders, the most first. The same sales the
+    /// figures' cancelled count (<see cref="ReportFiguresDto.Cancelled"/>) adds up, so the two always agree.
+    /// </summary>
+    private static List<ReportReasonDto> CancelReasons(IReadOnlyList<Dated> placed) =>
+        placed
+            .Where(o => o.IsSale && o.Order.Status == TrackedOrderStatus.Cancelled)
+            .GroupBy(o =>
+                o.Order.CancelReason
+                ?? TrackedOrder.NameOf(o.Order.CancelSystemReason ?? SystemCancelReason.Unrecorded)
+            )
+            .Select(g => new ReportReasonDto(g.Key, g.Count()))
+            .OrderByDescending(r => r.Orders)
+            .ThenBy(r => r.Reason, TurkishOrder)
             .ToList();
 
     private const int TopCustomers = 10;

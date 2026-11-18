@@ -14,7 +14,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// </summary>
 /// <remarks>
 /// The owner's figures: 14K hurda counted at 570 milyem where its hallmark says 585, a çeyrek at the
-/// shop's has çarpanı. Five çeyrek and 2,60 g of 14K are 8,025 + 1,482 = 9,507 has on the Kasa card, so
+/// tenant's has çarpanı. Five çeyrek and 2,60 g of 14K are 8,025 + 1,482 = 9,507 has on the Kasa card, so
 /// a transfer moving them reads 9,507 — not the 9,546 the hallmark would give.
 /// </remarks>
 public class VaultTransferValuationTests
@@ -69,7 +69,7 @@ public class VaultTransferValuationTests
         new(ValuableKind.Gold, null, Karat.Karat14, null, grams);
 
     [Fact]
-    public void GoldValuables_AreValuedAtTheShopsOwnHasFigures_AsTheKasaValuesThem()
+    public void GoldValuables_AreValuedAtTheTenantsOwnHasFigures_AsTheKasaValuesThem()
     {
         var transfer = Transfer(Coins(5m), Scrap14(2.60m));
 
@@ -77,10 +77,10 @@ public class VaultTransferValuationTests
     }
 
     [Fact]
-    public void ACoin_CountsAtTheShopsOwnCarpan_NotTheCatalogFigure()
+    public void ACoin_CountsAtTheTenantsOwnCarpan_NotTheCatalogFigure()
     {
-        // A shop that counts a çeyrek at 1,610 rather than the catalog's 1,605 — the difference is the
-        // whole point of the board, and a transfer must read the shop's figure like the Kasa card does.
+        // A tenant that counts a çeyrek at 1,610 rather than the catalog's 1,605 — the difference is the
+        // whole point of the board, and a transfer must read the tenant's figure like the Kasa card does.
         var ownBoard = new ValuationBoard
         {
             GoldRates = Board.GoldRates,

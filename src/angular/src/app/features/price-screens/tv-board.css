@@ -44,7 +44,7 @@
   align-self: center;
 }
 
-.tv-shop {
+.tv-tenant {
   font-size: 4.4vh;
   font-weight: 600;
   white-space: nowrap;
@@ -58,7 +58,7 @@
 }
 
 /* Beside a logo the branch name is centred on it: an image has no text baseline to share, and on the
-   brand row's baseline the name rode up to the logo's top edge. Beside the shop's name set as text, the
+   brand row's baseline the name rode up to the logo's top edge. Beside the tenant's name set as text, the
    two keep one baseline. */
 .tv-logo + .tv-store {
   align-self: center;
@@ -145,7 +145,7 @@
 }
 
 .tv-col {
-  /* The section heading's size: at half a row, "Alış ₺" could not be read from across the shop. */
+  /* The section heading's size: at half a row, "Alış ₺" could not be read from across the store. */
   font-size: 0.72em;
   text-align: right;
 }
@@ -179,7 +179,7 @@
 
 /*
  * Portrait: one column down the screen. The screen is narrow, so everything sized by height on a
- * landscape board is sized by width here — the header on two lines, shop over clock, and a type scale
+ * landscape board is sized by width here — the header on two lines, tenant over clock, and a type scale
  * the row's ~19.5em fits across 92vw.
  */
 @media (orientation: portrait) {
@@ -200,7 +200,7 @@
     max-width: 80vw;
   }
 
-  .tv-shop {
+  .tv-tenant {
     font-size: 7vw;
   }
 

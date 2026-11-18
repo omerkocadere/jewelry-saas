@@ -15,10 +15,7 @@ public class DeleteTenantCommandHandler(IApplicationDbContext dbContext) : IComm
 {
     public async Task<Result> Handle(DeleteTenantCommand request, CancellationToken cancellationToken)
     {
-        var tenant = await dbContext
-            .Tenants.IgnoreQueryFilters()
-            .Where(t => t.Id == request.Id && !t.IsDeleted)
-            .FirstOrDefaultAsync(cancellationToken);
+        var tenant = await dbContext.Tenants.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
 
         if (tenant is null)
         {

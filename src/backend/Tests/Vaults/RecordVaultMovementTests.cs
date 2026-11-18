@@ -1,7 +1,7 @@
-using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Application.Vaults.RecordMovement;
@@ -66,7 +66,10 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
                 var movement = await db.VaultMovements.SingleAsync(m => m.VaultId == vaultId);
                 Assert.Equal(recorded, movement.VaultTransactionId);
                 var leg = Assert.Single(row.Legs);
-                Assert.Equal(($"movement:{movement.Id}", LegDirection.In, 1_000m), (leg.Id, leg.Direction, leg.Quantity));
+                Assert.Equal(
+                    ($"movement:{movement.Id}", LegDirection.In, 1_000m),
+                    (leg.Id, leg.Direction, leg.Quantity)
+                );
             }
         }
         finally
@@ -175,7 +178,7 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ABankAccount_TakesAnEntryByHand_InItsOwnMoneyOnly()
     {
-        // The money already at Garanti on the day the shop starts — no fiş, no transfer and no
+        // The money already at Garanti on the day the tenant starts — no fiş, no transfer and no
         // collection brought it there, so it can only be typed in. In lira it lands; the same entry in
         // dollars is refused, since an account holds only its own money.
         var vaultId = await SeedAsync(fixture);

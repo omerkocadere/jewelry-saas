@@ -131,6 +131,10 @@
     <!-- Trash Table -->
     <p-table
       [appTableState]="trashTable"
+      [appViewportFit]="host"
+      #fit="appViewportFit"
+      [scrollable]="true"
+      [scrollHeight]="fit.height()"
       [value]="displayItems()"
       [(selection)]="selectedProducts"
       [lazy]="true"

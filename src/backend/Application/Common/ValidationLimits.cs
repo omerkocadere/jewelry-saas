@@ -31,7 +31,7 @@ public static class ValidationLimits
     /// </summary>
     /// <remarks>
     /// <para><b>Above 1, because a stamped bar is worth more than its metal.</b> The market pays a premium
-    /// for a certified, resaleable gram altın, so a shop that counts one at 1,002 is right and a ceiling of
+    /// for a certified, resaleable gram altın, so a tenant that counts one at 1,002 is right and a ceiling of
     /// 1 would refuse the whole reason the figure exists. A scrap milyem is bounded at 1 separately: hurda
     /// is refined, and there is no premium to carry.</para>
     ///

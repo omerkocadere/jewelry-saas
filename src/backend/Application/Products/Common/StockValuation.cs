@@ -10,8 +10,8 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para><b>The valuation has, not the metal inside the piece.</b> A gram-priced piece counts for
 /// <c>NetGram × (Milyem + İşçilik)</c>, which is the figure <see cref="ProductCost.PureGoldOf(Product)"/>
-/// returns and therefore the figure a fiş counts that piece at when it leaves the shop
-/// (<c>FineValuation.OfProduct</c>). The shop's own words for why: <i>"stoğumuzdaki ürünler için işçilik,
+/// returns and therefore the figure a fiş counts that piece at when it leaves the tenant
+/// (<c>FineValuation.OfProduct</c>). The tenant's own words for why: <i>"stoğumuzdaki ürünler için işçilik,
 /// ürünün fiziksel hasıyla birlikte hareket eden yapıdadır"</i> — the labour travels with the metal, so
 /// the case is counted with it in.</para>
 ///
@@ -24,7 +24,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// half that moved.</para>
 ///
 /// <para><b>Which makes this figure a cost, and gates every screen that shows it.</b> İşçilik beside a
-/// purity and a weight <i>is</i> what the shop paid (<c>ProductConfidentiality</c>), so a has summed
+/// purity and a weight <i>is</i> what the tenant paid (<c>ProductConfidentiality</c>), so a has summed
 /// from here may only reach a caller who may read a product's cost. The dashboard is admin-only at the
 /// endpoint; Varlıklarım routes the shelf half through that gate by name.</para>
 ///

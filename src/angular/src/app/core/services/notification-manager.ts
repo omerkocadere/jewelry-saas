@@ -1,5 +1,10 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import type { NotificationDto, NotificationSseEvent, OrderArrival } from '@core/api/models';
+import type {
+  NotificationDto,
+  NotificationSseEvent,
+  OrderArrival,
+  OrdersChanged,
+} from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
 import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
@@ -21,21 +26,26 @@ export class NotificationManager {
   readonly sseEvents$ = this.#sseEvents.asObservable();
 
   readonly #orderArrivals = new Subject<OrderArrival>();
-  /** A shop's new orders, which ride this stream for a user of a shop — the order panel's ring reads them
+  /** A tenant's new orders, which ride this stream for a user of a tenant — the order panel's ring reads them
    *  (`OrderArrivals`). One stream per tab: a second one per tab filled a browser's six HTTP/1.1 connections. */
   readonly orderArrivals$ = this.#orderArrivals.asObservable();
 
-  readonly #orderChanges = new Subject<void>();
-  /** The shop's orders already on the panel changed in one save — by the web-shop sync or in the panel. Which ones the
-   *  event names is not read: a page that shows orders asks for its whole list again. */
+  readonly #orderChanges = new Subject<OrdersChanged>();
+  /** The tenant's orders already on the panel changed in one save — by the web-shop sync, in the panel, this tab's own
+   *  included. A page that shows orders asks for its whole list again; the duplicate count, only when the save may have
+   *  changed the duplicates (`duplicatesMayChange`). */
   readonly orderChanges$ = this.#orderChanges.asObservable();
 
   readonly #streamResynced = new Subject<void>();
-  /** Fires when the SSE stream seeds its server snapshot after connect/reconnect.
-   *  Consumers with server-derived state can revalidate after missed sleep/offline events. */
+  /** Fires when the SSE stream seeds its server snapshot after a *re*connect.
+   *  Consumers with server-derived state can revalidate after missed sleep/offline events.
+   *  Not for the tab's first stream: it opens beside the page's own first reads, so there is nothing they missed. */
   readonly streamResynced$ = this.#streamResynced.asObservable();
 
   private eventSource: EventSource | null = null;
+  /** Whether this tab has tried a stream before. The first one's snapshot is what the page just read; every later one —
+   *  after a drop, a sleep, the server letting the tab go, or for another user — has a gap behind it. */
+  private hasConnected = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly backoff = sseBackoff();
 
@@ -73,6 +83,8 @@ export class NotificationManager {
   private connect(): void {
     if (this.eventSource) return;
 
+    const returning = this.hasConnected;
+    this.hasConnected = true;
     this.eventSource = openSseStream('/api/Notifications/stream');
 
     // 'open' fires exactly once per successful (re)connect — the real signal that the backoff
@@ -84,7 +96,9 @@ export class NotificationManager {
       if (!items) return;
 
       this.#notifications.set(items);
-      this.#streamResynced.next();
+      // The page's first reads and the first stream start together: asking again a second later, as every order page and
+      // badge does on this signal, repeats what was just read (four order-list requests became eight on every load).
+      if (returning) this.#streamResynced.next();
     });
 
     this.eventSource.addEventListener('notification', (event) => {
@@ -111,7 +125,10 @@ export class NotificationManager {
       if (arrival) this.#orderArrivals.next(arrival);
     });
 
-    this.eventSource.addEventListener('order-changed', () => this.#orderChanges.next());
+    this.eventSource.addEventListener('order-changed', (event) => {
+      const change = parseSseData<OrdersChanged>(event);
+      if (change) this.#orderChanges.next(change);
+    });
 
     // We bypass the browser's built-in EventSource retry and reconnect on our own backoff,
     // so every error closes the stream first.

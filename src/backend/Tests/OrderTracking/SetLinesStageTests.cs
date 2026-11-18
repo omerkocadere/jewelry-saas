@@ -15,33 +15,36 @@ public class SetLinesStageTests(SqlServerFixture fixture)
     private static readonly DateTimeOffset Now = new(2026, 10, 22, 9, 0, 0, TimeSpan.Zero);
 
     private static TrackedOrder Order(int number) =>
-        TrackedOrder.Enter(
-            number,
-            Now,
-            new OrderCustomer("Ayşe Yılmaz", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
-            new OrderTerms(null, false, null, null),
-            null,
-            0m,
-            null,
-            [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1000m, new LineAttributes("N K C"))],
-            1,
-            Now
-        ).Value;
+        TrackedOrder
+            .Enter(
+                number,
+                Now,
+                new OrderCustomer("Ayşe Yılmaz", "05321112233", "İstanbul", "Avcılar", "Merkez mah."),
+                new OrderTerms(null, false, null, null),
+                null,
+                0m,
+                null,
+                [new OrderLineDraft(null, null, "Harf Kolye", null, 1, 1000m, new LineAttributes("N K C"))],
+                1,
+                Now
+            )
+            .Value;
 
     [RequiresDockerFact]
     public async Task ABatch_SkipsACancelledOrdersPieces_AndMovesTheRest()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         int openLine;
         int cancelledLine;
+        var reason = await fixture.CancelReasonAsync(user);
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("P18", 1, false, true);
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             var open = Order(1);
             var cancelled = Order(2);
-            cancelled.Cancel(Now);
+            cancelled.Cancel(Now, reason);
             db.TrackedOrders.AddRange(open, cancelled);
             await db.SaveChangesAsync();
             (stageId, openLine, cancelledLine) = (stage.Id, open.Lines.Single().Id, cancelled.Lines.Single().Id);
@@ -71,12 +74,12 @@ public class SetLinesStageTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ARetiredStage_IsRefused()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         int line;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("Eski", 1, false, false);
+            var stage = ProductionStage.Create("Eski", 1, StageColor.Orange, false);
             db.ProductionStages.Add(stage);
             var order = Order(1);
             db.TrackedOrders.Add(order);
@@ -94,19 +97,19 @@ public class SetLinesStageTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A parcel that has left — shipped, delivered, returned — is past production: its pieces are passed over and
-    /// counted, like a cancelled order's, when the page's "tick all" takes them in.
+    /// A parcel that has left — shipped, delivered, returned — is no reason to pass its pieces over: a delivered order's
+    /// move with the open one's when the page's "tick all" takes them in.
     /// </summary>
     [RequiresDockerFact]
-    public async Task ABatch_SkipsAnOrderThatHasLeft()
+    public async Task ABatch_MovesADeliveredOrdersPieces()
     {
-        var user = FakeCurrentUser.AShop();
+        var user = FakeCurrentUser.ATenant();
         int stageId;
         int openLine;
         int deliveredLine;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("P18", 1, false, true);
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
             db.ProductionStages.Add(stage);
             var open = Order(1);
             var delivered = Order(2);
@@ -116,12 +119,19 @@ public class SetLinesStageTests(SqlServerFixture fixture)
             (stageId, openLine, deliveredLine) = (stage.Id, open.Lines.Single().Id, delivered.Lines.Single().Id);
         }
 
-        await using var write = fixture.CreateContext(user);
-        var result = await new SetTrackedOrderLinesStageCommandHandler(write, new FixedTimeProvider(Now)).Handle(
-            new SetTrackedOrderLinesStageCommand([openLine, deliveredLine], stageId),
-            CancellationToken.None
-        );
+        await using (var write = fixture.CreateContext(user))
+        {
+            var result = await new SetTrackedOrderLinesStageCommandHandler(write, new FixedTimeProvider(Now)).Handle(
+                new SetTrackedOrderLinesStageCommand([openLine, deliveredLine], stageId),
+                CancellationToken.None
+            );
 
-        Assert.Equal(new SetLinesStageResult(1, 1), result.Value);
+            Assert.Equal(new SetLinesStageResult(2, 0), result.Value);
+        }
+
+        await using var read = fixture.CreateContext(user);
+        var order = await read.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 2);
+        Assert.Equal(TrackedOrderStatus.Delivered, order.Status);
+        Assert.Equal(stageId, order.Lines.Single().ProductionStageId);
     }
 }

@@ -120,7 +120,7 @@ public class SaleInvoiceDraftTests
             new SaleInvoiceTerms(share, vat)
         );
 
-    /// <summary>A shop invoicing through PayFlex's test environment, with the prefixes its account was saved with.</summary>
+    /// <summary>A tenant invoicing through PayFlex's test environment, with the prefixes its account was saved with.</summary>
     private static InvoicingSettings ThroughPayFlex(string? counterPrefix)
     {
         var settings = Settings();
@@ -161,7 +161,7 @@ public class SaleInvoiceDraftTests
     }
 
     [Fact]
-    public void AGoldFis_IsTheSpecialBaseOfGold_AtTheShopsShare()
+    public void AGoldFis_IsTheSpecialBaseOfGold_AtTheTenantsShare()
     {
         var draft = Prepare(AGoldFis()).Value;
 
@@ -195,7 +195,7 @@ public class SaleInvoiceDraftTests
     [Fact]
     public void GoldCoinsAndBars_AreInvoicedAsJewelryIs()
     {
-        // The owner's rule: a bar is invoiced the way a coin is — under gold's special base, at the shop's share.
+        // The owner's rule: a bar is invoiced the way a coin is — under gold's special base, at the tenant's share.
         var fis = Fis(
             SaleKind.Gold,
             [
@@ -276,7 +276,7 @@ public class SaleInvoiceDraftTests
     }
 
     [Fact]
-    public void AShopWithoutItsSeller_IssuesNothing() =>
+    public void ATenantWithoutItsSeller_IssuesNothing() =>
         Assert.Equal(InvoicingErrors.SettingsIncomplete, Prepare(AGoldFis(), settings: new InvoicingSettings()).Error);
 
     [Fact]
@@ -297,7 +297,7 @@ public class SaleInvoiceDraftTests
     }
 
     [Fact]
-    public void TheFissOwnRefusal_ComesBeforeTheShopsSettings()
+    public void TheFissOwnRefusal_ComesBeforeTheTenantsSettings()
     {
         var cancelled = AGoldFis();
         cancelled.Cancel(SoldAt, 1, "Ayşe");

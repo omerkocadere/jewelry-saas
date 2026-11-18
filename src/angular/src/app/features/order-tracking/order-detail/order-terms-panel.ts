@@ -39,7 +39,7 @@ interface Shown {
  * the interceptor says why and the control returns to what the order holds.</p>
  *
  * <p><b>A web order's mark comes off only after a yes</b>: unmarked, the order follows ikas again, and ikas's next
- * change of it rewrites what the shop set right — so the tap asks first, with that fact. Declined, the switch is on
+ * change of it rewrites what the tenant set right — so the tap asks first, with that fact. Declined, the switch is on
  * again and nothing is sent. Marking asks nothing, and neither does a WhatsApp order, which ikas never writes.</p>
  */
 @Component({

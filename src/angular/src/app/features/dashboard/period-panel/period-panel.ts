@@ -24,11 +24,11 @@ import { labelledOptions } from '@shared/utils/labelled-options';
 import { SoldItems } from '../sold-items/sold-items';
 
 /**
- * The owner's day: what happened in the shop on one day, in its week so far, or in its month so far.
+ * The owner's day: what the tenant did on one day, in its week so far, or in its month so far.
  *
  * One selector, and under it the whole answer in a fixed order — the order the questions are asked
  * in. **How is it going** (the table: revenue, has and pieces beside the day before, the same day a
- * week earlier and the shop's own pace; then the chart). **What sold, and who sold it** (category and
+ * week earlier and the tenant's own pace; then the chart). **What sold, and who sold it** (category and
  * purity; seller against seller, store against store). **Which sales** (the table of them). **What
  * was invoiced**, and **what it earned.**
  *
@@ -71,12 +71,12 @@ export class PeriodPanel {
   readonly sales = input.required<SalesReportDto>();
 
   /**
-   * The inventory half — for the intake line, and for which metal a shop that has sold nothing yet
+   * The inventory half — for the intake line, and for which metal a tenant that has sold nothing yet
    * holds. Null while it is still on its way.
    */
   readonly inventory = input.required<TenantReportDto | null>();
 
-  /** The store the page is narrowed to, or `undefined` for the whole shop. */
+  /** The store the page is narrowed to, or `undefined` for the whole tenant. */
   readonly storeId = input.required<number | undefined>();
 
   /**
@@ -95,7 +95,7 @@ export class PeriodPanel {
    * null while another day's report is on its way and this panel is not drawn meanwhile, so a period
    * kept here started again on "Gün" at every step.
    *
-   * No `linkedSignal` anywhere for it: all three periods are always valid. A shop with no sales this
+   * No `linkedSignal` anywhere for it: all three periods are always valid. A tenant with no sales this
    * week still has a "this week" — it is nought.
    */
   readonly period = model<PulsePeriod>('day');
@@ -108,7 +108,7 @@ export class PeriodPanel {
   protected readonly soldPoints = computed(() => salesPoints(this.sales().daily));
 
   /**
-   * A metal the shop does not sell gets no column and no button — see {@link metalsTraded}.
+   * A metal the tenant does not sell gets no column and no button — see {@link metalsTraded}.
    *
    * Equal by value: the rule answers with a new object for every report it is asked about, and a
    * refreshed report that sells the same metals is no change to the table's columns or to the

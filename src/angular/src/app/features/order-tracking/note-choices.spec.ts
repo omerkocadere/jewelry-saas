@@ -19,7 +19,7 @@ describe('withNote', () => {
 });
 
 describe('listedOptions', () => {
-  it('lists the shop’s choices in Turkish alphabetical order', () => {
+  it('lists the tenant’s choices in Turkish alphabetical order', () => {
     expect(
       listedOptions(['Kapıda nakit', 'Çekle ödenecek', 'Görselden sonra havale'], null),
     ).toEqual([

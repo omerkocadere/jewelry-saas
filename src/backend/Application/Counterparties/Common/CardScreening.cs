@@ -12,14 +12,13 @@ internal static partial class CardScreening
     public static async Task ScreenQuietlyAsync(
         IComplianceScreening screening,
         ILogger logger,
-        int tenantId,
         int counterpartyId,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            await screening.ScreenAsync(tenantId, counterpartyId, ScreeningTrigger.CardSaved, cancellationToken);
+            await screening.ScreenAsync(counterpartyId, ScreeningTrigger.CardSaved, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

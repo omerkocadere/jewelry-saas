@@ -11,7 +11,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// eventually be answered two ways.</para>
 ///
 /// <para><b>Gold only, because that is all <see cref="PureMetal"/> answers about a valuable.</b> What a
-/// drawer or a fiş counts a <i>silver</i> valuable at is <c>FineValuation.Of</c> — the shop's own board
+/// drawer or a fiş counts a <i>silver</i> valuable at is <c>FineValuation.Of</c> — the tenant's own board
 /// rather than the hallmark — and it is pinned by <c>FineValuationTests</c>, including the 999-against-995
 /// trap the two marks set for each other. The one silver case left here is the important one: a silver
 /// bar carries no gold.</para>
@@ -33,7 +33,7 @@ public class PureMetalOfValuableTests
     [Fact]
     public void Gold_IsItsWeightAtNominalFineness()
     {
-        // 28.25 g of 22K. Nominal, not the ~890 the shop pays — what is in the drawer is physics.
+        // 28.25 g of 22K. Nominal, not the ~890 the tenant pays — what is in the drawer is physics.
         Assert.Equal(25.877m, PureMetal.GoldOf(ValuableRef.Gold(Karat.Karat22), 28.25m, Coins));
     }
 
@@ -56,7 +56,7 @@ public class PureMetalOfValuableTests
     {
         // Five çeyrek at the 1,605 has the board settles one at. A Karat cannot answer this — eski and
         // yeni are both 916‰ and traded apart — and neither can weight × fineness: that is the assay
-        // (1.606664 g), and the shop's own sarrafiye sheet counts the piece at the board's figure.
+        // (1.606664 g), and the tenant's own sarrafiye sheet counts the piece at the board's figure.
         Assert.Equal(8.025m, PureMetal.GoldOf(ValuableRef.Coin(3), 5m, Coins));
     }
 
@@ -79,7 +79,7 @@ public class PureMetalOfValuableTests
     public void SilverBar_CarriesNoGold()
     {
         // The trap. Silver is metal and it is not gold, and a line that counted a bar toward the has
-        // total would overstate the shop's gold position by the whole silver drawer.
+        // total would overstate the tenant's gold position by the whole silver drawer.
         Assert.Equal(0m, PureMetal.GoldOf(ValuableRef.SilverBar(Karat.Silver999), 100m, Coins));
     }
 }

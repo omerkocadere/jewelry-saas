@@ -23,7 +23,7 @@ namespace KuyumSmart.Application.Products.MarkAsAvailable;
 /// drawer movement and the customer's ledger are the record and only <c>CancelSaleDocumentCommand</c>
 /// can take them back out. This command writes the product row and nothing else, so applied to the
 /// second kind it put the ring back on the shelf while the fiş stayed completed: the drawer went on
-/// holding money for stock the shop was free to sell again, and every report reading the sale line
+/// holding money for stock the tenant was free to sell again, and every report reading the sale line
 /// went on counting a sale whose piece was back in the window. It refuses that piece instead, and
 /// names the fiş to cancel.</para>
 /// </remarks>

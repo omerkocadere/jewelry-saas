@@ -9,9 +9,9 @@ namespace KuyumSmart.Application.AiStudio.Studio.Library;
 /// Tenant-scoped: the global tenant filter restricts results to the caller's tenant. Not cached — the background
 /// processor adds assets outside the command pipeline, so a cached list would go stale without an invalidation
 /// hook.
-/// <para>Also the SuperAdmin's platform-wide view: their <c>TenantId</c> claim is null, which makes the global
-/// filter a no-op, so with no <see cref="TenantId"/> given they see every tenant's library at once (each row
-/// labelled by <see cref="AiStudioLibraryItemDto.TenantName"/>) and can narrow to one tenant at will.</para>
+/// <para>Also the SuperAdmin's platform-wide view: the platform scope reads across tenants (<c>AcrossTenants()</c>),
+/// so with no <see cref="TenantId"/> given they see every tenant's library at once (each row labelled by
+/// <see cref="AiStudioLibraryItemDto.TenantName"/>) and can narrow to one tenant at will.</para>
 /// </summary>
 public sealed record GetAiStudioLibraryQuery
     : QueryParamsBase,
@@ -26,10 +26,9 @@ public sealed record GetAiStudioLibraryQuery
 
     /// <summary>Narrows to one tenant. Optional — null means "every tenant the caller may see", which is the
     /// caller's own tenant for everyone except SuperAdmin.
-    /// <para><b>This can never widen, and that is structural rather than a trust check.</b> The global tenant
-    /// filter stays on and is ANDed with this predicate, so a TenantAdmin of tenant 7 asking for tenant 9 gets
-    /// <c>TenantId = 7 AND TenantId = 9</c> → zero rows. There is deliberately no <c>IsSuperAdmin</c> branch to
-    /// get wrong.</para></summary>
+    /// <para><b>This can never widen, and that is structural rather than a trust check.</b> Only the platform scope
+    /// lifts the tenant filter; for a tenant it stays on and is ANDed with this predicate, so a TenantAdmin of tenant
+    /// 7 asking for tenant 9 gets <c>TenantId = 7 AND TenantId = 9</c> → zero rows.</para></summary>
     public int? TenantId { get; init; }
 
     public string? CreativeDirectionKey { get; init; }
@@ -58,12 +57,13 @@ internal sealed class GetAiStudioLibraryQueryHandler(
         // Project directly to DTO in SQL (EF turns a.Job!.* into a JOIN — no Include needed). Url / SourceUrl /
         // DirectionName temporarily hold the raw asset key / source key / direction KEY; CloudFront signing and
         // culture localization are not SQL-translatable and run in memory below.
-        var paged = await dbContext
-            .AiStudioAssets.AsNoTracking()
-            // Narrowing only — see the property's doc for why this cannot widen. No IgnoreQueryFilters: that is
-            // query-level and unqualified, so it would also drop the SOFT-DELETE filter and resurrect every
-            // deleted variation into the library. (The credits ledger gets away with that only because
-            // CreditTransaction is not soft-deletable.)
+        // Across tenants for the platform: the tenant filter lifted by name, so it reaches the Job join too, and the
+        // SOFT-DELETE filter stays on — an unnamed ignore would resurrect every deleted variation into the library.
+        var library = dbContext.AiStudioAssets.WithinScope();
+
+        var paged = await library
+            .AsNoTracking()
+            // Narrowing only — see the property's doc for why this cannot widen.
             .WhereIf(request.TenantId, a => a.TenantId == request.TenantId!.Value)
             .WhereIf(request.CreativeDirectionKey, a => a.Job!.CreativeDirectionKey == request.CreativeDirectionKey!)
             // No null guard on CreatedBy: SQL's IN never matches NULL, so a runner-written (userless) job is

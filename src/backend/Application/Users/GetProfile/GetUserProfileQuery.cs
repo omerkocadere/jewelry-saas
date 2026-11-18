@@ -1,3 +1,4 @@
+using KuyumSmart.Application.OrderTracking.Dhl;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Users;
@@ -10,7 +11,8 @@ public sealed class GetUserProfileQueryHandler(
     ICurrentUser currentUser,
     IApplicationDbContext dbContext,
     IUserManager userManager,
-    ISubscriptionStatusService subscriptionStatus
+    ISubscriptionStatusService subscriptionStatus,
+    IIdentityDirectory directory
 ) : IQueryHandler<GetUserProfileQuery, UserProfileDto>
 {
     public async Task<Result<UserProfileDto>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
@@ -36,20 +38,15 @@ public sealed class GetUserProfileQueryHandler(
         // Roles come from UserManager — can change without re-login (not in DB projection)
         var roles = await userManager.GetRolesAsync(userId);
 
-        // Resolve impersonator's display name when this is an impersonated session.
-        // IgnoreQueryFilters(["TenantFilter"]): during impersonation the tenant context is that of
-        // the impersonated user, so the TenantFilter would exclude the SuperAdmin (TenantId = null).
-        // Only TenantFilter needs bypassing — the SuperAdmin is always active (not soft-deleted).
-        // EF Core 10 named-filter syntax: selectively disables only the TenantFilter.
+        // Resolve impersonator's display name when this is an impersonated session. The request is the
+        // impersonated tenant's, and the SuperAdmin is no row of it: the directory reads the platform account.
         string? impersonatorName = null;
         if (currentUser.ImpersonatorId is { } impersonatorId)
         {
-            impersonatorName = await dbContext
-                .Users.IgnoreQueryFilters([QueryFilters.Tenant])
-                .Where(u => u.Id == impersonatorId && u.TenantId == null)
-                .Select(u => (u.FirstName + " " + u.LastName).Trim())
-                .FirstOrDefaultAsync(cancellationToken);
+            impersonatorName = await directory.GetPlatformUserDisplayNameAsync(impersonatorId, cancellationToken);
         }
+
+        var enabledModules = await GetEnabledModulesAsync(user.TenantId, cancellationToken);
 
         return Result.Success(
             user with
@@ -58,10 +55,13 @@ public sealed class GetUserProfileQueryHandler(
                 Roles = [.. roles],
                 IsImpersonating = currentUser.ImpersonatorId is not null,
                 ImpersonatorName = impersonatorName,
-                EnabledModules = await GetEnabledModulesAsync(user.TenantId, cancellationToken),
+                EnabledModules = enabledModules,
                 ComplianceEnabled =
-                    user.TenantId is { } tenantId
-                    && await dbContext.IsComplianceEnabledAsync(tenantId, cancellationToken),
+                    user.TenantId is not null && await dbContext.IsComplianceEnabledAsync(cancellationToken),
+                // The switch is read only where the plan holds the order panel: the screens it opens are that module's.
+                DhlExportOn =
+                    enabledModules.Contains(TenantModules.OrderTracking)
+                    && await DhlSwitch.IsOnAsync(dbContext, cancellationToken),
             }
         );
     }

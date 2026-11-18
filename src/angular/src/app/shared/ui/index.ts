@@ -12,6 +12,12 @@ export { AlertDialog } from './alert-dialog/alert-dialog';
 export { CardHeader } from './card-header/card-header';
 // A directive and two column rules — no library behind it.
 export { CardGrid } from './card-grid/card-grid';
+// Shared by the product and order lists. `primeng/select` and `primeng/checkbox` are already in the barrel's closure;
+// the component itself is what it adds. Measured on the production build against importing it by file: initial total
+// 367.14 kB → 367.67 kB transfer, `main` unchanged.
+export { ColumnPicker } from './column-picker/column-picker';
+export { injectColumnChoice } from './column-picker/column-choice';
+export type { ColumnChoice, ColumnOption } from './column-picker/column-choice';
 export { ChartCard } from './chart-card/chart-card';
 // `ChartSeries` stays unexported: nothing outside `chart-card.ts` names it, and `ChartCardConfig` is
 // the union callers actually build. `SingleSeriesConfig` was in that company until `heatmap` joined

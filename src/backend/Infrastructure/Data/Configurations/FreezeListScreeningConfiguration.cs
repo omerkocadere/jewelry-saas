@@ -11,7 +11,8 @@ public sealed class FreezeListScreeningConfiguration : IEntityTypeConfiguration<
         builder
             .HasOne<Counterparty>()
             .WithMany()
-            .HasForeignKey(s => s.CounterpartyId)
+            .HasForeignKey(s => new { s.TenantId, s.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
         builder
             .HasOne<FreezeListVersion>()

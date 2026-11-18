@@ -5,7 +5,7 @@ namespace KuyumSmart.Tests.OrderTracking;
 
 /// <summary>
 /// The owner's Sipariş Takip report: every figure on it is defined by <see cref="OrderTrackingReportBuilder"/>, read off
-/// the stored orders in shop days (UTC+3).
+/// the stored orders in tenant days (UTC+3).
 /// </summary>
 public class OrderTrackingReportBuilderTests
 {
@@ -43,6 +43,8 @@ public class OrderTrackingReportBuilderTests
         int? customerId = null,
         int customerOrderCount = 1,
         DateOnly? callBackOn = null,
+        string? cancelReason = null,
+        SystemCancelReason? cancelSystemReason = null,
         IReadOnlyList<ReportLine>? lines = null
     ) =>
         new(
@@ -64,6 +66,8 @@ public class OrderTrackingReportBuilderTests
             customerId,
             customerOrderCount,
             callBackOn,
+            cancelReason,
+            cancelSystemReason,
             lines ?? [Line(total)]
         );
 
@@ -186,6 +190,65 @@ public class OrderTrackingReportBuilderTests
         Assert.Equal(0, report.Current.Repairs);
     }
 
+    /// <summary>
+    /// Why the cancelled sales were cancelled: the window's sales only — never a cancelled resend, one placed before the
+    /// window, or one still standing — the most first, ties in Turkish alphabetical order, and always the figure's own
+    /// cancelled count.
+    /// </summary>
+    [Fact]
+    public void CancelReasons_CountTheWindowsCancelledSales_MostFirst_AndAddUpToTheCancelledFigure()
+    {
+        var before = NoonOn(Today.AddDays(-60));
+        var report = Build(
+            Last30(),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Ödeme gelmedi"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Ödeme gelmedi"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Müşteri vazgeçti"),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.ChannelCancelled),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Stokta yok", kind: OrderKind.ResendAfterReturn),
+            Order(status: TrackedOrderStatus.Cancelled, cancelReason: "Stokta yok", orderedAt: before),
+            Order()
+        );
+
+        Assert.Equal(
+            [
+                new ReportReasonDto("Ödeme gelmedi", 2),
+                new ReportReasonDto("ikas'ta iptal edildi", 1),
+                new ReportReasonDto("Müşteri vazgeçti", 1),
+            ],
+            report.CancelReasons
+        );
+        Assert.Equal(report.Current.Cancelled, report.CancelReasons.Sum(r => r.Orders));
+    }
+
+    /// <summary>
+    /// A system reason carries no words of the tenant's: the report names it by the system's own, and an order cancelled
+    /// before reasons were asked for — or one the read model gave neither — reads "Neden kaydedilmemiş".
+    /// </summary>
+    [Fact]
+    public void CancelReasons_NameTheSystemsOwnByTheirWords()
+    {
+        var report = Build(
+            Last30(),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.ChannelCancelled),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.Unrecorded),
+            Order(status: TrackedOrderStatus.Cancelled, cancelSystemReason: SystemCancelReason.Unrecorded),
+            Order(status: TrackedOrderStatus.Cancelled)
+        );
+
+        Assert.Equal(
+            [
+                new ReportReasonDto(TrackedOrder.UnrecordedCancelReason, 3),
+                new ReportReasonDto(TrackedOrder.ChannelCancelReason, 1),
+            ],
+            report.CancelReasons
+        );
+    }
+
+    [Fact]
+    public void CancelReasons_AreEmpty_WhenNothingWasCancelled() =>
+        Assert.Empty(Build(Last30(), Order()).CancelReasons);
+
     [Fact]
     public void Figures_SplitByChannel_AndCountPieces()
     {
@@ -244,7 +307,7 @@ public class OrderTrackingReportBuilderTests
     // ===== The day series =====
 
     [Fact]
-    public void AnOrderAt2130Utc_IsTheNextShopDay()
+    public void AnOrderAt2130Utc_IsTheNextTenantDay()
     {
         var report = Build(Last30(), Order(orderedAt: new DateTimeOffset(2026, 10, 25, 21, 30, 0, TimeSpan.Zero)));
 
@@ -486,7 +549,7 @@ public class OrderTrackingReportBuilderTests
     // ===== When orders come =====
 
     [Fact]
-    public void Hours_UseTheShopClock()
+    public void Hours_UseTheTenantClock()
     {
         var report = Build(Last30(), Order(orderedAt: new DateTimeOffset(2026, 10, 20, 19, 15, 0, TimeSpan.Zero)));
 
@@ -703,7 +766,7 @@ public class OrderTrackingReportBuilderTests
 
     /// <summary>
     /// The import holds orders from its first day on, so a parcel shipped in the history's first weeks is there only if it
-    /// was quick: counting those weeks would make the shop look fast at the start and slower after.
+    /// was quick: counting those weeks would make the tenant look fast at the start and slower after.
     /// </summary>
     [Fact]
     public void ShipTimes_LeaveOutTheHistorysFirstThreeWeeks()
@@ -763,7 +826,7 @@ public class OrderTrackingReportBuilderTests
         Assert.Equal([2, 0], after.Days.Select(d => d.LastYearOrders));
     }
 
-    // ===== An empty shop =====
+    // ===== An empty tenant =====
 
     [Fact]
     public void Build_WithNoOrders_ReturnsZerosAndNoFirstDay()
@@ -789,7 +852,7 @@ public class OrderTrackingReportBuilderTests
     }
 
     [Fact]
-    public void FirstOrderDay_IsTheEarliestStoredOrdersShopDay()
+    public void FirstOrderDay_IsTheEarliestStoredOrdersTenantDay()
     {
         var report = Build(
             Last30(),

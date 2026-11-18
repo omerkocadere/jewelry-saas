@@ -8,14 +8,14 @@ import { TvBoard } from '../tv-board';
 import { ScreenConnection } from './screen-connection';
 import { TvPairing } from './tv-pairing';
 
-/** A TV runs for weeks; a reload before the shop opens clears whatever a long-lived page accumulates. */
+/** A TV runs for weeks; a reload before the tenant opens clears whatever a long-lived page accumulates. */
 const NIGHTLY_RELOAD_HOUR = 4;
 
 /**
- * `/tv` — the page a shop's TV keeps open, with no login and no shell.
+ * `/tv` — the page a tenant's TV keeps open, with no login and no shell.
  *
  * <p>Everything it shows follows {@link ScreenConnection}: a pairing code until a phone claims it,
- * then the board, a paused notice while the shop's subscription is, and nothing but a spinner until the
+ * then the board, a paused notice while the tenant's subscription is, and nothing but a spinner until the
  * first answer arrives.</p>
  *
  * <p>What a TV needs that a phone does not: the screen kept awake (Screen Wake Lock, re-taken whenever

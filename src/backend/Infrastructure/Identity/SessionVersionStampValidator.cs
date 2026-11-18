@@ -1,6 +1,9 @@
 using System.Security.Claims;
+using KuyumSmart.Application.Common.Interfaces.Tenancy;
 using KuyumSmart.Infrastructure.Authentication;
+using KuyumSmart.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Identity;
 
@@ -9,7 +12,7 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// SessionVersion claim on every security-stamp check interval.
 ///
 /// How it works:
-///   1. Base class checks the SecurityStamp against the DB (every ValidationInterval).
+///   1. SignInManager checks the SecurityStamp against the DB, as in the base class (every ValidationInterval).
 ///   2. If the stamp matches, we additionally compare the "sv" claim in the cookie
 ///      against <see cref="ApplicationUser.SessionVersion"/> in the database.
 ///   3. Mismatch (a newer login displaced this session) → reject the principal +
@@ -25,18 +28,43 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// "sv" claim → <see cref="GetSessionVersion"/> returns null → session is rejected once.
 /// To allow graceful migration instead, change the null check to return <c>user</c>.
 /// </summary>
+/// <remarks>
+/// <para><b>The lookup runs in a scope of its own.</b> The check runs inside the cookie handler, before authentication
+/// has handed the request its principal, so before <c>DataScopeMiddleware</c> has set the request's data scope. It
+/// looks the user up in a child scope of the principal's own instead, by the rule the middleware applies
+/// (<see cref="PrincipalScope"/>), and leaves the request's for the middleware. The user it returns is the one the
+/// base class rebuilds the principal from, as before.</para>
+/// <para>A principal whose scope is no one's — an account with no tenant that is no SuperAdmin — has no account
+/// there: the check finds none, and the base class rejects the cookie.</para>
+/// </remarks>
 internal sealed class SessionVersionStampValidator(
     IOptions<SecurityStampValidatorOptions> options,
     SignInManager<ApplicationUser> signInManager,
     ILoggerFactory loggerFactory,
-    IHttpContextAccessor httpContextAccessor
+    IHttpContextAccessor httpContextAccessor,
+    IDataScopeRunner scopes
 ) : SecurityStampValidator<ApplicationUser>(options, signInManager, loggerFactory)
 {
-    protected override async Task<ApplicationUser?> VerifySecurityStamp(ClaimsPrincipal? principal)
+    protected override Task<ApplicationUser?> VerifySecurityStamp(ClaimsPrincipal? principal)
     {
-        // Base: finds user by NameIdentifier claim and compares the SecurityStamp.
-        // Returns non-null only when the stamp matches (user found + stamp valid).
-        var user = await base.VerifySecurityStamp(principal);
+        if (principal is null)
+            return Task.FromResult<ApplicationUser?>(null);
+
+        return PrincipalScope.Of(principal) switch
+        {
+            { TenantId: { } tenant } => scopes.InTenantAsync(tenant, services => VerifyAsync(services, principal)),
+            { IsPlatform: true } => scopes.InPlatformAsync(services => VerifyAsync(services, principal)),
+            _ => Task.FromResult<ApplicationUser?>(null),
+        };
+    }
+
+    private async Task<ApplicationUser?> VerifyAsync(IServiceProvider services, ClaimsPrincipal principal)
+    {
+        // What the base class asks, of the child scope's SignInManager: finds the user by the NameIdentifier claim
+        // and compares the SecurityStamp. Non-null only when the stamp matches (user found + stamp valid).
+        var user = await services
+            .GetRequiredService<SignInManager<ApplicationUser>>()
+            .ValidateSecurityStampAsync(principal);
         if (user is null)
             return null; // Stamp mismatch or user not found — base handles the rejection.
 
@@ -44,14 +72,14 @@ internal sealed class SessionVersionStampValidator(
         // The SuperAdmin uses the target user's SessionVersion which they didn't control —
         // if the target user logs in from their own device the version increments, and we
         // must not invalidate the SuperAdmin's impersonation session as a result.
-        var isImpersonated = principal?.FindFirst(ClaimsPrincipalExtensions.ImpersonatorIdClaimType) is not null;
+        var isImpersonated = principal.FindFirst(ClaimsPrincipalExtensions.ImpersonatorIdClaimType) is not null;
         if (isImpersonated)
             return user;
 
         // Security stamp matched. Additionally verify SessionVersion to detect concurrent logins.
         // SessionVersion is incremented by LoginCommandHandler on every successful login,
         // so a cookie issued by an older login will carry a stale "sv" value.
-        var cookieSv = principal?.GetSessionVersion();
+        var cookieSv = principal.GetSessionVersion();
 
         if (cookieSv is null)
         {

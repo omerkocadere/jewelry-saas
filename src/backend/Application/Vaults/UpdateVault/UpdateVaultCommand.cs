@@ -23,11 +23,8 @@ public sealed record UpdateVaultCommand(
     IReadOnlyList<int>? AssignedUserIds
 ) : ICommand, ITenantScoped, IVaultCardFields;
 
-internal sealed class UpdateVaultCommandHandler(
-    IApplicationDbContext context,
-    ICurrentUser currentUser,
-    TimeProvider timeProvider
-) : ICommandHandler<UpdateVaultCommand>
+internal sealed class UpdateVaultCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    : ICommandHandler<UpdateVaultCommand>
 {
     public async Task<Result> Handle(UpdateVaultCommand request, CancellationToken cancellationToken)
     {
@@ -59,7 +56,6 @@ internal sealed class UpdateVaultCommandHandler(
 
         var assignment = await VaultAssignment.ApplyAsync(
             context,
-            currentUser.TenantId!.Value,
             vault.Id,
             request.AssignedUserIds,
             timeProvider,

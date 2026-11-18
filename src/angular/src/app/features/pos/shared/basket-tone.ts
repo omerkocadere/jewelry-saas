@@ -4,7 +4,7 @@ import type { LegSide } from '@shared/legs/leg-rows';
 export type Basket = 'items' | 'tenders';
 
 /**
- * Which way goods cross the counter, as a glyph: out of the shop, into it.
+ * Which way goods cross the counter, as a glyph: out to the customer, or in from them.
  *
  * <p><b>One spelling, for every screen that says a direction</b>: the till's two baskets
  * ({@link BASKET_TONE}), the two sides of a fiş, and the direction the fiş list leads a card with.
@@ -35,8 +35,8 @@ export interface BasketTone {
 /**
  * How the two baskets are told apart at a glance — on the tray, in the fiş, on the phone's switch.
  *
- * <p><b>A direction, then a hue.</b> The arrow says which way the goods move — out of the shop,
- * into it — and reads without colour, so the two never depend on the hue alone. The hues are the
+ * <p><b>A direction, then a hue.</b> The arrow says which way the goods move — out to the customer,
+ * or in from them — and reads without colour, so the two never depend on the hue alone. The hues are the
  * decorative `category` ones, never `accent`: red and green on this screen are "Kalan"'s, where they
  * say who owes whom, and a basket drawn in them would read as a verdict on the sale. Indigo and teal
  * also keep clear of the tender hues the buttons inside the baskets wear — amber gold, slate silver,

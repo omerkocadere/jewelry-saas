@@ -1,5 +1,7 @@
 {
-  "sonarlint.analysisExcludesStandalone": "**/Api/.env",
+  // Orval regenerates `core/api/` on every `npm run api` (`clean: true`), so a Sonar finding there can
+  // only be fixed in the generator. ESLint skips the folder for the same reason (eslint.config.js).
+  "sonarlint.analysisExcludesStandalone": "**/Api/.env,**/core/api/**",
   "markdown.validate.enabled": true,
 
   // Formatting is declared per language on purpose — there is no global `defaultFormatter`, so any

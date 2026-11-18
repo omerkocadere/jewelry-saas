@@ -101,7 +101,7 @@ export class SoldItems {
    */
   readonly to = input.required<string>();
 
-  /** The store the page is narrowed to, or `undefined` for the whole shop. */
+  /** The store the page is narrowed to, or `undefined` for the whole tenant. */
   readonly storeId = input.required<number | undefined>();
 
   readonly period = input.required<PulsePeriod>();
@@ -148,7 +148,7 @@ export class SoldItems {
   }
 
   /**
-   * A store column only where it can differ from row to row: a shop with one store, and a page
+   * A store column only where it can differ from row to row: a tenant with one store, and a page
    * narrowed to one, would print the same name on every line.
    */
   protected readonly showStore = computed(

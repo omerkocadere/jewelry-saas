@@ -7,7 +7,7 @@ namespace KuyumSmart.Tests.Sales;
 /// </summary>
 /// <remarks>
 /// <para>Everything a fiş asserts about money reduces to one subtraction: what the customer took away
-/// minus what they handed over is what they still owe. Get its sign backwards and the shop chases a
+/// minus what they handed over is what they still owe. Get its sign backwards and the tenant chases a
 /// customer it owes money to — a balance that is wrong is still a perfectly valid number, so nothing
 /// downstream can catch it.</para>
 ///
@@ -37,10 +37,10 @@ public class SaleTotalsTests
     }
 
     [Fact]
-    public void AnOverpaidDocument_LeavesTheShopOwing()
+    public void AnOverpaidDocument_LeavesTheTenantOwing()
     {
         // A pure purchase: the customer brought 30.000 of scrap and took nothing away. Negative means
-        // the shop owes — the same convention the current-account ledger runs on, not its opposite.
+        // the tenant owes — the same convention the current-account ledger runs on, not its opposite.
         var totals = new SaleTotals(0m, 30_000m, 0m, 34.55m);
 
         Assert.Equal(-30_000m, totals.CurrentAccountAmount);
@@ -51,7 +51,7 @@ public class SaleTotalsTests
     public void APurchasePaidFromTheDrawer_Settles()
     {
         // Hurda in, nakit out — the counter's commonest deal, and the one the document has to add up
-        // for without anything on it being called a "kind". The cash the shop hands over is an item,
+        // for without anything on it being called a "kind". The cash the tenant hands over is an item,
         // so both totals carry the same figure and nothing is left on account.
         var totals = new SaleTotals(7_085.81m, 7_085.81m, PureGoldOut: 0m, PureGoldIn: 0.995m);
 

@@ -64,10 +64,8 @@ internal sealed class GetAiStudioInspirationsQueryHandler(
     )
     {
         // No `Where(f => f.TenantId == …)`: AiStudioInspirationFavorite is ITenantEntity, so the global filter
-        // already narrows this to the caller's rows and a hand-written predicate would only double-filter.
-        // That filter is `CurrentTenantId == null || …`, so it is a no-op for a null tenant — what stops that
-        // here is the query being ITenantScoped, which makes TenantValidationBehaviour reject a null tenant
-        // before the handler runs. Drop that marker and every tenant's stars would count as this one's.
+        // already narrows this to the caller's rows and a hand-written predicate would only double-filter. A
+        // caller with no tenant reads none.
         var favoriteIds = dbContext.AiStudioInspirationFavorites;
 
         var filtered = dbContext

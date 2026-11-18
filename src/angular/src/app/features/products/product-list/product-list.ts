@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, LOCALE_ID, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  LOCALE_ID,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form, max, maxLength, min } from '@angular/forms/signals';
@@ -27,8 +35,8 @@ import {
   stripEmpty,
   TableState,
   TableStateDirective,
+  ViewportFit,
 } from '@core/ui';
-import { injectLocalStorage } from '@core/utils/local-storage';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
@@ -36,10 +44,12 @@ import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog
 import { SIGNAL_FORM } from '@shared/forms';
 import { currencySymbol, FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
+  ColumnPicker,
   EmptyState,
   FilterPanel,
   ImagePreview,
   InfiniteScrollFooter,
+  injectColumnChoice,
   injectTenantUsers,
   PageHeader,
   TenantAutocomplete,
@@ -60,7 +70,6 @@ import {
 } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { Checkbox } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -137,7 +146,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     FinePipe,
     DatePipe,
     SIGNAL_FORM,
-    // Still needed outside the filter form: the column picker and its toggle-all bind `[ngModel]`.
+    // Still needed outside the filter form: the view switch binds `[ngModel]`.
     FormsModule,
     RouterLink,
     TableModule,
@@ -145,7 +154,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     SelectButton,
     TagModule,
     DatePickerModule,
-    Checkbox,
+    ColumnPicker,
     SelectModule,
     InputTextModule,
     InputNumberModule,
@@ -171,11 +180,16 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     TenantAutocomplete,
     UserFilter,
     UserName,
+    ViewportFit,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
+  host: { class: 'block' },
 })
 export class ProductList {
+  /** The end of what the page draws: the table is fitted to the screen up to here ({@link ViewportFit}). */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
   protected readonly locale = inject(LOCALE_ID);
 
@@ -183,8 +197,6 @@ export class ProductList {
   private readonly productsClient = inject(ProductsService);
   private readonly subscriptionsClient = inject(SubscriptionsService);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
-  // Declared before `selectedColumnKeys`, whose initializer reads it via loadColumnKeys().
-  private readonly storage = injectLocalStorage();
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupData);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
@@ -389,10 +401,8 @@ export class ProductList {
   readonly soldPriceSuffix = computed(() => ` ${currencySymbol(this.preferredCurrency())}`);
 
   // ── Column visibility toggle ──────────────────────────────────
-  readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
-
   /**
-   * Columns that state what the shop paid.
+   * Columns that state what the tenant paid.
    *
    * <p>Not offered at all to anyone who may not see it, rather than offered and left empty: the
    * server withholds the values (<c>ProductConfidentiality</c>), so a seller who ticked these got two
@@ -408,19 +418,7 @@ export class ProductList {
     'profitMargin',
   ]);
 
-  /**
-   * What is ticked, narrowed to what is offered.
-   *
-   * <p>Filtered rather than trusted: the selection is restored from storage, so a shop owner's saved
-   * layout on a shared browser, or a demotion, would otherwise keep drawing a column this person is
-   * no longer offered.</p>
-   */
-  private readonly visibleColumnSet = computed(() => {
-    const offered = new Set(this.columnOptions().map((c) => c.key));
-    return new Set(this.selectedColumnKeys().filter((key) => offered.has(key)));
-  });
-
-  readonly columnOptions = computed(() =>
+  private readonly columnOptions = computed(() =>
     this.allColumnOptions().filter(
       (c) => this.sessionStore.canSeeProductCost() || !ProductList.ConfidentialColumns.has(c.key),
     ),
@@ -452,52 +450,21 @@ export class ProductList {
       : []),
   ]);
 
+  readonly columns = injectColumnChoice({
+    storageKey: COLUMN_STORAGE_KEY,
+    defaults: DEFAULT_COLUMN_KEYS,
+    options: this.columnOptions,
+    // `fixedCost` was this column's key while it showed only the fixed-cost basis.
+    renamed: { fixedCost: 'cost' },
+  });
+
   // Fixed columns that cannot be hidden: checkbox + image + code + actions
   private readonly fixedColumnCount = 4;
 
-  readonly tableColspan = computed(() => {
-    const visible = this.visibleColumnSet();
-    return this.fixedColumnCount + this.columnOptions().filter((c) => visible.has(c.key)).length;
-  });
+  readonly tableColspan = computed(() => this.fixedColumnCount + this.columns.shown().size);
 
   isColVisible(key: string): boolean {
-    return this.visibleColumnSet().has(key);
-  }
-
-  onColumnSelectionChange(keys: string[]): void {
-    this.selectedColumnKeys.set(keys);
-    this.storage.set(COLUMN_STORAGE_KEY, JSON.stringify(keys));
-  }
-
-  /** The picker's toggle-all, measured against what is offered — never against what was saved. */
-  protected readonly allColumnsShown = computed(
-    () => this.visibleColumnSet().size === this.columnOptions().length,
-  );
-  protected readonly someColumnsShown = computed(
-    () => this.visibleColumnSet().size > 0 && !this.allColumnsShown(),
-  );
-
-  protected showAllColumns(show: boolean): void {
-    this.onColumnSelectionChange(show ? this.columnOptions().map((c) => c.key) : []);
-  }
-
-  private loadColumnKeys(): string[] {
-    const saved = this.storage.get(COLUMN_STORAGE_KEY);
-    if (!saved) return [...DEFAULT_COLUMN_KEYS];
-
-    // The stored value is user-editable and can outlive a column-set change, so a bad parse falls
-    // back rather than throwing. `storage` already absorbs storage-level failures; JSON is ours.
-    try {
-      const parsed: unknown = JSON.parse(saved);
-      // `fixedCost` was this column's key while it showed only the fixed-cost basis. Migrated rather
-      // than dropped: an unknown key is filtered out of the visible set, so a saved layout would
-      // silently lose its cost column on the release that finally made it useful.
-      if (Array.isArray(parsed) && parsed.length > 0)
-        return (parsed as string[]).map((key) => (key === 'fixedCost' ? 'cost' : key));
-    } catch {
-      /* malformed JSON — fall through to the defaults */
-    }
-    return [...DEFAULT_COLUMN_KEYS];
+    return this.columns.shown().has(key);
   }
 
   // ── Subscription usage ────────────────────────────────────────

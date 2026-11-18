@@ -211,7 +211,7 @@ describe('order invoicing', () => {
       return issue.mock.calls[0] as unknown[];
     }
 
-    it("starts from the shop's own share and asks nothing more for it", async () => {
+    it("starts from the tenant's own share and asks nothing more for it", async () => {
       const invoicing = await open();
 
       expect(invoicing.shareForm.laborSharePercent().value()).toBe(20);
@@ -250,7 +250,7 @@ describe('order invoicing', () => {
     });
 
     // PayFlex refused the issue: the order is read again, its preview asked again — and "try again" goes at the share
-    // the owner typed, not the shop's.
+    // the owner typed, not the tenant's.
     it('keeps the typed share when the order is read again', async () => {
       const order = signal(unissued);
       const invoicing = await open(order);

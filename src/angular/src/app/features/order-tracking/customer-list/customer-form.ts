@@ -22,7 +22,7 @@ import { customerClash } from './customer-clash';
 const text = (value: string | null): string | null => value?.trim() || null;
 
 /**
- * A WhatsApp customer's details — name, phone, last address and the shop's note — added or set right in one place: the
+ * A WhatsApp customer's details — name, phone, last address and the tenant's note — added or set right in one place: the
  * customers page shows it in a dialog, the customer drawer in place. The name and phone follow on every WhatsApp order
  * of the customer; typed to a customer already recorded it does not save a second: on a new customer it opens theirs, on
  * an edit it offers to merge the two.

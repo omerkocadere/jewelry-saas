@@ -33,7 +33,7 @@ export interface ValuableQuoteParams {
   readonly currency: Signal<SettlementUnit>;
   readonly purity: Signal<Karat>;
   readonly goldCoinId: Signal<number | null>;
-  /** Which way the metal is moving: the shop sells an item and buys a tender. */
+  /** Which way the metal is moving: the tenant sells an item and buys a tender. */
   readonly side: ValuationSide;
   /** The currency the document is written in. */
   readonly quoteIn: Signal<DisplayCurrency>;
@@ -99,7 +99,7 @@ export interface UnitPriceField {
    * <p>Read so the par-money pin can notice the field being reset under it. Both dialogs hold their
    * draft in a `linkedSignal` keyed on `{visible, kind}`, so every open re-seeds the price to null —
    * and `pricedAtPar` does not change when a lira dialog is closed and opened on lira again. The pin
-   * fired once, at construction, and never again: opening the cash dialog on the shop's own currency
+   * fired once, at construction, and never again: opening the cash dialog on the tenant's own currency
    * gave a hidden price of null, a line total of 0,00 and a dead "Satırı ekle". It is the commonest
    * row on the counter.</p>
    */
@@ -161,7 +161,7 @@ export interface ValuableQuote {
   /** Money already in the document's own currency — no rate, so no price to show. */
   readonly pricedAtPar: Signal<boolean>;
   /**
-   * What the whole line comes to at the shop's own rates — "bu hurdanın standart alış değeri
+   * What the whole line comes to at the tenant's own rates — "bu hurdanın standart alış değeri
    * 10.374,00 ₺".
    *
    * <p>The server has always sent this beside the unit price and it was dropped on the floor. It is
@@ -174,7 +174,7 @@ export interface ValuableQuote {
   readonly standardUnitPrice: Signal<number | null>;
 
   /**
-   * The label a line saved now leaves the dialog with: what the shop itself asks, or pays, for one
+   * The label a line saved now leaves the dialog with: what the tenant itself asks, or pays, for one
    * unit of it on the basket's rate lock — whatever price is in the box beside it.
    *
    * <p><b>Decided here, once, for both dialogs</b>, because a rate renewal reads it off every line:
@@ -199,7 +199,7 @@ export interface ValuableQuote {
  *
  * <p>One spelling of it, because two callers ask: a line dialog while the line is being built, and
  * a rate renewal for every line already in the basket. Asked differently, the same çeyrek would
- * have one shop price in its dialog and another when the rate was renewed.</p>
+ * have one tenant price in its dialog and another when the rate was renewed.</p>
  *
  * <p>Always for a quantity of 1, so the caller multiplies by its own — asking per keystroke would
  * refetch on every digit of a weight.</p>
@@ -433,7 +433,7 @@ export function injectValuableQuote(
     // longer on screen to correct.
     //
     // Reading the value is what makes this a standing invariant rather than a one-shot: it re-arms
-    // the effect against a re-seed, which is how a dialog opening on the shop's own currency used to
+    // the effect against a re-seed, which is how a dialog opening on the tenant's own currency used to
     // land at 0,00 with nothing to press. See `UnitPriceField.value`.
     if (pricedAtPar()) {
       if (unitPrice.value() !== 1) untracked(() => unitPrice.set(1));
@@ -442,7 +442,7 @@ export function injectValuableQuote(
 
     // What a field nobody has typed in reads: the answer to the question on screen. Null is an empty
     // field, and there are two ways to it. Nobody quotes this valuable: that is an answer, and
-    // writing it is the point — a zero here is a çeyrek out of the shop for nothing. Or the question
+    // writing it is the point — a zero here is a çeyrek handed out for nothing. Or the question
     // on screen has no answer yet, and the figure left by the one before it is not this line's: see
     // `quoted`.
     const suggested = quoted()?.unitPrice ?? null;

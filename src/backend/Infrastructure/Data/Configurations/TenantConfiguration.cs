@@ -21,6 +21,10 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         // Single-column indexes support both ASC and DESC scans (reverse scan)
         builder.HasIndex(t => t.Created);
 
+        // The platform's tenant count (BusinessMetricsService, GetAllTenantsQuery: COUNT(*) WHERE IsDeleted = 0) seeks
+        // this: 2 logical reads on KuyumSmartTest, 3 for the table without it (#239).
+        builder.HasIndex(t => t.IsDeleted);
+
         builder
             .HasMany(t => t.Users as ICollection<ApplicationUser>)
             .WithOne(u => u.Tenant)

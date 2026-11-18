@@ -95,7 +95,6 @@ internal sealed class RecordStockPurchaseCommandHandler(
         // Goods taken from a listed supplier are a transaction with them (6415 md. 13/1): held for the owner like a fiş.
         // Out here, not in WriteAsync — the screening may ask MASAK, and the transaction below is replayed.
         var held = await screening.ScreenAsync(
-            currentUser.TenantId!.Value,
             request.CounterpartyId,
             ScreeningTrigger.StockPurchase,
             cancellationToken
@@ -220,7 +219,7 @@ internal sealed class RecordStockPurchaseCommandHandler(
 
     /// <summary>Debits the supplier's account with what the goods owe, one entry per register.</summary>
     /// <remarks>
-    /// A <see cref="CurrentAccountEntryType.Purchase"/> — the shop took goods in and has not paid for
+    /// A <see cref="CurrentAccountEntryType.Purchase"/> — the tenant took goods in and has not paid for
     /// them — so the sign is the type's and the amounts stay positive magnitudes. Goods bought at three
     /// dollars a gram write two entries, has and dollars, because they are two debts: the ledger never
     /// nets across units, and converting one into the other here would need a rate nobody agreed.

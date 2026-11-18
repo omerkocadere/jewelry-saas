@@ -32,7 +32,7 @@ public sealed class Vaults : IEndpointGroup
         // Which drawer is theirs is settled in the handler, not here.
         var counter = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
-        // Opening a drawer, closing one, and deciding who may work it are the shop's own decisions.
+        // Opening a drawer, closing one, and deciding who may work it are the tenant's own decisions.
         var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         counter.MapGet(GetMyVaults, "mine").Produces<IReadOnlyList<VaultSummaryDto>>(StatusCodes.Status200OK);
@@ -167,11 +167,7 @@ public sealed class Vaults : IEndpointGroup
     }
 
     /// <summary>Record an opening balance, deposit, withdrawal or expense</summary>
-    internal static async Task<IResult> RecordMovement(
-        int vaultId,
-        RecordVaultMovementCommand command,
-        ISender sender
-    )
+    internal static async Task<IResult> RecordMovement(int vaultId, RecordVaultMovementCommand command, ISender sender)
     {
         var result = await sender.Send(command with { VaultId = vaultId });
 

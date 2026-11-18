@@ -50,7 +50,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// What was left on the current account, <b>in the document's own money</b>. Positive: the
-    /// customer owes. Negative: the shop owes.
+    /// customer owes. Negative: the tenant owes.
     /// </summary>
     /// <remarks>
     /// This is the balance invariant — <c>ItemsTotal − TendersTotal</c> — and it stays money whatever
@@ -88,7 +88,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public decimal? CurrentAccountRate { get; private set; }
 
-    /// <summary>Fine gold that left the shop, in grams at nominal fineness.</summary>
+    /// <summary>Fine gold that went out, in grams at nominal fineness.</summary>
     public decimal PureGoldOut { get; private set; }
 
     /// <summary>Fine gold that came in, in grams at nominal fineness.</summary>
@@ -200,7 +200,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public Guid? RateLockId { get; private set; }
 
-    /// <summary>The fiş's value in lira for identification: the larger of what the shop gave and took, at the fiş's rates.</summary>
+    /// <summary>The fiş's value in lira for identification: the larger of what the tenant gave and took, at the fiş's rates.</summary>
     public decimal IdentificationAmountTry { get; private set; }
 
     public TransactionSide IdentificationSide { get; private set; }
@@ -231,7 +231,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// is left on account, the register it is carried in. Decided by the caller because it takes the
     /// products' pricing modes, which only the handler has loaded.
     /// </param>
-    /// <param name="items">What left the shop. Each carries its own has value, or its own money profit.</param>
+    /// <param name="items">What went out. Each carries its own has value, or its own money profit.</param>
     /// <param name="tenders">What arrived. Each carries the has of what actually landed.</param>
     /// <param name="seal">The day's rates, and what the residual came to in has.</param>
     /// <param name="rateLockId">The lock the basket was priced under — see <see cref="RateLockId"/>.</param>
@@ -243,7 +243,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The document does not settle and names no customer. Veresiye with nobody's name on it is a
-    /// debt the shop cannot collect; the handler returns a field error long before this, and this is
+    /// debt the tenant cannot collect; the handler returns a field error long before this, and this is
     /// the invariant behind it.
     /// </exception>
     public static SaleDocument Complete(

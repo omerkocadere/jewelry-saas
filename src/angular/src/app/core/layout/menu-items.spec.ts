@@ -18,7 +18,12 @@ describe('getMenuItems', () => {
     subscription.updateSubscriptionState('Active', 'Full', 30);
   });
 
-  const signIn = (role: string, modules: TenantModule[], complianceEnabled = true) =>
+  const signIn = (
+    role: string,
+    modules: TenantModule[],
+    complianceEnabled = true,
+    dhlExportOn = false,
+  ) =>
     session.setUser({
       id: 1,
       email: 'u@example.com',
@@ -27,6 +32,7 @@ describe('getMenuItems', () => {
       roles: [role],
       enabledModules: modules,
       complianceEnabled,
+      dhlExportOn,
     } as unknown as UserProfileDto);
 
   const rows = (): NavItem[] => [...flatten(getMenuItems(session, subscription, t).flat())];
@@ -74,7 +80,7 @@ describe('getMenuItems', () => {
   });
 
   /**
-   * The menu of a one-module plan is that module, so a heading over its rows names what the shop already
+   * The menu of a one-module plan is that module, so a heading over its rows names what the tenant already
    * knows and costs a tap to open. Yönetim is not the module's heading — it holds the account screens — and stays.
    */
   it('draws a one-module plan’s rows with no heading over them', () => {
@@ -88,7 +94,12 @@ describe('getMenuItems', () => {
       'order-tracking-settings',
     ]);
     expect(openLeaves()).toContain('order-tracking-orders');
-    expect(row('admin')?.children).toHaveLength(3);
+    // The order panel invoices nothing and shows no subscription: Yönetim is left with the users, drawn as that one row
+    // (owner, 2026-11-05) — no heading to open over it.
+    expect(row('admin')).toBeUndefined();
+    expect(row('admin-users')).toMatchObject({ routerLink: '/admin/users' });
+    expect(row('admin-invoicing')).toBeUndefined();
+    expect(row('admin-subscription')).toBeUndefined();
 
     signIn(AppRoles.StoreStaff, ['OrderTracking']);
     expect(sectionOf('order-tracking-orders')).toEqual([
@@ -101,6 +112,87 @@ describe('getMenuItems', () => {
     expect(row('marketplace-group')).toBeUndefined();
     expect(sectionOf('marketplace-ikas')).toEqual(['marketplace-ikas']);
     expect(row('marketplace-ikas')?.unavailable).toBeUndefined();
+  });
+
+  describe('Kargolar', () => {
+    const orderTrackingIds = () =>
+      row('order-tracking-group')?.children?.map((child) => child.id) ?? [];
+
+    it('sits right above Katalog ve Ayarlar while the DHL switch is on, for every tenant role', () => {
+      for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer, AppRoles.StoreStaff]) {
+        signIn(role, ['Core', 'OrderTracking'], true, true);
+
+        // The settings are the owner's: the roles without them have Kargolar as their last row.
+        const ids = orderTrackingIds();
+        const settingsAt = ids.indexOf('order-tracking-settings');
+        expect(ids.indexOf('order-tracking-parcels')).toBe(
+          settingsAt === -1 ? ids.length - 1 : settingsAt - 1,
+        );
+        expect(row('order-tracking-parcels')).toMatchObject({
+          label: 'nav.orderTrackingParcels',
+          description: 'nav.desc.orderTrackingParcels',
+          icon: 'pi pi-truck',
+          routerLink: '/order-tracking/parcels',
+        });
+        expect(row('order-tracking-parcels')?.unavailable).toBeUndefined();
+      }
+    });
+
+    it('is not drawn while the switch is off', () => {
+      signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking'], true, false);
+
+      expect(row('order-tracking-parcels')).toBeUndefined();
+      expect(orderTrackingIds()).toContain('order-tracking-orders');
+    });
+
+    it('follows the switch when the session says it changed', () => {
+      signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking'], true, false);
+      expect(row('order-tracking-parcels')).toBeUndefined();
+
+      session.setDhlExportOn(true);
+      expect(row('order-tracking-parcels')).toBeDefined();
+
+      session.setDhlExportOn(false);
+      expect(row('order-tracking-parcels')).toBeUndefined();
+    });
+
+    it('is not drawn on a plan without the order panel, whatever the profile says', () => {
+      signIn(AppRoles.TenantAdmin, ['Core'], true, true);
+
+      // The counter's plan sees the panel locked, one row with nothing under it.
+      expect(row('order-tracking-parcels')).toBeUndefined();
+      expect(row('order-tracking-group')?.unavailable).toBe('module');
+
+      signIn(AppRoles.TenantAdmin, ['Marketplace'], true, true);
+      expect(row('order-tracking-parcels')).toBeUndefined();
+    });
+
+    it('stands among the order panel’s rows when the plan is that module alone', () => {
+      signIn(AppRoles.StoreStaff, ['OrderTracking'], true, true);
+
+      expect(sectionOf('order-tracking-orders')).toEqual([
+        'order-tracking-orders',
+        'order-tracking-new',
+        'order-tracking-customers',
+        'order-tracking-parcels',
+      ]);
+
+      signIn(AppRoles.TenantAdmin, ['OrderTracking'], true, true);
+
+      expect(sectionOf('order-tracking-orders')).toEqual([
+        'order-tracking-orders',
+        'order-tracking-new',
+        'order-tracking-customers',
+        'order-tracking-parcels',
+        'order-tracking-settings',
+      ]);
+    });
+
+    it('is not drawn for a SuperAdmin, who has no tenant', () => {
+      signIn(AppRoles.SuperAdmin, [], true, false);
+
+      expect(row('order-tracking-parcels')).toBeUndefined();
+    });
   });
 
   it('keeps each module’s heading on two modules without the counter: it tells them apart', () => {
@@ -177,13 +269,33 @@ describe('getMenuItems', () => {
     expect(row('admin-invoicing')).toBeUndefined();
   });
 
-  it('gives the invoice list to the owner alone, on any plan: it reads the whole shop', () => {
+  it('gives the invoice list to the owner alone, on any plan: it reads the whole tenant', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
     expect(row('invoices')?.unavailable).toBeUndefined();
     expect(row('invoices')?.routerLink).toBe('/invoices');
 
     signIn(AppRoles.StockOfficer, ['Core', 'Marketplace']);
     expect(row('invoices')).toBeUndefined();
+  });
+
+  // The order panel invoices nothing, so on a plan that is that module alone the owner's list would never fill (owner,
+  // 2026-11-05). Any plan that also has the counter or the online orders keeps it.
+  it('leaves the invoice list, its settings and the subscription off a plan that is the order panel alone, and keeps them on any other', () => {
+    signIn(AppRoles.TenantAdmin, ['OrderTracking']);
+    expect(row('invoices')).toBeUndefined();
+    expect(row('admin-invoicing')).toBeUndefined();
+
+    signIn(AppRoles.TenantAdmin, ['OrderTracking', 'Marketplace']);
+    expect(row('invoices')?.routerLink).toBe('/invoices');
+    expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
+    expect(row('admin-subscription')?.routerLink).toBe('/admin/subscription');
+
+    signIn(AppRoles.TenantAdmin, ['Core', 'OrderTracking']);
+    expect(row('invoices')?.routerLink).toBe('/invoices');
+    expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
+    expect(row('admin-subscription')?.routerLink).toBe('/admin/subscription');
+    // Yönetim stays a heading wherever it holds more than the users.
+    expect(row('admin')?.children?.map((child) => child.id)).toContain('admin-users');
   });
 
   it('puts Yeni Satış right above Faturalar, and AI Studio right above Yönetim', () => {
@@ -197,7 +309,7 @@ describe('getMenuItems', () => {
     expect(ids[ids.indexOf('admin') - 1]).toBe('ai-studio');
   });
 
-  it('shows the owner the Uyum row only while MASAK is on for the shop', () => {
+  it('shows the owner the Uyum row only while MASAK is on for the tenant', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
     expect(row('compliance')?.routerLink).toBe('/admin/compliance');
 
@@ -225,7 +337,7 @@ describe('getMenuItems', () => {
   });
 
   it('shows goods bought by weight to whoever manages the store, and not to the counter', () => {
-    // A purchase says what the shop paid for its goods; its endpoints refuse a seller, reads included.
+    // A purchase says what the tenant paid for its goods; its endpoints refuse a seller, reads included.
     signIn(AppRoles.TenantAdmin, ['Core']);
     expect(row('stock-purchases')?.routerLink).toBe('/stock-purchases');
 
@@ -254,7 +366,7 @@ describe('getMenuItems', () => {
     expect(sectionOf('products')).toEqual(['products', 'kiosk']);
   });
 
-  it('lists the goods bought under the fişler: what the shop sold, then what it bought', () => {
+  it('lists the goods bought under the fişler: what the tenant sold, then what it bought', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
 
     const below = sectionOf('sales')!;

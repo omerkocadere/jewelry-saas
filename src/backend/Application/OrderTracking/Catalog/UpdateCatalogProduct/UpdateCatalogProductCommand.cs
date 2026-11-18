@@ -3,7 +3,7 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Catalog.UpdateCatalogProduct;
 
-/// <summary>The shop's classification of one product: its kind, its groups, and stock or drawing.</summary>
+/// <summary>The tenant's classification of one product: its kind, its groups, and stock or drawing.</summary>
 public sealed record UpdateCatalogProductCommand(
     int Id,
     int? KindId,

@@ -7,8 +7,9 @@ namespace KuyumSmart.Application.Subscriptions.RecordPayment;
 /// <summary>
 /// Record a payment and update subscription period with fair billing logic.
 /// Standard payments open <see cref="PeriodCount"/> periods at <see cref="Amount"/> — what the platform agreed with
-/// this shop for them, 0 for a shop that pays nothing. Every shop is on a price of its own, so nothing computes it.
-/// Supplementary payments (IsSupplementary=true): <see cref="Amount"/> is added to the latest period, no new period is created.
+/// this tenant for them, 0 for a tenant that pays nothing. Every tenant is on a price of its own, so nothing computes
+/// it. Supplementary payments (IsSupplementary=true): <see cref="Amount"/> is added to the latest period, no new period
+/// is created.
 /// </summary>
 public sealed record RecordPaymentCommand(
     int TenantId,
@@ -39,8 +40,10 @@ public sealed partial class RecordPaymentCommandHandler(
     public async Task<Result<int>> Handle(RecordPaymentCommand request, CancellationToken cancellationToken)
     {
         // CRITICAL: unique index guarantees exactly one subscription per tenant.
+        // The platform's request: the tenant it names, read across tenants.
         var subscription = await dbContext
-            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.All)
+            .Subscriptions.AcrossTenants()
+            .ForTenant(request.TenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
@@ -48,10 +51,10 @@ public sealed partial class RecordPaymentCommandHandler(
             return Result.Failure<int>(SubscriptionErrors.NotFound);
         }
 
-        // The amount is the admin's to say, for both kinds: every shop is on a price of its own, so the plan's
+        // The amount is the admin's to say, for both kinds: every tenant is on a price of its own, so the plan's
         // seats-times-price figure prices nothing and is not read here.
         // Supplementary: money added to a period already open — more than nothing.
-        // Standard:      what these periods cost this shop — 0 for one that pays nothing, but said: an amount
+        // Standard:      what these periods cost this tenant — 0 for one that pays nothing, but said: an amount
         //                left out is not a period given free.
         if (request.IsSupplementary && request.Amount is not > 0)
             return Result.Failure<int>(SubscriptionErrors.SupplementaryAmountRequired);
@@ -67,10 +70,12 @@ public sealed partial class RecordPaymentCommandHandler(
         // return DuplicateTransactionReference even when CancelAtPeriodEnd would have been reset.
         if (!string.IsNullOrWhiteSpace(request.TransactionReference))
         {
-            var duplicateExists = await dbContext.Payments.AnyAsync(
-                p => p.TenantId == request.TenantId && p.TransactionReference == request.TransactionReference,
-                cancellationToken
-            );
+            var duplicateExists = await dbContext
+                .Payments.AcrossTenants()
+                .AnyAsync(
+                    p => p.TenantId == request.TenantId && p.TransactionReference == request.TransactionReference,
+                    cancellationToken
+                );
 
             if (duplicateExists)
             {
@@ -84,14 +89,16 @@ public sealed partial class RecordPaymentCommandHandler(
             // a duplicate service window. Guard accidental resubmission with a short dedupe window;
             // a genuinely separate same-amount payment can still be recorded by attaching a reference.
             var since = timeProvider.GetUtcNow() - DuplicatePaymentWindow;
-            var recentDuplicateExists = await dbContext.Payments.AnyAsync(
-                p =>
-                    p.TenantId == request.TenantId
-                    && p.Purpose == PaymentPurpose.Subscription
-                    && p.Amount == amount
-                    && p.PaidAt >= since,
-                cancellationToken
-            );
+            var recentDuplicateExists = await dbContext
+                .Payments.AcrossTenants()
+                .AnyAsync(
+                    p =>
+                        p.TenantId == request.TenantId
+                        && p.Purpose == PaymentPurpose.Subscription
+                        && p.Amount == amount
+                        && p.PaidAt >= since,
+                    cancellationToken
+                );
 
             if (recentDuplicateExists)
                 return Result.Failure<int>(SubscriptionErrors.DuplicatePayment);

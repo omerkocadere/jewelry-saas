@@ -42,8 +42,16 @@ Three clients, two APIs, one database. The handheld talks to both APIs — never
 | Handheld → `app.` | this repository | One endpoint only: the product-image redirect ([§ Product photo on the device](#product-photo-on-the-device)) |
 | SPA → `app.` | this repository | Reads the `InventoryStocks` aggregate for the reports UI |
 
-This repository owns the stored procedures (`RFID_SPs.sql`) but **never executes them** — the device API
+This repository owns the stored procedures (`RFID_SPs.sql`) but **never calls them** — the device API
 does. So the procedure signatures are a contract with that service, not with the hardware.
+
+**The migrations deploy the procedures.** `RFID_SPs.sql` and `QR_SPs.sql` hold each procedure's current text; the
+migration that changes a procedure `CREATE OR ALTER`s it with that text, in the same transaction as the schema it
+writes (`TenantOwnedChildTables`, 2026-10-30, deploys all seven). The device API is not behind `app_offline`, so a
+procedure and the columns it writes never ship apart. A change to a procedure is a new migration carrying the new
+text; `ProcedureScriptsTests` migrates a database and fails while any deployed procedure differs from its script.
+Every row a procedure adds to a scan's tables names the scan's `TenantId`: each table is held to its scan by
+`(TenantId, InventoryStockId)`.
 
 > Changing a parameter, or the shape of a result set, breaks that service. See the note at the top of
 > `RFID_SPs.sql` before editing.
@@ -124,7 +132,7 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 
 ### Product photo on the device
 
-The device shows a product's picture through one anonymous endpoint:
+The device shows a product's picture through one endpoint with no user session, gated by the fleet's device key:
 
 ```
 GET /api/Products/image/{shortCode}?size=medium
@@ -138,10 +146,10 @@ GET /api/Products/image/{shortCode}?size=medium
 | `size`       | `small` (160px) · `medium` (640px, default) · `large` (1600px). Case-insensitive. `source` is rejected with 400.               |
 | Which image  | The product's primary image (lowest `DisplayOrder`). Products with no image return 404.                                        |
 | Response     | `302` to a CloudFront signed URL. The signature is pinned to end-of-UTC-day, so the target is stable and cacheable all day.    |
-| Auth         | Anonymous, rate-limited by `RateLimitPolicies.PublicImage` (240 req/min/IP — sized so several terminals counting stock behind one NAT'd store IP don't trip it). |
+| Auth         | No user session; `DeviceKeyEndpointFilter` requires the one fleet-wide `X-Device-Key` (`DeviceAuthOptions`), which names no tenant. Rate-limited by `RateLimitPolicies.PublicImage` (240 req/min/IP — sized so several terminals counting stock behind one NAT'd store IP don't trip it). |
 | Visibility   | No public-visibility gate — Draft and non-public stock resolve too, which is the point for an inventory device.                |
 
-**Why `ShortCode` and not `EPC`.** The EPC is deterministic and sequential (`4B535{tenantId:D5}0000{productId:D10}`), so an anonymous EPC-addressed endpoint could be walked to scrape every tenant's catalog imagery. `ShortCode` is Sqids-encoded and unguessable — possession of it is the authorization, the same model as the public `/p/{shortCode}` QR page. A shared secret baked into the APK was rejected as an alternative: one APK serves ~100 tenants, so a single decompile would expose all of them.
+**Why `ShortCode` and not `EPC`.** The EPC is deterministic and sequential (`4B535{tenantId:D5}0000{productId:D10}`), so an anonymous EPC-addressed endpoint could be walked to scrape every tenant's catalog imagery. `ShortCode` is Sqids-encoded, so it is not found by walking numbers — but it is obfuscation, not a secret (fixed alphabet, no key: `docs/platform/TENANT-ISOLATION.md`). The device key in front of it is one secret compiled into the one APK every tenant runs, so it keeps the endpoint from answering anyone who merely knows the URL, and authenticates no tenant. Per-tenant keys are not built ([RFID-DEVICE-PRODUCT-IMAGE.md](RFID-DEVICE-PRODUCT-IMAGE.md) §2.2).
 
 On Android any standard client follows the redirect with no extra code:
 
@@ -224,7 +232,7 @@ Every scan persists **two flavors** of snapshot rows, distinguished by the `Kind
 | `Stock`   | At scan-open by `RFID_GetProductSnapshot` for every active product of the scanned store.                   | Frozen product attributes at scan-open. `State` is always `Active`. `StoreId` / `StoreName` reflect scan-time store. `ImageKey` is the primary image key at scan-open. |
 | `Surplus` | At scan-close by `RFID_InsInventoryStock` for every scanned product **not already** in the Stock snapshot. | **Live** product attributes at scan-close — `StoreId`, `StoreName`, `State`, and `ImageKey` reflect the current value of the product at close time.                    |
 
-The primary key is `(InventoryStockId, ProductId)`; this stays unique because Surplus is only inserted for products absent from Stock. Snapshot rows carry `TenantId` for direct EF tenant filtering (no parent join needed) and an automatic `IX_InventoryStockProductSnapshots_TenantId` is created by convention. An additional composite index `(InventoryStockId, Kind)` accelerates the per-bucket queries.
+The primary key is `(InventoryStockId, ProductId)`; this stays unique because Surplus is only inserted for products absent from Stock. Snapshot rows carry `TenantId` for direct EF tenant filtering (no parent join needed), held to the scan by the pair `(TenantId, InventoryStockId)`, whose foreign-key index `IX_InventoryStockProductSnapshots_TenantId_InventoryStockId` serves the tenant filter too. An additional composite index `(InventoryStockId, Kind)` accelerates the per-bucket queries.
 
 **`ImageKey` denormalization:** `InventoryStockProductSnapshot` stores the product's primary image key (`varchar(500)`, nullable) at insert time. All four insertion paths populate it: `RFID_GetProductSnapshot`, `RFID_InsInventoryStock`, `QR_FinalizeInventoryStock`, and `StartQrScanCommand` raw SQL. This eliminates the join back to `ProductImages` in `GetInventoryScanProductsQuery`, which previously required a correlated subquery or a second round-trip per page. `MainImageUrl` in `InventoryProductDto` is derived from `ImageKey` via `ICloudfrontSigningService` in the `Handle()` enrichment loop, never exposed directly in the JSON response (`ImageKey` carries `[JsonIgnore]`).
 
@@ -411,7 +419,7 @@ Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../src/ang
 `InventoryStockParticipant` (composite PK: scanId, userId):
 
 - `JoinedAt`, `LastScanAt`, `ScansCount` (denormalised per-user count)
-- No direct `TenantId` — tenant isolation inherited from parent `InventoryStock`, consistent with `InventoryStockDetail` and `InventoryStockProductSnapshot`.
+- `TenantId` of its own, held to the scan by the pair `(TenantId, InventoryStockId)`, as `InventoryStockDetail` and `InventoryStockProductSnapshot` are: a row under another tenant's scan, or under none, is refused by the database.
 
 Both scan types write participant rows:
 

@@ -14,7 +14,7 @@ export interface TypedCustomer {
 
 /**
  * What another name or phone does to the customer's other orders: set right on all of them when the server says it is
- * the same customer spelt otherwise ("Ahmet ornek", "Ahmet Örnek"), or the shop's to say when it is another one.
+ * the same customer spelt otherwise ("Ahmet ornek", "Ahmet Örnek"), or the tenant's to say when it is another one.
  */
 export type CustomerEdit = { kind: 'spelling' | 'ask'; others: number } | null;
 

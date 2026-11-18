@@ -15,35 +15,52 @@ import type { Observable } from 'rxjs';
 import type {
   AddTrackedOrderCallCommand,
   AddWhatsAppCustomerCommand,
+  CancelTrackedOrderRequest,
   ClassifyCatalogProductsCommand,
   CreateTrackedOrderCommand,
   CustomerHistoryDto,
+  DhlCountsDto,
+  DhlSuggestionDto,
+  DhlUploadDto,
+  DismissDhlParcelsCommand,
   DismissTrackedOrderDuplicateCommand,
+  ExportDhlParcelsParams,
   ExportTrackedOrdersParams,
   GetCustomerHistoryParams,
+  GetDhlParcelsParams,
+  GetDhlUploadsParams,
   GetOrderCatalogParams,
   GetOrderCustomersParams,
   GetOrderLineChoicesParams,
   GetTrackedOrdersParams,
+  ImportDhlExportBody,
   MarkTrackedOrderUpdatedCommand,
   OrderLineChoicesDto,
   OrderTrackingSetupDto,
   PaginatedListOfCatalogProductDto,
+  PaginatedListOfDhlParcelListItemDto,
+  PaginatedListOfDhlUploadDto,
   PaginatedListOfOrderCustomerDto,
   PaginatedListOfTrackedOrderListItemDto,
   ParseOrderAddressQuery,
   ParsedAddress,
   RecordTrackedOrderShipmentCommand,
+  RestoreDhlParcelsCommand,
+  SaveCancelReasonCommand,
+  SavePaymentNoteCommand,
   SaveProductGroupCommand,
   SaveProductKindCommand,
   SaveProductionStageCommand,
+  SetDhlExportCommand,
   SetLinesStageResult,
   SetOrderChoicesCommand,
   SetOrderImportFromCommand,
+  SetTrackedOrderCallBackCommand,
   SetTrackedOrderLineStageRequest,
   SetTrackedOrderLinesStageCommand,
   SetVariantMappingRequest,
   SyncOrderTrackingNowCommand,
+  TieDhlParcelRequest,
   TrackedOrderDetailDto,
   TurkeyCity,
   UpdateCatalogProductCommand,
@@ -168,7 +185,7 @@ export class OrderTrackingService {
   private readonly http = inject(HttpClient);
   /**
    * Both channels, newest first unless asked otherwise. The search matches letters however they are spaced.
-   * @summary List the shop's orders
+   * @summary List the tenant's orders
    */
   getTrackedOrders<TData = PaginatedListOfTrackedOrderListItemDto>(
     params?: GetTrackedOrdersParams,
@@ -251,7 +268,7 @@ export class OrderTrackingService {
   }
   /**
    * The orders the list's filter shows, one row per piece, as Excel or CSV.
-   * @summary Export the shop's orders
+   * @summary Export the tenant's orders
    */
   exportTrackedOrders(
     params?: ExportTrackedOrdersParams,
@@ -335,8 +352,8 @@ export class OrderTrackingService {
     });
   }
   /**
-   * Any order, a web one included: the shop sets right what the web shop sent, and a web order so changed is marked
-   * "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
+   * Any order, a web one included: the tenant sets right what the web shop sent, and a web order so changed is
+   * marked "Güncellendi". A web order's total is the figure sent; a WhatsApp order's is its pieces and shipping.
    * @summary Change an order
    */
   updateTrackedOrder<TData = void>(
@@ -416,7 +433,7 @@ export class OrderTrackingService {
   }
   /**
    * The kind, the ship-after date, urgency and the notes — any order, a web one included.
-   * @summary Change what the shop decides about an order
+   * @summary Change what the tenant decides about an order
    */
   updateTrackedOrderTerms<TData = void>(
     id: number,
@@ -839,6 +856,146 @@ export class OrderTrackingService {
     );
   }
   /**
+   * The day to call the customer again, set or moved in place — an order has one. The same day again changes nothing.
+   * @summary Set the call-back day of an order
+   */
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setTrackedOrderCallBack<TData = void>(
+    id: number,
+    setTrackedOrderCallBackCommand: SetTrackedOrderCallBackCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/call-back`,
+        setTrackedOrderCallBackCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/orders/${id}/call-back`,
+        setTrackedOrderCallBackCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/orders/${id}/call-back`,
+      setTrackedOrderCallBackCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * The tenant gives up calling the customer back: the order leaves "Aranacaklar". The calls already logged stay, and an
+   * order with no call-back changes nothing.
+   * @summary Cancel the call-back day of an order
+   */
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  cancelTrackedOrderCallBack<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/call-back`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/call-back`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/orders/${id}/call-back`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * A call logged by mistake is taken out, with the timeline step that repeated its note; a step saying who took it out
+   * and when stays. Only by the one who logged it or the tenant's owner. There is no edit: delete it and log it
+   * again. The order's call-back day is not touched.
+   * @summary Delete a logged call of an order
+   */
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteTrackedOrderCall<TData = void>(
+    id: number,
+    callId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/calls/${callId}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/orders/${id}/calls/${callId}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/orders/${id}/calls/${callId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * @summary Record the parcel of an order
    */
   recordTrackedOrderShipment<TData = void>(
@@ -893,36 +1050,93 @@ export class OrderTrackingService {
     );
   }
   /**
+   * Says why: the reason is one of the tenant's own list, and a cancelled order always holds it. The note is free
+   * text beside it. A web order is still to be cancelled in ikas by hand.
    * @summary Cancel an order
    */
-  cancelTrackedOrder<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
   cancelTrackedOrder<TData = void>(
     id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  cancelTrackedOrder<TData = void>(
+    id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   cancelTrackedOrder<TData = void>(
     id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   cancelTrackedOrder<TData = void>(
     id: number,
+    cancelTrackedOrderRequest: CancelTrackedOrderRequest,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(`/api/order-tracking/orders/${id}/cancel`, undefined, {
+      return this.http.post<TData>(
+        `/api/order-tracking/orders/${id}/cancel`,
+        cancelTrackedOrderRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/order-tracking/orders/${id}/cancel`,
+        cancelTrackedOrderRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/order-tracking/orders/${id}/cancel`,
+      cancelTrackedOrderRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * Takes a cancel back, either channel. Refused when ikas has cancelled the order too.
+   * @summary Reopen a cancelled order
+   */
+  reopenTrackedOrder<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
+  reopenTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  reopenTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  reopenTrackedOrder<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/order-tracking/orders/${id}/reopen`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(`/api/order-tracking/orders/${id}/cancel`, undefined, {
+      return this.http.post<TData>(`/api/order-tracking/orders/${id}/reopen`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       });
     }
 
-    return this.http.post<TData>(`/api/order-tracking/orders/${id}/cancel`, undefined, {
+    return this.http.post<TData>(`/api/order-tracking/orders/${id}/reopen`, undefined, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
@@ -999,7 +1213,7 @@ export class OrderTrackingService {
     });
   }
   /**
-   * Their WhatsApp purchases and their returns, either channel — asked by the entry form before saving.
+   * Their purchases and their returns, either channel — asked by the entry form before saving.
    * @summary Get a customer's history by name and phone
    */
   getCustomerHistory<TData = CustomerHistoryDto>(
@@ -1044,7 +1258,7 @@ export class OrderTrackingService {
   }
   /**
    * One row per customer — the phone and the name — with their latest order's address, newest first.
-   * @summary List the shop's WhatsApp customers
+   * @summary List the tenant's WhatsApp customers
    */
   getOrderCustomers<TData = PaginatedListOfOrderCustomerDto>(
     params?: GetOrderCustomersParams,
@@ -1259,7 +1473,7 @@ export class OrderTrackingService {
     });
   }
   /**
-   * The web shop's products, with the shop's kind, groups and stock-or-drawing for each.
+   * The web shop's products, with the tenant's kind, groups and stock-or-drawing for each.
    * @summary List the catalogue
    */
   getOrderCatalog<TData = PaginatedListOfCatalogProductDto>(
@@ -1380,6 +1594,494 @@ export class OrderTrackingService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
+  }
+  /**
+   * The .xls (or .xlsx) DHL's portal exports. Each parcel ties itself to its order, or waits for a person; a row
+   * shipped on or before the cutoff day is counted and not processed. Refused while the owner has the export off.
+   * @summary Upload DHL's shipment report
+   */
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  importDhlExport<TData = DhlUploadDto>(
+    importDhlExportBody: ImportDhlExportBody,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const formData = new FormData();
+    formData.append(`file`, importDhlExportBody.file);
+
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/order-tracking/dhl/uploads`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/order-tracking/dhl/uploads`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/order-tracking/dhl/uploads`, formData, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * The upload journal, newest first: when and by whom each report was uploaded, the days it covered and what became
+   * of its rows. Refused while the owner has the export off.
+   * @summary List the tenant's DHL uploads
+   */
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlUploads<TData = PaginatedListOfDhlUploadDto>(
+    params?: GetDhlUploadsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/uploads`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * The Kargolar page's list: the parcels waiting for a person unless asked otherwise, newest ship day first, each with
+   * the order that suits it best. Refused while the owner has the export off.
+   * @summary List the tenant's DHL parcels
+   */
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlParcels<TData = PaginatedListOfDhlParcelListItemDto>(
+    params?: GetDhlParcelsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/parcels`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * The parcels the Kargolar list's tab and filter show, newest ship day first, as Excel or CSV. Refused while the
+   * owner has the export off.
+   * @summary Export the tenant's DHL parcels
+   */
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<Blob>;
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  exportDhlParcels(
+    params?: ExportDhlParcelsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/order-tracking/dhl/parcels/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/order-tracking/dhl/parcels/export`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/order-tracking/dhl/parcels/export`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    }) as Observable<Blob>;
+  }
+  /**
+   * How many parcels wait for a person and how many are tied, from every upload, and how many uploads were made —
+   * whatever the list's filter. Refused while the owner has the export off.
+   * @summary Count the tenant's DHL parcels and uploads
+   */
+  getDhlCounts<TData = DhlCountsDto>(options?: HttpClientBodyOptions): Observable<TData>;
+  getDhlCounts<TData = DhlCountsDto>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlCounts<TData = DhlCountsDto>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlCounts<TData = DhlCountsDto>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/counts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/counts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/counts`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * The ten best: an order, or two of one customer's whose amounts add up to DHL's, with what agrees. Only orders
+   * without a parcel, not cancelled, placed on or before the ship day and within 120 days of it.
+   * @summary Rank the orders to offer for a DHL parcel
+   */
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getDhlParcelSuggestions<TData = DhlSuggestionDto[]>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels/${id}/suggestions`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/parcels/${id}/suggestions`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/parcels/${id}/suggestions`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * What the latest upload held and what became of its rows; empty before the first upload.
+   * @summary Read the last DHL upload's summary
+   */
+  getLastDhlUpload<TData = DhlUploadDto | void>(options?: HttpClientBodyOptions): Observable<TData>;
+  getLastDhlUpload<TData = DhlUploadDto | void>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getLastDhlUpload<TData = DhlUploadDto | void>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getLastDhlUpload<TData = DhlUploadDto | void>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads/last`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/order-tracking/dhl/uploads/last`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/order-tracking/dhl/uploads/last`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * One to ten orders of the tenant's, none holding another parcel. A parcel already tied leaves its old orders first.
+   * With TakeDhlAmount, the one bank-transfer WhatsApp order takes DHL's door amount as its amount left to collect.
+   * @summary Tie a DHL parcel to orders by hand
+   */
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  tieDhlParcel<TData = void>(
+    id: number,
+    tieDhlParcelRequest: TieDhlParcelRequest,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/order-tracking/dhl/parcels/${id}/orders`,
+        tieDhlParcelRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/order-tracking/dhl/parcels/${id}/orders`,
+        tieDhlParcelRequest,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/order-tracking/dhl/parcels/${id}/orders`,
+      tieDhlParcelRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * The parcel leaves every order holding it, each going back to where it stood before, and returns to the waiting
+   * list, where only a person ties it again.
+   * @summary Undo a DHL parcel's match
+   */
+  untieDhlParcel<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
+  untieDhlParcel<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  untieDhlParcel<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  untieDhlParcel<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/dhl/parcels/${id}/orders`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/dhl/parcels/${id}/orders`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/dhl/parcels/${id}/orders`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * "Yok say": the waiting parcels a person picked, or everything the Bekleyen list's filter shows, leave the waiting
+   * list for a list of their own. No upload ties them again; the table keeps them so the next upload does not bring them
+   * back as waiting. A tied parcel is untied first. With ExpectedCount, a list that changed since it was shown is refused
+   * whole. Answers how many were set aside.
+   * @summary Set DHL parcels aside
+   */
+  dismissDhlParcels<TData = number>(
+    dismissDhlParcelsCommand: DismissDhlParcelsCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  dismissDhlParcels<TData = number>(
+    dismissDhlParcelsCommand: DismissDhlParcelsCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  dismissDhlParcels<TData = number>(
+    dismissDhlParcelsCommand: DismissDhlParcelsCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  dismissDhlParcels<TData = number>(
+    dismissDhlParcelsCommand: DismissDhlParcelsCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/order-tracking/dhl/parcels/dismiss`,
+        dismissDhlParcelsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/order-tracking/dhl/parcels/dismiss`,
+        dismissDhlParcelsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/order-tracking/dhl/parcels/dismiss`,
+      dismissDhlParcelsCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * "Geri al": the set-aside parcels a person picked, or everything the Yok sayılanlar list's filter shows, wait for an
+   * order again; the next upload tries its rules on them. With ExpectedCount, a list that changed since it was shown is
+   * refused whole. Answers how many were taken back.
+   * @summary Take set-aside DHL parcels back
+   */
+  restoreDhlParcels<TData = number>(
+    restoreDhlParcelsCommand: RestoreDhlParcelsCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  restoreDhlParcels<TData = number>(
+    restoreDhlParcelsCommand: RestoreDhlParcelsCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  restoreDhlParcels<TData = number>(
+    restoreDhlParcelsCommand: RestoreDhlParcelsCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  restoreDhlParcels<TData = number>(
+    restoreDhlParcelsCommand: RestoreDhlParcelsCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/order-tracking/dhl/parcels/restore`,
+        restoreDhlParcelsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/order-tracking/dhl/parcels/restore`,
+        restoreDhlParcelsCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/order-tracking/dhl/parcels/restore`,
+      restoreDhlParcelsCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
   /**
    * @summary Classify one catalogue product
@@ -1743,6 +2445,180 @@ export class OrderTrackingService {
     });
   }
   /**
+   * A rename reaches every order that holds it. The last reason in use cannot be turned off.
+   * @summary Add or change a cancel reason
+   */
+  saveCancelReason<TData = number>(
+    saveCancelReasonCommand: SaveCancelReasonCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  saveCancelReason<TData = number>(
+    saveCancelReasonCommand: SaveCancelReasonCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  saveCancelReason<TData = number>(
+    saveCancelReasonCommand: SaveCancelReasonCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  saveCancelReason<TData = number>(
+    saveCancelReasonCommand: SaveCancelReasonCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/order-tracking/choices/cancel-reasons`,
+        saveCancelReasonCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/order-tracking/choices/cancel-reasons`,
+        saveCancelReasonCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/order-tracking/choices/cancel-reasons`,
+      saveCancelReasonCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * One an order holds is refused: turn it off instead.
+   * @summary Delete a cancel reason no order holds
+   */
+  deleteCancelReason<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
+  deleteCancelReason<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deleteCancelReason<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deleteCancelReason<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/choices/cancel-reasons/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/choices/cancel-reasons/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/choices/cancel-reasons/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * A rename reaches every order that holds it.
+   * @summary Add or change a payment note
+   */
+  savePaymentNote<TData = number>(
+    savePaymentNoteCommand: SavePaymentNoteCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  savePaymentNote<TData = number>(
+    savePaymentNoteCommand: SavePaymentNoteCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  savePaymentNote<TData = number>(
+    savePaymentNoteCommand: SavePaymentNoteCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  savePaymentNote<TData = number>(
+    savePaymentNoteCommand: SavePaymentNoteCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/order-tracking/choices/payment-notes`,
+        savePaymentNoteCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/order-tracking/choices/payment-notes`,
+        savePaymentNoteCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/order-tracking/choices/payment-notes`,
+      savePaymentNoteCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * One an order holds is refused: turn it off instead.
+   * @summary Delete a payment note no order holds
+   */
+  deletePaymentNote<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
+  deletePaymentNote<TData = void>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  deletePaymentNote<TData = void>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  deletePaymentNote<TData = void>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/order-tracking/choices/payment-notes/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/order-tracking/choices/payment-notes/${id}`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/order-tracking/choices/payment-notes/${id}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * The web orders already in the panel are read again and refiled.
    * @summary File a variant type under a line column
    */
@@ -1824,8 +2700,47 @@ export class OrderTrackingService {
     });
   }
   /**
+   * The owner's. Off, an upload is refused; parcels already tied to their orders stay.
+   * @summary Turn reading DHL's shipment export on or off
+   */
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  setDhlExport<TData = void>(
+    setDhlExportCommand: SetDhlExportCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(`/api/order-tracking/dhl-export`, setDhlExportCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(`/api/order-tracking/dhl-export`, setDhlExportCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.put<TData>(`/api/order-tracking/dhl-export`, setDhlExportCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * The platings and the notes the order forms offer, each list whole. The forms still take any text.
-   * @summary Set the shop's ready-made choices
+   * @summary Set the tenant's ready-made choices
    */
   setOrderChoices<TData = void>(
     setOrderChoicesCommand: SetOrderChoicesCommand,

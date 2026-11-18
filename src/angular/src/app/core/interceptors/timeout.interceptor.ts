@@ -7,7 +7,7 @@ import { REQUEST_TIMEOUT_MS } from './http-context';
  *
  * `AppDialog` locks every exit while an operation is in flight — the X, Escape, Back and Cancel —
  * which is only safe if "in flight" always ends. `HttpClient` has no timeout of its own: a request
- * cut off mid-flight (a phone leaving wifi in the back of the shop) leaves a promise that never
+ * cut off mid-flight (a phone leaving wifi in the back of the store) leaves a promise that never
  * settles, and the dialog would stay shut over typed data with nothing but a page reload to escape.
  *
  * `each`, not a total budget: the window resets on every emission, so an upload streaming progress

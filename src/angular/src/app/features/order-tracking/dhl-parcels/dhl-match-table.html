@@ -1,0 +1,115 @@
+<!--
+  Fixed column widths (the colgroup), so the offers' table and the search results' stand column under column; the sideways
+  scroll is the table's own, for a tablet's width, never the drawer's.
+-->
+<p-table
+  [value]="rows()"
+  dataKey="key"
+  size="small"
+  [scrollable]="true"
+  tableStyleClass="table-fixed min-w-[46rem]"
+  [attr.aria-label]="label()"
+>
+  <ng-template #colgroup>
+    <colgroup>
+      <col class="w-12" />
+      <col class="w-36" />
+      <col />
+      <col class="w-36" />
+      <col class="w-28" />
+      <col class="w-36" />
+      <col class="w-60" />
+    </colgroup>
+  </ng-template>
+
+  <ng-template #header>
+    <tr>
+      <th scope="col">
+        <span class="sr-only">{{ t('orderTracking.dhl.sheet.column.pick') }}</span>
+      </th>
+      <th scope="col" class="whitespace-nowrap">{{ t('orderTracking.dhl.sheet.column.order') }}</th>
+      <th scope="col" class="whitespace-nowrap">
+        {{ t('orderTracking.dhl.sheet.column.customer') }}
+      </th>
+      <th scope="col" class="whitespace-nowrap">{{ t('orderTracking.field.city') }}</th>
+      <th scope="col" class="whitespace-nowrap">{{ t('orderTracking.dhl.sheet.column.date') }}</th>
+      <th scope="col" class="whitespace-nowrap">
+        {{ t('orderTracking.dhl.sheet.column.payment') }}
+      </th>
+      <th scope="col" class="whitespace-nowrap">
+        {{ t('orderTracking.dhl.sheet.column.amount') }}
+      </th>
+    </tr>
+  </ng-template>
+
+  <ng-template #body let-row>
+    <!-- The pointer ticks from anywhere on the row; the checkbox, which stops the click, is the keyboard's. -->
+    <tr
+      [class.cursor-pointer]="!row.disabled"
+      [class.cursor-not-allowed]="row.disabled"
+      [class.bg-highlight]="row.checked"
+      [class.opacity-60]="row.muted"
+      (click)="toggle(row)"
+    >
+      <td class="align-top">
+        <p-checkbox
+          [inputId]="'dhlPick' + row.key"
+          [binary]="true"
+          [ngModel]="row.checked"
+          [disabled]="row.disabled"
+          [ariaLabel]="row.numbers"
+          (ngModelChange)="toggle(row)"
+          (click)="$event.stopPropagation()"
+        />
+      </td>
+      <td class="align-top">
+        <div class="font-semibold wrap-break-word tabular-nums">{{ row.numbers }}</div>
+        @for (note of row.notes; track note.text) {
+          <div
+            class="text-sm"
+            [class.text-accent-warn]="note.warn"
+            [class.text-muted-color]="!note.warn"
+          >
+            {{ note.text }}
+          </div>
+        }
+      </td>
+      <td class="align-top">
+        <ng-container
+          [ngTemplateOutlet]="cell"
+          [ngTemplateOutletContext]="{ $implicit: row.name }"
+        />
+      </td>
+      <td class="align-top">
+        <ng-container
+          [ngTemplateOutlet]="cell"
+          [ngTemplateOutletContext]="{ $implicit: row.city }"
+        />
+      </td>
+      <td class="align-top whitespace-nowrap tabular-nums">{{ row.date }}</td>
+      <td class="align-top">{{ row.payment }}</td>
+      <td class="align-top">
+        <ng-container
+          [ngTemplateOutlet]="cell"
+          [ngTemplateOutletContext]="{ $implicit: row.amount }"
+        />
+      </td>
+    </tr>
+  </ng-template>
+</p-table>
+
+<!-- A cell that reads against DHL is a tag, one that does not is its text. -->
+<ng-template #cell let-cell>
+  @if (cell.severity) {
+    <p-tag
+      [value]="cell.text"
+      [severity]="cell.severity"
+      [icon]="cell.icon"
+      [pt]="tagPt"
+      [attr.title]="cell.hint"
+      [attr.aria-label]="cell.hint + ': ' + cell.text"
+    />
+  } @else {
+    <span class="wrap-break-word">{{ cell.text }}</span>
+  }
+</ng-template>

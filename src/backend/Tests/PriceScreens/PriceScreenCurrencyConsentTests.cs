@@ -35,11 +35,11 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
             .TestValidate(new UpdatePriceScreenCurrenciesCommand(Show: false, AcceptLegalNotice: false))
             .ShouldNotHaveAnyValidationErrors();
 
-    /// <summary>Who accepted, and when, is the record the shop keeps; switching off does not erase it.</summary>
+    /// <summary>Who accepted, and when, is the record the tenant keeps; switching off does not erase it.</summary>
     [RequiresDockerFact]
     public async Task AcceptingTheNotice_RecordsWhoAndWhen_AndSwitchingOffKeepsTheRecord()
     {
-        var us = await EnsureSettingsAsync();
+        var us = await TenantWithSettingsAsync();
         var admin = new FakeCurrentUser { TenantId = us, UserId = 42 };
 
         await using (var db = fixture.CreateContext(admin))
@@ -53,7 +53,11 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
             );
 
         await using (var db = fixture.CreateContext(admin))
-            await new UpdatePriceScreenCurrenciesCommandHandler(db, admin, new FixedTimeProvider(Now.AddDays(1))).Handle(
+            await new UpdatePriceScreenCurrenciesCommandHandler(
+                db,
+                admin,
+                new FixedTimeProvider(Now.AddDays(1))
+            ).Handle(
                 new UpdatePriceScreenCurrenciesCommand(Show: false, AcceptLegalNotice: false),
                 CancellationToken.None
             );
@@ -67,19 +71,19 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The record is the shop's liability, so it must be the shop's own admin who accepts it — a
+    /// The record is the tenant's liability, so it must be the tenant's own admin who accepts it — a
     /// SuperAdmin impersonating that admin would otherwise sign in the owner's name.
     /// </summary>
     [RequiresDockerFact]
     public async Task AnImpersonatingSuperAdmin_CannotAcceptTheNotice_ButCanTurnCurrenciesOff()
     {
-        var us = await EnsureSettingsAsync();
-        var support = new FakeCurrentUser { TenantId = us, UserId = 42, ImpersonatorId = 1 };
-
-        await using (var db = fixture.CreateContext())
-            await db.TenantSettings.IgnoreQueryFilters()
-                .Where(s => s.TenantId == us)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ShowCurrenciesOnPriceScreens, false).SetProperty(x => x.PriceScreenCurrencyConsentBy, (int?)null));
+        var us = await TenantWithSettingsAsync();
+        var support = new FakeCurrentUser
+        {
+            TenantId = us,
+            UserId = 42,
+            ImpersonatorId = 1,
+        };
 
         Result on;
         await using (var db = fixture.CreateContext(support))
@@ -104,24 +108,14 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
         Assert.Null(settings.PriceScreenCurrencyConsentBy);
     }
 
-    /// <summary>A shop with a settings row; its id.</summary>
-    private async Task<int> EnsureSettingsAsync()
+    /// <summary>A tenant of its own with a settings row as a new tenant has it, currencies off; its id.</summary>
+    private async Task<int> TenantWithSettingsAsync()
     {
+        var tenantId = await TenantSeed.TenantAsync(fixture);
+
         await using var db = fixture.CreateContext();
-
-        if (!await db.Tenants.IgnoreQueryFilters().AnyAsync())
-        {
-            db.Tenants.Add(new Domain.Tenants.Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
-
-        var tenantId = await db.Tenants.IgnoreQueryFilters().OrderBy(t => t.Id).Select(t => t.Id).FirstAsync();
-
-        if (!await db.TenantSettings.IgnoreQueryFilters().AnyAsync(s => s.TenantId == tenantId))
-        {
-            db.TenantSettings.Add(new Domain.Tenants.TenantSettings { TenantId = tenantId });
-            await db.SaveChangesAsync();
-        }
+        db.TenantSettings.Add(new Domain.Tenants.TenantSettings { TenantId = tenantId });
+        await db.SaveChangesAsync();
 
         return tenantId;
     }

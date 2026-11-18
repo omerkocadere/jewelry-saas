@@ -29,7 +29,7 @@ public class RatePairsTests
     {
         // Has is the metal scrap is valued against; a gram bar is a manufactured product with its own
         // wider market. Measured on the live feed the bar's bid sits below has and its ask above —
-        // pricing a bar off has cost the shop on both sides of the trade.
+        // pricing a bar off has cost the tenant on both sides of the trade.
         foreach (var currency in Enum.GetValues<DisplayCurrency>())
         {
             var code = RatePairs.ForMetal(MetalType.Gold, currency);

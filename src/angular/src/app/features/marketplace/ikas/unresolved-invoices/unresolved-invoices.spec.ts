@@ -59,7 +59,7 @@ describe('UnresolvedInvoices', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    // A Thursday, mid-morning, in the shop's calendar.
+    // A Thursday, mid-morning, in the tenant's calendar.
     vi.setSystemTime(new Date(2026, 9, 1, 10, 0));
     asked = [];
   });

@@ -4,7 +4,6 @@ using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
@@ -36,12 +35,12 @@ public class SaleSearchTests(SqlServerFixture fixture)
     /// <see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.
     /// </summary>
     /// <remarks>
-    /// The fixture's context carries the app's tenant interceptor, which would stamp this same tenant on
-    /// a row left at 0. Named here anyway, because the global filter is what these documents have to
-    /// pass to come back at all, and a test that says which shop it wrote under says which filter that
+    /// The fixture's context stamps the scope's tenant on a row left at 0 as the app's does, and it would
+    /// be this same tenant. Named here anyway, because the global filter is what these documents have to
+    /// pass to come back at all, and a test that says which tenant it wrote under says which filter that
     /// is.
     /// </remarks>
-    private const int Tenant = 1;
+    private const int Tenant = FakeCurrentUser.DefaultTenant;
 
     /// <summary>A settled fiş: nothing on account, so one without a customer is legal.</summary>
     private static SaleDocument Fis(string documentNo, int storeId, int vaultId, int? counterpartyId)
@@ -66,13 +65,13 @@ public class SaleSearchTests(SqlServerFixture fixture)
         return fis;
     }
 
-    /// <summary>Loads a clean shop of three fişler and runs the filter over them.</summary>
+    /// <summary>Loads a clean tenant of three fişler and runs the filter over them.</summary>
     private async Task<List<string>> SearchAsync(string? term)
     {
         await using var db = fixture.CreateContext();
 
         // Each test owns the tables it reads: a document left behind by a neighbour would be a fiş
-        // this shop never wrote, and which documents come back is the entire question here.
+        // this tenant never wrote, and which documents come back is the entire question here.
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.Counterparties.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
@@ -83,15 +82,6 @@ public class SaleSearchTests(SqlServerFixture fixture)
         await db.Products.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
-
-        // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a real
-        // foreign key to it. Added once on a throwaway container, so identity hands it id 1 — which
-        // is the id every row below is stamped with and the one the global filter reads.
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
 
         var store = new Store { TenantId = Tenant, Name = "Avcılar" };
         db.Stores.Add(store);
@@ -148,10 +138,29 @@ public class SaleSearchTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ATermThatMatchesNothing_ReturnsNothing() => Assert.Empty(await SearchAsync("Hüseyin"));
 
+    /// <summary>
+    /// The name is found in Turkish capitals: "YILMAZ" is "Yılmaz".
+    /// </summary>
+    /// <remarks>
+    /// The term is folded in C# as the card's key was (<c>Counterparty.NameSearchKey</c>): "YILMAZ" and "Yılmaz" are both
+    /// "yilmaz", and the database compares the two byte for byte. A term sent unfolded matches no key.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task ACustomersNameIsFoundInTurkishCase() => Assert.Equal(["2026-00001"], await SearchAsync("YILMAZ"));
+
+    /// <summary>A Turkish name typed with or without its marks is one name: each spelling finds Ahmet Yılmaz's fiş.</summary>
+    [RequiresDockerTheory]
+    [InlineData("yilmaz")]
+    [InlineData("YILMAZ")]
+    [InlineData("Yılmaz")]
+    [InlineData("AHMET YIL")]
+    public async Task ACustomersNameIsFoundWithOrWithoutItsMarks(string term) =>
+        Assert.Equal(["2026-00001"], await SearchAsync(term));
+
     [RequiresDockerFact]
     public async Task SurroundingSpaceIsTrimmedAway() =>
         // A phone keyboard adds one after an autocompleted word. Untrimmed it matches nothing, which
-        // looks exactly like a fiş the shop never wrote.
+        // looks exactly like a fiş the tenant never wrote.
         Assert.Equal(["2026-00001"], await SearchAsync("  Ahmet "));
 
     [RequiresDockerFact]

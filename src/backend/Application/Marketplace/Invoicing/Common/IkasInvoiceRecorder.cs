@@ -39,7 +39,7 @@ public sealed class IkasInvoiceRecorder(
         )
             return Result.Success();
 
-        // The shop's ikas connection has already refused us: asked again, it would only feed the error rate at which ikas
+        // The tenant's ikas connection has already refused us: asked again, it would only feed the error rate at which ikas
         // locks the app out. Connecting ikas again lifts the halt, and the next look records the invoice.
         if (settings.AutoIssueHalt == AutoIssueHalt.IkasConnection)
             return Result.Success();

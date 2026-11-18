@@ -1,9 +1,9 @@
 using Amazon.S3;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Infrastructure.Configuration;
-using KuyumSmart.Infrastructure.Services.Images;
 using KuyumSmart.Infrastructure.Services.CloudFront;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Services.Images;
 using KuyumSmart.Infrastructure.Services.Label;
 using KuyumSmart.Infrastructure.Services.Products;
 using KuyumSmart.Infrastructure.Services.QRCode;
@@ -84,7 +84,7 @@ internal static class InfrastructureServicesExtensions
             client.Timeout = TimeSpan.FromSeconds(10)
         );
 
-        // Encrypts secrets a shop hands us (an ikas client secret) before they are stored — stateless over
+        // Encrypts secrets a tenant hands us (an ikas client secret) before they are stored — stateless over
         // the platform key, so one instance serves every request. See AesGcmSecretProtector for why not Data Protection.
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
 

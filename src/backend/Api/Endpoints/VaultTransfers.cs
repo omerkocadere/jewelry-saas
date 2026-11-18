@@ -10,7 +10,7 @@ using KuyumSmart.Application.VaultTransfers.Review;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// Value moving between the shop's drawers and accounts, in one store or across stores.
+/// Value moving between the tenant's drawers and accounts, in one store or across stores.
 /// </summary>
 /// <remarks>
 /// <b>The policy here does not decide which drawer a caller reaches</b> — that is <c>VaultAccess</c>,

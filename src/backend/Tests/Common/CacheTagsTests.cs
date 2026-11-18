@@ -6,8 +6,8 @@ namespace KuyumSmart.Tests.Common;
 public class CacheTagsTests
 {
     /// <summary>
-    /// A tag only a manual cache writes under is still a shop's: the commands that clear it prefix it with the
-    /// shop, so the screen must offer it per shop — a bare clear would reach none of its entries.
+    /// A tag only a manual cache writes under is still a tenant's: the commands that clear it prefix it with the
+    /// tenant, so the screen must offer it per tenant — a bare clear would reach none of its entries.
     /// </summary>
     [Fact]
     public void ATagOnlyAManualCacheWrites_IsTenantScoped()

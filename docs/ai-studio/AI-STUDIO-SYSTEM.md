@@ -83,8 +83,8 @@ Infrastructure/
 │                                  FalAi/, KieAi/, IImageModelProfile + ImageModelCatalog
 ├── Services/Images/             → ImageDecoder, ImageEncoding, WebpEncoding, JpegEncoding
 │                                  (product ile paylaşılan çekirdek)
-├── Services/Background/         → AiStudioJobRunner, AiStudioJobQueue (Hangfire), AiStudioJobSweeper,
-│                                  CreditExpirySweeper
+├── Services/Background/         → AiStudioRenderJob + AiStudioJobRunner, AiStudioJobQueue (Hangfire),
+│                                  AiStudioJobSweeper, CreditExpirySweeper
 └── Data/                        → Configurations/, Seeders/ (CreditPackageSeeder, CreativeDirectionSeeder)
 
 Api/Endpoints/    → AiStudio.cs, AiStudioCredits.cs, AiStudioDirections.cs, AiStudioInspirations.cs
@@ -146,7 +146,7 @@ Açık DB-transaction yok; rowversion + tek-SaveChanges yeterli. Her işlem **ke
 ### `CreditExpirySweeper`
 
 Hangfire recurring (`Cron.Daily`, kayıt `RecurringJobsKeeper` — sınıfın kendisiyle, 5 dakikada bir yeniden) + açılışta bir fire-and-forget tur
-(down iken lapse olan lot'lar için). `IgnoreQueryFilters()` ile tüm tenant'larda `Status==Active &&
+(down iken lapse olan lot'lar için). Platform kapsamında, `AcrossTenants()` ile tüm tenant'larda `Status==Active &&
 ExpiresAt<now` lot'larını `Expire()` eder (kalan krediler için `Expiry` ledger kaydı).
 `[DisableConcurrentExecution]` açılış turunun recurring run ile çakışmasını engeller. Eşzamanlı
 consume/refund lot rowversion'ını değiştirirse bounded retry (3 deneme, `ChangeTracker.Clear()`); tükenirse
@@ -267,14 +267,16 @@ Sıra:
 ### Orchestration — Hangfire (SQL-backed)
 
 `IAiStudioJobQueue` (Application seam) → `AiStudioJobQueue` (Infrastructure) →
-`BackgroundJob.Enqueue<AiStudioJobRunner>` — arayüzle değil, sınıfın kendisiyle: Hangfire filtre
-attribute'larını (`[AutomaticRetry]`) kuyruğa verilen tipten okur. Application Hangfire'ı görmez. Hangfire iş başına DI scope
-açar; SQL storage restart'a dayanıklı, tek-worker dequeue çift-kapmayı engeller. `[HangFire]` şeması ilk
+`BackgroundJob.Enqueue<AiStudioRenderJob>` — arayüzle değil, sınıfın kendisiyle: Hangfire filtre
+attribute'larını (`[AutomaticRetry]`) kuyruğa verilen tipten okur. Application Hangfire'ı görmez. Kuyruk yalnız job
+id'sini taşır: `AiStudioRenderJob` job'un tenant'ını platform kapsamında satırından okur, sonra `AiStudioJobRunner`'ı
+o tenant'ın kapsamında (`InTenantAsync`) çalıştırır — render'ın her okuması ve yazması tenant filtresinden geçer.
+SQL storage restart'a dayanıklı, tek-worker dequeue çift-kapmayı engeller. `[HangFire]` şeması ilk
 açılışta otomatik kurulur — **EF migration gerekmez**. Dashboard `/hangfire`, sadece SuperAdmin.
 
 #### `AiStudioJobRunner` — re-entrancy guard
 
-`[AutomaticRetry(Attempts = 0)]`: render kredi tüketir ve forward-only'dir, kör retry çift-tüketim riski
+`AiStudioRenderJob` `[AutomaticRetry(Attempts = 0)]` taşır: render kredi tüketir ve forward-only'dir, kör retry çift-tüketim riski
 taşır. `RunAsync` girişindeki guard job `null` veya terminal ise no-op. **İki teslim türü ayrı** — fark,
 işi fail etmenin güvenli olup olmadığıdır:
 
@@ -301,7 +303,7 @@ guard interrupted olarak kapatır. İş hataları (provider/storage) yakalanır,
 
 Job satırının commit'i ile `Enqueue` **iki ayrı yazma**; arada proses ölürse commit edilmiş bir job'a
 hiçbir kuyruk kaydı karşılık gelmez ve kimse ona bir daha bakmaz. Sweeper (singleton `BackgroundService`,
-1 dk tick + açılışta bir tur, `IgnoreQueryFilters()`) bütçesini aşmış **kuyruk-öncesi** (`Queued` /
+1 dk tick + açılışta bir tur, platform kapsamında `AcrossTenants()`) bütçesini aşmış **kuyruk-öncesi** (`Queued` /
 `AwaitingSource`) işleri bulup **yalnızca yeniden kuyruğa atar** — fail/iade/silme yapmaz.
 
 > **Neden yalnız bu iki durum.** Yaş, ancak hiçbir worker'ın işi tutamayacağı durumlarda "kayıp"
@@ -757,12 +759,12 @@ alt-gruba** bölünmüştür:
   kısıtlı) — iki istisna dışında hepsi.
 - **`CanManageStoreOrSuperAdminPolicy`** — yalnız **`GET library`** ve **`GET assets/{id}/download`**.
 
-> **Grup politikası topluca genişletilemez — bu bir veri kaybı riskidir.** `DeleteAiStudioAssetCommand`,
-> `SetAiStudioAssetFavoriteCommand` ve `LinkAiStudioAssetToProductCommand` handler'larında **sıfır**
-> tenant mantığı vardır — izolasyonun
-> tamamı global tenant filtresidir ve o filtre SuperAdmin için no-op'tur. Tek satırlık bir genişletme
-> SuperAdmin'e her kiracının ücretli görselini silme yetkisi verir. Create/edit/upscale handler'ları ise
-> `currentUser.TenantId!.Value` ile açıldığından 403 yerine **500** döner. Bölme bu yüzden rota bazındadır.
+> **Grup politikası topluca genişletilemez.** Bu rotaların komutları (`DeleteAiStudioAssetCommand`,
+> `SetAiStudioAssetFavoriteCommand`, `LinkAiStudioAssetToProductCommand`, create/edit/upscale) `ITenantScoped`'dır:
+> tenant'ı olmayan SuperAdmin'i `TenantValidationBehaviour` handler'dan önce **403** ile geri çevirir, geçse bile
+> platform kapsamı hiçbir tenant'ın satırını okumaz (404). Genişletme bir kiracının görselini açmaz, ama SuperAdmin'e
+> açık görünen ve her çağrıda reddedilen rotalar yayınlar: sözleşme yalan söyler. Bölme bu yüzden rota bazındadır;
+> SuperAdmin'in gerçekten erişmesi gereken bir rota, platform dalı yazılmış bir `IOpenToSuperAdmin` isteğiyle gelir.
 
 Rotaların tam listesi [AiStudio.cs](../src/backend/Api/Endpoints/AiStudio.cs)'te. Yol adından
 çıkmayan kurallar:
@@ -788,9 +790,9 @@ Rotaların tam listesi [AiStudio.cs](../src/backend/Api/Endpoints/AiStudio.cs)'t
   silmez.**
 - **`POST jobs`** multipart olduğu için `.DisableAntiforgery()` taşır (§9).
 
-> **`library`'nin `tenantId` filtresi yalnız daraltır.** SuperAdmin için global filtre no-op olduğundan
-> tenant seçilmemişken tüm kiracıların satırları döner. İki yüklem AND'lenir
-> (`(@CurrentTenantId IS NULL OR …) AND (@FilterTenantId IS NULL OR …)`): tenant 7'nin admini `?TenantId=9`
+> **`library`'nin `tenantId` filtresi yalnız daraltır.** Sorgu `WithinScope()`'tan başlar: SuperAdmin'in
+> platform kapsamında tüm tenant'lar okunur, tenant seçilmemişken hepsinin satırları döner; bir tenant'ın
+> isteğinde tenant filtresi yerinde kalır ve bu yüklemle AND'lenir: tenant 7'nin admini `?TenantId=9`
 > gönderirse **sıfır satır** alır. `IsSuperAdmin` dalı yoktur — kural **yapısal** olarak sağlanır.
 > `TenantName` de handler'ın `paged.Map` sınırında SuperAdmin dışında `null`'lanır: kablo sözleşmesi alanı
 > taşıyamaz bile.
@@ -1091,8 +1093,11 @@ ayırma bunu yapısal garanti hâline getirir.
 
 ## 9. Cross-Cutting
 
-- **Güvenlik:** tenant izolasyonu global query filter ile otomatiktir — handler'larda tenant mantığı
-  aramayın, **yoktur** (rota bazlı politika bölmesinin sebebi de bu: §6). `[FromForm]` taşıyan her endpoint
+- **Güvenlik:** tenant izolasyonu tenant filtresi ve veri kapsamıyla otomatiktir — bir tenant'ın isteği
+  yalnız kendi satırlarını okur. Tek tenant mantığı SuperAdmin'e açık okumaların platform dalıdır
+  (`WithinScope()` / `AcrossTenants()`; örn. kütüphane, indirme, kredi defteri); geri kalanı
+  tenant'a özgü rotalarda kalır (rota bazlı politika bölmesinin sebebi de bu: §6;
+  [TENANT-ISOLATION.md](../platform/TENANT-ISOLATION.md)). `[FromForm]` taşıyan her endpoint
   `.DisableAntiforgery()` ister. `/hangfire` sadece SuperAdmin.
 - **Hız limiti:** iş yaratan **dört** rota da (`jobs`, `jobs/from-product`, `jobs/edit`, `jobs/upscale`)
   `RateLimitPolicies.AiGeneration` taşır → dakikada 15 (`RateLimiting:AiGeneration`), aşınca **429**. Partition **tenant'tır** (faturalama

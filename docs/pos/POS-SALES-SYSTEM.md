@@ -66,14 +66,14 @@ public decimal CurrentAccountAmount => ItemsTotal - TendersTotal;
 ```
 
 **Positive means the customer owes.** The same convention as the current-account ledger, deliberately,
-because that is where the number goes. A flipped sign does not fail — it reverses a debt, the shop
+because that is where the number goes. A flipped sign does not fail — it reverses a debt, the tenant
 chases someone it owes money to, and nothing downstream can catch it, because a reversed balance is a
 perfectly valid number.
 
 Two refusals follow from it:
 
 - **`CurrentAccountAmount ≠ 0` requires a customer.** Veresiye with nobody's name on it is a debt the
-  shop cannot collect. `SaleErrors.CounterpartyRequiredForCredit` (400); `SaleDocument.Complete` throws if
+  tenant cannot collect. `SaleErrors.CounterpartyRequiredForCredit` (400); `SaleDocument.Complete` throws if
   a second caller ever skips the handler.
 - **A document with no lines at all is not a document.** `SaleErrors.Empty` (400). Tenders with no
   items is an ordinary purchase and items with no tenders an ordinary veresiye; only an empty basket
@@ -114,7 +114,7 @@ cash would inflate the expected morning count by exactly the card total.
 `SettlementVaultId ?? request.VaultId`.
 
 **The account is a `Vault`, so that money is a holding like any other** — same balance rule, same
-never-negative guard, as the till's lira. It reached no ledger at all until it was, which meant a shop
+never-negative guard, as the till's lira. It reached no ledger at all until it was, which meant a tenant
 taking half its turnover on card had no screen that could say what it held there. The per-instrument
 totals still come off the documents rather than off those balances: a balance answers what is held, and
 the takings question is what came in today, per fiş — which is why `SaleDocuments` carries an index on
@@ -151,7 +151,7 @@ screen states instead.
 **Both of them name the account instead.** `SettlesAtABank` covers card as well as havale. Without it
 a day's POS takings could not be tied to the statement that pays for them, and the counter had no way
 to know which terminal's commission sheet to read. Its twin `MovesTheDrawer` is gone: it asked whether
-the morning count finds the money, every caller was asking whether it touches a holding the shop
+the morning count finds the money, every caller was asking whether it touches a holding the tenant
 measures, and the two agreed only while an account had no balance.
 
 **There is no `CurrentAccount` tender.** What the customer still owes is the residual, computed. A line
@@ -162,11 +162,11 @@ for it would let one document state the same debt twice and still balance.
 
 ```
 Net        = Charged × (1 − rate)   — whoever bears it, no exceptions
-LineAmount = Net                    — a fiş is settled by money the shop has
+LineAmount = Net                    — a fiş is settled by money the tenant has
 ```
 
 **The seller types the goods price either way; the bearer decides what the terminal is given.**
-Customer bears: the terminal is given more, the deposit lands on the goods price, the fiş closes. Shop
+Customer bears: the terminal is given more, the deposit lands on the goods price, the fiş closes. Tenant
 bears: the terminal is given the goods price, the deposit is short by the cut, and **the fiş stands
 open by it** — which the counter takes in cash. That is not a workaround but the trade's own practice
 and what the law leaves: 5464/17 forbids charging the cardholder a commission or anything under a
@@ -180,7 +180,7 @@ similar name, so the difference is collected off the slip.
 > bearer, made in front of the customer, settled at the counter or not at all.
 
 **Grossing up divides.** The bank takes its cut of what the terminal was given, so `goods × (1 + rate)`
-leaves the shop short by the commission on the commission — 62 kuruş on 1.000 TL at 2,5%, in the one
+leaves the tenant short by the commission on the commission — 62 kuruş on 1.000 TL at 2,5%, in the one
 case whose whole point is that the customer is paying it. `cardSettlement` in `sale-draft.ts` is the
 Angular twin, and both sides are pinned to the same figures.
 
@@ -194,7 +194,7 @@ derivation does not apply: the rate is frozen on the row, so the inputs cannot m
 say) and `Net` (what the bank deposited). No two of them imply the third: a customer-borne card
 separates the first two and leaves the last two equal, and a store-borne one does the reverse — so a
 row carrying only two answers one of those questions with silence, and which one depends on a bearer
-no total carries. What the shop bore is `Amount − Net`, because the customer-borne rows contribute
+no total carries. What the tenant bore is `Amount − Net`, because the customer-borne rows contribute
 zero to it; the subtraction picks out the store-borne ones without the bearer having to survive the
 grouping, per bank as readily as per period. `SalesSummaryDto.CommissionBorne` is that same
 subtraction folded over the rows the screen draws, stated by the server so the headline and the
@@ -225,7 +225,7 @@ a per-sale negotiation — see `CommissionBearer`.
 **The unit price is the negotiated number.** A live rate pre-fills it and nothing more: *"sana doları
 41'den alayım"* is the whole reason the column exists. `RateUsed` records the market rate beside it and
 is **fetched by the handler, never accepted from the client** — a client-supplied rate is a record of
-what the shop was told it was quoted. A rate-feed failure is swallowed to `null`: the price was
+what the tenant was told it was quoted. A rate-feed failure is swallowed to `null`: the price was
 negotiated, and a feed being down must not stop a sale.
 
 ---
@@ -260,7 +260,7 @@ vocabulary, their buttons and their pricing:
   green: on this screen those are "Kalan"'s, where they say who owes whom.
 - **Gold is taken at any karat and given at 24 ayar only.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS`
   less GoldJewelry, which goes on no fiş on either side; the giving tray's gold holds the one tile, gram
-  altın (`purityOptionsFor(kind, handedOut)`, `GRAM_GOLD_KARAT`). A shop takes the other karats in to melt
+  altın (`purityOptionsFor(kind, handedOut)`, `GRAM_GOLD_KARAT`). A tenant takes the other karats in to melt
   them and hands them back only as finished pieces, which are barcoded stock — so the server refuses a
   giving line of any other karat (`Valuable.OnlyGramGoldIsHandedOut`, `SaleItemInputValidator`). Gold of
   another karat still leaves a drawer — to a refinery or another branch — as a `Withdrawal` or a
@@ -366,7 +366,7 @@ stock report's selling rate counts.
 inside, one sale is counted again for every deadlock retried.
 
 **Fine gold is computed server-side, from `PureMetal.GoldOf`.** A client that could send it could tell
-the shop it received more metal than it did.
+the tenant it received more metal than it did.
 
 **The fiş number is `MERGE … WITH (HOLDLOCK)`**, keyed by tenant and year — the same statement
 `ProductCodeCounter` uses. `MAX(DocumentNo) + 1` would hand two sellers the same number in the same
@@ -391,7 +391,7 @@ customer ever took. Ledger reversals use `CurrentAccountEntryType.Adjustment`, w
 statement should read, with `SourceId` naming the fiş.
 
 **A cancellation can fail with `InsufficientQuantity` (409).** The drawer has already spent what the
-fiş put into it. That is not a bug — the shop settles it with its own movement, because the alternative
+fiş put into it. That is not a bug — the tenant settles it with its own movement, because the alternative
 is a balance claiming metal that is not there. It is judged on the drawer's net: the reversals go
 through `VaultPosting.ApplyAllAsync`, every arrival before any departure.
 
@@ -450,19 +450,19 @@ rate lock — see `VALUABLES-AND-VALUATION.md` § 3c):
 | Leg | Has value |
 | --- | --- |
 | Barcoded product | `(İşçilik + Milyem) × NetGram` — no rate in the expression, gold or silver alike |
-| Sarrafiye | Count × the shop's çarpan for that coin, or the catalog default |
-| Gold (hurda, gram altın) | Grams × the shop's çarpan for that ayar, or the ayar's own milyemi |
-| Silver bar (gümüş külçe) | Grams × the shop's çarpan for 999, or the hallmark itself |
-| Cash | Amount ÷ the fiş's own metal rate on the basket's rate lock — has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one. Never the shop's own has fiyatı, which counts holdings only |
+| Sarrafiye | Count × the tenant's çarpan for that coin, or the catalog default |
+| Gold (hurda, gram altın) | Grams × the tenant's çarpan for that ayar, or the ayar's own milyemi |
+| Silver bar (gümüş külçe) | Grams × the tenant's çarpan for 999, or the hallmark itself |
+| Cash | Amount ÷ the fiş's own metal rate on the basket's rate lock — has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one. Never the tenant's own has fiyatı, which counts holdings only |
 | Card / havale | The same, on the **net** that actually lands (`SettledQuantity`) — the bank's cut lowers the fiş's profit by itself, with nobody folding it in by hand |
 | Veresiye residual | Whichever side of the difference the ledger already put it on — a receivable arrives, a payable leaves |
 
-**Every countable leg above is one multiplication: quantity × the shop's hasa dönüşüm çarpanı for that
+**Every countable leg above is one multiplication: quantity × the tenant's hasa dönüşüm çarpanı for that
 valuable.** One name, one table (`ValuationBoard.FineConversions`), and every fallback — the hallmark, the
 catalog figure — spent while the board is built. Three families used to reach their multiplier three
 different ways here, and the bar reached none at all: it read its hallmark out of `PureMetal` and there
-was nowhere for a shop to say otherwise. A stamped gram altın trades above its metal content, so that
-silently handed the premium away on every bar the shop sold.
+was nowhere for a tenant to say otherwise. A stamped gram altın trades above its metal content, so that
+silently handed the premium away on every bar the tenant sold.
 
 **Unvalued is `null`, never zero, and it is contagious.** Sterling, a coin the catalog no longer
 carries, or any currency during a feed outage leaves the **whole fiş** uncomputed
@@ -506,7 +506,7 @@ request and its approval `TransferRequest.Conflict.ProductsSold`.
 the list and Kasa Hareketleri each pass their built DTO through `EarningsConfidentiality.Redact`, which
 withholds `Profits`, `IsProfitUncomputed` and every leg's `FineValue` in one place — a fiş's profit is
 nothing but the difference of its legs' has, so leaving the legs standing would leave the profit one
-subtraction away. The rates the fiş was sealed at stay for every role: a rate is public on the shop's
+subtraction away. The rates the fiş was sealed at stay for every role: a rate is public on the tenant's
 rate bar, a metal leg's `RateUsed` is that same gram rate, and a seller who could not read it could not
 date their own fiş. For most fişler that redaction is an honest UI rather than a real boundary — see
 [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
@@ -522,7 +522,7 @@ PRICING-MODES.md), which is the boundary that is real.
 ## What a seller may agree to
 
 `TenantSettings.SellerLatitudePercent` is one number, symmetric, zero by default: selling, the floor is
-the label less it; buying, the ceiling is the shop's standard plus it. `SalePolicy` judges every line.
+the label less it; buying, the ceiling is the tenant's standard plus it. `SalePolicy` judges every line.
 A fiş stops at the **first refusal** — a seller fixing one price per attempt has a customer waiting —
 but every losing line is gathered, because an owner agreeing to a loss must see all of it or the same
 question returns on the next attempt.
@@ -541,7 +541,7 @@ floor is the printed label itself.
 
 **An owner is not bound by it.** Under the latitude sits a red line — a piece below its cost, metal
 above the fine content it carries — and there staff are refused while an owner is asked and may resend
-with `AcceptLoss`. The software does not overrule the shop's own commercial decisions, the same stance
+with `AcceptLoss`. The software does not overrule the tenant's own commercial decisions, the same stance
 `SaveValuationSettingsCommandValidator` and the transfer mode take; it only declines to make them
 silently.
 
@@ -559,7 +559,7 @@ enforces is not a control. The product form edits the card, never the sale: it c
 nor un-sell one (`Product.Form.SaleStateNotEditable`), and a sold card's state is locked there.
 
 **The product screen's sell dialog is a one-line fiş.** "Nakit Sat" sends `CompleteSaleDocumentCommand`
-with the piece and one cash tender in the shop's currency, through a drawer in the piece's store, so
+with the piece and one cash tender in the tenant's currency, through a drawer in the piece's store, so
 the fiş settles in full. Anything else — card, havale, trade-in, debt — goes to the till: "Satış
 Ekranında Devam Et" opens `/pos?scan=<code>`, which the till reads through the same lookup a swept
 barcode takes once its drawer list has loaded, so every refusal a scan gets applies, and then removes
@@ -596,7 +596,7 @@ there is a box nobody typed in. Refused for every role; a labelled piece an owne
 for nothing.
 
 **Coins and currency have no ceiling on what they may be bought for.** A çeyrek is worth its quote, not
-its melt, and capping it at melt refuses every coin the shop buys.
+its melt, and capping it at melt refuses every coin the tenant buys.
 
 > **Nothing on the product screen may state the limit.** That screen is customer-visible, and a floor
 > tells the customer exactly how far to push — a worse leak than the cost it replaced. The figure
@@ -661,7 +661,7 @@ engine is here; the modes, and a real invoice standing in all of them, are the e
   coin and jewellery, under 805** — the owner's decision — and named "Külçe Altın" there, the tax code's own
   word; the app says gram altın everywhere else. The scheme is not the issuer's to change; a gold
   piece priced at a fixed cost rings on a fixed-cost fiş and gets a standard invoice.
-- **The share and the VAT rate are the issuer's, per invoice.** The shop's share and 20% are where the
+- **The share and the VAT rate are the issuer's, per invoice.** The tenant's share and 20% are where the
   dialog starts; the rate is one of `TaxSchemes.AllowedVatPercents`. The request carries those two
   numbers and nothing else — every figure is worked out on the server, by the rule that issues it.
 - **The total is the goods'.** A cash line in the items basket — change, a currency handed back — is
@@ -701,7 +701,7 @@ standing in for the KDV 23 base, and the same share for silver; `11111111111` fo
   with nothing on screen to say why.
 - **A fiş that gives money and takes it back.** `SaleLines.GivenAndTaken` refuses the same valuable on
   both sides, and counts **every** tender — a card is the same `CASH:TRY` as a banknote, so ₺5.000
-  counted out against ₺5.000 arriving on a card leaves the shop holding what it held, to the lira, and
+  counted out against ₺5.000 arriving on a card leaves the tenant holding what it held, to the lira, and
   is the gross form of a trade nobody made. Two tenders never collide with each other: the intersection
   runs between what the document gives and what it takes, so a ring paid half in notes and half on a
   card is untouched.
@@ -712,9 +712,9 @@ standing in for the KDV 23 base, and the same share for silver; `11111111111` fo
   then inserts a duplicate against the unique index or applies only the last movement.
 - **Reading a fiş's direction off its money totals.** `ItemsTotal` and `TendersTotal` are equal on
   every document that settled — and equal at ₺42.000 for a ring sold and at ₺60.000 for a hurda
-  bought, because the cash the shop hands over is an item like any other. Only
+  bought, because the cash the tenant hands over is an item like any other. Only
   `PureGoldIn − PureGoldOut` says which way the deal went, and it is a direction, never a verdict: a
-  shop that sells gold runs it negative on every good day.
+  tenant that sells gold runs it negative on every good day.
 - **`GroupBy` projected straight into a record constructor.** EF rewrites the aggregates as
   `AsQueryable()` calls and refuses to translate. Project to an anonymous type and map after
   materialisation — `GetSalesSummaryQuery` records the shape.

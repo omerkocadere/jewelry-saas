@@ -9,7 +9,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// not: <b>it cannot hold less than nothing</b>.
 /// </summary>
 /// <remarks>
-/// <para>A current account may go either way — a customer can owe the shop or the shop the customer.
+/// <para>A current account may go either way — a customer can owe the tenant or the tenant the customer.
 /// A drawer cannot. You cannot hand over a çeyrek that is not there, and a balance that says you can
 /// is a balance the morning count will contradict with no way to explain the difference.</para>
 ///
@@ -207,8 +207,8 @@ public class VaultLedgerTests
         // no count can ever reconcile.
         var balance = Balance(Scrap22);
 
-        Assert.Throws<InvalidOperationException>(
-            () => balance.TryApply(Movement(VaultMovementType.SaleTender, 1m, Ceyrek))
+        Assert.Throws<InvalidOperationException>(() =>
+            balance.TryApply(Movement(VaultMovementType.SaleTender, 1m, Ceyrek))
         );
     }
 
@@ -218,8 +218,8 @@ public class VaultLedgerTests
         // Same drawer, same quantity, different things. Equality is by the valuable, not by the number.
         var cash = Balance(Lira);
 
-        Assert.Throws<InvalidOperationException>(
-            () => cash.TryApply(Movement(VaultMovementType.SaleTender, 1m, Ceyrek))
+        Assert.Throws<InvalidOperationException>(() =>
+            cash.TryApply(Movement(VaultMovementType.SaleTender, 1m, Ceyrek))
         );
     }
 

@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Tests.Sales;
 
 /// <summary>
-/// Pins what each way of paying actually does to the shop.
+/// Pins what each way of paying actually does to the tenant.
 /// </summary>
 /// <remarks>
 /// Three separate questions hang off this enum, and getting any of them wrong is silent: what the
@@ -56,7 +56,7 @@ public class TenderKindTests
     [InlineData(TenderKind.BankTransfer)]
     public void BankedTenders_NameTheAccountTheyLandIn(TenderKind kind)
     {
-        // A card as well as a havale. Without it the shop cannot tie a day's POS takings to the
+        // A card as well as a havale. Without it the tenant cannot tie a day's POS takings to the
         // statement that pays for them, and the counter cannot tell which terminal's commission
         // sheet to read.
         Assert.True(kind.SettlesAtABank());
@@ -88,7 +88,7 @@ public class TenderKindTests
         // The money is real and it is at the bank, not in the çekmece. Landing it in the drawer would
         // inflate the expected count by exactly the card total, and every morning count from then on
         // would come up short with nothing to point at. It lands in the account instead — a holding
-        // of the shop's, sharing one carrying cost with the till.
+        // of the tenant's, sharing one carrying cost with the till.
         Assert.True(kind.SettlesAtABank());
     }
 

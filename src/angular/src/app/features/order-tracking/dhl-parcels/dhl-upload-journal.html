@@ -1,0 +1,95 @@
+@if (failure(); as message) {
+  <app-load-error [message]="message" (retry)="uploads.retry()" />
+} @else if (nav.isMobile()) {
+  <!-- Phone: an upload a row — when and who, the report's days and the file, then what became of its rows. -->
+  @if (rows().length) {
+    <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+      @for (row of rows(); track row.upload.id) {
+        <li class="flex flex-col gap-1 px-3 py-2.5">
+          <span class="flex items-baseline justify-between gap-2">
+            <span class="font-semibold tabular-nums">{{ row.at }}</span>
+            <span class="text-muted-color truncate text-sm">{{ row.upload.uploadedBy }}</span>
+          </span>
+          <span class="text-sm tabular-nums">{{ row.range }}</span>
+          <span class="text-muted-color truncate text-sm" [title]="row.upload.fileName">{{
+            row.upload.fileName
+          }}</span>
+          <span class="text-sm tabular-nums">{{ row.tally }}</span>
+        </li>
+      }
+    </ul>
+  }
+  @if (uploads.isEmpty() && uploads.hasValue()) {
+    <app-empty-state icon="pi pi-upload" [message]="t('orderTracking.dhl.journal.empty')" />
+  }
+  @if (uploads.hasMore()) {
+    <div
+      appInfiniteScroll
+      [disabled]="uploads.status() === 'loading'"
+      (scrolled)="uploads.loadMore()"
+      aria-hidden="true"
+    ></div>
+  }
+  <app-infinite-scroll-footer
+    [state]="uploads"
+    [endOfResultsLabel]="t('orderTracking.dhl.journal.allShown')"
+  />
+} @else {
+  <p-card>
+    <p-table
+      [appTableState]="uploads"
+      [value]="rows()"
+      [lazy]="true"
+      [paginator]="true"
+      [(first)]="uploads.first"
+      [(rows)]="uploads.pageSize"
+      [rowsPerPageOptions]="[25, 50]"
+      [showCurrentPageReport]="true"
+      [currentPageReportTemplate]="t('common.pageReport')"
+      [totalRecords]="uploads.totalCount()"
+      [loading]="uploads.status() === 'loading'"
+      dataKey="upload.id"
+      [appViewportFit]="host"
+      #fit="appViewportFit"
+      [scrollable]="true"
+      [scrollHeight]="fit.height()"
+      size="small"
+    >
+      <ng-template #header>
+        <tr>
+          <th scope="col" class="whitespace-nowrap">{{ t('orderTracking.dhl.journal.at') }}</th>
+          <th scope="col">{{ t('orderTracking.dhl.journal.by') }}</th>
+          <th scope="col" class="whitespace-nowrap">{{ t('orderTracking.dhl.journal.range') }}</th>
+          <th scope="col">{{ t('orderTracking.dhl.journal.file') }}</th>
+          <th scope="col" class="text-right">{{ t('orderTracking.dhl.journal.rows') }}</th>
+          @for (key of counts; track key) {
+            <th scope="col" class="text-right whitespace-nowrap">
+              {{ t('orderTracking.dhl.journal.' + key) }}
+            </th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td class="whitespace-nowrap tabular-nums">{{ row.at }}</td>
+          <td>{{ row.upload.uploadedBy }}</td>
+          <td class="whitespace-nowrap tabular-nums">{{ row.range }}</td>
+          <td class="text-muted-color max-w-64 truncate" [title]="row.upload.fileName">
+            {{ row.upload.fileName }}
+          </td>
+          <td class="text-right tabular-nums">{{ row.upload.rows | number }}</td>
+          @for (key of counts; track key) {
+            <td class="text-right tabular-nums">{{ row.upload[key] | number }}</td>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td [attr.colspan]="5 + counts.length">
+            <app-empty-state icon="pi pi-upload" [message]="t('orderTracking.dhl.journal.empty')" />
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+}

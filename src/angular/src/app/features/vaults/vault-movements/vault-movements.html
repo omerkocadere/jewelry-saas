@@ -501,6 +501,10 @@
     <p-card>
       <p-table
         [appTableState]="movements"
+        [appViewportFit]="host"
+        #fit="appViewportFit"
+        [scrollable]="true"
+        [scrollHeight]="fit.height()"
         [value]="legItems()"
         dataKey="leg.id"
         rowGroupMode="rowspan"

@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, LOCALE_ID, signal, untracked } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { applyEach, disabled, form, maxLength } from '@angular/forms/signals';
+import { applyEach, applyWhen, disabled, form, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import type {
   AddressWarning,
@@ -25,6 +25,7 @@ import { ConfirmDialogHelper, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import {
   atLeast,
+  atMost,
   requiredWhen,
   requiredWhenTouched,
   SIGNAL_FORM,
@@ -34,9 +35,9 @@ import {
 import { isWholePhone, PhonePipe } from '@shared/phone';
 import { isRecordId } from '@shared/routing/record-id';
 import { LoadError, PageHeader } from '@shared/ui';
-import { formatDay, parseDay } from '@shared/utils/date-range';
+import { formatDay, parseDay, tenantDayOf } from '@shared/utils/date-range';
 import { labelledOptions } from '@shared/utils/labelled-options';
-import { endOfToday, startOfMinute, startOfToday } from 'date-fns';
+import { endOfDay, endOfToday, min, startOfMinute, startOfToday } from 'date-fns';
 import { debounceTime, filter, fromEvent, lastValueFrom, map, merge, switchMap, timer } from 'rxjs';
 import { AutoComplete, type AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonDirective } from 'primeng/button';
@@ -54,7 +55,7 @@ import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { DatePresets } from '../date-presets';
-import { keptOptions, listedOptions, NoteChoices, withNote } from '../note-choices';
+import { activeNames, keptOptions, listedOptions, NoteChoices, withNote } from '../note-choices';
 import {
   choiceOf,
   choiceSlots,
@@ -73,9 +74,11 @@ import { injectPlaceOptions } from '../place-options';
 import { defaultPlating } from './line-defaults';
 import { ProductPicker } from './product-picker/product-picker';
 import {
+  amountLeftBehind,
   changesWhatIkasOwns,
   markSwitchState,
   marksOnSave,
+  piecesSum,
   productChanged,
   unmarksOnSave,
   type OrderSave,
@@ -127,15 +130,20 @@ interface Draft {
   isUrgent: boolean;
   paymentMethod: OrderPaymentMethod | null;
   paymentStatus: OrderPaymentStatus | null;
-  /** One of the shop's ready-made payment notes, picked — never typed. */
+  /** One of the tenant's ready-made payment notes, picked — never typed. */
   paymentNote: string | null;
+  /**
+   * "Kalan tahsilat" of a WhatsApp order paid by bank transfer: what DHL collects at the door, 0 when the whole amount
+   * came by transfer. Held for any order, sent only by that one.
+   */
+  remainingCollection: number | null;
   shippingFee: number | null;
   giftNote: string;
   note: string;
   lines: LineDraft[];
   /** On an edit to another name or phone of a customer with other orders: which it is — sent only then. */
   customerChange: CustomerChange | null;
-  /** The order's "Güncellendi" switch as the shop holds it — an edit opens on the order's own mark, sent on every save. */
+  /** The order's "Güncellendi" switch as the tenant holds it — an edit opens on the order's own mark, sent on every save. */
   markUpdated: boolean;
   /** A web order's amount, the web shop's figure set right by hand; a WhatsApp order's is its pieces summed. */
   total: number | null;
@@ -155,6 +163,7 @@ const blank = (): Draft => ({
   paymentMethod: 'CashOnDelivery',
   paymentStatus: null,
   paymentNote: null,
+  remainingCollection: 0,
   shippingFee: 0,
   giftNote: '',
   note: '',
@@ -210,7 +219,8 @@ const ORDER_CARD: CardPassThrough = {
  * kept under the thumb at the foot of the screen.</p>
  *
  * <p><b>A web order is edited here too</b>, set right by hand: its amount is the web shop's figure, typed, not its
- * pieces summed (their prices stay as the web shop gave them); its customer is no record of the shop's, so nothing is
+ * pieces summed (the web shop's figure carries its discount, which no piece price does) — each piece's price has its
+ * box all the same, as on a WhatsApp order, and changing one marks the order; its customer is no record of the tenant's, so nothing is
  * asked about their other orders; the customer's own note is shown, never edited. A change to what the web shop owns
  * marks it "Güncellendi" — the next sync then leaves it be — and the form says so before the save. A save that takes
  * the mark off asks first ({@link unmarksOnSave}).</p>
@@ -256,7 +266,7 @@ export class OrderEntry {
   protected readonly t = injectT();
   protected readonly today = startOfToday();
   /** The latest day an order can have been placed on — the time is the server's to refuse, a few minutes of clock apart. */
-  protected readonly endOfToday = endOfToday();
+  private readonly endOfToday = endOfToday();
   /**
    * The phone's order-time picker in the middle of the screen. PrimeNG 22's `touchUI` lays the mask but leaves the panel
    * at the page's top left (an inline `position: absolute; top: 0`), so the place is set here, over that style.
@@ -277,7 +287,7 @@ export class OrderEntry {
   protected readonly setup = this.lookups.setup;
   // ── a returning WhatsApp customer ────────────────────────────────────────
 
-  /** The name box's suggestions: the shop's customers whose name or phone holds what is typed. */
+  /** The name box's suggestions: the tenant's customers whose name or phone holds what is typed. */
   protected readonly customerSuggestions = signal<OrderCustomerDto[]>([]);
   /**
    * The box's label and value: a picked customer's name, or the text typed. Not `optionValue="name"`, which PrimeNG
@@ -296,7 +306,7 @@ export class OrderEntry {
 
   /**
    * A customer picked: their name, phone and latest address fill the form — each still editable. A customer with no
-   * address yet leaves the one the shop typed or pasted.
+   * address yet leaves the one the tenant typed or pasted.
    */
   protected pickCustomer(customer: OrderCustomerDto): void {
     this.draft.update((draft) => ({
@@ -364,7 +374,7 @@ export class OrderEntry {
   });
   private readonly knownCustomers = valueOr(this.knownCustomerResource, null);
 
-  /** This customer as the shop knows them: their earlier WhatsApp orders and their returns, either channel. */
+  /** This customer as the tenant knows them: their earlier WhatsApp orders and their returns, either channel. */
   protected readonly knownCustomer = computed(() => {
     const typed = this.typedCustomer();
     const known = this.knownCustomers();
@@ -402,7 +412,7 @@ export class OrderEntry {
 
   /**
    * Another name or phone on an edit: the same customer spelt otherwise is set right on their other orders (said under
-   * the boxes); another customer, when they have other orders, is the shop's to say.
+   * the boxes); another customer, when they have other orders, is the tenant's to say.
    */
   protected readonly customerChanges: readonly CustomerChange[] = ['Correction', 'AnotherCustomer'];
 
@@ -410,7 +420,7 @@ export class OrderEntry {
     customerEditOf(this.savedCustomer(), this.typedCustomer(), this.knownCustomers() ?? undefined),
   );
 
-  /** The shop's ready-made platings and notes ("Katalog ve ayarlar" › "Hazır seçenekler"). */
+  /** The tenant's ready-made platings and notes ("Katalog ve ayarlar" › "Hazır seçenekler"). */
   protected readonly readyChoices = computed(() => this.setup()?.choices);
 
   /** Each piece's lists, one a choice it holds ({@link choiceListsOf}). */
@@ -425,9 +435,9 @@ export class OrderEntry {
     this.draft.update((draft) => ({ ...draft, note: withNote(draft.note, note) }));
   }
 
-  /** The payment note's choices: the shop's list, alphabetical — and the note an edited order holds, kept. */
+  /** The payment note's choices: the tenant's list, alphabetical — and the note an edited order holds, kept. */
   protected readonly paymentNoteOptions = computed(() =>
-    listedOptions(this.readyChoices()?.paymentNoteChoices ?? [], this.draft().paymentNote),
+    listedOptions(activeNames(this.readyChoices()?.paymentNotes), this.draft().paymentNote),
   );
 
   protected readonly cityOptions = this.places.cities;
@@ -464,14 +474,62 @@ export class OrderEntry {
       : null,
   );
 
-  /** A web order is being edited: its amount typed, its pieces' prices the web shop's, its customer no record. */
+  /**
+   * The latest the order can have been placed: today, or on an edit the end of the first day its parcel left, arrived or
+   * came back — the order is never moved past what happened to it.
+   */
+  protected readonly latestOrderedAt = computed(() => {
+    const order = this.edited();
+    const parcelDays = [order?.order.shippedAt, order?.deliveredAt, order?.returnedAt]
+      .filter((at): at is string => !!at)
+      .map(tenantDayOf)
+      .sort();
+    return parcelDays.length > 0
+      ? min([this.endOfToday, endOfDay(parseDay(parcelDays[0]))])
+      : this.endOfToday;
+  });
+
+  /** A web order is being edited: its amount typed whole, its customer no record. */
   protected readonly isWeb = computed(() => this.edited()?.isManual === false);
+
+  /**
+   * "Kalan tahsilat" has its box: a WhatsApp order paid by bank transfer, while DHL's Excel is on — the figure the
+   * Excel's door amount is matched against. Web orders are never asked for it; the server refuses one.
+   */
+  protected readonly showsRemaining = computed(
+    () => !this.isWeb() && this.draft().paymentMethod === 'BankTransfer' && !!this.setup()?.dhl.on,
+  );
 
   /** What the customer wrote in the web shop — shown, never edited. */
   protected readonly customerNote = computed(() => this.edited()?.customerNote ?? null);
 
   /** When the edited order was marked "Güncellendi", if it is. */
   protected readonly markedUpdatedAt = computed(() => this.edited()?.order.markedUpdatedAt ?? null);
+
+  /**
+   * What the page is called: a new order, or — once it is read — the order being changed, by its number. The form's fields
+   * hold no number, so without this nothing on an edit says which order it is.
+   */
+  protected readonly heading = computed(() => {
+    if (this.orderId === null) return this.t('orderTracking.entry.newTitle');
+    const order = this.edited()?.order;
+    return order
+      ? this.t('orderTracking.entry.editTitleOf', { number: order.number })
+      : this.t('orderTracking.entry.editTitle');
+  });
+
+  /**
+   * Under the heading: the new order's line about WhatsApp — fixed words, left off a phone — or, on an edit, who the order
+   * is for and where it came by, with the web shop's own number for a web order. That is data, so a phone shows it.
+   */
+  protected readonly subheading = computed(() => {
+    if (this.orderId === null) return this.t('orderTracking.entry.subtitle');
+    const order = this.edited()?.order;
+    if (!order) return undefined;
+    const channel = this.t(`orderTracking.channel.${order.channel}`);
+    const came = order.externalOrderNumber ? `${channel} ${order.externalOrderNumber}` : channel;
+    return `${order.customerName} · ${came}`;
+  });
 
   /**
    * Each saved piece's product, by the piece's id. A piece holds its choices on the server only while it stays on that
@@ -522,6 +580,17 @@ export class OrderEntry {
       maxLength(path.pasted, 2000);
       maxLength(path.addressLine, 1000);
       atLeast(path.shippingFee, 0);
+      // Kalan tahsilat: asked while its box shows — none is no figure, and it is never more than the order comes to. A
+      // box that is hidden holds no rule: what it still holds is not sent, and must not block the save.
+      applyWhen(
+        path.remainingCollection,
+        () => this.showsRemaining(),
+        (remaining) => {
+          requiredWhenTouched(remaining);
+          atLeast(remaining, 0);
+          atMost(remaining, () => this.total());
+        },
+      );
       // A web order's amount is typed: none is no amount. A WhatsApp order has no box for it.
       requiredWhen(path.total, () => this.isWeb(), 'required');
       atLeast(path.total, 0);
@@ -560,7 +629,7 @@ export class OrderEntry {
             return undefined;
           }
 
-          // Taking a web order's mark off hands it back to ikas, whose next change of it rewrites what the shop set
+          // Taking a web order's mark off hands it back to ikas, whose next change of it rewrites what the tenant set
           // right: asked on the save, not on every turn of the switch. A no sends nothing and turns the switch on again.
           if (
             unmarksOnSave(this.isWeb(), this.markedUpdatedAt() !== null, this.markSwitch().on) &&
@@ -580,7 +649,7 @@ export class OrderEntry {
               {
                 ...this.save(),
                 id,
-                // The switch as it shows: the order's own mark unless the shop turned it — a save that sent nothing
+                // The switch as it shows: the order's own mark unless the tenant turned it — a save that sent nothing
                 // here would clear it.
                 markUpdated: this.markSwitch().on,
                 customerChange:
@@ -606,11 +675,11 @@ export class OrderEntry {
   protected readonly total = computed(() => {
     const draft = this.draft();
     if (this.isWeb()) return draft.total ?? 0;
-    return (
-      draft.lines.reduce((sum, l) => sum + (l.quantity ?? 0) * (l.unitPrice ?? 0), 0) +
-      (draft.shippingFee ?? 0)
-    );
+    return this.piecesTotal() + (draft.shippingFee ?? 0);
   });
+
+  /** What the pieces as the form holds them come to — not a web order's amount, which carries the web shop's discount. */
+  protected readonly piecesTotal = computed(() => piecesSum(this.draft().lines));
 
   // ── "Güncellendi" ────────────────────────────────────────────────────────
 
@@ -618,12 +687,21 @@ export class OrderEntry {
   private readonly loaded = signal<OrderSave | null>(null);
 
   /**
-   * Whether the save changes what the web shop owns — not the shop's terms (urgency, the ship-after day, the notes): the
+   * Whether the save changes what the web shop owns — not the tenant's terms (urgency, the ship-after day, the notes): the
    * server marks a web order on exactly that.
    */
   private readonly changesIkasOwned = computed(() => {
     const loaded = this.loaded();
     return loaded !== null && changesWhatIkasOwns(loaded, this.save());
+  });
+
+  /**
+   * A web order's pieces changed while its amount stayed the web shop's figure: the amount never follows them, so the form
+   * says what they now come to and leaves the amount to the tenant.
+   */
+  protected readonly amountKept = computed(() => {
+    const loaded = this.loaded();
+    return this.isWeb() && loaded !== null && amountLeftBehind(loaded, this.save());
   });
 
   protected readonly markSwitch = computed(() =>
@@ -679,7 +757,7 @@ export class OrderEntry {
       });
     });
 
-    // The pieces laid out as their products are sold, once the shop's filing of the web shop's options is in: a list
+    // The pieces laid out as their products are sold, once the tenant's filing of the web shop's options is in: a list
     // for each option, holding what the piece holds under it. Again when the order's products are read (their values to
     // pick from, and the web shop's prompt), and when the filing comes back changed. A repair is laid out anew once its
     // product is read (`anew`).
@@ -837,9 +915,17 @@ export class OrderEntry {
         this.readyChoices()?.platingChoices ?? [],
       );
       if (index === null) lines.push(fresh);
-      else lines[index] = productChanged(lines[index], fresh, this.isWeb());
+      else lines[index] = productChanged(lines[index], fresh);
       return { ...d, lines };
     });
+  }
+
+  /**
+   * The payment method was changed by hand: Kalan tahsilat starts over at 0 — a transfer is taken to be the whole amount
+   * until the tenant says some is left. Not an effect: an order opened for an edit sets the method too, and keeps its figure.
+   */
+  protected onPaymentMethodChange(): void {
+    this.draft.update((draft) => ({ ...draft, remainingCollection: 0 }));
   }
 
   protected removeLine(index: number): void {
@@ -882,6 +968,9 @@ export class OrderEntry {
       paymentMethod: d.paymentMethod,
       paymentStatus: d.paymentStatus,
       paymentNote: text(d.paymentNote),
+      // Only a WhatsApp order paid by bank transfer holds one — 0 when none is typed; any other the server refuses.
+      remainingCollection:
+        !this.isWeb() && d.paymentMethod === 'BankTransfer' ? (d.remainingCollection ?? 0) : null,
       shippingFee: d.shippingFee ?? 0,
       giftNote: text(d.giftNote),
       note: text(d.note),
@@ -910,7 +999,7 @@ export class OrderEntry {
     mappings: readonly VariantMappingDto[],
     platings: readonly string[],
   ): LineDraft {
-    // GOLD to start with: under the web shop's option that sells it, or from the shop's own list, with no option.
+    // GOLD to start with: under the web shop's option that sells it, or from the tenant's own list, with no option.
     const gold = defaultPlating(offered(product.variants, mappings, 'Plating'), platings);
     const option =
       optionsOf(product.variants, mappings, 'Plating').find((v) => v.values.includes(gold))?.name ??
@@ -939,7 +1028,7 @@ export class OrderEntry {
   );
 
   /**
-   * A repair, filled from the delivered order it follows: the customer and the pieces as new pieces, free; the shop says
+   * A repair, filled from the delivered order it follows: the customer and the pieces as new pieces, free; the tenant says
    * what is to be done in the note, and decides the rest anew.
    */
   private static repairOfDetail(detail: TrackedOrderDetailDto): Draft {
@@ -970,6 +1059,7 @@ export class OrderEntry {
       paymentMethod: o.paymentMethod,
       paymentStatus: o.paymentStatus,
       paymentNote: o.paymentNote ?? null,
+      remainingCollection: detail.remainingCollection ?? 0,
       shippingFee: detail.shippingFee,
       giftNote: o.giftNote ?? '',
       note: o.note ?? '',
@@ -1007,7 +1097,7 @@ export class OrderEntry {
 
 /**
  * The values a slot's list offers: those of the option it picks under, or — for a plating of a product the web shop
- * sells in none — the shop's own list ("Hazır seçenekler"), picked, never typed. None for a choice held under an option
+ * sells in none — the tenant's own list ("Hazır seçenekler"), picked, never typed. None for a choice held under an option
  * the product no longer has, or under none: it has no list of its own.
  */
 function listValues(
@@ -1027,7 +1117,7 @@ function listValues(
  * A repair's choices: a repair is a new piece, and the server checks each of its choices as a new pick. What has no list
  * to change it goes, and a list keeps only a value it offers, under its own option — the plating the piece came with
  * under another option, or one the web shop has since dropped, would be refused with nothing on the form to say why.
- * The shop decides the rest anew.
+ * The tenant decides the rest anew.
  */
 function anew(
   slots: readonly ChoiceSlot[],

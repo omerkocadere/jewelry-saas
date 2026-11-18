@@ -12,15 +12,15 @@ internal static class IkasOrderFilterRules
 {
     /// <summary>
     /// The longest span of days one question may cover. ikas pages it anyway; the cap keeps a mistyped year from paging
-    /// through a shop's whole history on a phone.
+    /// through a tenant's whole history on a phone.
     /// </summary>
     public const int MaxDays = 366;
 
     /// <summary>
     /// A day a question may name: inside the calendar every day-shaped filter shares (<see cref="DateRangeRules"/>). No
-    /// shop has an online order from before 2000, and the calendar's own edges cannot be asked at all: its last day has
-    /// no next midnight to close the range at, its first no Istanbul midnight — a 500, where a day out of reach should be
-    /// a 400.
+    /// tenant has an online order from before 2000, and the calendar's own edges cannot be asked at all: its last day
+    /// has no next midnight to close the range at, its first no Istanbul midnight — a 500, where a day out of reach
+    /// should be a 400.
     /// </summary>
     public static bool IsAskable(DateOnly day) => DateRangeRules.IsInside(day);
 

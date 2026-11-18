@@ -5,7 +5,7 @@ namespace KuyumSmart.Domain.Sales;
 /// </summary>
 /// <remarks>
 /// <para>A receipt number, not an id: it goes on paper, gets read aloud on the phone and is searched
-/// for a year later. It carries the year and resets with it, because "fiş 1" is a thing a shop says
+/// for a year later. It carries the year and resets with it, because "fiş 1" is a thing a tenant says
 /// every January and a single ever-growing counter is not findable that way.</para>
 ///
 /// <para>The padding widens rather than wrapping past 99.999 — a truncated number would collide with

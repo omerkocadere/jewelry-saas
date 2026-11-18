@@ -18,7 +18,7 @@ public sealed record InvoiceNotIssuedPayload(
     string? Reason
 ) : NotificationPayload;
 
-/// <summary>What the bell shows when the automatic run stopped for the shop.</summary>
+/// <summary>What the bell shows when the automatic run stopped for the tenant.</summary>
 /// <param name="Reason">Why it stopped — each the owner's to fix.</param>
 public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason) : NotificationPayload;
 
@@ -35,24 +35,23 @@ public sealed record InvoicedOrderClosedPayload(
 ) : NotificationPayload;
 
 /// <summary>
-/// Tells a shop's owners — its TenantAdmins — what the automatic run could not do: a sale it left without an invoice, or
-/// that it stopped; and what became of an order it holds an invoice for: cancelled or refunded in ikas. In the bell, and
-/// live to an open tab.
+/// Tells a tenant's owners — its TenantAdmins — what the automatic run could not do: a sale it left without an invoice,
+/// or that it stopped; and what became of an order it holds an invoice for: cancelled or refunded in ikas. In the bell,
+/// and live to an open tab.
 /// </summary>
 /// <remarks>
-/// <para>The run has no session, so the shop is named and its users read past the tenant filter. Each notification is
-/// written once, by the run that hit the trouble: an order refused for its own sake is never tried again by the run, an
-/// invoice refused on its way is refused once, a halt is reported only when it is news
-/// (<see cref="InvoicingSettings.HaltAutoIssue"/>), and a closure once for each kind the order goes through
-/// (<see cref="Invoice.NeedsClosureWarning"/>).</para>
+/// <para>The run tells the tenant whose turn it is: the turn's scope is that tenant's
+/// (<see cref="TenantOwnerNotifier"/>). Each notification is written once, by the run that hit the trouble: an order
+/// refused for its own sake is never tried again by the run, an invoice refused on its way is refused once, a halt is
+/// reported only when it is news (<see cref="InvoicingSettings.HaltAutoIssue"/>), and a closure once for each kind the
+/// order goes through (<see cref="Invoice.NeedsClosureWarning"/>).</para>
 /// <para>A fiş is only ever invoiced by a button, so the run has one thing to say of one: PayFlex took its invoice in and
 /// refused it afterwards, when nobody was looking at the fiş.</para>
 /// </remarks>
 public sealed class InvoicingNotifier(TenantOwnerNotifier owners)
 {
-    public Task NotInvoicedAsync(int tenantId, Invoice invoice, CancellationToken cancellationToken) =>
+    public Task NotInvoicedAsync(Invoice invoice, CancellationToken cancellationToken) =>
         owners.NotifyAsync(
-            tenantId,
             NotificationType.OrderNotInvoiced,
             invoice.Id,
             new InvoiceNotIssuedPayload(
@@ -66,9 +65,8 @@ public sealed class InvoicingNotifier(TenantOwnerNotifier owners)
             cancellationToken
         );
 
-    public Task AutoIssueHaltedAsync(int tenantId, AutoIssueHalt reason, CancellationToken cancellationToken) =>
+    public Task AutoIssueHaltedAsync(AutoIssueHalt reason, CancellationToken cancellationToken) =>
         owners.NotifyAsync(
-            tenantId,
             NotificationType.AutoInvoicingHalted,
             (int)reason,
             new AutoInvoicingHaltedPayload(reason),
@@ -80,9 +78,8 @@ public sealed class InvoicingNotifier(TenantOwnerNotifier owners)
     /// rows are saved here together with whatever the caller has changed on the invoice — its mark that the owner was
     /// told goes in the same save as the telling.
     /// </summary>
-    public Task OrderClosedAsync(int tenantId, Invoice invoice, CancellationToken cancellationToken) =>
+    public Task OrderClosedAsync(Invoice invoice, CancellationToken cancellationToken) =>
         owners.NotifyAsync(
-            tenantId,
             NotificationType.InvoicedOrderClosed,
             invoice.Id,
             new InvoicedOrderClosedPayload(

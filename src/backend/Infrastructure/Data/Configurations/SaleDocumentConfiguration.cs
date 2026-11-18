@@ -59,7 +59,8 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder
             .HasOne<IdentityVerification>()
             .WithMany()
-            .HasForeignKey(d => d.IdentityVerificationId)
+            .HasForeignKey(d => new { d.TenantId, d.IdentityVerificationId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         // Gold, so an existing fiş reads as what it was: every one of them predates the silver and
@@ -75,7 +76,13 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
             profits =>
             {
                 profits.ToTable("SaleDocumentProfits");
-                profits.WithOwner().HasForeignKey("SaleDocumentId");
+                // The fiş's tenant, in the key to the fiş. A profit is read only with its fiş, whose filter is
+                // therefore its own; the column is for the table, which holds a tenant's rows like any other.
+                profits.Property<int>(nameof(SaleDocument.TenantId));
+                profits
+                    .WithOwner()
+                    .HasForeignKey(nameof(SaleDocument.TenantId), "SaleDocumentId")
+                    .HasPrincipalKey(d => new { d.TenantId, d.Id });
                 profits.HasKey("SaleDocumentId", nameof(SaleProfitAmount.Unit));
 
                 // (18,3): has to the milligram, money to the kuruş, in one column — the same reason
@@ -135,21 +142,43 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
 
         builder.Property(d => d.RowVersion).IsRowVersion();
 
-        builder.HasOne<Store>().WithMany().HasForeignKey(d => d.StoreId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Store>()
+            .WithMany()
+            .HasForeignKey(d => new { d.TenantId, d.StoreId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // A drawer is closed, never deleted out from under the documents that explain its contents.
-        builder.HasOne<Vault>().WithMany().HasForeignKey(d => d.VaultId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<Vault>()
+            .WithMany()
+            .HasForeignKey(d => new { d.TenantId, d.VaultId })
+            .HasPrincipalKey(v => new { v.TenantId, v.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         // Restrict, not SetNull: a customer with documents is soft-deleted, and dropping the link
         // would orphan a debt from the person who owes it.
         builder
             .HasOne<Counterparty>()
             .WithMany()
-            .HasForeignKey(d => d.CounterpartyId)
+            .HasForeignKey(d => new { d.TenantId, d.CounterpartyId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(d => d.Items).WithOne().HasForeignKey(i => i.SaleDocumentId).OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasMany(d => d.Tenders).WithOne().HasForeignKey(t => t.SaleDocumentId).OnDelete(DeleteBehavior.Cascade);
+        // Its lines, tenders and profits carry this tenant and are held to it by the pair.
+        builder.HasAlternateKey(d => new { d.TenantId, d.Id });
+        builder
+            .HasMany(d => d.Items)
+            .WithOne()
+            .HasForeignKey(i => new { i.TenantId, i.SaleDocumentId })
+            .HasPrincipalKey(d => new { d.TenantId, d.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasMany(d => d.Tenders)
+            .WithOne()
+            .HasForeignKey(t => new { t.TenantId, t.SaleDocumentId })
+            .HasPrincipalKey(d => new { d.TenantId, d.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

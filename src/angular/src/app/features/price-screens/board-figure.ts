@@ -3,7 +3,7 @@ import { injectT } from '@core/i18n';
 import type { Move } from './price-screen-rows';
 
 /**
- * One price on a board — a TV's or the app's list: the figure, or "ask" for a side the shop does not
+ * One price on a board — a TV's or the app's list: the figure, or "ask" for a side the tenant does not
  * quote, with an arrow while it has just moved. The host lights the colour, since it owns the fade.
  *
  * <p><b>The arrow hangs off the figure's right edge, not the column's.</b> A column is as wide as its
@@ -51,7 +51,7 @@ import type { Move } from './price-screen-rows';
   `,
 })
 export class BoardFigure {
-  /** The figure as the board writes it, or `null` for a side the shop does not quote. */
+  /** The figure as the board writes it, or `null` for a side the tenant does not quote. */
   readonly figure = input.required<string | null>();
   /** Which way it moved on the last board; nothing once the moment has passed. */
   readonly move = input<Move>();

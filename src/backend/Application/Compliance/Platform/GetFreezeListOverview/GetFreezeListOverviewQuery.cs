@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Compliance;
 namespace KuyumSmart.Application.Compliance.Platform.GetFreezeListOverview;
 
 /// <summary>The platform's copy of the freeze list: when MASAK was last asked and answered, what went wrong, the versions.</summary>
-/// <remarks>Not a shop's: the list is the platform's own data, so this is not tenant-scoped and reaches the SuperAdmin.</remarks>
+/// <remarks>Not a tenant's: the list is the platform's own data, so this is not tenant-scoped and reaches the SuperAdmin.</remarks>
 public sealed record GetFreezeListOverviewQuery : IQuery<FreezeListOverviewDto>;
 
 internal sealed class GetFreezeListOverviewQueryHandler(IApplicationDbContext context)

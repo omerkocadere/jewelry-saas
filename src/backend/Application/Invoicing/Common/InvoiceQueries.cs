@@ -3,17 +3,17 @@ using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Invoicing.Common;
 
-/// <summary>Which of a sale's invoice rows is its invoice, for a shop in a given mode.</summary>
+/// <summary>Which of a sale's invoice rows is its invoice, for a tenant in a given mode.</summary>
 /// <remarks>
-/// <para>A sale has one row per mode, and a shop reads the mode it is in: a demo's invoice, or a test one, is nothing
-/// once the shop leaves that mode — it never was an invoice.</para>
+/// <para>A sale has one row per mode, and a tenant reads the mode it is in: a demo's invoice, or a test one, is nothing
+/// once the tenant leaves that mode — it never was an invoice.</para>
 /// <para><b>A real one is the sale's invoice in every mode.</b> A live row PayFlex may hold — pending, sent or issued —
-/// is a legal document whatever the shop switches to afterwards: every screen shows it, and nothing is issued beside it,
+/// is a legal document whatever the tenant switches to afterwards: every screen shows it, and nothing is issued beside it,
 /// in the demo and in test as well. A live attempt PayFlex refused holds nothing there, and counts in live alone.</para>
 /// </remarks>
 public static class InvoiceQueries
 {
-    /// <summary>The rows that count for a shop in <paramref name="mode"/>: that mode's own, and any real one that may stand.</summary>
+    /// <summary>The rows that count for a tenant in <paramref name="mode"/>: that mode's own, and any real one that may stand.</summary>
     public static IQueryable<Invoice> StandingIn(this IQueryable<Invoice> invoices, InvoicingMode mode) =>
         invoices.Where(i =>
             i.Mode == mode
@@ -31,28 +31,14 @@ public static class InvoiceQueries
     /// A sale's real invoice ahead of its other: with <see cref="StandingIn"/> a sale may bring two rows, and the first
     /// is its invoice.
     /// </summary>
+    /// <remarks>
+    /// For whoever looks one sale's invoice up: after <see cref="StandingIn"/>, narrowed to the sale
+    /// (<see cref="OfSale"/>, <see cref="OfOrder"/>, <see cref="OfSource"/>), the first row is its invoice. Read in the
+    /// tenant's own scope — its owner's request, or the automatic run's turn for it — so the tenant filter is the
+    /// tenant.
+    /// </remarks>
     public static IOrderedQueryable<Invoice> RealFirst(this IQueryable<Invoice> invoices) =>
         invoices.OrderByDescending(i => i.Mode == InvoicingMode.PayFlexLive);
-
-    /// <summary>
-    /// One shop's invoices that count in <paramref name="mode"/>, a sale's real one ahead of its other — the shop named
-    /// outright, and the tenant filter set aside.
-    /// </summary>
-    /// <remarks>
-    /// For whoever looks one sale's invoice up: narrowed to the sale (<see cref="OfSale"/>, <see cref="OfOrder"/>,
-    /// <see cref="OfSource"/>), the first row is its invoice. <b>Named, not left to the filter</b>: the automatic run
-    /// has no session, and the tenant filter does not narrow a read without one.
-    /// </remarks>
-    public static IOrderedQueryable<Invoice> OfShop(
-        this IQueryable<Invoice> invoices,
-        int tenantId,
-        InvoicingMode mode
-    ) =>
-        invoices
-            .IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(i => i.TenantId == tenantId)
-            .StandingIn(mode)
-            .RealFirst();
 
     /// <summary>The rows of one fiş — one for each mode it was ever invoiced in.</summary>
     public static IQueryable<Invoice> OfSale(this IQueryable<Invoice> invoices, int saleDocumentId) =>
@@ -76,11 +62,11 @@ public static class InvoiceQueries
             : invoices.OfOrder(source.Channel!.Value, source.ExternalOrderId!);
 
     /// <summary>
-    /// The rows that count for a shop in <paramref name="mode"/>, one for each sale: a sale that brings two — its demo
-    /// or test one and a real one — is its real one alone.
+    /// The rows that count for a tenant in <paramref name="mode"/>, one for each sale: a sale that brings two — its
+    /// demo or test one and a real one — is its real one alone.
     /// </summary>
     /// <remarks>
-    /// For what lists or counts the shop's invoices, where <see cref="RealFirst"/> is for looking one sale's up: the
+    /// For what lists or counts the tenant's invoices, where <see cref="RealFirst"/> is for looking one sale's up: the
     /// owner's list would show a sale invoiced in the demo and then for real twice, and the day's figure would count it
     /// twice. The other row is a drawing; the sale already has its invoice.
     /// </remarks>

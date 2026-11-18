@@ -28,7 +28,7 @@ import { datePresetOptions, rangeOf, type DatePreset } from '@shared/utils/date-
  * <p><b>Money, then goods, then earnings — never "satış" and "tahsilat".</b> The screen used to
  * report the two sides of a fiş, and a purchase fills those the other way round from a sale: a day
  * of one ring sold for ₺42.000 and one hurda bought for ₺60.000 read as ₺102.000 of sales against
- * ₺102.000 of takings, each total mixing a sale with a purchase and lira with metal. The shop owner
+ * ₺102.000 of takings, each total mixing a sale with a purchase and lira with metal. The owner
  * who saw it said he understood none of it, and he was right — neither figure had happened. Lira and
  * grams are separated first, direction second, and each total carries its own breakdown directly
  * beneath it rather than one list floating under a pair of headline numbers.</p>
@@ -79,7 +79,7 @@ export class DaySummary {
    *
    * <p><b><code>canSeeEarnings</code>, not <code>isTenantAdmin</code>.</b> The profit endpoint runs
    * under <c>TenantAdminOrSuperAdmin</c>, so asking the narrower question left a SuperAdmin — and
-   * anyone impersonating a shop — looking at a day summary with the earnings panel missing and no
+   * anyone impersonating a tenant — looking at a day summary with the earnings panel missing and no
    * request ever sent for it. This is the signal that exists to name that policy on the client.</p>
    */
   protected readonly isAdmin = inject(SessionStore).canSeeEarnings;

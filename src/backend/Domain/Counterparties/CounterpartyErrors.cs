@@ -49,7 +49,7 @@ public static class CounterpartyErrors
     /// A seller tried to make a card a supplier's, or to change a card's role at all.
     /// </summary>
     /// <remarks>
-    /// A supplier's card is read only by those who may see what the shop paid
+    /// A supplier's card is read only by those who may see what the tenant paid
     /// (<c>ICurrentUser.CanSeeProductCost</c>), so the role is theirs to set: a seller who could set it
     /// would be filing cards out of their own sight, or pulling a workshop's statement into it.
     /// </remarks>
@@ -77,7 +77,7 @@ public static class CounterpartyErrors
         Error.Conflict("Counterparty.Tag.NameAlreadyExists", "A tag named '{0}' already exists.", name);
 
     /// <summary>
-    /// Silently stripping a label off two hundred cards is not something a shop can undo, and the
+    /// Silently stripping a label off two hundred cards is not something a tenant can undo, and the
     /// chip editor can take it off them first.
     /// </summary>
     /// <remarks>

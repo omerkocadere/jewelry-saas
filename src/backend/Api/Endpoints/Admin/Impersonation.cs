@@ -9,7 +9,7 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// </summary>
 public class Impersonation : IEndpointGroup
 {
-    /// <summary>Exit runs as the impersonated shop user, whatever that shop's plan.</summary>
+    /// <summary>Exit runs as the impersonated tenant user, whatever that tenant's plan.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)

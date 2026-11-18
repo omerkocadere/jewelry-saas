@@ -11,7 +11,7 @@ public sealed record CashRateDto(SettlementUnit Currency, decimal? Bid, decimal?
 /// The market's bid and ask on a dollar or euro note, against lira.
 /// </summary>
 /// <remarks>
-/// Exists for the valuation settings page, which previews the kur a shop's own spread would charge on
+/// Exists for the valuation settings page, which previews the kur a tenant's own spread would charge on
 /// top of the market — the same pair and the same market side
 /// <see cref="Application.Valuables.Common.ValuationService"/> reads for an actual note sale, so the
 /// preview can never show a kur the counter would not really trade at.
@@ -25,7 +25,10 @@ internal sealed class GetCashRateQueryHandler(IExchangeRateService exchangeRates
     {
         // The counter's own read (NoteMarket), so the preview cannot show a kur the counter would not
         // charge. The validator lets only the spread currencies through, so ToDisplayCurrency() is never null.
-        var market = await exchangeRates.GetNoteMarketAsync(request.Currency.ToDisplayCurrency()!.Value, cancellationToken);
+        var market = await exchangeRates.GetNoteMarketAsync(
+            request.Currency.ToDisplayCurrency()!.Value,
+            cancellationToken
+        );
 
         return market is null
             ? new CashRateDto(request.Currency, null, null, null)

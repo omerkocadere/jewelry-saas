@@ -12,7 +12,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// balances and current-account balances all lean on this.</para>
 ///
 /// <para><b>Nominal fineness, never a buying rate.</b> 28.25 g of 22K <i>is</i> 25.877 g of fine
-/// gold regardless of what the shop pays for it. The margin a jeweler takes by buying scrap under
+/// gold regardless of what the tenant pays for it. The margin a jeweler takes by buying scrap under
 /// its hallmark is a pricing decision and lives in the valuation service — folding it in here would
 /// make the stock ledger disagree with physics.</para>
 /// </remarks>

@@ -9,18 +9,18 @@ using Microsoft.AspNetCore.Mvc;
 namespace KuyumSmart.Api.Endpoints.Admin;
 
 /// <summary>
-/// A shop's invoicing as the platform manages it: where its invoices go, and its PayFlex account (SuperAdmin only).
+/// A tenant's invoicing as the platform manages it: where its invoices go, and its PayFlex account (SuperAdmin only).
 /// </summary>
 /// <remarks>
-/// The account is the shop's own at PayFlex, opened through Innova and handed to us, and whether its invoices are real
-/// is not the shop's to decide — so neither is the owner's. The owner keeps the rule, the seller, the carrier and the
-/// automatic run (<see cref="Invoicing"/>).
+/// The account is the tenant's own at PayFlex, opened through Innova and handed to us, and whether its invoices are
+/// real is not the tenant's to decide — so neither is the owner's. The owner keeps the rule, the seller, the carrier
+/// and the automatic run (<see cref="Invoicing"/>).
 /// </remarks>
 public sealed class TenantInvoicing : IEndpointGroup
 {
     public static string? RoutePrefix => "/api/tenants/{tenantId:int}/invoicing";
 
-    /// <summary>The platform's own screens: a platform admin has no shop and no plan.</summary>
+    /// <summary>The platform's own screens: a platform admin has no tenant and no plan.</summary>
     public static TenantModules RequiredModule => TenantModules.None;
 
     public static void Map(RouteGroupBuilder groupBuilder)
@@ -57,16 +57,16 @@ public sealed class TenantInvoicing : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    /// <summary>Get a shop's invoicing</summary>
-    /// <remarks>Never carries the PayFlex password. A shop that never saved any reads the defaults: the demo, no account.</remarks>
+    /// <summary>Get a tenant's invoicing</summary>
+    /// <remarks>Never carries the PayFlex password. A tenant that never saved any reads the defaults: the demo, no account.</remarks>
     internal static async Task<IResult> GetTenantInvoicing(ISender sender, int tenantId)
     {
         var result = await sender.Send(new GetTenantInvoicingQuery(tenantId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Change where a shop's invoices go</summary>
-    /// <remarks>The demo, PayFlex's test environment, or live invoicing. Always switches the shop's automatic invoicing off.</remarks>
+    /// <summary>Change where a tenant's invoices go</summary>
+    /// <remarks>The demo, PayFlex's test environment, or live invoicing. Always switches the tenant's automatic invoicing off.</remarks>
     internal static async Task<IResult> ChangeTenantInvoicingMode(
         ISender sender,
         int tenantId,
@@ -77,7 +77,7 @@ public sealed class TenantInvoicing : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Save a shop's PayFlex account</summary>
+    /// <summary>Save a tenant's PayFlex account</summary>
     /// <remarks>Checked against PayFlex first, prefixes included, and saved only if PayFlex accepts it.</remarks>
     internal static async Task<IResult> SaveTenantPayFlexAccount(
         ISender sender,
@@ -89,8 +89,8 @@ public sealed class TenantInvoicing : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    /// <summary>Remove a shop's PayFlex account</summary>
-    /// <remarks>A shop invoicing through it goes back to the demo.</remarks>
+    /// <summary>Remove a tenant's PayFlex account</summary>
+    /// <remarks>A tenant invoicing through it goes back to the demo.</remarks>
     internal static async Task<IResult> RemoveTenantPayFlexAccount(ISender sender, int tenantId)
     {
         var result = await sender.Send(new RemoveTenantPayFlexAccountCommand(tenantId));

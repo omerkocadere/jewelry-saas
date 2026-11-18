@@ -4,7 +4,7 @@ using KuyumSmart.Application.Assets.GetAssets;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// What the shop physically holds — the drawers and the shelves, on one screen.
+/// What the tenant physically holds — the drawers and the shelves, on one screen.
 /// </summary>
 /// <remarks>
 /// <para><b>Its own group rather than a route under Vaults or Products</b>, because it is neither: it
@@ -12,7 +12,7 @@ namespace KuyumSmart.Api.Endpoints;
 /// querying the other's table.</para>
 ///
 /// <para><b>Admin policy, and it belongs here rather than on the route.</b> The question is "how much
-/// does the shop hold" — an owner's, not a counter's: a seller reads the drawers they work under
+/// does the tenant hold" — an owner's, not a counter's: a seller reads the drawers they work under
 /// Kasalarım and the products on their shelves under Ürünler, and needs no total across branches. The
 /// route guard and the hidden menu row are honest UI and neither is a boundary; this line is.</para>
 ///
@@ -32,7 +32,7 @@ public class Assets : IEndpointGroup
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
-    /// <summary>Everything the shop physically holds</summary>
+    /// <summary>Everything the tenant physically holds</summary>
     /// <remarks>
     /// Returns the fine gold and fine silver in the drawers and on the shelves, plus the cash in each currency, and the
     /// per-valuable and per-hallmark rows behind them, plus stock priced by the piece with what it cost. No metal cost
