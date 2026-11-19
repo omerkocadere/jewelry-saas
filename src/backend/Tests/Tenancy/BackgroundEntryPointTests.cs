@@ -8,6 +8,7 @@ using KuyumSmart.Application.Common.Interfaces.Invoicing;
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Common.Interfaces.OrderTracking;
 using KuyumSmart.Application.Common.Interfaces.Security;
+using KuyumSmart.Application.Common.Interfaces.Storage;
 using KuyumSmart.Application.Common.Tenancy;
 using KuyumSmart.Application.Compliance.FreezeList;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
@@ -70,7 +71,8 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
     /// tenants this test made, and the rows they write — rates, a freeze list, Hangfire's schema — go when it does.</para>
     /// <para>Hangfire's client and scheduler are recorders: what the keeper registers and what a job queues are run here,
     /// one at a time, as a worker would run them — each in a DI scope of its own, which the job's own data scope is not.
-    /// Nothing outside is called: ikas, PayFlex and MASAK are doubles, and the rate feed is the app's sample.</para>
+    /// Nothing outside is called: ikas, PayFlex, MASAK and object storage are doubles, and the rate feed is the app's
+    /// sample.</para>
     /// <para>A hosted service catches and logs what its iteration throws, so the log is read as well as the throw.</para>
     /// </remarks>
     [RequiresDockerFact]
@@ -175,6 +177,7 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
         services.AddSingleton<IIkasShopReader>(new QuietTenant());
         services.AddSingleton<IPayFlexClient>(new FakePayFlex());
         services.AddSingleton<IFreezeListSource>(new FakeFreezeListSource { Answer = FakeFreezeListSource.List(3) });
+        services.AddScoped<IObjectStorage, QuietStorage>();
 
         return services.BuildServiceProvider();
     }
@@ -467,6 +470,31 @@ public class BackgroundEntryPointTests(SqlServerFixture fixture)
                     provider.Exceptions.Add((category, exception));
             }
         }
+    }
+
+    /// <summary>
+    /// Object storage that holds nothing: a batch delete finds every key already gone. The stranded render's cleanup
+    /// deletes through it, which on the real port is a call to the shared bucket.
+    /// </summary>
+    private sealed class QuietStorage : IObjectStorage
+    {
+        public Task<ObjectBatchDeleteResult> DeleteManyAsync(
+            IReadOnlyCollection<string> keys,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(new ObjectBatchDeleteResult { Deleted = [.. keys], Failed = [] });
+
+        public Task PutAsync(string key, Stream body, string contentType, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<Stream> GetAsync(string key, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task CopyAsync(string sourceKey, string destinationKey, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public string GetPresignedGetUrl(string key, TimeSpan ttl) => throw new NotSupportedException();
     }
 
     /// <summary>An ikas store with nothing in it: no product, no order.</summary>

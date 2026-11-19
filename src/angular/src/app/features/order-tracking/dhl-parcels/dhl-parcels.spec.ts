@@ -67,7 +67,8 @@ vi.stubGlobal(
 
 const upload = (over: Partial<DhlUploadDto> = {}): DhlUploadDto => ({
   id: 1,
-  uploadedAt: '2026-11-03T15:21:00Z',
+  // The moment the reader's own clock reads 3 Nov 18:21, whatever zone the run is in (CI runs in UTC).
+  uploadedAt: new Date(2026, 10, 3, 18, 21).toISOString(),
   uploadedBy: 'Ünal',
   fileName: 'rapor.xls',
   rows: 1800,
