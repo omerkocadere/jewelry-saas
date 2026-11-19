@@ -12,6 +12,8 @@ namespace KuyumSmart.Infrastructure.Services.Storage;
 /// A thin pass-through: SDK exceptions surface unchanged (the calling domain services are the Result
 /// boundary that catch, log, and map them); only the mechanical concerns — stream rewind, ContentLength
 /// pre-sizing, and the 1000-object delete chunking — live here so they are not duplicated per service.
+/// The one exception it absorbs is <see cref="DeleteObjectsException"/>, which carries a batch delete's
+/// per-key outcome that <see cref="IObjectStorage.DeleteManyAsync"/> returns as data.
 /// </summary>
 public sealed class S3ObjectStorage(IAmazonS3 s3Client, IOptions<AwsOptions> awsOptions) : IObjectStorage
 {
@@ -83,17 +85,10 @@ public sealed class S3ObjectStorage(IAmazonS3 s3Client, IOptions<AwsOptions> aws
         // Chunk to the 1000-object per-request limit.
         foreach (var chunk in keys.Chunk(MaxObjectsPerDeleteRequest))
         {
-            var response = await s3Client.DeleteObjectsAsync(
-                new DeleteObjectsRequest
-                {
-                    BucketName = _bucket,
-                    Objects = [.. chunk.Select(k => new KeyVersion { Key = k })],
-                    Quiet = false, // return both deleted and error objects so callers can reconcile
-                },
-                cancellationToken
-            );
+            var response = await DeleteChunkAsync(chunk, cancellationToken);
 
-            deleted.AddRange(response.DeletedObjects.Select(d => d.Key));
+            // SDK 4 leaves an absent list null, not empty: a chunk with every key refused has no DeletedObjects.
+            deleted.AddRange((response.DeletedObjects ?? []).Select(d => d.Key));
             failed.AddRange(
                 (response.DeleteErrors ?? []).Select(e => new ObjectDeleteError
                 {
@@ -110,6 +105,29 @@ public sealed class S3ObjectStorage(IAmazonS3 s3Client, IOptions<AwsOptions> aws
             KuyumSmartTelemetry.Metrics.StorageDeletionsFailed.Add(failed.Count);
 
         return new ObjectBatchDeleteResult { Deleted = deleted, Failed = failed };
+    }
+
+    private async Task<DeleteObjectsResponse> DeleteChunkAsync(string[] chunk, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await s3Client.DeleteObjectsAsync(
+                new DeleteObjectsRequest
+                {
+                    BucketName = _bucket,
+                    Objects = [.. chunk.Select(k => new KeyVersion { Key = k })],
+                    Quiet = false, // return both deleted and error objects so callers can reconcile
+                },
+                cancellationToken
+            );
+        }
+        catch (DeleteObjectsException exception)
+        {
+            // The store answered 200 but refused some keys: the SDK raises that as this exception instead of
+            // returning the response, so the refused keys are read from the response it carries. A failure of
+            // the whole request is a different exception and still propagates.
+            return exception.Response;
+        }
     }
 
     // ============================================================
