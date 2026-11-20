@@ -174,7 +174,6 @@ export class CustomerList {
   // ── the customer's drawer, and an order of theirs over it ────────────────
 
   private readonly setup = inject(OrderTrackingLookups).setup;
-  protected readonly stages = computed(() => this.setup()?.stages ?? []);
   protected readonly noteChoices = computed(() => this.setup()?.choices);
   /** How many days apart "Mükerrerler" looks — the tenant's own number, named in its "?". */
   protected readonly duplicateWindowDays = computed(() => this.noteChoices()?.duplicateWindowDays);

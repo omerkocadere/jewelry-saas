@@ -117,6 +117,7 @@ import {
 } from '../dhl-labels';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
+import { StagePicker } from '../stage-picker/stage-picker';
 import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
 import { OrderProductFilter } from './product-filter/product-filter';
 import { letterCount, MIN_LETTERS } from './search-letters';
@@ -325,6 +326,7 @@ const ARRIVAL_REFRESH_MS = 1_000;
     Select,
     SelectButton,
     SIGNAL_FORM,
+    StagePicker,
     TableModule,
     TableStateDirective,
     Tag,
@@ -490,7 +492,7 @@ export class OrderList {
     { key: 'figure', field: 'Figure', options: this.figureOptions },
     { key: 'plating', field: 'Plating', options: this.platingOptions },
   ] as const satisfies readonly { key: keyof Filters; field: LineField; options: unknown }[];
-  /** The stages the filter and — until its own picker — the bar under the list offer: "no stage yet", then every stage. */
+  /** The stages the filter offers: "no stage yet", then every stage. */
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []),

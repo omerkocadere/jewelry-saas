@@ -42,7 +42,6 @@ class GuideStub {}
 @Component({ selector: 'app-order-detail', template: '' })
 class OrderDetailStub {
   readonly orderId = model<number | null>(null);
-  readonly stages = input<unknown>();
   readonly noteChoices = input<unknown>();
   readonly changed = output();
 }

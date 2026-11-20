@@ -533,20 +533,11 @@
                   </dl>
                   <!-- Any order but a cancelled one takes a stage: a delivered order's pieces are set right too. -->
                   @if (o.status !== 'Cancelled') {
-                    <!-- A standalone control: it saves as it is picked, so ngModel split around the call. -->
-                    <p-select
-                      [ngModel]="line.stageId"
-                      (ngModelChange)="setStage(line, $event)"
-                      [options]="stageOptions()"
-                      optionLabel="name"
-                      optionValue="id"
-                      [filter]="true"
-                      filterLocale="en"
-                      [filterPlaceholder]="t('orderTracking.list.stageSearch')"
-                      [emptyFilterMessage]="t('orderTracking.list.stageNone')"
-                      [placeholder]="t('orderTracking.field.stage')"
-                      [ariaLabel]="t('orderTracking.field.stage')"
-                      [showClear]="true"
+                    <!-- It saves as it is picked, so the picker is bound as `[value]` + `(valueChange)` around the call,
+                         and the piece's stage is written into the order held first, so that a refused move puts it back. -->
+                    <app-stage-picker
+                      [value]="pickedStage(line)"
+                      (valueChange)="setStage(line, $event)"
                       [disabled]="movingLine() === line.id"
                       class="w-full sm:w-72"
                     />

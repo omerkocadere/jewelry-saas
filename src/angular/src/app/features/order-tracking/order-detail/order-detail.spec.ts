@@ -3,7 +3,7 @@ import { Component, input, model, NO_ERRORS_SCHEMA, output, signal } from '@angu
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import type { TrackedOrderDetailDto } from '@core/api/models';
+import type { TrackedOrderDetailDto, TrackedOrderLineDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -13,8 +13,9 @@ import { PhonePipe } from '@shared/phone';
 import { TranslocoService } from '@jsverse/transloco';
 import { providePrimeNG } from 'primeng/config';
 import { Tag } from 'primeng/tag';
-import { firstValueFrom, of, type Observable } from 'rxjs';
+import { firstValueFrom, NEVER, of, Subject, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { NO_STAGE } from '../stage-picker/stage-picker';
 import { OrderDetail } from './order-detail';
 
 /** The drawer's own methods and signals, which its template reaches and a spec has to as well. */
@@ -24,6 +25,8 @@ interface Internals {
   reopen(web: boolean): void;
   dismissDuplicate(dismissed: boolean): Promise<void>;
   followEdit(event: MouseEvent, orderId: number): void;
+  pickedStage(line: Pick<TrackedOrderLineDto, 'stageId' | 'stageName'>): number | null;
+  setStage(line: TrackedOrderLineDto, picked: number | null): Promise<void>;
 }
 
 type Confirm = (operation: () => Observable<unknown>, options: { message: string }) => void;
@@ -83,11 +86,31 @@ class CompareDialogStub {
 }
 
 /**
+ * The stage picker, standing in for the real one with its contract: `value` is a model, which takes what is picked before
+ * it says so, and `disabled` an input.
+ */
+@Component({ selector: 'app-stage-picker', template: '' })
+class StagePickerStub {
+  readonly value = model<number | null>(null);
+  readonly disabled = input(false);
+}
+
+/** What the drawer asks of the server, so a spec can answer it: the order read, and a piece's stage set. */
+interface Fakes {
+  getTrackedOrder?: (id: number) => Observable<TrackedOrderDetailDto>;
+  setTrackedOrderLineStage?: (
+    orderId: number,
+    lineId: number,
+    body: { stageId: number | null },
+  ) => Observable<unknown>;
+}
+
+/**
  * `drawn`: the drawer's own template, with the duplicate row and the comparison as stand-ins and every other child left
  * unknown — for what the drawer wires between them. Otherwise none: what the drawer draws is its children's specs'
  * business, and the spec is its logic alone.
  */
-async function render(held = detail(), drawn = false) {
+async function render(held = detail(), drawn = false, fakes: Fakes = {}) {
   const confirm = vi.fn<Confirm>();
   const dismiss = vi.fn<(id: number, body: unknown) => Observable<undefined>>(() => of(undefined));
   const reopenApi = vi.fn<(id: number) => Observable<undefined>>(() => of(undefined));
@@ -95,6 +118,7 @@ async function render(held = detail(), drawn = false) {
   const deleteCall = vi.fn<(orderId: number, callId: number) => Observable<undefined>>(() =>
     of(undefined),
   );
+  const setLineStage = vi.fn(fakes.setTrackedOrderLineStage ?? (() => of(undefined)));
   TestBed.overrideComponent(
     OrderDetail,
     drawn
@@ -108,6 +132,7 @@ async function render(held = detail(), drawn = false) {
               CancelDialogStub,
               CallBackDialogStub,
               CompareDialogStub,
+              StagePickerStub,
               Tag,
             ],
             schemas: [NO_ERRORS_SCHEMA],
@@ -123,7 +148,8 @@ async function render(held = detail(), drawn = false) {
       {
         provide: OrderTrackingService,
         useValue: {
-          getTrackedOrder: () => of(held),
+          getTrackedOrder: fakes.getTrackedOrder ?? (() => of(held)),
+          setTrackedOrderLineStage: setLineStage,
           cancelTrackedOrder: () => of(undefined),
           reopenTrackedOrder: reopenApi,
           dismissTrackedOrderDuplicate: dismiss,
@@ -153,6 +179,7 @@ async function render(held = detail(), drawn = false) {
     dismiss,
     reopenApi,
     deleteCall,
+    setLineStage,
     changed,
   };
 }
@@ -742,8 +769,8 @@ describe('OrderDetail — a piece\'s stage', () => {
       },
     );
 
-  /** The drawer's one select: a piece's stage. */
-  const picker = (root: HTMLElement) => root.querySelector('p-select');
+  /** The drawer's one picker: a piece's stage. */
+  const picker = (root: HTMLElement) => root.querySelector('app-stage-picker');
 
   // A parcel that has left may still hold the stage its piece was last given, and the tenant sets it right.
   it.each(['Open', 'Shipped', 'Delivered', 'Returned'])(
@@ -793,4 +820,61 @@ describe('OrderDetail — a piece\'s stage', () => {
     // Fails if: the "Bu aşamada" line is hidden for a piece that does stand on its stage.
     expect(root.textContent).toContain('orderTracking.detail.stageSince');
   });
+
+  // A piece on a stage is that stage; one on none is "no stage yet"; one whose stage was deleted has nothing picked, as its
+  // name is only text.
+  it('reads a piece on a stage as that stage, one with none as "no stage yet", one on a deleted stage as nothing picked', async () => {
+    // Fails if: a deleted stage's piece reads as "Aşama verilmemiş".
+    const { drawer } = await render();
+
+    expect(drawer.pickedStage({ stageId: 4, stageName: 'P18' })).toBe(4);
+    expect(drawer.pickedStage({ stageId: null, stageName: null })).toBe(NO_STAGE);
+    expect(drawer.pickedStage({ stageId: null, stageName: '03/11 PUNTA' })).toBeNull();
+  });
+
+  it('clears a piece\'s stage when "no stage yet" is picked', async () => {
+    // Fails if: 0 is sent to the server as a stage id.
+    const held = onePiece('Open');
+    const { drawer, setLineStage } = await render(held);
+
+    await drawer.setStage(held.order.lines[0], NO_STAGE);
+
+    expect(setLineStage).toHaveBeenCalledWith(7, 31, { stageId: null });
+  });
+
+  // The picker's value is a model: it has taken a stage before it says so, so a move the server refuses must put it back.
+  it.each([
+    { name: 'a piece on a stage', piece: {}, picked: 9, real: 4 },
+    {
+      name: 'a piece on a deleted stage, given none',
+      piece: { stageId: null, stageName: '03/11 PUNTA' },
+      picked: NO_STAGE,
+      real: null,
+    },
+  ])(
+    'shows $name the stage it really has when the server refuses the move',
+    async ({ piece, picked, real }) => {
+      // Fails if: a refused move leaves the picker on the stage the server did not take.
+      const answer = new Subject<undefined>();
+      let reads = 0;
+      const { fixture } = await render(onePiece('Open', piece), true, {
+        // The order is read once; a read after the refusal never answers, as with a network that is down — so only the
+        // drawer's own revert can put the picker back.
+        getTrackedOrder: () => (reads++ ? NEVER : of(onePiece('Open', piece))),
+        setTrackedOrderLineStage: () => answer,
+      });
+      const stub = fixture.debugElement.query(By.directive(StagePickerStub))
+        .componentInstance as StagePickerStub;
+      expect(stub.value()).toBe(real);
+
+      stub.value.set(picked);
+      fixture.detectChanges();
+      answer.error(new Error('refused'));
+
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(stub.value()).toBe(real);
+      });
+    },
+  );
 });

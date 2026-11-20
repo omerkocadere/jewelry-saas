@@ -39,7 +39,6 @@ class DrawerStub {
 @Component({ selector: 'app-order-detail', template: '' })
 class DetailStub {
   readonly orderId = model<number | null>(null);
-  readonly stages = input<unknown>();
   readonly noteChoices = input<unknown>();
   readonly changed = output();
   readonly customerOpened = output<number>();

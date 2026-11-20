@@ -1,11 +1,9 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type {
   OrderChoicesDto,
-  ProductionStageDto,
   TrackedOrderCallDto,
   TrackedOrderEventDto,
   TrackedOrderLineDto,
@@ -30,7 +28,6 @@ import { lastValueFrom, tap } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { DrawerModule } from 'primeng/drawer';
-import { Select } from 'primeng/select';
 import { Tag } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { DhlDoorGap } from '../dhl-door-gap';
@@ -59,6 +56,7 @@ import { OrderCallBackDialog, OrderCallDialog, OrderShipmentDialog } from './ord
 import { OrderCompareDialog } from './order-compare-dialog';
 import { OrderNotesPanel } from './order-notes-panel';
 import { OrderPaymentPanel } from './order-payment-panel';
+import { NO_STAGE, StagePicker } from '../stage-picker/stage-picker';
 import { OrderTermsPanel } from './order-terms-panel';
 
 /**
@@ -106,7 +104,6 @@ import { OrderTermsPanel } from './order-terms-panel';
     DuplicateIcon,
     OrderDuplicatesPanel,
     Explain,
-    FormsModule,
     ImagePreview,
     LoadError,
     Message,
@@ -120,7 +117,7 @@ import { OrderTermsPanel } from './order-terms-panel';
     OrderTermsPanel,
     PhonePipe,
     RouterLink,
-    Select,
+    StagePicker,
     Tag,
     TimelineModule,
     UserName,
@@ -148,9 +145,6 @@ export class OrderDetail {
 
   /** The order on screen; null closes the drawer. */
   readonly orderId = model<number | null>(null);
-
-  /** The tenant's stages — the list has them already, for its own filter. */
-  readonly stages = input<ProductionStageDto[]>([]);
 
   /** The tenant's ready-made notes and cancel reasons — the list has them already, from the same read. */
   readonly noteChoices = input<OrderChoicesDto>();
@@ -231,9 +225,6 @@ export class OrderDetail {
     });
   });
 
-  /** The stages a piece can be moved to: every stage there is. */
-  protected readonly stageOptions = computed(() => this.stages());
-
   /** The cancel reasons the dialog offers: the tenant's, the ones in use. */
   protected readonly cancelReasonNames = computed(() => activeNames(this.noteChoices()?.cancelReasons));
 
@@ -299,20 +290,56 @@ export class OrderDetail {
     }
   }
 
-  /** Moves one piece to a stage — saved as it is picked, read back so the timeline shows it. */
-  protected async setStage(line: TrackedOrderLineDto, stageId: number | null): Promise<void> {
+  /**
+   * What a piece's picker holds: the stage it stands on; {@link NO_STAGE} for a piece on none; nothing for one whose stage
+   * was deleted — it keeps the name as a grey tag beside the picker, which has no row that is the name.
+   */
+  protected pickedStage(line: TrackedOrderLineDto): number | null {
+    return line.stageId ?? (line.stageName ? null : NO_STAGE);
+  }
+
+  /**
+   * Moves one piece to the stage picked, or to none for {@link NO_STAGE} — saved as it is picked, read back so the timeline
+   * shows it.
+   *
+   * <p>The picker has taken what was picked before it says so, so this is a request the server may refuse: the piece in the
+   * order read is moved first, which is what the picker is bound to, and put back as it was when the server refuses. The read
+   * after it would put the piece right too, but not when that read fails as well — a bound value that never changed would
+   * leave the picker on the stage the server did not take.</p>
+   */
+  protected async setStage(line: TrackedOrderLineDto, picked: number | null): Promise<void> {
     const orderId = this.orderId();
     if (orderId === null) return;
+    const stageId = picked === NO_STAGE ? null : picked;
     this.movingLine.set(line.id);
+    this.patchLine(line.id, { stageId, stageName: null, stageColor: null, stageSetAt: null });
     try {
       await lastValueFrom(this.api.setTrackedOrderLineStage(orderId, line.id, { stageId }));
       this.changed.emit();
     } catch {
-      // The interceptor said what went wrong; the read below puts the list back as it was.
+      // The interceptor said what went wrong; the piece stands where it did.
+      this.patchLine(line.id, line);
     } finally {
       this.movingLine.set(null);
       this.reload();
     }
+  }
+
+  /**
+   * Writes into one piece of the order held. Nothing is held while the read failed, and `update` throws then, so the guard
+   * is `hasValue()`.
+   */
+  private patchLine(lineId: number, changes: Partial<TrackedOrderLineDto>): void {
+    if (!this.orderResource.hasValue()) return;
+    this.orderResource.update((held) => ({
+      ...held,
+      order: {
+        ...held.order,
+        lines: held.order.lines.map((line) =>
+          line.id === lineId ? { ...line, ...changes } : line,
+        ),
+      },
+    }));
   }
 
   /**

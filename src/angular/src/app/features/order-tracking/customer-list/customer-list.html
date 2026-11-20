@@ -346,7 +346,6 @@
   />
   <app-order-detail
     [(orderId)]="openOrderId"
-    [stages]="stages()"
     [noteChoices]="noteChoices()"
     (changed)="customers.refresh()"
     (customerOpened)="onCustomerOpened($event)"

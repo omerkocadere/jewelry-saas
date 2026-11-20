@@ -217,8 +217,7 @@ export class DhlParcels {
   );
 
   private readonly setup = inject(OrderTrackingLookups).setup;
-  /** The order drawer's stage picker and note boxes — the tenant's own. */
-  protected readonly stages = computed(() => this.setup()?.stages ?? []);
+  /** The order drawer's note boxes — the tenant's own. */
   protected readonly noteChoices = computed(() => this.setup()?.choices);
 
   // ── the question, read from and written back to the address ──────────────

@@ -383,7 +383,6 @@ export class OrderEntry {
 
   // ── the customer's drawer, and an order of theirs over it — nothing navigates, so what is typed stays ──
 
-  protected readonly stages = computed(() => this.setup()?.stages ?? []);
   protected readonly openCustomerId = signal<number | null>(null);
   protected readonly openOrderId = signal<number | null>(null);
 
