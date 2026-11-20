@@ -561,9 +561,9 @@
                           }}</span>
                         }
                       </span>
-                    }
-                    @if (line.stageSetAt) {
-                      <!-- "P18" is the punta of the 18th: the day the piece entered its stage. -->
+                    } @else if (line.stageId !== null && line.stageSetAt) {
+                      <!-- "P18" is the punta of the 18th: the day the piece entered its stage. A deleted stage has no
+                           "since": the grey tag above says its day. -->
                       <span class="text-muted-color text-sm">{{
                         t('orderTracking.detail.stageSince', {
                           day: line.stageSetAt | date: 'dd.MM.yyyy',

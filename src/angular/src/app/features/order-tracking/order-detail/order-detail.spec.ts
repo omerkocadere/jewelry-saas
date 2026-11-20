@@ -778,14 +778,19 @@ describe('OrderDetail — a piece\'s stage', () => {
     expect(tag!.outerHTML).toContain('p-tag-secondary');
     expect(tag!.parentElement!.textContent).toContain('03.11');
     expect(picker(root)).not.toBeNull();
+    // Fails if: the template draws the "Bu aşamada" line for a deleted stage, saying the piece is in a stage it is not in.
+    expect(root.textContent).not.toContain('orderTracking.detail.stageSince');
   });
 
-  // A piece standing on a stage shows it in the picker, not as a second tag beside it.
-  it('draws no tag for a piece that stands on a stage', async () => {
+  // A piece standing on a stage shows it in the picker, not as a second tag beside it, and says since when it stands there.
+  it('draws no tag for a piece that stands on a stage, and says since when', async () => {
     // Fails if: the grey tag is drawn for every piece with a name, not only one whose stage is gone.
     const { fixture } = await render(onePiece('Open'), true);
+    const root: HTMLElement = fixture.nativeElement;
 
-    const tags = [...(fixture.nativeElement as HTMLElement).querySelectorAll('p-tag')];
+    const tags = [...root.querySelectorAll('p-tag')];
     expect(tags.some((chip) => chip.textContent?.includes('P18'))).toBe(false);
+    // Fails if: the "Bu aşamada" line is hidden for a piece that does stand on its stage.
+    expect(root.textContent).toContain('orderTracking.detail.stageSince');
   });
 });

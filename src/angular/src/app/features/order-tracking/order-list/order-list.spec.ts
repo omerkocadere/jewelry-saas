@@ -45,6 +45,7 @@ interface Internals {
   callOptions: Signal<{ label: string; value: string }[]>;
   stageOptions: Signal<{ id: number; name: string }[]>;
   anyStage: Signal<boolean>;
+  filterForm: { stageIds(): { value(): number[] } };
   stagesLabel(ids: number[]): string;
   chainTypeOptions: Signal<{ label: string; value: string }[]>;
   sizeOptions: Signal<{ label: string; value: string }[]>;
@@ -353,12 +354,14 @@ describe('OrderList — the stage filter', () => {
     expect(render({ stages: [] }).anyStage()).toBe(false);
   });
 
-  // A link sent before a stage was deleted still names its id.
+  // A link sent before a stage was deleted still names its id: the box holds what the address named, and says a count.
   it('reads a stage the address names but the tenant deleted as a count', () => {
-    // Fails if: the closed box goes blank for an id no stage has.
-    expect(render({ stages: STAGES, query: { stage: '77' } }).stagesLabel([77])).toBe(
-      'orderTracking.list.stagesPicked',
-    );
+    // Fails if: the address's id is dropped on its way into the box, or the closed box goes blank for an id no stage has.
+    const list = render({ stages: STAGES, query: { stage: '77' } });
+
+    const picked = list.filterForm.stageIds().value();
+    expect(picked).toEqual([77]);
+    expect(list.stagesLabel(picked)).toBe('orderTracking.list.stagesPicked');
   });
 
   it('says the one stage by its name, and several by their count', () => {

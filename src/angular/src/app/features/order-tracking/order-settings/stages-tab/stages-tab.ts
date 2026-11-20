@@ -74,8 +74,7 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
           type="search"
           autocomplete="off"
           class="min-w-40 flex-1 sm:max-w-64 sm:flex-none"
-          [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
+          [(ngModel)]="search"
           [placeholder]="t('orderTracking.stages.search')"
           [attr.aria-label]="t('orderTracking.stages.search')"
         />
@@ -110,7 +109,7 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
           <tr>
             <td>
               <!-- Beside the box where the row has the room, so the row keeps its height; under it where it has
-                   not — the two switches take the rest of a phone's width. -->
+                   not — the colour box then takes a line of its own under the name. -->
               <div class="flex flex-col gap-1 @lg:flex-row @lg:items-center @lg:gap-2">
                 <input
                   pInputText

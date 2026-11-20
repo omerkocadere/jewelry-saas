@@ -1,5 +1,5 @@
 import type { Signal, WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import type { ProductionStageDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -27,6 +27,8 @@ interface Seams {
   newStage: WritableSignal<{ name: string }>;
   newStageForm: FieldTree<{ name: string }>;
   remove(stage: ProductionStageDto): void;
+  /** Only in a `drawn` render: the fixture the tab came from. */
+  fixture: ComponentFixture<unknown>;
 }
 
 /** What the tab asks of the server and of the confirmation, so a spec can answer it and read what was asked. */
@@ -36,7 +38,7 @@ interface Fakes {
   confirmDelete?: (operation: () => Observable<unknown>, options: { onSuccess?: () => void }) => void;
 }
 
-function render(stages: ProductionStageDto[] = STAGES, fakes: Fakes = {}) {
+function render(stages: ProductionStageDto[] = STAGES, fakes: Fakes = {}, drawn = false) {
   TestBed.configureTestingModule({
     imports: [StagesTab],
     providers: [
@@ -52,12 +54,13 @@ function render(stages: ProductionStageDto[] = STAGES, fakes: Fakes = {}) {
       { provide: ConfirmDialogHelper, useValue: { confirmDelete: fakes.confirmDelete } },
     ],
   });
-  // What the tab draws is PrimeNG's business: its own state is what is under test.
-  TestBed.overrideComponent(StagesTab, { set: { template: '', imports: [] } });
+  // What the tab draws is PrimeNG's business: its own state is what is under test — but for the one spec that types in
+  // the search box (`drawn`), which is the template's own wiring.
+  if (!drawn) TestBed.overrideComponent(StagesTab, { set: { template: '', imports: [] } });
   const fixture = TestBed.createComponent(StagesTab);
   fixture.componentRef.setInput('stages', stages);
   fixture.detectChanges();
-  return fixture.componentInstance as unknown as Seams;
+  return Object.assign(fixture.componentInstance as unknown as Seams, { fixture });
 }
 
 const names = (tab: Seams) => tab.shown().map((stage) => stage.name);
@@ -141,6 +144,22 @@ describe('StagesTab — the search', () => {
 
     tab.search.set('zzz');
     expect(tab.emptyMessage()).toBe('orderTracking.stages.noneFound');
+  });
+});
+
+describe('StagesTab — the search box', () => {
+  // The box is bound to the search signal both ways: a letter typed in it narrows the list.
+  it('narrows the list as the owner types in the box', async () => {
+    // Fails if: the search box is not bound to the tab's search signal.
+    const tab = render(STAGES, {}, true);
+    const box: HTMLInputElement = tab.fixture.nativeElement.querySelector('input[type="search"]');
+
+    box.value = 'cilada';
+    box.dispatchEvent(new Event('input'));
+    await tab.fixture.whenStable();
+
+    expect(tab.search()).toBe('cilada');
+    expect(names(tab)).toEqual(['Çilada']);
   });
 });
 
