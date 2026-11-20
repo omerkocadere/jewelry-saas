@@ -45,6 +45,7 @@ using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
 using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Application.OrderTracking.Places.GetPlaces;
 using KuyumSmart.Application.OrderTracking.Places.ParseAddress;
+using KuyumSmart.Application.OrderTracking.Setup.AddProductionStage;
 using KuyumSmart.Application.OrderTracking.Setup.CountProductionStagePieces;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductGroup;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteCancelReason;
@@ -158,6 +159,14 @@ public class OrderTracking : IEndpointGroup
             .Produces<SetLinesStageResult>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Whoever sets a stage on a piece adds one by its name from the same picker. Add only: it takes a name and nothing
+        // else, so it cannot rename, recolour or delete — those stay with the owner, below.
+        staff
+            .MapPost(AddProductionStage, "stages/add")
+            .Produces<ProductionStageDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         staff
             .MapPost(AddTrackedOrderCall, "orders/{id:int}/calls")
@@ -832,6 +841,21 @@ public class OrderTracking : IEndpointGroup
     )
     {
         var result = await sender.Send(query, ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Add a production stage by its name</summary>
+    /// <remarks>
+    /// Every tenant role adds one from the stage pickers, and the new stage is answered. Renaming, recolouring and
+    /// deleting stay the owner's. A taken name is refused.
+    /// </remarks>
+    internal static async Task<IResult> AddProductionStage(
+        ISender sender,
+        AddProductionStageCommand command,
+        CancellationToken ct
+    )
+    {
+        var result = await sender.Send(command, ct);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

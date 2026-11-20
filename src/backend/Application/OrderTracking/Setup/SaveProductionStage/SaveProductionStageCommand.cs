@@ -1,3 +1,4 @@
+using KuyumSmart.Application.OrderTracking.Common;
 using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Setup.SaveProductionStage;
@@ -13,7 +14,7 @@ internal sealed class SaveProductionStageCommandHandler(IApplicationDbContext co
     public async Task<Result<int>> Handle(SaveProductionStageCommand request, CancellationToken cancellationToken)
     {
         var name = request.Name.Trim();
-        if (await context.ProductionStages.AnyAsync(s => s.Name == name && s.Id != request.Id, cancellationToken))
+        if (await ProductionStageLookup.NameTakenAsync(context, name, request.Id, cancellationToken))
             return Result.Failure<int>(OrderTrackingErrors.DuplicateName);
 
         ProductionStage stage;
