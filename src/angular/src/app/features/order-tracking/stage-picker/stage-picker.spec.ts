@@ -43,7 +43,7 @@ interface Fakes {
   getOrderTrackingSetup?: () => Observable<Pick<OrderTrackingSetupDto, 'stages'>>;
 }
 
-function render(fakes: Fakes = {}, real = false) {
+function render(fakes: Fakes = {}, real = false, stages: ProductionStageDto[] = STAGES) {
   const api = {
     addProductionStage: vi.fn(
       fakes.addProductionStage ??
@@ -59,7 +59,7 @@ function render(fakes: Fakes = {}, real = false) {
     ),
   };
   const lookups = {
-    setup: signal<Pick<OrderTrackingSetupDto, 'stages'> | null>({ stages: STAGES }),
+    setup: signal<Pick<OrderTrackingSetupDto, 'stages'> | null>({ stages }),
     addStage: vi.fn(),
     put: vi.fn(),
   };
@@ -299,8 +299,8 @@ beforeAll(() => {
 });
 
 /** The picker as drawn, with the PrimeNG select it holds. */
-function drawn(fakes: Fakes = {}) {
-  const made = render(fakes, true);
+function drawn(fakes: Fakes = {}, stages: ProductionStageDto[] = STAGES) {
+  const made = render(fakes, true, stages);
   const select = () =>
     made.fixture.debugElement.query(By.directive(Select)).componentInstance as Select;
   return { ...made, select };
@@ -368,5 +368,62 @@ describe('StagePicker — the box', () => {
     ]);
     expect(rows[0].querySelector('i.pi-plus')).not.toBeNull();
     expect(rows[1].querySelector('i.pi-plus')).toBeNull();
+  });
+});
+
+/** Stages named with Turkish letters, as a tenant keys them in. */
+const TURKISH: ProductionStageDto[] = [
+  { id: 1, name: 'Çilada', sortOrder: 0, color: 'Orange' },
+  { id: 2, name: '02/11 PUNTA', sortOrder: 0, color: 'Orange' },
+  { id: 3, name: 'İş bitti', sortOrder: 0, color: 'Orange' },
+  { id: 4, name: 'Şişli çıta', sortOrder: 0, color: 'Orange' },
+];
+
+/**
+ * What a person does on the phone: opens the box and types into its filter box, then reads the rows left on show.
+ * The real template, the real select, its real filter input — no seam.
+ */
+function typeAndRead(typed: string, stages: ProductionStageDto[] = TURKISH): string[] {
+  const { select, fixture } = drawn({}, stages);
+  select().show();
+  fixture.detectChanges();
+
+  const filter = fixture.nativeElement.querySelector('input[role="searchbox"]') as HTMLInputElement;
+  filter.value = typed;
+  filter.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+
+  const rows = Array.from(
+    fixture.nativeElement.querySelectorAll('li[role="option"]'),
+  ) as HTMLElement[];
+  return rows.map((row) => row.textContent?.trim() ?? '');
+}
+
+describe('StagePicker — typing a name', () => {
+  // A phone keyboard types "cilada" for "Çilada": the stage must be there to pick, and not offered as new.
+  it.each([
+    ['cilada', 'Çilada'],
+    ['Çilada', 'Çilada'],
+    ['ÇİLADA', 'Çilada'],
+    ['ÇILADA', 'Çilada'],
+    ['  cilada ', 'Çilada'],
+    ['is bitti', 'İş bitti'],
+    ['İŞ BİTTİ', 'İş bitti'],
+    ['sisli cita', 'Şişli çıta'],
+    ['SISLI CITA', 'Şişli çıta'],
+    ['ŞİŞLİ ÇITA', 'Şişli çıta'],
+  ])('shows the existing stage, and no add row, for %j', (typed, stage) => {
+    // Fails if: a name typed without its Turkish marks or in another case finds no stage in the list, or is
+    // offered as a new stage although one has it — a dead end: an empty list and no way forward.
+    expect(typeAndRead(typed)).toEqual([stage]);
+  });
+
+  it.each([
+    ['P19', ['‘P19’ aşamasını ekle']],
+    ['punta', ['‘punta’ aşamasını ekle', '02/11 PUNTA']],
+    ['cil', ['‘cil’ aşamasını ekle', 'Çilada']],
+  ])('puts the add row first for a name no stage has: %j', (typed, rows) => {
+    // Fails if: a new name shows no add row, or the add row sits under the stages that match it.
+    expect(typeAndRead(typed)).toEqual(rows);
   });
 });

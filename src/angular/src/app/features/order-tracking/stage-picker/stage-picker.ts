@@ -46,7 +46,11 @@ interface StageOption {
   imports: [FormsModule, Select],
   template: `
     <!-- A standalone control that works as it is picked, so ngModel is split around the handler: an add that fails
-         must put the box back. The filter is forgotten when the panel closes, here and in the select alike. -->
+         must put the box back. The filter is forgotten when the panel closes, here and in the select alike.
+         The select's own filter is PrimeNG's 'contains', which strips accents from both sides before it compares, so a
+         name typed without its Turkish marks still finds its stage (and the add row is withheld for it, as the fold
+         says it exists). filterLocale 'en' keeps a typed capital I a plain i: in 'tr' it would become the dotless one
+         and "ÇILADA" would no longer find "Çilada". The 'typing a name' specs draw the real box and pin both. -->
     <p-select
       [ngModel]="boxValue()"
       (ngModelChange)="pick($event)"
