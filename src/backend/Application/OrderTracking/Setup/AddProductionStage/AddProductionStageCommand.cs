@@ -25,7 +25,19 @@ internal sealed class AddProductionStageCommandHandler(IApplicationDbContext con
         // Nothing reads the order — every list is alphabetical — so a quick-added stage takes the first place.
         var stage = ProductionStage.Create(name, 0, StageColor.Orange);
         context.ProductionStages.Add(stage);
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another tab added the same name at the same moment: the (tenant, name) unique index kept the second
+            // stage out. Asked of the database, not the exception — anything else is a real failure.
+            if (await ProductionStageLookup.NameTakenAsync(context, name, null, CancellationToken.None))
+                return Result.Failure<ProductionStageDto>(OrderTrackingErrors.DuplicateName);
+            throw;
+        }
+
         return new ProductionStageDto(stage.Id, stage.Name, stage.SortOrder, stage.Color);
     }
 }

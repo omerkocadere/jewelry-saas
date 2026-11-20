@@ -32,7 +32,19 @@ internal sealed class SaveProductionStageCommandHandler(IApplicationDbContext co
             context.ProductionStages.Add(stage);
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another tab took the name at the same moment: the (tenant, name) unique index kept this one out. Asked of
+            // the database, not the exception — anything else is a real failure.
+            if (await ProductionStageLookup.NameTakenAsync(context, name, request.Id, CancellationToken.None))
+                return Result.Failure<int>(OrderTrackingErrors.DuplicateName);
+            throw;
+        }
+
         return stage.Id;
     }
 }

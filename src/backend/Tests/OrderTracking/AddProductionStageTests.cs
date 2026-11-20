@@ -6,6 +6,7 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace KuyumSmart.Tests.OrderTracking;
 
@@ -57,9 +58,9 @@ public class AddProductionStageTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.ATenant();
         var existing = await StageAsync(user, "P18", StageColor.Teal, 7);
 
-        var result = await AddAsync(user, "p18");
+        var result = await AddAsync(user, "  p18 ");
 
-        // Fails if: the add path updates or upserts the stage it collides with.
+        // Fails if: the add path updates or upserts the stage it collides with, or checks the name before trimming it.
         Assert.True(result.IsFailure);
         Assert.Equal(OrderTrackingErrors.DuplicateName, result.Error);
         await using var read = fixture.CreateContext(user);
@@ -100,7 +101,7 @@ public class AddProductionStageTests(SqlServerFixture fixture)
             CancellationToken.None
         );
 
-        // Fails if: Save stops asking NameTakenAsync with its own id excepted.
+        // Fails if: Save no longer refuses a rename onto a name another stage holds.
         Assert.True(renamed.IsFailure);
         Assert.Equal(OrderTrackingErrors.DuplicateName, renamed.Error);
     }
@@ -121,16 +122,141 @@ public class AddProductionStageTests(SqlServerFixture fixture)
         Assert.True(recoloured.IsSuccess);
     }
 
+    /// <summary>
+    /// Plays the other tab, as <c>OtherTabClaimsFirst</c> does for invoices: adds a stage by this name in the instant
+    /// between the command's look at the names and its save, so only the unique index can tell the two apart.
+    /// </summary>
+    private sealed class OtherTabAddsFirst(SqlServerFixture fixture, FakeCurrentUser user, string name)
+        : SaveChangesInterceptor
+    {
+        private bool _done;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!_done)
+            {
+                _done = true;
+                await using var other = fixture.CreateContext(user);
+                other.ProductionStages.Add(ProductionStage.Create(name, 5, StageColor.Teal));
+                await other.SaveChangesAsync(cancellationToken);
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>A save that fails for a reason that is no taken name.</summary>
+    private sealed class SaveFails : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        ) => throw new DbUpdateException("The save failed, and no stage by this name stands.");
+    }
+
+    [RequiresDockerFact]
+    public async Task TwoAddsOfTheSameNameAtOnce_AnswerTheSecondDuplicateName_AndKeepTheFirstsStage()
+    {
+        var user = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(user, new OtherTabAddsFirst(fixture, user, "P19")))
+        {
+            var result = await new AddProductionStageCommandHandler(db).Handle(
+                new AddProductionStageCommand("P19"),
+                CancellationToken.None
+            );
+
+            // Fails if: the add path lets the unique index's DbUpdateException out (a 500) instead of asking the
+            // database again and answering DuplicateName.
+            Assert.True(result.IsFailure);
+            Assert.Equal(OrderTrackingErrors.DuplicateName, result.Error);
+        }
+
+        await using var read = fixture.CreateContext(user);
+        var stage = await read.ProductionStages.SingleAsync();
+        Assert.Equal("P19", stage.Name);
+        Assert.Equal(StageColor.Teal, stage.Color);
+    }
+
+    [RequiresDockerFact]
+    public async Task ASaveOfANewStage_RacingAnotherTabsAdd_AnswersDuplicateName()
+    {
+        var user = FakeCurrentUser.ATenant();
+        await using var db = fixture.CreateContext(user, new OtherTabAddsFirst(fixture, user, "P19"));
+
+        var result = await new SaveProductionStageCommandHandler(db).Handle(
+            new SaveProductionStageCommand(null, "P19", 1, StageColor.Orange),
+            CancellationToken.None
+        );
+
+        // Fails if: Save lets the unique index's DbUpdateException out instead of answering DuplicateName.
+        Assert.True(result.IsFailure);
+        Assert.Equal(OrderTrackingErrors.DuplicateName, result.Error);
+    }
+
+    [RequiresDockerFact]
+    public async Task ARename_RacingAnotherTabsAdd_AnswersDuplicateName_AndTheStageKeepsItsName()
+    {
+        var user = FakeCurrentUser.ATenant();
+        var cila = await StageAsync(user, "Cila", StageColor.Orange);
+        await using (var db = fixture.CreateContext(user, new OtherTabAddsFirst(fixture, user, "P19")))
+        {
+            var result = await new SaveProductionStageCommandHandler(db).Handle(
+                new SaveProductionStageCommand(cila, "P19", 0, StageColor.Orange),
+                CancellationToken.None
+            );
+
+            // Fails if: Save lets the unique index's DbUpdateException out on a rename (the UPDATE collides, not an
+            // INSERT).
+            Assert.True(result.IsFailure);
+            Assert.Equal(OrderTrackingErrors.DuplicateName, result.Error);
+        }
+
+        await using var read = fixture.CreateContext(user);
+        Assert.Equal("Cila", (await read.ProductionStages.SingleAsync(s => s.Id == cila)).Name);
+    }
+
+    [RequiresDockerFact]
+    public async Task ASaveThatFailsForAnotherReason_IsThrown_NotAnsweredAsADuplicate()
+    {
+        var user = FakeCurrentUser.ATenant();
+
+        await using var addDb = fixture.CreateContext(user, new SaveFails());
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            new AddProductionStageCommandHandler(addDb).Handle(
+                new AddProductionStageCommand("P19"),
+                CancellationToken.None
+            )
+        );
+
+        await using var saveDb = fixture.CreateContext(user, new SaveFails());
+        // Fails if: either handler answers DuplicateName for any DbUpdateException instead of asking the database
+        // whether the name is taken and rethrowing when it is not.
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            new SaveProductionStageCommandHandler(saveDb).Handle(
+                new SaveProductionStageCommand(null, "P19", 1, StageColor.Orange),
+                CancellationToken.None
+            )
+        );
+    }
+
     [Fact]
     public void ABlankOrOverlongName_IsRefused()
     {
         var validator = new AddProductionStageCommandValidator(new FakeLocalizer());
 
-        // Fails if: the validator drops the not-empty rule or the ProductionStage.NameMaxLength cap.
+        // Fails if: the validator drops the not-empty rule, or moves the cap off ProductionStage.NameMaxLength (either way).
         validator.TestValidate(new AddProductionStageCommand("   ")).ShouldHaveValidationErrorFor(x => x.Name);
         validator
             .TestValidate(new AddProductionStageCommand(new string('x', ProductionStage.NameMaxLength + 1)))
             .ShouldHaveValidationErrorFor(x => x.Name);
         validator.TestValidate(new AddProductionStageCommand("P19")).ShouldNotHaveAnyValidationErrors();
+        validator
+            .TestValidate(new AddProductionStageCommand(new string('x', ProductionStage.NameMaxLength)))
+            .ShouldNotHaveAnyValidationErrors();
     }
 }
