@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal, type Signal, type WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { OrderTrackingSetupDto, ProductionStageDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
@@ -58,10 +58,14 @@ function render(fakes: Fakes = {}, real = false, stages: ProductionStageDto[] = 
         }),
     ),
   };
+  // As the panel's lookups behave: a stage added, or a setup put, is what the rows read from then on.
+  const setup = signal<Pick<OrderTrackingSetupDto, 'stages'> | null>({ stages });
   const lookups = {
-    setup: signal<Pick<OrderTrackingSetupDto, 'stages'> | null>({ stages }),
-    addStage: vi.fn(),
-    put: vi.fn(),
+    setup,
+    addStage: vi.fn((stage: ProductionStageDto) =>
+      setup.update((held) => held && { stages: [...held.stages, stage] }),
+    ),
+    put: vi.fn((next: Pick<OrderTrackingSetupDto, 'stages'>) => setup.set(next)),
   };
   TestBed.configureTestingModule({
     imports: [StagePicker],
@@ -79,6 +83,7 @@ function render(fakes: Fakes = {}, real = false, stages: ProductionStageDto[] = 
   TestBed.inject(TranslocoService).setTranslation({
     'orderTracking.stagePicker.add': '‘{{ name }}’ aşamasını ekle',
     'orderTracking.list.withoutStage': 'Aşama verilmemiş',
+    'orderTracking.field.stage': 'Aşama',
   });
   const fixture = TestBed.createComponent(StagePicker);
   fixture.detectChanges();
@@ -267,6 +272,37 @@ describe('StagePicker — a pick', () => {
     expect(picker.adding()).toBe(false);
   });
 
+  it('sends one request however many times the add row is picked while it is out', async () => {
+    // Fails if: a second pick of the add row while the first request is pending sends the same name again.
+    const answer = new Subject<ProductionStageDto>();
+    const { picker, api } = render({ addProductionStage: () => answer });
+    picker.filterText.set('P19');
+
+    const first = picker.pick(-1);
+    await picker.pick(-1);
+    expect(api.addProductionStage).toHaveBeenCalledOnce();
+
+    answer.next(ADDED);
+    answer.complete();
+    await first;
+    expect(picker.value()).toBe(42);
+  });
+
+  it('does not take a failure of its own, after the server made the stage, for a refusal', async () => {
+    // Fails if: the try wraps more than the request, so a throw in taking the stage in is swallowed as a refused add.
+    const { picker, lookups } = render({ addProductionStage: () => of(ADDED) });
+    lookups.addStage.mockImplementation(() => {
+      throw new Error('the panel broke');
+    });
+    picker.filterText.set('P19');
+
+    await expect(picker.pick(-1)).rejects.toThrow('the panel broke');
+
+    expect(picker.adding()).toBe(false);
+    expect(picker.value()).toBeNull();
+    expect(picker.boxValue()).toBeNull();
+  });
+
   it('puts the box back to the stage it held when the add is refused', async () => {
     // Fails if: the revert writes null (or nothing) instead of the stage the piece had.
     const { picker } = render({
@@ -379,24 +415,49 @@ const TURKISH: ProductionStageDto[] = [
   { id: 4, name: 'Şişli çıta', sortOrder: 0, color: 'Orange' },
 ];
 
-/**
- * What a person does on the phone: opens the box and types into its filter box, then reads the rows left on show.
- * The real template, the real select, its real filter input — no seam.
- */
-function typeAndRead(typed: string, stages: ProductionStageDto[] = TURKISH): string[] {
-  const { select, fixture } = drawn({}, stages);
-  select().show();
-  fixture.detectChanges();
+/** The closed box's text: the stage it shows, or its placeholder. */
+const shown = (fixture: ComponentFixture<unknown>) =>
+  (fixture.nativeElement.querySelector('[role="combobox"]') as HTMLElement).textContent?.trim();
 
+/** The rows on show in the open panel. */
+const rowsOf = (fixture: ComponentFixture<unknown>) =>
+  Array.from(fixture.nativeElement.querySelectorAll('li[role="option"]')) as HTMLElement[];
+
+/** What a person does on the phone: opens the box and types into its own filter box. */
+function openAndType(fixture: ComponentFixture<unknown>, select: Select, typed: string): void {
+  select.show();
+  fixture.detectChanges();
   const filter = fixture.nativeElement.querySelector('input[role="searchbox"]') as HTMLInputElement;
   filter.value = typed;
   filter.dispatchEvent(new Event('input'));
   fixture.detectChanges();
+}
 
-  const rows = Array.from(
-    fixture.nativeElement.querySelectorAll('li[role="option"]'),
-  ) as HTMLElement[];
-  return rows.map((row) => row.textContent?.trim() ?? '');
+/**
+ * The box after its first render has settled: ngModel writes the first value to the select a tick after the first
+ * change detection, and a person cannot tap before that — a spec that does would have its tap overwritten.
+ */
+const settled = async (fixture: ComponentFixture<unknown>) => {
+  await fixture.whenStable();
+  fixture.detectChanges();
+};
+
+/** Runs `check` again after each change detection until it holds: ngModel writes a value to the select a tick later. */
+const eventually = (fixture: ComponentFixture<unknown>, check: () => void) =>
+  vi.waitFor(() => {
+    fixture.detectChanges();
+    check();
+  });
+
+/** The box typed into, and the text of every row left on show. The real template, select and filter input. */
+async function typeAndRead(
+  typed: string,
+  stages: ProductionStageDto[] = TURKISH,
+): Promise<string[]> {
+  const { select, fixture } = drawn({}, stages);
+  await settled(fixture);
+  openAndType(fixture, select(), typed);
+  return rowsOf(fixture).map((row) => row.textContent?.trim() ?? '');
 }
 
 describe('StagePicker — typing a name', () => {
@@ -412,18 +473,94 @@ describe('StagePicker — typing a name', () => {
     ['sisli cita', 'Şişli çıta'],
     ['SISLI CITA', 'Şişli çıta'],
     ['ŞİŞLİ ÇITA', 'Şişli çıta'],
-  ])('shows the existing stage, and no add row, for %j', (typed, stage) => {
+  ])('shows the existing stage, and no add row, for %j', async (typed, stage) => {
     // Fails if: a name typed without its Turkish marks or in another case finds no stage in the list, or is
     // offered as a new stage although one has it — a dead end: an empty list and no way forward.
-    expect(typeAndRead(typed)).toEqual([stage]);
+    expect(await typeAndRead(typed)).toEqual([stage]);
   });
 
   it.each([
     ['P19', ['‘P19’ aşamasını ekle']],
     ['punta', ['‘punta’ aşamasını ekle', '02/11 PUNTA']],
     ['cil', ['‘cil’ aşamasını ekle', 'Çilada']],
-  ])('puts the add row first for a name no stage has: %j', (typed, rows) => {
+  ])('puts the add row first for a name no stage has: %j', async (typed, rows) => {
     // Fails if: a new name shows no add row, or the add row sits under the stages that match it.
-    expect(typeAndRead(typed)).toEqual(rows);
+    expect(await typeAndRead(typed)).toEqual(rows);
+  });
+});
+
+describe('StagePicker — through the real box', () => {
+  const refused = () =>
+    throwError(
+      () => new HttpErrorResponse({ status: 400, error: { code: 'OrderTracking.Lookup.Invalid' } }),
+    );
+
+  it('adds the typed name when its row is tapped, and the box shows the new stage', async () => {
+    // Fails if: a tap on a row is not heard by the picker, the add sends anything but the name typed, or the box does
+    // not end on the stage that was added.
+    const { picker, api, select, fixture } = drawn({ addProductionStage: () => of(ADDED) });
+    await settled(fixture);
+    openAndType(fixture, select(), 'P19');
+
+    rowsOf(fixture)[0].click();
+
+    await eventually(fixture, () => expect(picker.value()).toBe(42));
+    expect(api.addProductionStage).toHaveBeenCalledExactlyOnceWith({ name: 'P19' });
+    await eventually(fixture, () => expect(shown(fixture)).toBe('P19'));
+  });
+
+  it.each<[string, number | null, string]>([
+    ['a stage held', 2, '02/11 PUNTA'],
+    ['none held', null, 'Aşama'],
+  ])('shows what the picker holds again when the add is refused: %s', async (_, held, label) => {
+    // Fails if: after a refused add the box and the model disagree — the select left on the add row it moved to, so
+    // it shows another stage, or none, than the one the picker holds.
+    const { picker, api, select, fixture } = drawn({ addProductionStage: refused });
+    await settled(fixture);
+    fixture.componentRef.setInput('value', held);
+    await eventually(fixture, () => expect(shown(fixture)).toBe(label));
+    openAndType(fixture, select(), 'P19');
+
+    rowsOf(fixture)[0].click();
+
+    await vi.waitFor(() => expect(api.addProductionStage).toHaveBeenCalledOnce());
+    await eventually(fixture, () => expect(picker.adding()).toBe(false));
+    await eventually(fixture, () => expect(shown(fixture)).toBe(label));
+    expect(picker.value()).toBe(held);
+  });
+
+  it.each<[number, string]>([
+    [2, '02/11 PUNTA'],
+    [0, 'Aşama verilmemiş'],
+  ])('takes a tapped stage row as it is, and shows it: %j', async (id, label) => {
+    // Fails if: a tap on a plain row is not handed to the parent, or reaches the server, or the box shows another row.
+    const { picker, api, select, fixture } = drawn();
+    await settled(fixture);
+    select().show();
+    fixture.detectChanges();
+
+    rowsOf(fixture)
+      .find((row) => row.textContent?.trim() === label)
+      ?.click();
+
+    await eventually(fixture, () => expect(picker.value()).toBe(id));
+    await eventually(fixture, () => expect(shown(fixture)).toBe(label));
+    expect(api.addProductionStage).not.toHaveBeenCalled();
+  });
+
+  it('shows the existing stage when the name was taken meanwhile', async () => {
+    // Fails if: after a 409 the box is left on the add row, or does not show the stage the re-read found.
+    const found = { id: 7, name: 'p19', sortOrder: 0, color: 'Blue' as const };
+    const { picker, select, fixture } = drawn({
+      addProductionStage: duplicate,
+      getOrderTrackingSetup: () => of({ stages: [...STAGES, found] }),
+    });
+    await settled(fixture);
+    openAndType(fixture, select(), 'P19');
+
+    rowsOf(fixture)[0].click();
+
+    await eventually(fixture, () => expect(picker.value()).toBe(7));
+    await eventually(fixture, () => expect(shown(fixture)).toBe('p19'));
   });
 });

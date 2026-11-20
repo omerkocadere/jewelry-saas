@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, model, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { ProductionStageDto } from '@core/api/models';
+import type { OrderTrackingSetupDto, ProductionStageDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
 import { apiProblem } from '@core/interceptors/error/http-utils';
@@ -156,6 +156,8 @@ export class StagePicker {
    * name is also the reason that stage is picked.
    */
   private async add(): Promise<void> {
+    // The box is shut while a request is out, so no tap gets here twice; this holds any other caller to one request.
+    if (this.adding()) return;
     const name = this.addName();
     if (!name) {
       this.boxValue.set(this.value());
@@ -163,31 +165,46 @@ export class StagePicker {
     }
     this.adding.set(true);
     try {
-      const stage = await lastValueFrom(this.api.addProductionStage({ name }));
-      // The panel first: the box must hold an id a row has.
-      this.lookups.addStage(stage);
-      this.value.set(stage.id);
-    } catch (error) {
-      if (apiProblem(error)?.code === DUPLICATE_NAME) await this.pickExisting(name);
-      else this.boxValue.set(this.value());
+      const stage = await this.send(name);
+      if (stage) {
+        // The panel first: the box must hold an id a row has.
+        this.lookups.addStage(stage);
+        this.value.set(stage.id);
+      }
     } finally {
       this.adding.set(false);
       this.filterText.set('');
+      // Whatever came of it, the box shows what the picker holds. A refusal, or a taken name that turned out to be the
+      // stage already held (so `value` did not change), would leave it on the add row it moved to.
+      this.boxValue.set(this.value());
+    }
+  }
+
+  /**
+   * The stage the server created, or null when it refused. The `try` is the request alone: a failure of the code that
+   * takes the answer in is not a refusal, and must not be taken for one after the server has made the stage.
+   */
+  private async send(name: string): Promise<ProductionStageDto | null> {
+    try {
+      return await lastValueFrom(this.api.addProductionStage({ name }));
+    } catch (error) {
+      if (apiProblem(error)?.code === DUPLICATE_NAME) await this.pickExisting(name);
+      return null;
     }
   }
 
   /** The name was taken meanwhile: read the setup again, so the panel has the stage too, and pick it. */
   private async pickExisting(name: string): Promise<void> {
-    let existing: ProductionStageDto | undefined;
+    let setup: OrderTrackingSetupDto;
     try {
-      const setup = await lastValueFrom(this.api.getOrderTrackingSetup());
-      this.lookups.put(setup);
-      const folded = foldStageName(name);
-      existing = setup.stages.find((stage) => foldStageName(stage.name) === folded);
+      setup = await lastValueFrom(this.api.getOrderTrackingSetup());
     } catch {
       // The interceptor said why.
+      return;
     }
+    this.lookups.put(setup);
+    const folded = foldStageName(name);
+    const existing = setup.stages.find((stage) => foldStageName(stage.name) === folded);
     if (existing) this.value.set(existing.id);
-    else this.boxValue.set(this.value());
   }
 }
