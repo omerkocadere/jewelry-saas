@@ -135,6 +135,8 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
 
         var report = await ReportAsync(tenant);
 
+        // The report ran against the seeded stage: its row is there, with no piece on it.
+        Assert.Contains(report.Now.Stages, s => s is { Name: "Cila", Pieces: 0 });
         // Fails if: the query stops projecting l.RetiredStageName != null into ReportLine.OnDeletedStage.
         Assert.DoesNotContain(report.Now.Stages, s => s.StageId is null);
     }

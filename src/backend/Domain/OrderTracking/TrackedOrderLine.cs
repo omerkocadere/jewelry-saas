@@ -203,6 +203,10 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
     /// Whether <see cref="SetStage"/> would change nothing: the piece is on that stage, or — for none — on no stage and
     /// holds no deleted stage's name (a name is a stage the piece still reads, and "none" clears it).
     /// </summary>
+    /// <remarks>
+    /// Relies on a piece never holding both a <see cref="ProductionStageId"/> and a <see cref="RetiredStageName"/>:
+    /// <see cref="SetStage"/> clears the name, and the stage delete nulls the id in the same update that writes it.
+    /// </remarks>
     internal bool IsAtStage(int? stageId) =>
         ProductionStageId == stageId && (stageId is not null || RetiredStageName is null);
 

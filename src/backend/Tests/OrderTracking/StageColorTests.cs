@@ -83,7 +83,9 @@ public class StageColorTests(SqlServerFixture fixture)
 
         Assert.Equal(
             ["7 Sevke hazır 2", "7 Döküm 1", "8 Sevke hazır 2"],
-            await database.ReadStringsAsync("SELECT CONCAT([TenantId], N' ', [Name], N' ', [Color]) FROM [ProductionStages] ORDER BY [TenantId], [SortOrder]")
+            await database.ReadStringsAsync(
+                "SELECT CONCAT([TenantId], N' ', [Name], N' ', [Color]) FROM [ProductionStages] ORDER BY [TenantId], [SortOrder]"
+            )
         );
     }
 
@@ -108,7 +110,9 @@ public class StageColorTests(SqlServerFixture fixture)
 
         Assert.Equal(
             ["Sevke hazır 1", "Döküm 0"],
-            await database.ReadStringsAsync("SELECT CONCAT([Name], N' ', CAST([IsReadyToShip] AS int)) FROM [ProductionStages] ORDER BY [SortOrder]")
+            await database.ReadStringsAsync(
+                "SELECT CONCAT([Name], N' ', CAST([IsReadyToShip] AS int)) FROM [ProductionStages] ORDER BY [SortOrder]"
+            )
         );
     }
 }
