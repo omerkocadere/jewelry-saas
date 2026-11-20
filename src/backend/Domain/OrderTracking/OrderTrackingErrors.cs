@@ -280,14 +280,6 @@ public static class OrderTrackingErrors
         "At least one cancel reason must stay in use: a cancel is picked from the list."
     );
 
-    /// <summary>A stage a piece stands on is turned off ("Kullanımda"), never deleted: the piece still reads where it is.</summary>
-    public static Error StageInUse(int pieces) =>
-        Error.Conflict(
-            "OrderTracking.Stage.InUse",
-            "{0} piece(s) stand on this stage; turn it off instead of deleting it.",
-            pieces
-        );
-
     public static readonly Error MappingNotFound = Error.NotFound(
         "OrderTracking.Mapping.NotFound",
         "The variant mapping was not found."

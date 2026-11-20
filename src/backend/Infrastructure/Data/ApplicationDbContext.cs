@@ -120,6 +120,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
 
     public DbSet<TrackedOrder> TrackedOrders => Set<TrackedOrder>();
+    public DbSet<TrackedOrderLine> TrackedOrderLines => Set<TrackedOrderLine>();
     public DbSet<TrackedOrderLineChoice> TrackedOrderLineChoices => Set<TrackedOrderLineChoice>();
     public DbSet<WhatsAppCustomer> WhatsAppCustomers => Set<WhatsAppCustomer>();
     public DbSet<OrderCatalogProduct> OrderCatalogProducts => Set<OrderCatalogProduct>();

@@ -45,10 +45,11 @@ using KuyumSmart.Application.OrderTracking.Orders.UpdateTrackedOrderTerms;
 using KuyumSmart.Application.OrderTracking.Places;
 using KuyumSmart.Application.OrderTracking.Places.GetPlaces;
 using KuyumSmart.Application.OrderTracking.Places.ParseAddress;
+using KuyumSmart.Application.OrderTracking.Setup.CountProductionStagePieces;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductGroup;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteCancelReason;
 using KuyumSmart.Application.OrderTracking.Setup.DeletePaymentNote;
-using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStage;
+using KuyumSmart.Application.OrderTracking.Setup.DeleteProductionStages;
 using KuyumSmart.Application.OrderTracking.Setup.DeleteProductKind;
 using KuyumSmart.Application.OrderTracking.Setup.GetOrderTrackingSetup;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductGroup;
@@ -371,10 +372,15 @@ public class OrderTracking : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         owner
-            .MapDelete(DeleteProductionStage, "stages/{id:int}")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .MapPost(DeleteProductionStages, "stages/delete")
+            .Produces<int>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        owner
+            .MapPost(CountProductionStagePieces, "stages/pieces")
+            .Produces<StagePiecesDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
 
         owner
             .MapPost(SaveCancelReason, "choices/cancel-reasons")
@@ -799,11 +805,29 @@ public class OrderTracking : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>Remove a production stage no piece stands on</summary>
-    internal static async Task<IResult> DeleteProductionStage(ISender sender, int id)
+    /// <summary>Delete production stages</summary>
+    /// <remarks>
+    /// The pieces standing on a deleted stage keep its name, shown grey. No order's history or last activity changes.
+    /// </remarks>
+    /// <returns>How many stages were deleted.</returns>
+    internal static async Task<IResult> DeleteProductionStages(ISender sender, DeleteProductionStagesCommand command)
     {
-        var result = await sender.Send(new DeleteProductionStageCommand(id));
-        return result.Match(Results.NoContent, CustomResults.Problem);
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Count the pieces standing on production stages</summary>
+    /// <remarks>
+    /// Read for the delete's confirmation: the pieces on the stages, and those on open orders. Both count lines, not
+    /// quantities.
+    /// </remarks>
+    internal static async Task<IResult> CountProductionStagePieces(
+        ISender sender,
+        CountProductionStagePiecesQuery query
+    )
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     /// <summary>Add or change a production stage</summary>

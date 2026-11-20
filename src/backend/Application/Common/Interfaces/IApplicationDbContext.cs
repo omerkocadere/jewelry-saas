@@ -90,8 +90,10 @@ public interface IApplicationDbContext
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
 
     // The order-tracking panel (Sipariş Takip). An order's lines, calls and timeline are reached through the order; a
-    // piece's choices are reached here too, by the owner's mapping change that moves them to another column.
+    // piece's choices are reached here too, by the owner's mapping change that moves them to another column, and the
+    // pieces themselves by the stage delete, which writes a stage's name on them without loading an order.
     DbSet<TrackedOrder> TrackedOrders { get; }
+    DbSet<TrackedOrderLine> TrackedOrderLines { get; }
     DbSet<TrackedOrderLineChoice> TrackedOrderLineChoices { get; }
     DbSet<WhatsAppCustomer> WhatsAppCustomers { get; }
     DbSet<OrderCatalogProduct> OrderCatalogProducts { get; }
