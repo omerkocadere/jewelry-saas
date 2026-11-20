@@ -1,6 +1,6 @@
 # Sipariş Takip — Order Tracking
 
-**Last Updated**: November 3, 2026 (DHL'in Excel'i: the Kargolar page, how a parcel of DHL's export reaches its order, its locks against ikas and the dialog, Kalan tahsilat, the switch and the cutoff; earlier: the "Çakışma" flag is every order the panel closed — cancelled or returned — that ikas has not, red only for a cancel whose parcel has left; ikas's cancel leaves a returned order returned; earlier: a cancel says why — required at the box, the domain and the table; reopening a cancelled order; why a web order is not deleted)
+**Last Updated**: November 21, 2026 (stages are added on the spot from the two pickers and deleted at any time, their pieces keep the name; earlier: DHL'in Excel'i: the Kargolar page, how a parcel of DHL's export reaches its order, its locks against ikas and the dialog, Kalan tahsilat, the switch and the cutoff; earlier: the "Çakışma" flag is every order the panel closed — cancelled or returned — that ikas has not, red only for a cancel whose parcel has left; ikas's cancel leaves a returned order returned; earlier: a cancel says why — required at the box, the domain and the table; reopening a cancelled order; why a web order is not deleted)
 
 A tenant's whole order book on one panel, for a jeweler selling online: every order, whatever it came
 through, with its production stage per piece, its parcel and the calls made to its customer. The plan
@@ -339,7 +339,9 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the line ids the screen ticked, one history step per order; a cancelled order's pieces are passed over and counted,
   never a reason to refuse the rest. An order whose parcel has left — shipped, delivered, returned — still takes a
   stage: the tenant sets right a piece that left on the stage it was last given. The drawer's one piece
-  (`TrackedOrder.SetLineStage`) is held to the same rule, refused with `Cancelled` on a cancelled order. A phone
+  (`TrackedOrder.SetLineStage`) is held to the same rule, refused with `Cancelled` on a cancelled order. The bar's
+  picker and the drawer's are one component (`StagePicker`): a typed name no stage has makes its first row add it
+  (the stage bullets below); the bar still needs its "Aşamayı ver" tap after an add, the drawer applies at once. A phone
   ticks through "Seç"; the ticks survive the next page, the desk's paging and a refresh — a tick off screen stays (`keepTicks`,
   the table's `selectionPageOnly`) — and go when the filters change.
 - **The desk table's columns are the tenant's choice** (the shared `ColumnPicker`, kept per browser). Nothing the tenant
@@ -493,16 +495,34 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
   the order is no older than it — an order typed today from last week's chat holds last week's door — and the
   dialog's address is the newest. The address is never written onto orders: a shipped parcel went where it went.
 - **Production stages read in Turkish alphabetical order** everywhere (the setup query orders by name; the tenant has
-  no order of its own to give them — `SortOrder` is only the order they were added in).
+  no order of its own to give them). `ProductionStage.SortOrder` is still a column and a field of the settings save, but
+  nothing reads it for order: a stage added from a picker carries 0. A tenant that adds a stage a day soon has
+  hundreds, so every stage picker is searchable.
 - **A production stage's colour is only a colour** (`ProductionStage.Color`, one of a closed `StageColor` palette, the
   owner's to pick): no rule reads it, so "ready to ship" is not a property of a stage — a rule that needs one gets a
-  field of its own, never a colour. A piece with no stage has a tag only on an open order ("Aşama verilmemiş"); a closed
-  order's shows nothing.
-- **Deleting a production stage**: only one no piece stands on (`DeleteProductionStageCommand`); otherwise refused with
-  the count (`StageInUse`) — the owner turns "Kullanımda" off, and the pieces on it still read and are still found: the
-  settings list keeps the stages turned off in a tab of their own, the list's stage filter leaves them out until its
-  "Eski aşamaları da göster" switch (or a picked one) brings them back under their own heading — a tenant that adds a
-  stage a day soon has hundreds, so every stage picker is searchable.
+  field of its own, never a colour. A stage added from a picker is orange until the owner recolours it. A piece with no
+  stage (and no deleted stage's name, below) has a tag only on an open order ("Aşama verilmemiş"); a closed order's
+  shows nothing.
+- **Every tenant role adds a stage by its name** (`AddProductionStageCommand`, `POST stages/add`, the `staff` group), from
+  the two pickers. It takes a name and nothing else, so it cannot rename, recolour or delete; a taken name is refused
+  (`DuplicateName`) and the picker selects the existing stage instead. The picker offers no add row for a name an
+  existing stage folds onto (`foldStageName`: Turkish marks and case, wider than the database's collation, which is all
+  the server's check and the (tenant, name) unique index have). The settings tab's own add and edit stay on
+  `SaveProductionStageCommand` (owner only).
+- **Any stage is deleted, in use or not** (`DeleteProductionStagesCommand`, `POST stages/delete`, a list of ids, at most
+  1000, `TenantAdmin`; the settings row sends one). There is no "Kullanımda" switch and no list of turned-off stages:
+  a stage is on or gone. The pieces on it keep its name as text (`TrackedOrderLine.RetiredStageName`, copied in the
+  delete's own statement, `ProductionStageId` going null) and read it as a grey tag with no colour; while a stage
+  exists its name is read live and follows a rename. **The delete is quiet**: no history step, no move of any order's
+  last activity, `StageSetAt` as it was — hundreds of old orders must not read as touched today. A deleted stage is in
+  no picker and no filter. The confirmation reads `POST stages/pieces` only when it opens, and says how many pieces
+  stand on the stage and how many of those are on open orders (lines, not the report's quantities): those leave the
+  workshop report.
+- **"Aşamasız" means no stage and no deleted stage's name** (`withoutStage` in `TrackedOrderFilter`; the report's
+  `ReportLine.OnDeletedStage`): the list's "Aşama verilmemiş" filter and tag and the report's "aşamasız" row all use
+  it, so a piece on a deleted stage reads its grey name and is counted in no report row, not even that one. Choosing
+  "no stage" for such a piece is a real change — it clears the name and writes the usual stage step, unlike the delete
+  (`TrackedOrderLine.SetStage`, `IsAtStage`).
 - **Deleting**: a customer record only with no order at all (a mistaken duplicate with orders goes by merging); an
   order only by the owner (`TenantAdmin`), only a cancelled WhatsApp one, and only when no resend or repair was made
   from it (`TrackedOrder.CanDelete`, `HasCopies`). Its number is not given out again.
@@ -537,8 +557,9 @@ connection in `Api/Endpoints/IkasConnection.cs`, the sync in
 - **A new order starts on "Kapıda nakit" and each piece on GOLD** (Ünal Bey) — GOLD as the list it is picked from
   writes it, or none when that list has no GOLD (`defaultPlating`); both stay changeable.
 - **Access**: every tenant role reads and enters orders, adds, edits, merges and deletes customer records, sets
-  stages, logs calls and shipments, cancels and reopens orders; only the owner deletes an order; only
-  `TenantAdmin` edits the catalogue, kinds, groups, mappings, stages, the ready-made choices and the import window. The ikas
+  stages and add one by its name, log calls and shipments, cancel and reopen orders; only the owner deletes an order;
+  only `TenantAdmin` edits the catalogue, kinds, groups, mappings, the ready-made choices and the import window, and
+  renames, recolours and deletes stages. The ikas
   connection (`/api/integrations/ikas/connection`) is one group for both modules
   (`Marketplace | OrderTracking`) — see [SUBSCRIPTION-BILLING-SYSTEM.md § Module gating](../SUBSCRIPTION-BILLING-SYSTEM.md#module-gating).
   A suspended tenant still reads (`/api/order-tracking` is a read-only path), and its sync goes on; only a

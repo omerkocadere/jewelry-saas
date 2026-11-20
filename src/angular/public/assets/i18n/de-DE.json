@@ -4364,7 +4364,7 @@
   "orderTracking.stages.delete": "Stufe löschen",
   "orderTracking.stages.deleteTitle": "Diese Stufe löschen?",
   "orderTracking.stages.deleteMessage": "\"{{name}}\" wird gelöscht.",
-  "orderTracking.stages.deleteUsage": "{{pieces}} Bestellpositionen verlieren ihre Stufe, {{open}} davon in offenen Aufträgen. Sie zeigen den Namen der Stufe weiterhin in Grau an; die in offenen Aufträgen zählen im Werkstattbericht nicht mehr mit.",
+  "orderTracking.stages.deleteUsage": "Bestellpositionen auf dieser Stufe: {{pieces}}, davon {{open}} in offenen Aufträgen. Sie zeigen den Namen der Stufe weiterhin in Grau an; die in offenen Aufträgen zählen im Werkstattbericht nicht mehr mit.",
   "orderTracking.stages.deleteUnused": "Auf dieser Stufe steht keine Bestellposition.",
   "orderTracking.stages.deleted": "Stufe gelöscht.",
   "orderTracking.sync.notConnected": "Kein ikas-Shop verbunden; Webaufträge kommen nicht an.",

@@ -4364,7 +4364,7 @@
   "orderTracking.stages.delete": "Delete stage",
   "orderTracking.stages.deleteTitle": "Delete this stage?",
   "orderTracking.stages.deleteMessage": "\"{{name}}\" will be deleted.",
-  "orderTracking.stages.deleteUsage": "{{pieces}} order lines lose their stage, {{open}} of them on open orders. They keep showing the stage's name in grey; those on open orders no longer count in the workshop report.",
+  "orderTracking.stages.deleteUsage": "Order lines on this stage: {{pieces}}, {{open}} of them on open orders. They keep showing the stage's name in grey; those on open orders no longer count in the workshop report.",
   "orderTracking.stages.deleteUnused": "No order line stands on this stage.",
   "orderTracking.stages.deleted": "Stage deleted.",
   "orderTracking.sync.notConnected": "No ikas store is connected; web orders are not coming in.",
