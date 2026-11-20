@@ -2,10 +2,14 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { form, maxLength, type FieldTree } from '@angular/forms/signals';
-import type { ProductionStageDto, SaveProductionStageCommand } from '@core/api/models';
+import type {
+  ProductionStageDto,
+  SaveProductionStageCommand,
+  StagePiecesDto,
+} from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/ui';
+import { ConfirmDialogHelper, runBusy } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitForBody } from '@shared/forms';
 import { Explain } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
@@ -155,8 +159,9 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
                 iconOnly
                 text
                 severity="danger"
+                [disabled]="counting()"
                 [attr.aria-label]="t('orderTracking.stages.delete') + ': ' + stage.name"
-                (click)="remove(stage)"
+                (click)="confirmRemoval(stage)"
               >
                 <i class="pi pi-trash" aria-hidden="true"></i>
               </button>
@@ -368,17 +373,41 @@ export class StagesTab {
     return undefined;
   }
 
-  /** Asked first. Any stage goes, one a piece stands on too: the pieces keep its name. */
-  protected remove(stage: ProductionStageDto): void {
-    this.confirm.confirmDelete(() => this.api.deleteProductionStages({ stageIds: [stage.id] }), {
-      header: this.t('orderTracking.stages.deleteTitle'),
-      message: this.t('orderTracking.stages.deleteMessage', { name: stage.name }),
-      successMessage: this.t('orderTracking.stages.deleted'),
-      onSuccess: () => {
-        this.rows.update((rows) => rows.filter((row) => row.id !== stage.id));
-        this.changed.emit();
-      },
+  /** The count behind the confirmation is being read: the trash buttons wait, so one tap opens one dialog. */
+  protected readonly counting = signal(false);
+
+  /**
+   * Asked first, and told what it does: how many pieces stand on the stage, and how many of those are on open orders
+   * (they leave the workshop report). Any stage goes, one a piece stands on too: the pieces keep its name.
+   */
+  protected async confirmRemoval(stage: ProductionStageDto): Promise<void> {
+    const stageIds = [stage.id];
+    // A count the server refuses is said by the interceptor; nothing is asked then.
+    await runBusy(this.counting, async () => {
+      const usage = await lastValueFrom(this.api.countProductionStagePieces({ stageIds }));
+      this.confirm.confirmDelete(() => this.api.deleteProductionStages({ stageIds }), {
+        header: this.t('orderTracking.stages.deleteTitle'),
+        message: this.removalMessage(stage, usage),
+        successMessage: this.t('orderTracking.stages.deleted'),
+        onSuccess: () => {
+          this.rows.update((rows) => rows.filter((row) => row.id !== stage.id));
+          this.changed.emit();
+        },
+      });
     });
+  }
+
+  /** What is deleted, then what it does to the pieces — or that none stands on it. The counts are lines, not quantities. */
+  protected removalMessage(stage: ProductionStageDto, usage: StagePiecesDto): string {
+    const deleted = this.t('orderTracking.stages.deleteMessage', { name: stage.name });
+    const effect =
+      usage.pieces === 0
+        ? this.t('orderTracking.stages.deleteUnused')
+        : this.t('orderTracking.stages.deleteUsage', {
+            pieces: usage.pieces,
+            open: usage.onOpenOrders,
+          });
+    return `${deleted} ${effect}`;
   }
 
   private replace(stage: ProductionStageDto): void {

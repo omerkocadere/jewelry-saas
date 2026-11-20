@@ -1,12 +1,12 @@
-import type { Signal, WritableSignal } from '@angular/core';
+import type { OutputRef, Signal, WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
-import type { ProductionStageDto } from '@core/api/models';
+import type { ProductionStageDto, StagePiecesDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ConfirmDialogHelper } from '@core/ui';
 import { providePrimeNG } from 'primeng/config';
-import { of, type Observable } from 'rxjs';
+import { of, throwError, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { StagesTab } from './stages-tab';
 
@@ -26,14 +26,18 @@ interface Seams {
   emptyMessage: Signal<string>;
   newStage: WritableSignal<{ name: string }>;
   newStageForm: FieldTree<{ name: string }>;
-  remove(stage: ProductionStageDto): void;
-  /** Only in a `drawn` render: the fixture the tab came from. */
+  counting: Signal<boolean>;
+  changed: OutputRef<void>;
+  confirmRemoval(stage: ProductionStageDto): Promise<void>;
+  removalMessage(stage: ProductionStageDto, usage: StagePiecesDto): string;
+  /** The fixture the tab came from: `render()` hands it back whether or not the template is drawn. */
   fixture: ComponentFixture<unknown>;
 }
 
 /** What the tab asks of the server and of the confirmation, so a spec can answer it and read what was asked. */
 interface Fakes {
   saveProductionStage?: (body: unknown, options?: unknown) => Observable<number>;
+  countProductionStagePieces?: (body: { stageIds: number[] }) => Observable<StagePiecesDto>;
   deleteProductionStages?: (body: { stageIds: number[] }) => Observable<number>;
   confirmDelete?: (operation: () => Observable<unknown>, options: { onSuccess?: () => void }) => void;
 }
@@ -48,6 +52,7 @@ function render(stages: ProductionStageDto[] = STAGES, fakes: Fakes = {}, drawn 
         provide: OrderTrackingService,
         useValue: {
           saveProductionStage: fakes.saveProductionStage,
+          countProductionStagePieces: fakes.countProductionStagePieces,
           deleteProductionStages: fakes.deleteProductionStages,
         },
       },
@@ -180,24 +185,73 @@ describe('StagesTab — the changes', () => {
     expect(tab.rows().at(-1)).toEqual({ id: 9, name: 'P19', sortOrder: 4, color: 'Orange' });
   });
 
-  // Any stage can be deleted, a piece standing on it or not: the delete is one id in the bulk call.
-  it('deletes one stage as a list of one id, and drops its row when the owner confirms', () => {
-    // Fails if: the single delete does not send the stage's id as a list of one, or leaves its row.
+});
+
+// Any stage can be deleted, a piece standing on it or not; the owner is told what the delete does before it asks.
+describe('StagesTab — deleting a stage', () => {
+  it('asks how many pieces stand on the stage before it asks to delete it', async () => {
+    // Fails if: the confirmation opens without reading the count first, or the delete is not sent as a list of the one id.
+    const countProductionStagePieces = vi.fn(() => of({ pieces: 5, onOpenOrders: 2 }));
     const deleteProductionStages = vi.fn(() => of(1));
     const confirmDelete = vi.fn();
-    const tab = render(STAGES, { deleteProductionStages, confirmDelete });
+    const tab = render(STAGES, { countProductionStagePieces, deleteProductionStages, confirmDelete });
 
-    tab.remove(STAGES[1]);
-    expect(deleteProductionStages).not.toHaveBeenCalled();
+    await tab.confirmRemoval(STAGES[0]);
 
+    expect(countProductionStagePieces).toHaveBeenCalledWith({ stageIds: [1] });
+    expect(confirmDelete).toHaveBeenCalledTimes(1);
     const [operation, options] = confirmDelete.mock.calls[0] as [
       () => Observable<unknown>,
-      { onSuccess: () => void },
+      { message: string },
     ];
-    operation();
-    expect(deleteProductionStages).toHaveBeenCalledWith({ stageIds: [2] });
+    expect(options.message).toContain('orderTracking.stages.deleteMessage');
+    expect(options.message).toContain('orderTracking.stages.deleteUsage');
+    expect(deleteProductionStages).not.toHaveBeenCalled();
 
+    operation();
+    expect(deleteProductionStages).toHaveBeenCalledWith({ stageIds: [1] });
+  });
+
+  it('says no piece stands on it when none does', () => {
+    // Fails if: a stage with no piece still gets the warning about pieces losing their stage.
+    const tab = render();
+
+    const message = tab.removalMessage(STAGES[0], { pieces: 0, onOpenOrders: 0 });
+
+    expect(message).toContain('orderTracking.stages.deleteMessage');
+    expect(message).toContain('orderTracking.stages.deleteUnused');
+    expect(message).not.toContain('orderTracking.stages.deleteUsage');
+  });
+
+  it('drops the deleted row once deleted', async () => {
+    // Fails if: the deleted stage's row stays in the list, or the panel is not told the stages changed.
+    const confirmDelete = vi.fn();
+    const tab = render(STAGES, {
+      countProductionStagePieces: () => of({ pieces: 0, onOpenOrders: 0 }),
+      confirmDelete,
+    });
+    const changed = vi.fn();
+    tab.changed.subscribe(changed);
+
+    await tab.confirmRemoval(STAGES[1]);
+    const [, options] = confirmDelete.mock.calls[0] as [unknown, { onSuccess: () => void }];
     options.onSuccess();
+
     expect(tab.rows().map((row) => row.id)).toEqual([1, 3, 4]);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing when the count cannot be read, and lets the trash button go again', async () => {
+    // Fails if: a failed count still opens the confirmation, or leaves the counting flag up so the button stays off.
+    const confirmDelete = vi.fn();
+    const tab = render(STAGES, {
+      countProductionStagePieces: () => throwError(() => new Error('refused')),
+      confirmDelete,
+    });
+
+    await tab.confirmRemoval(STAGES[0]);
+
+    expect(confirmDelete).not.toHaveBeenCalled();
+    expect(tab.counting()).toBe(false);
   });
 });
