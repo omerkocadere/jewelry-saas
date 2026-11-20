@@ -810,9 +810,13 @@ public class OrderTracking : IEndpointGroup
     /// The pieces standing on a deleted stage keep its name, shown grey. No order's history or last activity changes.
     /// </remarks>
     /// <returns>How many stages were deleted.</returns>
-    internal static async Task<IResult> DeleteProductionStages(ISender sender, DeleteProductionStagesCommand command)
+    internal static async Task<IResult> DeleteProductionStages(
+        ISender sender,
+        DeleteProductionStagesCommand command,
+        CancellationToken ct
+    )
     {
-        var result = await sender.Send(command);
+        var result = await sender.Send(command, ct);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
@@ -823,10 +827,11 @@ public class OrderTracking : IEndpointGroup
     /// </remarks>
     internal static async Task<IResult> CountProductionStagePieces(
         ISender sender,
-        CountProductionStagePiecesQuery query
+        CountProductionStagePiecesQuery query,
+        CancellationToken ct
     )
     {
-        var result = await sender.Send(query);
+        var result = await sender.Send(query, ct);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

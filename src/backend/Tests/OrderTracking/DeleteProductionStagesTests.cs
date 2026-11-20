@@ -119,16 +119,21 @@ public class DeleteProductionStagesTests(SqlServerFixture fixture)
     public async Task TheDelete_WritesNoStep_AndMovesNoOrdersLastActivity()
     {
         var user = FakeCurrentUser.ATenant();
-        var (stageId, orderId, _) = await StageWithAPieceAsync(user, "P18", 1);
+        var (stageId, orderId, lineId) = await StageWithAPieceAsync(user, "P18", 1);
         TrackedOrder before;
         await using (var read = fixture.CreateContext(user))
             before = await read.TrackedOrders.Include(o => o.Events).SingleAsync(o => o.Id == orderId);
 
-        await DeleteAsync(user, stageId);
+        var result = await DeleteAsync(user, stageId);
 
         await using var after = fixture.CreateContext(user);
         var order = await after.TrackedOrders.Include(o => o.Events).SingleAsync(o => o.Id == orderId);
-        // Fails if: the delete goes through TrackedOrder.SetLinesStage or SaveChanges on the orders.
+        // Fails if: the delete does nothing (it must run, and run quietly), or goes through TrackedOrder.SetLinesStage
+        // or SaveChanges on the orders.
+        Assert.True(result.IsSuccess);
+        var piece = await PieceAsync(user, lineId);
+        Assert.Null(piece.ProductionStageId);
+        Assert.Equal("P18", piece.RetiredStageName);
         Assert.Equal(before.Events.Count, order.Events.Count);
         Assert.Equal(before.LastActivityAt, order.LastActivityAt);
         Assert.Equal(before.LastModified, order.LastModified);
@@ -174,8 +179,59 @@ public class DeleteProductionStagesTests(SqlServerFixture fixture)
     {
         var result = await DeleteAsync(FakeCurrentUser.ATenant(), int.MaxValue);
 
+        // Fails if: a delete that finds no stage answers success, or another error, instead of StageNotFound.
         Assert.True(result.IsFailure);
         Assert.Equal(OrderTrackingErrors.StageNotFound, result.Error);
+    }
+
+    /// <summary>
+    /// An old delivered order keeps where it was made, and a cancelled one too: finished orders are the reason a stage
+    /// can be deleted at all, and their pieces are not passed over.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ThePiecesOfADeliveredAndACancelledOrder_KeepTheStageName_AndLoseItsId()
+    {
+        var user = FakeCurrentUser.ATenant();
+        var reason = await fixture.CancelReasonAsync(user);
+        int stageId;
+        int deliveredLine;
+        int cancelledLine;
+        await using (var db = fixture.CreateContext(user))
+        {
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange);
+            db.ProductionStages.Add(stage);
+            var delivered = Order(1);
+            var cancelled = Order(2);
+            db.TrackedOrders.AddRange(delivered, cancelled);
+            await db.SaveChangesAsync();
+            stageId = stage.Id;
+            deliveredLine = delivered.Lines.Single().Id;
+            cancelledLine = cancelled.Lines.Single().Id;
+            // Both pieces stand on the stage before their orders are closed: a cancelled order's pieces are not moved.
+            var moved = await new SetTrackedOrderLinesStageCommandHandler(db, new FixedTimeProvider(Now)).Handle(
+                new SetTrackedOrderLinesStageCommand([deliveredLine, cancelledLine], stageId),
+                CancellationToken.None
+            );
+            Assert.Equal(new SetLinesStageResult(2, 0), moved.Value);
+            delivered.RecordShipment(new OrderShipment("DHL", "1", null, Now, Now.AddDays(1)), Now);
+            cancelled.Cancel(Now, reason);
+            await db.SaveChangesAsync();
+            Assert.Equal(TrackedOrderStatus.Delivered, delivered.Status);
+            Assert.Equal(TrackedOrderStatus.Cancelled, cancelled.Status);
+        }
+
+        var result = await DeleteAsync(user, stageId);
+
+        // Fails if: the bulk update is narrowed to open orders (a finished order's piece would keep the id of a stage
+        // that is gone, and the FK would refuse the delete), or it drops StageSetAt.
+        Assert.True(result.IsSuccess);
+        foreach (var lineId in new[] { deliveredLine, cancelledLine })
+        {
+            var piece = await PieceAsync(user, lineId);
+            Assert.Null(piece.ProductionStageId);
+            Assert.Equal("P18", piece.RetiredStageName);
+            Assert.Equal(Now, piece.StageSetAt);
+        }
     }
 
     [RequiresDockerFact]
@@ -201,8 +257,8 @@ public class DeleteProductionStagesTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The confirmation's numbers are pieces as the list ticks them (lines, not quantities) and those on open orders — a
-    /// delivered or cancelled order's piece is counted in the first and not in the second.
+    /// The confirmation's numbers are pieces as the list ticks them (lines, not quantities) and those on open orders —
+    /// a delivered or cancelled order's piece is counted in the first and not in the second.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheCount_IsPieces_AndThoseOnOpenOrders()
@@ -259,8 +315,12 @@ public class DeleteProductionStagesTests(SqlServerFixture fixture)
         deleting.TestValidate(new DeleteProductionStagesCommand([3])).ShouldNotHaveAnyValidationErrors();
 
         counting.TestValidate(new CountProductionStagePiecesQuery([])).ShouldHaveValidationErrorFor(x => x.StageIds);
-        counting.TestValidate(new CountProductionStagePiecesQuery(tooMany)).ShouldHaveValidationErrorFor(x => x.StageIds);
-        counting.TestValidate(new CountProductionStagePiecesQuery([3, 3])).ShouldHaveValidationErrorFor(x => x.StageIds);
+        counting
+            .TestValidate(new CountProductionStagePiecesQuery(tooMany))
+            .ShouldHaveValidationErrorFor(x => x.StageIds);
+        counting
+            .TestValidate(new CountProductionStagePiecesQuery([3, 3]))
+            .ShouldHaveValidationErrorFor(x => x.StageIds);
         counting.TestValidate(new CountProductionStagePiecesQuery([3, 0])).ShouldHaveValidationErrorFor("StageIds[1]");
         counting.TestValidate(new CountProductionStagePiecesQuery([3])).ShouldNotHaveAnyValidationErrors();
     }

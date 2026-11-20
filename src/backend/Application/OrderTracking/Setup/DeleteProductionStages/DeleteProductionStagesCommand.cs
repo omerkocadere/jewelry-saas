@@ -19,10 +19,12 @@ internal sealed class DeleteProductionStagesCommandHandler(IApplicationDbContext
             async ct =>
             {
                 // One statement for every piece on the stages: each takes its own stage's name (a correlated subquery
-                // on the tenant's stages) and leaves the stage in the same statement — SQL Server reads every right-hand
-                // side before the row changes. No order is loaded and no step recorded; StageSetAt stays as it was.
+                // on the tenant's stages) and leaves the stage in the same statement — SQL Server reads every
+                // right-hand side before the row changes. No order is loaded and no step recorded; StageSetAt stays
+                // as it was.
                 await context
-                    .TrackedOrderLines.IgnoreAutoIncludes()                    .Where(l => ids.Contains(l.ProductionStageId!.Value))
+                    .TrackedOrderLines.IgnoreAutoIncludes()
+                    .Where(l => ids.Contains(l.ProductionStageId!.Value))
                     .ExecuteUpdateAsync(
                         set =>
                             set.SetProperty(
