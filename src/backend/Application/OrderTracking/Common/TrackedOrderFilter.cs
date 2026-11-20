@@ -55,8 +55,9 @@ public interface ITrackedOrderFilter
     int[]? StageIds { get; }
 
     /// <summary>
-    /// Orders with a piece no stage has been given yet — alone, or beside <see cref="StageIds"/>: "P18 or no stage yet" is
-    /// one question, which a piece answers by being at one of them or at none.
+    /// Orders with a piece no stage has been given yet — no stage and no deleted stage's name — alone, or beside
+    /// <see cref="StageIds"/>: "P18 or no stage yet" is one question, which a piece answers by being at one of them or
+    /// at none. A piece on a deleted stage is at neither.
     /// </summary>
     bool? WithoutStage { get; }
 
@@ -384,16 +385,6 @@ internal static class TrackedOrderFilterExtensions
         filter.StageIds is { Length: > 0 } || filter.WithoutStage == true;
 
     /// <summary>
-    /// The stages a piece may stand at, "no stage yet" as a null among them: EF reads a null in the list as
-    /// <c>IS NULL</c> beside the <c>IN</c>, so the stages and "no stage yet" are alternatives of one test.
-    /// </summary>
-    private static int?[] StagesAsked(this ITrackedOrderFilter filter)
-    {
-        int?[] stages = [.. filter.StageIds ?? []];
-        return filter.WithoutStage == true ? [.. stages, null] : stages;
-    }
-
-    /// <summary>
     /// A value the tenant typed for a chain, size, figure or plating in the one spelling a piece stores it in
     /// (<see cref="OrderText.Choice"/>): "60  cm" finds the pieces holding "60 cm". Its case is left alone, since the
     /// column's collation ignores it: "kalp" finds "KALP". A blank one is no choice, as a blank box is everywhere else.
@@ -419,7 +410,8 @@ internal static class TrackedOrderFilterExtensions
         var figure = ChoiceValue(filter.Figure);
         var plating = ChoiceValue(filter.Plating);
         var narrowsStage = filter.NarrowsTheStage();
-        var stages = filter.StagesAsked();
+        int?[] stageIds = [.. filter.StageIds ?? []];
+        var withoutStage = filter.WithoutStage == true;
 
         return l =>
             (kindId == null || catalog.Any(p => p.Id == l.CatalogProductId && p.KindId == kindId))
@@ -433,7 +425,13 @@ internal static class TrackedOrderFilterExtensions
             && (size == null || l.Choices.Any(c => c.Field == LineField.Size && c.Value == size))
             && (figure == null || l.Choices.Any(c => c.Field == LineField.Figure && c.Value == figure))
             && (plating == null || l.Choices.Any(c => c.Field == LineField.Plating && c.Value == plating))
-            && (!narrowsStage || stages.Contains(l.ProductionStageId));
+            // The stages and "no stage yet" are alternatives of one test. "No stage yet" is no stage and no deleted
+            // stage's name: a piece on a deleted stage has no id either, and is not waiting to be given one.
+            && (
+                !narrowsStage
+                || stageIds.Contains(l.ProductionStageId)
+                || (withoutStage && l.ProductionStageId == null && l.RetiredStageName == null)
+            );
     }
 }
 

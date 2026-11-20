@@ -2,11 +2,8 @@ using KuyumSmart.Domain.OrderTracking;
 
 namespace KuyumSmart.Application.OrderTracking.Setup.SaveProductionStage;
 
-/// <summary>
-/// Adds a production stage ("P18", "Sevke hazır"), or changes one — retiring it keeps the pieces already on it. Answers
-/// its id.
-/// </summary>
-public sealed record SaveProductionStageCommand(int? Id, string Name, int SortOrder, StageColor Color, bool IsActive)
+/// <summary>Adds a production stage ("P18", "Sevke hazır"), or renames or recolours one. Answers its id.</summary>
+public sealed record SaveProductionStageCommand(int? Id, string Name, int SortOrder, StageColor Color)
     : ICommand<int>,
         ITenantScoped;
 
@@ -26,11 +23,11 @@ internal sealed class SaveProductionStageCommandHandler(IApplicationDbContext co
             if (found is null)
                 return Result.Failure<int>(OrderTrackingErrors.StageNotFound);
             stage = found;
-            stage.Update(name, request.SortOrder, request.Color, request.IsActive);
+            stage.Update(name, request.SortOrder, request.Color);
         }
         else
         {
-            stage = ProductionStage.Create(name, request.SortOrder, request.Color, request.IsActive);
+            stage = ProductionStage.Create(name, request.SortOrder, request.Color);
             context.ProductionStages.Add(stage);
         }
 

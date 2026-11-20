@@ -415,7 +415,7 @@ public class OrderChangesTests(SqlServerFixture fixture)
         int stageId;
         await using (var seed = fixture.CreateContext(tenant))
         {
-            var stage = ProductionStage.Create("Döküm", 1, color: StageColor.Orange, isActive: true);
+            var stage = ProductionStage.Create("Döküm", 1, color: StageColor.Orange);
             seed.ProductionStages.Add(stage);
             await seed.SaveChangesAsync();
             stageId = stage.Id;

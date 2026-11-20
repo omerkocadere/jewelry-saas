@@ -101,6 +101,12 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
     public DateTimeOffset? StageSetAt { get; private set; }
 
     /// <summary>
+    /// The name of the stage the piece stood on when the tenant deleted it — written by the delete, cleared by
+    /// <see cref="SetStage"/>, null while the stage exists (its name is read live then and follows a rename).
+    /// </summary>
+    public string? RetiredStageName { get; private set; }
+
+    /// <summary>
     /// What is written on the piece, folded for the search (<see cref="OrderSearchText"/>) — kept on the line, so a
     /// search narrowed to a kind or a product looks at that piece's letters and not at another piece of the order.
     /// </summary>
@@ -193,9 +199,17 @@ public sealed class TrackedOrderLine : BaseEntity<int>, ITenantEntity
             ExternalLineId: null
         );
 
+    /// <summary>
+    /// Whether <see cref="SetStage"/> would change nothing: the piece is on that stage, or — for none — on no stage and
+    /// holds no deleted stage's name (a name is a stage the piece still reads, and "none" clears it).
+    /// </summary>
+    internal bool IsAtStage(int? stageId) =>
+        ProductionStageId == stageId && (stageId is not null || RetiredStageName is null);
+
     internal void SetStage(int? stageId, DateTimeOffset now)
     {
         ProductionStageId = stageId;
+        RetiredStageName = null;
         StageSetAt = stageId is null ? null : now;
     }
 }

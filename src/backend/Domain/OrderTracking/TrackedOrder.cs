@@ -838,7 +838,10 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
             SetMarkedUpdated(true, now);
     }
 
-    /// <summary>Moves one line to a production stage, or clears it — the drawer's; the rule is <see cref="SetLinesStage"/>'s.</summary>
+    /// <summary>
+    /// Moves one line to a production stage, or clears it — the drawer's; the rule is <see cref="SetLinesStage"/>'s, so
+    /// clearing a piece that holds only a deleted stage's name is a step too.
+    /// </summary>
     public Result SetLineStage(int lineId, int? stageId, string? stageName, DateTimeOffset now) =>
         Lines.Any(l => l.Id == lineId)
             ? SetLinesStage([lineId], stageId, stageName, now)
@@ -956,16 +959,18 @@ public sealed class TrackedOrder : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Moves the named pieces of this order to a stage, or clears it — the list's "tick and set" — as one step naming
-    /// them; a piece already there, or not of this order, is left as it is. A stage is the tenant's to set right on any
-    /// order but a cancelled one, like everything else the tenant decides: a parcel that has left — shipped, delivered,
-    /// returned — may still hold the stage its pieces were last given, and the tenant moves it to where they ended.
+    /// them; a piece already there, or not of this order, is left as it is — a piece holding a deleted stage's name is
+    /// not at "none" (<see cref="TrackedOrderLine.IsAtStage"/>), so clearing it is a step. A stage is the tenant's to
+    /// set right on any order but a cancelled one, like everything else the tenant decides: a parcel that has left —
+    /// shipped, delivered, returned — may still hold the stage its pieces were last given, and the tenant moves it to
+    /// where they ended.
     /// </summary>
     public Result SetLinesStage(IReadOnlyCollection<int> lineIds, int? stageId, string? stageName, DateTimeOffset now)
     {
         if (Status == TrackedOrderStatus.Cancelled)
             return Result.Failure(OrderTrackingErrors.Cancelled);
 
-        var moving = Lines.Where(l => lineIds.Contains(l.Id) && l.ProductionStageId != stageId).ToList();
+        var moving = Lines.Where(l => lineIds.Contains(l.Id) && !l.IsAtStage(stageId)).ToList();
         if (moving.Count == 0)
             return Result.Success();
 

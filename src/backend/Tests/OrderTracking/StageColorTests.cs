@@ -2,7 +2,6 @@ using FluentValidation.TestHelper;
 using KuyumSmart.Application.OrderTracking.Setup.SaveProductionStage;
 using KuyumSmart.Domain.OrderTracking;
 using KuyumSmart.Tests.TestSupport;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -26,7 +25,7 @@ public class StageColorTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(user))
         {
             var added = await new SaveProductionStageCommandHandler(db).Handle(
-                new SaveProductionStageCommand(null, "Cila", 1, StageColor.Teal, true),
+                new SaveProductionStageCommand(null, "Cila", 1, StageColor.Teal),
                 CancellationToken.None
             );
             Assert.True(added.IsSuccess);
@@ -38,7 +37,7 @@ public class StageColorTests(SqlServerFixture fixture)
             Assert.Equal(StageColor.Teal, (await db.ProductionStages.SingleAsync(s => s.Id == id)).Color);
 
             var edited = await new SaveProductionStageCommandHandler(db).Handle(
-                new SaveProductionStageCommand(id, "Cila", 1, StageColor.Green, true),
+                new SaveProductionStageCommand(id, "Cila", 1, StageColor.Green),
                 CancellationToken.None
             );
             Assert.True(edited.IsSuccess);
@@ -53,11 +52,11 @@ public class StageColorTests(SqlServerFixture fixture)
     {
         var validator = new SaveProductionStageCommandValidator(new FakeLocalizer());
 
-        validator.TestValidate(new SaveProductionStageCommand(null, "P18", 0, (StageColor)99, true))
+        validator.TestValidate(new SaveProductionStageCommand(null, "P18", 0, (StageColor)99))
             .ShouldHaveValidationErrorFor(c => c.Color);
-        validator.TestValidate(new SaveProductionStageCommand(null, "P18", 0, (StageColor)0, true))
+        validator.TestValidate(new SaveProductionStageCommand(null, "P18", 0, (StageColor)0))
             .ShouldHaveValidationErrorFor(c => c.Color);
-        validator.TestValidate(new SaveProductionStageCommand(null, "P18", 0, StageColor.Cyan, true))
+        validator.TestValidate(new SaveProductionStageCommand(null, "P18", 0, StageColor.Cyan))
             .ShouldNotHaveValidationErrorFor(c => c.Color);
     }
 
@@ -69,8 +68,7 @@ public class StageColorTests(SqlServerFixture fixture)
     public async Task TheMigration_GivesAReadyToShipStageGreenAndTheOthersOrange()
     {
         await using var database = await OwnDatabase.MigratedToAsync(fixture, BeforeStageColor);
-        await ExecuteAsync(
-            database,
+        await database.ExecuteAsync(
             """
             ALTER TABLE [ProductionStages] NOCHECK CONSTRAINT ALL;
             INSERT INTO [ProductionStages] ([TenantId], [Name], [SortOrder], [IsReadyToShip], [IsActive], [Created])
@@ -85,7 +83,7 @@ public class StageColorTests(SqlServerFixture fixture)
 
         Assert.Equal(
             ["7 Sevke hazır 2", "7 Döküm 1", "8 Sevke hazır 2"],
-            await ReadAsync(database, "SELECT CONCAT([TenantId], N' ', [Name], N' ', [Color]) FROM [ProductionStages] ORDER BY [TenantId], [SortOrder]")
+            await database.ReadStringsAsync("SELECT CONCAT([TenantId], N' ', [Name], N' ', [Color]) FROM [ProductionStages] ORDER BY [TenantId], [SortOrder]")
         );
     }
 
@@ -96,13 +94,12 @@ public class StageColorTests(SqlServerFixture fixture)
         await using var database = await OwnDatabase.MigratedToAsync(fixture, BeforeStageColor);
         await using (var db = database.CreateContext(FakeCurrentUser.SuperAdmin()))
             await db.Database.GetService<IMigrator>().MigrateAsync();
-        await ExecuteAsync(
-            database,
+        await database.ExecuteAsync(
             """
             ALTER TABLE [ProductionStages] NOCHECK CONSTRAINT ALL;
-            INSERT INTO [ProductionStages] ([TenantId], [Name], [SortOrder], [Color], [IsActive], [Created])
-            VALUES (7, N'Sevke hazır', 0, 2, 1, SYSDATETIMEOFFSET()),
-                   (7, N'Döküm', 1, 6, 1, SYSDATETIMEOFFSET());
+            INSERT INTO [ProductionStages] ([TenantId], [Name], [SortOrder], [Color], [Created])
+            VALUES (7, N'Sevke hazır', 0, 2, SYSDATETIMEOFFSET()),
+                   (7, N'Döküm', 1, 6, SYSDATETIMEOFFSET());
             """
         );
 
@@ -111,27 +108,7 @@ public class StageColorTests(SqlServerFixture fixture)
 
         Assert.Equal(
             ["Sevke hazır 1", "Döküm 0"],
-            await ReadAsync(database, "SELECT CONCAT([Name], N' ', CAST([IsReadyToShip] AS int)) FROM [ProductionStages] ORDER BY [SortOrder]")
+            await database.ReadStringsAsync("SELECT CONCAT([Name], N' ', CAST([IsReadyToShip] AS int)) FROM [ProductionStages] ORDER BY [SortOrder]")
         );
-    }
-
-    private static async Task ExecuteAsync(OwnDatabase database, string sql)
-    {
-        await using var connection = new SqlConnection(database.ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new SqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    private static async Task<List<string>> ReadAsync(OwnDatabase database, string sql)
-    {
-        await using var connection = new SqlConnection(database.ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new SqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync();
-        var rows = new List<string>();
-        while (await reader.ReadAsync())
-            rows.Add(reader.GetString(0));
-        return rows;
     }
 }

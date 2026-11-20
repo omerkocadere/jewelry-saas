@@ -85,7 +85,7 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
         {
             var kolye = OrderProductKind.Create("Kolye", 1);
             db.OrderProductKinds.Add(kolye);
-            db.ProductionStages.Add(ProductionStage.Create("Cila", 1, StageColor.Orange, true));
+            db.ProductionStages.Add(ProductionStage.Create("Cila", 1, StageColor.Orange));
             await db.SaveChangesAsync();
             var aile = OrderProductGroup.Create(kolye.Id, "Aile", 1);
             db.OrderProductGroups.Add(aile);
@@ -117,6 +117,26 @@ public class GetOrderTrackingReportTests(SqlServerFixture fixture)
             report.Now.Stages
         );
         Assert.Equal(new DateOnly(2026, 10, 26), report.To);
+    }
+
+    /// <summary>A piece whose stage was deleted is over with it: the report counts it on no row, "aşamasız" included.</summary>
+    [RequiresDockerFact]
+    public async Task TheReport_ReadsAPieceOnADeletedStage_AsOnNoRow()
+    {
+        var tenant = FakeCurrentUser.ATenant();
+        await using (var db = fixture.CreateContext(tenant))
+        {
+            db.ProductionStages.Add(ProductionStage.Create("Cila", 1, StageColor.Orange));
+            var order = Order(1, "İzmir", null);
+            db.TrackedOrders.Add(order);
+            await db.SaveChangesAsync();
+            await db.OnDeletedStageAsync(order.Lines.Single().Id, "03/11 PUNTA");
+        }
+
+        var report = await ReportAsync(tenant);
+
+        // Fails if: the query stops projecting l.RetiredStageName != null into ReportLine.OnDeletedStage.
+        Assert.DoesNotContain(report.Now.Stages, s => s.StageId is null);
     }
 
     /// <summary>

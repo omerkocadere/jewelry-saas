@@ -76,6 +76,28 @@ internal sealed class OwnDatabase : IAsyncDisposable
     public ApplicationDbContext CreateContext(ICurrentUser asUser, params IInterceptor[] more) =>
         SqlServerFixture.CreateContext(ConnectionString, asUser, more);
 
+    /// <summary>Runs one statement on this database, for a test that writes rows the model no longer can.</summary>
+    public async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>The first column of every row a statement returns, as text.</summary>
+    public async Task<List<string>> ReadStringsAsync(string sql)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = new List<string>();
+        while (await reader.ReadAsync())
+            rows.Add(reader.GetString(0));
+        return rows;
+    }
+
     public async ValueTask DisposeAsync()
     {
         try

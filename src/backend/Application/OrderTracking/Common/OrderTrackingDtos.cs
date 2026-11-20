@@ -7,7 +7,14 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 /// <summary>One piece of an order, with what the tenant decided about its product.</summary>
 /// <param name="ThumbnailUrl">The product's picture, small — null when the tenant's store is not known yet.</param>
 /// <param name="Fulfilment">From the catalogue: picked off the shelf or drawn for the order. Null when not decided.</param>
-/// <param name="StageColor">The colour the tenant gave the piece's stage; null with no stage.</param>
+/// <param name="StageId">The piece's stage; null with none, and after the tenant deleted its stage.</param>
+/// <param name="StageName">
+/// The piece's stage, read live so a rename follows; after the stage was deleted, the name the piece kept, with no
+/// stage id and no colour. Null only for a piece with no stage at all.
+/// </param>
+/// <param name="StageColor">
+/// The colour the tenant gave the piece's stage; null with no stage, and for a deleted one.
+/// </param>
 /// <param name="StageSetAt">When the piece entered its stage — "P18 · 18.10".</param>
 /// <param name="IsMatch">The list's filters or its letters chose this piece — the row shows why the order came.</param>
 /// <param name="Choices">
@@ -189,7 +196,7 @@ public sealed record ProductGroupDto(int Id, int KindId, string Name, int SortOr
 
 public sealed record ProductKindDto(int Id, string Name, int SortOrder, IReadOnlyList<ProductGroupDto> Groups);
 
-public sealed record ProductionStageDto(int Id, string Name, int SortOrder, StageColor Color, bool IsActive);
+public sealed record ProductionStageDto(int Id, string Name, int SortOrder, StageColor Color);
 
 /// <summary>Which line column a web-shop variant type fills, and how many catalogue products carry it.</summary>
 public sealed record VariantMappingDto(int Id, string VariantTypeName, LineField Field, int ProductCount);

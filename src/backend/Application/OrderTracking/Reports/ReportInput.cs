@@ -53,6 +53,10 @@ public sealed record ReportWindow(DateOnly From, DateOnly To)
 
 /// <summary>A piece of an order, as much of it as the report reads.</summary>
 /// <param name="Platings">Every plating the piece holds, in the order it was picked; empty for one with none written.</param>
+/// <param name="OnDeletedStage">
+/// The tenant deleted the stage the piece stood on (it holds the stage's name and no stage id): that stage's work is
+/// over, so the report counts the piece in no stage row.
+/// </param>
 public sealed record ReportLine(
     int? CatalogProductId,
     string ProductName,
@@ -61,7 +65,8 @@ public sealed record ReportLine(
     decimal LineTotal,
     IReadOnlyList<string> Platings,
     int? StageId,
-    DateTimeOffset? StageSetAt
+    DateTimeOffset? StageSetAt,
+    bool OnDeletedStage = false
 );
 
 /// <summary>An order, as much of it as the report reads.</summary>

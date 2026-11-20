@@ -21,8 +21,9 @@ public class OrderTrackingReportBuilderTests
         string name = "Harf Kolye",
         string[]? platings = null,
         int? stageId = null,
-        DateTimeOffset? stageSetAt = null
-    ) => new(productId, name, null, quantity, total, platings ?? [], stageId, stageSetAt);
+        DateTimeOffset? stageSetAt = null,
+        bool onDeletedStage = false
+    ) => new(productId, name, null, quantity, total, platings ?? [], stageId, stageSetAt, onDeletedStage);
 
     private static int _nextId;
 
@@ -474,6 +475,26 @@ public class OrderTrackingReportBuilderTests
                 new ReportStageDto(1, "Sevke hazır", 0, null),
                 new ReportStageDto(null, null, 2, null),
             ],
+            report.Now.Stages
+        );
+    }
+
+    /// <summary>A piece whose stage was deleted is over with it: counted in no row, not even the unstaged one.</summary>
+    [Fact]
+    public void Stages_CountAPieceOnADeletedStage_InNoRow()
+    {
+        var report = Build(
+            new ReportInput(
+                [Order(lines: [Line(onDeletedStage: true), Line()])],
+                [],
+                [new ReportStage(1, "Cila")],
+                null
+            )
+        );
+
+        // Fails if: the "aşamasız" row still sums every line with no StageId.
+        Assert.Equal(
+            [new ReportStageDto(1, "Cila", 0, null), new ReportStageDto(null, null, 1, null)],
             report.Now.Stages
         );
     }

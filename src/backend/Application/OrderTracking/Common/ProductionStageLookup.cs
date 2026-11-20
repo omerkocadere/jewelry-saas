@@ -6,10 +6,10 @@ namespace KuyumSmart.Application.OrderTracking.Common;
 internal static class ProductionStageLookup
 {
     /// <summary>
-    /// The stage's name, or none when the stage is cleared. A retired stage keeps the lines already on it, and takes no
-    /// new ones.
+    /// The stage's name, or none when the stage is cleared; an id the tenant has no stage for — never had, or deleted
+    /// since — is refused.
     /// </summary>
-    public static async Task<Result<string?>> ActiveNameAsync(
+    public static async Task<Result<string?>> NameAsync(
         IApplicationDbContext context,
         int? stageId,
         CancellationToken cancellationToken
@@ -19,7 +19,7 @@ internal static class ProductionStageLookup
             return Result.Success<string?>(null);
 
         var name = await context
-            .ProductionStages.Where(s => s.Id == id && s.IsActive)
+            .ProductionStages.Where(s => s.Id == id)
             .Select(s => s.Name)
             .FirstOrDefaultAsync(cancellationToken);
         return name is null ? Result.Failure<string?>(OrderTrackingErrors.StageNotFound) : Result.Success<string?>(name);

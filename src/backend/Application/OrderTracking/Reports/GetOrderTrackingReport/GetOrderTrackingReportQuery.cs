@@ -63,7 +63,8 @@ internal sealed class GetOrderTrackingReportQueryHandler(IApplicationDbContext c
                             .Select(c => c.Value)
                             .ToList(),
                         l.ProductionStageId,
-                        l.StageSetAt
+                        l.StageSetAt,
+                        l.RetiredStageName != null
                     ))
                     .ToList()
             ))

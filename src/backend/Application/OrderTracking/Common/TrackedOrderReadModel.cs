@@ -283,7 +283,9 @@ internal sealed class TrackedOrderReadModel
             line.ChoicesInOrder(),
             line.FontByImage,
             stage?.Id,
-            stage?.Name,
+            // The one place a piece's stage name is made: a deleted stage leaves its name on the piece, and no id or
+            // colour.
+            stage?.Name ?? line.RetiredStageName,
             stage?.Color,
             catalog.Fulfilment,
             catalog.KindName,

@@ -23,7 +23,7 @@ internal sealed class SetTrackedOrderLinesStageCommandHandler(IApplicationDbCont
         CancellationToken cancellationToken
     )
     {
-        var stageName = await ProductionStageLookup.ActiveNameAsync(context, request.StageId, cancellationToken);
+        var stageName = await ProductionStageLookup.NameAsync(context, request.StageId, cancellationToken);
         if (stageName.IsFailure)
             return Result.Failure<SetLinesStageResult>(stageName.Error);
 

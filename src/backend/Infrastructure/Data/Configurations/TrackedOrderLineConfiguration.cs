@@ -15,6 +15,7 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(l => l.ImageId).HasMaxLength(TrackedOrder.ExternalIdMaxLength);
         builder.Property(l => l.UnitPrice).HasPrecision(18, 2);
         builder.Property(l => l.Personalization).HasMaxLength(TrackedOrderLine.PersonalizationMaxLength);
+        builder.Property(l => l.RetiredStageName).HasMaxLength(ProductionStage.NameMaxLength);
         // Folded before it is stored and compared exactly, as the order's own key is (TrackedOrderConfiguration).
         builder
             .Property(l => l.SearchKey)
@@ -60,7 +61,8 @@ public sealed class TrackedOrderLineConfiguration : IEntityTypeConfiguration<Tra
             .HasPrincipalKey(p => new { p.TenantId, p.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
-        // A stage is retired, not deleted, while a line stands on it.
+        // A stage is deleted at any time, but the delete moves its pieces off first (DeleteProductionStagesCommand), so
+        // the key stays Restrict: nothing else may remove a stage a piece stands on.
         builder
             .HasOne<ProductionStage>()
             .WithMany()

@@ -80,8 +80,8 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         var kolye = OrderProductKind.Create("Kolye", 1);
         var bileklik = OrderProductKind.Create("Bileklik", 2);
         db.OrderProductKinds.AddRange(kolye, bileklik);
-        var workshop = ProductionStage.Create("Atölyede", 1, StageColor.Orange, true);
-        var polish = ProductionStage.Create("Cilada", 2, StageColor.Blue, true);
+        var workshop = ProductionStage.Create("Atölyede", 1, StageColor.Orange);
+        var polish = ProductionStage.Create("Cilada", 2, StageColor.Blue);
         db.ProductionStages.AddRange(workshop, polish);
         await db.SaveChangesAsync();
 
@@ -1192,6 +1192,27 @@ public class TrackedOrderListFilterTests(SqlServerFixture fixture)
         Assert.DoesNotContain("ProductionStageId", Sql(new() { StageIds = [] }));
         Assert.Contains("ProductionStageId", Sql(new() { StageIds = [tenant.Workshop] }));
         Assert.Contains("ProductionStageId", Sql(new() { WithoutStage = true }));
+        Assert.Contains("RetiredStageName", Sql(new() { WithoutStage = true }));
+    }
+
+    /// <summary>A piece whose stage was deleted is not "no stage yet": it reads the stage's name, with no colour.</summary>
+    [RequiresDockerFact]
+    public async Task APieceOnADeletedStage_IsNotStageless_AndReadsTheName()
+    {
+        var tenant = await TenantAsync();
+        int necklace;
+        await using (var write = fixture.CreateContext(tenant.User))
+        {
+            var emel = await write.TrackedOrders.Include(o => o.Lines).SingleAsync(o => o.Number == 1);
+            necklace = emel.Lines.Single(l => l.CatalogProductId == tenant.TasmaKolye).Id;
+            await write.OnDeletedStageAsync(necklace, "03/11 PUNTA");
+        }
+
+        // Fails if: the filter's "no stage yet" still reads ProductionStageId alone.
+        Assert.Equal("2", await NumbersAsync(tenant, new() { WithoutStage = true, ProductKindId = tenant.Kolye }));
+        // Fails if: TrackedOrderReadModel.Line drops the fallback to RetiredStageName.
+        var line = (await ListAsync(tenant, new())).Single(o => o.Number == 1).Lines.Single(l => l.Id == necklace);
+        Assert.Equal(("03/11 PUNTA", (int?)null, (StageColor?)null), (line.StageName, line.StageId, line.StageColor));
     }
 
     /// <summary>The row leads with the piece it was found by, so the screen shows why it came.</summary>

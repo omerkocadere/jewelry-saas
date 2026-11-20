@@ -45,7 +45,7 @@ internal sealed class GetOrderTrackingSetupQueryHandler(
             // them.
             .OrderBy(s => s.Name)
             .ThenBy(s => s.Id)
-            .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.Color, s.IsActive))
+            .Select(s => new ProductionStageDto(s.Id, s.Name, s.SortOrder, s.Color))
             .ToListAsync(cancellationToken);
 
         // A tenant that never chose a cancel reason starts with the defaults — a cancel is picked from the list.

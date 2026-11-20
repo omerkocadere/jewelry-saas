@@ -19,7 +19,7 @@ internal sealed class SetTrackedOrderLineStageCommandHandler(IApplicationDbConte
         if (order is null)
             return Result.Failure(OrderTrackingErrors.OrderNotFound);
 
-        var stageName = await ProductionStageLookup.ActiveNameAsync(context, request.StageId, cancellationToken);
+        var stageName = await ProductionStageLookup.NameAsync(context, request.StageId, cancellationToken);
         if (stageName.IsFailure)
             return stageName;
 

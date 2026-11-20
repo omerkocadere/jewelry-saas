@@ -41,7 +41,7 @@ public class DeleteProductionStageTests(SqlServerFixture fixture)
         int stageId;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("Deneme", 1, StageColor.Orange, true);
+            var stage = ProductionStage.Create("Deneme", 1, StageColor.Orange);
             db.ProductionStages.Add(stage);
             await db.SaveChangesAsync();
             stageId = stage.Id;
@@ -67,7 +67,7 @@ public class DeleteProductionStageTests(SqlServerFixture fixture)
         int stageId;
         await using (var db = fixture.CreateContext(user))
         {
-            var stage = ProductionStage.Create("P18", 1, StageColor.Orange, true);
+            var stage = ProductionStage.Create("P18", 1, StageColor.Orange);
             db.ProductionStages.Add(stage);
             var order = Order(1);
             db.TrackedOrders.Add(order);
@@ -101,10 +101,10 @@ public class DeleteProductionStageTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(user))
         {
             db.ProductionStages.AddRange(
-                ProductionStage.Create("P18", 0, StageColor.Orange, true),
-                ProductionStage.Create("Çizimde", 1, StageColor.Orange, true),
-                ProductionStage.Create("Gecikti aranıp onay alınacak", 2, StageColor.Orange, true),
-                ProductionStage.Create("Cilada", 3, StageColor.Orange, true)
+                ProductionStage.Create("P18", 0, StageColor.Orange),
+                ProductionStage.Create("Çizimde", 1, StageColor.Orange),
+                ProductionStage.Create("Gecikti aranıp onay alınacak", 2, StageColor.Orange),
+                ProductionStage.Create("Cilada", 3, StageColor.Orange)
             );
             await db.SaveChangesAsync();
         }

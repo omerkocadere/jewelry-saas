@@ -259,7 +259,7 @@ public static class OrderTrackingReportBuilder
 
     /// <summary>
     /// Every stage the tenant has, by name, with the pieces of open orders on it; then the pieces on none, when there
-    /// are any.
+    /// are any. A piece on a deleted stage is in no row: that stage's work is over, and it is not "none" either.
     /// </summary>
     private static List<ReportStageDto> Stages(
         IReadOnlyList<ReportLine> lines,
@@ -285,7 +285,7 @@ public static class OrderTrackingReportBuilder
             })
             .ToList();
 
-        var unstaged = byStage[null].Sum(l => l.Quantity);
+        var unstaged = byStage[null].Where(l => !l.OnDeletedStage).Sum(l => l.Quantity);
         if (unstaged > 0)
             rows.Add(new ReportStageDto(null, null, unstaged, null));
 
