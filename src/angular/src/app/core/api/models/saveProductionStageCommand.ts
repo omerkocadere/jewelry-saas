@@ -13,5 +13,4 @@ export interface SaveProductionStageCommand {
   name: string;
   sortOrder: number;
   color: StageColor;
-  isActive: boolean;
 }

@@ -11,6 +11,8 @@ import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PhonePipe } from '@shared/phone';
 import { TranslocoService } from '@jsverse/transloco';
+import { providePrimeNG } from 'primeng/config';
+import { Tag } from 'primeng/tag';
 import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { OrderDetail } from './order-detail';
@@ -106,6 +108,7 @@ async function render(held = detail(), drawn = false) {
               CancelDialogStub,
               CallBackDialogStub,
               CompareDialogStub,
+              Tag,
             ],
             schemas: [NO_ERRORS_SCHEMA],
           },
@@ -114,6 +117,7 @@ async function render(held = detail(), drawn = false) {
   );
   TestBed.configureTestingModule({
     providers: [
+      providePrimeNG({}),
       provideRouter([]),
       provideTranslocoTesting(),
       {
@@ -712,8 +716,8 @@ describe('OrderDetail — "Güncelle"', () => {
 });
 
 describe('OrderDetail — a piece\'s stage', () => {
-  /** An order of one piece at "P18", drawn whole, standing where the case says. */
-  const onePiece = (status: string) =>
+  /** An order of one piece at "P18", drawn whole, standing where the case says; `piece` changes the piece. */
+  const onePiece = (status: string, piece: Record<string, unknown> = {}) =>
     cancelledOrder(
       {},
       {
@@ -732,6 +736,7 @@ describe('OrderDetail — a piece\'s stage', () => {
             stageId: 4,
             stageName: 'P18',
             stageSetAt: '2026-10-18T09:00:00Z',
+            ...piece,
           },
         ],
       },
@@ -757,5 +762,30 @@ describe('OrderDetail — a piece\'s stage', () => {
 
     expect(picker(root)).toBeNull();
     expect(root.textContent).toContain('P18');
+  });
+
+  // The owner deleted the stage: the piece keeps its name and the day, grey, and the picker stays to give it another.
+  it("shows a deleted stage's name as a grey tag beside the picker", async () => {
+    // Fails if: the drawer reads a deleted stage's piece as having none.
+    const gone = { stageId: null, stageName: '03/11 PUNTA', stageSetAt: '2026-11-03T12:00:00Z' };
+    const { fixture } = await render(onePiece('Open', gone), true);
+    const root: HTMLElement = fixture.nativeElement;
+
+    const tag = [...root.querySelectorAll('p-tag')].find((chip) =>
+      chip.textContent?.includes('03/11 PUNTA'),
+    );
+    expect(tag).toBeDefined();
+    expect(tag!.outerHTML).toContain('p-tag-secondary');
+    expect(tag!.parentElement!.textContent).toContain('03.11');
+    expect(picker(root)).not.toBeNull();
+  });
+
+  // A piece standing on a stage shows it in the picker, not as a second tag beside it.
+  it('draws no tag for a piece that stands on a stage', async () => {
+    // Fails if: the grey tag is drawn for every piece with a name, not only one whose stage is gone.
+    const { fixture } = await render(onePiece('Open'), true);
+
+    const tags = [...(fixture.nativeElement as HTMLElement).querySelectorAll('p-tag')];
+    expect(tags.some((chip) => chip.textContent?.includes('P18'))).toBe(false);
   });
 });

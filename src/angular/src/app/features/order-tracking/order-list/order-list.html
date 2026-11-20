@@ -309,15 +309,11 @@
         [showClear]="true"
         fluid
       />
-      <!-- Several stages at once: a batch's "punta" days are one stage each, and what is in the workshop is all of them.
-           The stages no longer in use are listed too, under a heading — pieces still stand on them. -->
+      <!-- Several stages at once: a batch's "punta" days are one stage each, and what is in the workshop is all of them. -->
       <p-select
         [multiple]="true"
         [formField]="filterForm.stageIds"
-        [options]="stageFilterOptions()"
-        [group]="stagesGrouped()"
-        optionGroupLabel="label"
-        optionGroupChildren="items"
+        [options]="stageOptions()"
         optionLabel="name"
         optionValue="id"
         [filter]="true"
@@ -331,20 +327,8 @@
       >
         <!-- The default is every name joined, cut off by the box's edge: the count says more. -->
         <ng-template #selectedItem>{{ stagesLabel(filterForm.stageIds().value()) }}</ng-template>
-        <!-- "No stage yet" is always there to pick; with no stage set up it is the only one, and says why. The stages
-             no longer in use stay out of the list until asked for here. -->
+        <!-- "No stage yet" is always there to pick; with no stage set up it is the only one, and says why. -->
         <ng-template #footer>
-          @if (hasRetiredStages()) {
-            <div class="flex items-center gap-2 px-3 py-2 text-sm">
-              <p-toggleswitch
-                inputId="ot-show-retired-stages"
-                [ngModel]="stagesGrouped()"
-                (ngModelChange)="retiredStagesAsked.set($event)"
-                [disabled]="holdsRetiredStage()"
-              />
-              <label for="ot-show-retired-stages">{{ t('orderTracking.list.stageShowRetired') }}</label>
-            </div>
-          }
           @if (!anyStage()) {
             <div class="px-3 pb-2">
               <ng-container
@@ -887,12 +871,13 @@
   </ng-template>
 
   <!-- A piece's stage, with the day it entered it ("P18 · 18.10"). An open order's piece with none says so; a piece of an
-       order that has left shows its last stage, or nothing. -->
+       order that has left shows its last stage, or nothing. A stage the owner deleted leaves its name on the piece, in
+       grey. -->
   <ng-template #pieceStage let-line let-order="order">
     @if (line.stageName || order.status === 'Open') {
       <span class="inline-flex flex-wrap items-center gap-1.5 self-start">
         @if (line.stageName) {
-          @let look = stageTag(line.stageColor);
+          @let look = pieceStageTag(line);
           <p-tag [value]="line.stageName" [severity]="look.severity" [pt]="look.pt" />
           @if (line.stageSetAt) {
             <span class="text-muted-color text-sm tabular-nums">{{

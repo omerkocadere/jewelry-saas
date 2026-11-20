@@ -43,11 +43,8 @@ interface Internals {
   phoneSort: Signal<string | undefined>;
   setPhoneSort(key: string): void;
   callOptions: Signal<{ label: string; value: string }[]>;
-  stagesGrouped: Signal<boolean>;
-  hasRetiredStages: Signal<boolean>;
-  holdsRetiredStage: Signal<boolean>;
-  retiredStagesAsked: WritableSignal<boolean>;
-  stageFilterOptions: Signal<({ id: number } | { label: string; items: { id: number }[] })[]>;
+  stageOptions: Signal<{ id: number; name: string }[]>;
+  anyStage: Signal<boolean>;
   stagesLabel(ids: number[]): string;
   chainTypeOptions: Signal<{ label: string; value: string }[]>;
   sizeOptions: Signal<{ label: string; value: string }[]>;
@@ -74,7 +71,7 @@ function render({
   /** The tenant's DHL switch; left out, the setup has not been read yet. */
   dhlOn?: boolean;
   /** The tenant's production stages; given, the setup has been read, with the DHL switch off unless `dhlOn` says so. */
-  stages?: { id: number; name: string; isActive: boolean }[];
+  stages?: { id: number; name: string }[];
   /** The tenant's ready-made order notes; given, the setup has been read, as with `stages`. */
   orderNotes?: string[];
 } = {}) {
@@ -285,9 +282,9 @@ describe('OrderList — the status and DHL filters', () => {
 
 describe('OrderList — the stage filter', () => {
   const STAGES = [
-    { id: 3, name: '02/11 PUNTA', isActive: true },
-    { id: 5, name: '03/11 PUNTA', isActive: true },
-    { id: 9, name: 'ESKİ PUNTA', isActive: false },
+    { id: 3, name: '02/11 PUNTA' },
+    { id: 5, name: '03/11 PUNTA' },
+    { id: 9, name: 'ESKİ PUNTA' },
   ];
 
   const asked = (query: Params) => {
@@ -341,45 +338,27 @@ describe('OrderList — the stage filter', () => {
 
   const ids = (options: unknown[]) => options.map((stage) => (stage as { id: number }).id);
 
-  // A tenant adds stages every day and soon has hundreds: the ones out of use stay out of the box until asked for.
-  it('lists only the stages in use, and says there are old ones to show', () => {
-    const list = render({ stages: STAGES });
-
-    expect(list.hasRetiredStages()).toBe(true);
-    expect(list.stagesGrouped()).toBe(false);
-    expect(ids(list.stageFilterOptions())).toEqual([0, 3, 5]);
+  // No stage is turned off any more: a deleted one is gone, so the box holds "no stage yet" and every stage there is.
+  it('offers "no stage yet" and every stage, in one list', () => {
+    // Fails if: a stage is still filtered out of the box.
+    expect(ids(render({ stages: STAGES }).stageOptions())).toEqual([0, 3, 5, 9]);
   });
 
-  // Pieces still stand on a stage out of use: asked for, it is findable, under a heading of its own.
-  it('lists a stage out of use under a heading of its own once asked for', () => {
-    const list = render({ stages: STAGES });
-    list.retiredStagesAsked.set(true);
+  // The stage filter's footer says why the box is empty only when the tenant has no stage at all.
+  it('has a stage to offer as soon as the tenant has one', () => {
+    // Fails if: anyStage reads a flag the stages no longer carry, or is true for an empty list.
+    expect(render({ stages: STAGES }).anyStage()).toBe(true);
 
-    expect(list.stagesGrouped()).toBe(true);
-    const [open, retired] = list.stageFilterOptions() as {
-      label: string;
-      items: { id: number }[];
-    }[];
-    expect(open.items.map((stage) => stage.id)).toEqual([0, 3, 5]);
-    expect(retired.items.map((stage) => stage.id)).toEqual([9]);
+    TestBed.resetTestingModule();
+    expect(render({ stages: [] }).anyStage()).toBe(false);
   });
 
-  // A link, or a pick made while they were shown: a box that counts a stage it cannot list would read wrong.
-  it('keeps the old stages in the box while the filter holds one, asked for or not', () => {
-    const list = render({ stages: STAGES, query: { stage: '9' } });
-
-    expect(list.holdsRetiredStage()).toBe(true);
-    expect(list.retiredStagesAsked()).toBe(false);
-    expect(list.stagesGrouped()).toBe(true);
-  });
-
-  it('has no old stages to show when every stage is in use', () => {
-    const plain = render({ stages: STAGES.filter((stage) => stage.isActive) });
-    plain.retiredStagesAsked.set(true);
-
-    expect(plain.hasRetiredStages()).toBe(false);
-    expect(plain.stagesGrouped()).toBe(false);
-    expect(ids(plain.stageFilterOptions())).toEqual([0, 3, 5]);
+  // A link sent before a stage was deleted still names its id.
+  it('reads a stage the address names but the tenant deleted as a count', () => {
+    // Fails if: the closed box goes blank for an id no stage has.
+    expect(render({ stages: STAGES, query: { stage: '77' } }).stagesLabel([77])).toBe(
+      'orderTracking.list.stagesPicked',
+    );
   });
 
   it('says the one stage by its name, and several by their count', () => {
@@ -1123,6 +1102,38 @@ describe('OrderList — a phone row', () => {
     expect(pieceOnPhone('Kolye 3').classList).toContain('border-primary');
     expect(pieceOnPhone('Kolye 1').classList).not.toContain('border-s-4');
     expect(document.querySelector('.border-accent-info')).toBeNull();
+  });
+
+  // A deleted stage's name stays on its pieces, grey: the colour the stage had went with it. A piece still standing on a
+  // stage wears the colour the tenant gave it.
+  it("draws a deleted stage's name as a grey tag, and a stage in its own colour", async () => {
+    // Fails if: the piece's tag reads the colour of a stage the piece no longer stands on.
+    const order = {
+      ...sold,
+      lines: [
+        {
+          ...pieceOf(1, false),
+          stageId: null,
+          stageName: '03/11 PUNTA',
+          stageColor: 'Green',
+          stageSetAt: '2026-11-03T09:00:00Z',
+        },
+        {
+          ...pieceOf(2, false),
+          stageId: 4,
+          stageName: 'P18',
+          stageColor: 'Green',
+          stageSetAt: '2026-10-18T09:00:00Z',
+        },
+      ],
+    } as unknown as TrackedOrderListItemDto;
+    await renderOnPhone(undefined, undefined, [order]);
+
+    const tag = (name: string) =>
+      [...document.querySelectorAll('p-tag')].find((chip) => chip.textContent?.includes(name))!;
+    expect(tag('03/11 PUNTA').outerHTML).toContain('p-tag-secondary');
+    expect(tag('03/11 PUNTA').outerHTML).not.toContain('p-tag-success');
+    expect(tag('P18').outerHTML).toContain('p-tag-success');
   });
 
   // A phone has no column heads to click, so it sorts by a choice of its own; the desk keeps its heads.

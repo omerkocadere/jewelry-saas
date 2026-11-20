@@ -537,7 +537,7 @@
                     <p-select
                       [ngModel]="line.stageId"
                       (ngModelChange)="setStage(line, $event)"
-                      [options]="stagesFor(line.stageId)"
+                      [options]="stageOptions()"
                       optionLabel="name"
                       optionValue="id"
                       [filter]="true"
@@ -550,6 +550,18 @@
                       [disabled]="movingLine() === line.id"
                       class="w-full sm:w-72"
                     />
+                    @if (line.stageId === null && line.stageName) {
+                      <!-- The owner deleted the stage: the piece keeps its name and the day, in grey. The picker above
+                           gives it another, or none. -->
+                      <span class="inline-flex flex-wrap items-center gap-1.5">
+                        <p-tag [value]="line.stageName" severity="secondary" />
+                        @if (line.stageSetAt) {
+                          <span class="text-muted-color text-sm tabular-nums">{{
+                            line.stageSetAt | date: 'dd.MM'
+                          }}</span>
+                        }
+                      </span>
+                    }
                     @if (line.stageSetAt) {
                       <!-- "P18" is the punta of the 18th: the day the piece entered its stage. -->
                       <span class="text-muted-color text-sm">{{

@@ -7,7 +7,9 @@ import {
   dhlConflictIsUrgent,
   kindSeverity,
   parcelHasLeft,
+  pieceStageTag,
   setAttributes,
+  stageTag,
   type ChoiceSlot,
 } from './order-labels';
 
@@ -16,6 +18,21 @@ describe('kindSeverity', () => {
   it('is grey for a resend after a return and orange for a repair', () => {
     expect(kindSeverity('ResendAfterReturn')).toBe('secondary');
     expect(kindSeverity('Repair')).toBe('warn');
+  });
+});
+
+// A stage that was deleted is no stage's colour any more: its name stays on the piece, drawn in the neutral grey.
+describe('pieceStageTag', () => {
+  it('draws a deleted stage grey, whatever colour it had', () => {
+    // Fails if: pieceStageTag falls back to stageTag(null), which is orange.
+    expect(pieceStageTag({ stageId: null, stageColor: null })).toEqual({ severity: 'secondary' });
+    // Fails if: the colour of a stage the piece no longer stands on is still read.
+    expect(pieceStageTag({ stageId: null, stageColor: 'Teal' })).toEqual({ severity: 'secondary' });
+  });
+
+  it('draws a stage in the colour the tenant gave it', () => {
+    // Fails if: the colour is dropped for a piece that stands on a stage.
+    expect(pieceStageTag({ stageId: 4, stageColor: 'Teal' })).toEqual(stageTag('Teal'));
   });
 });
 

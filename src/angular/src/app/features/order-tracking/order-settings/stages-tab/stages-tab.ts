@@ -13,10 +13,8 @@ import { ButtonDirective } from 'primeng/button';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
-import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { ToggleSwitch } from 'primeng/toggleswitch';
 import { turkishOrder } from '../../note-choices';
 import { STAGE_COLORS, stageTag } from '../../order-labels';
 
@@ -31,9 +29,6 @@ const fold = (text: string): string =>
     .replace(/\p{M}/gu, '')
     .replaceAll('ı', 'i');
 
-/** Which of the two lists the tab shows: the stages in use, or the ones turned off. */
-type StageView = 'active' | 'retired';
-
 /** How many stages a page of the table holds. */
 const PAGE_SIZE = 25;
 
@@ -43,10 +38,10 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
 /**
  * The steps a piece goes through before it ships, named as the tenant names them — "Hazırlanıyor", the
  * workshop "P18", "Sevke hazır". Each has the colour its tag wears in the order list, the owner's to pick — only a
- * colour, nothing reads it. A stage added by mistake is deleted; one a piece stands on is retired instead — the server
- * refuses its delete and says so — so the pieces already on it still read.
+ * colour, nothing reads it. Any stage can be deleted, a piece standing on it or not: the pieces keep its name, shown
+ * grey, so an old order still reads where it was made.
  *
- * <p><b>A switch or a colour saves as it is tapped; a name saves when the owner says so.</b> Each is one decision. A name
+ * <p><b>A colour saves as it is tapped; a name saves when the owner says so.</b> Each is one decision. A name
  * is typed, and a half-typed or mistyped one must not be stored on its way past the box: it waits for "Kaydet"
  * (or Enter), and "İptal" (or Escape) gives the stored one back.</p>
  *
@@ -63,29 +58,17 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
     InputText,
     NgTemplateOutlet,
     Select,
-    SelectButton,
     SIGNAL_FORM,
     TableModule,
     Tag,
-    ToggleSwitch,
   ],
   template: `
-    <!-- Narrow, as the variant tab's list is: a name, its colour and its switch read as one line, each under the
-         heading that names it instead of a label repeated on every row. -->
+    <!-- Narrow, as the variant tab's list is: a name and its colour read as one line, each under the heading that
+         names it instead of a label repeated on every row. -->
     <div class="@container flex max-w-3xl flex-col gap-3">
       <p class="text-muted-color text-sm">{{ t('orderTracking.stages.help') }}</p>
-      <!-- A tenant turns stages on and off all the time and soon holds hundreds: the ones in use are the short list, the
-           ones turned off wait in the other, and the box finds one by name in either. -->
+      <!-- A tenant adds stages every day and soon holds hundreds: the box finds one by name. -->
       <div class="flex flex-wrap items-center gap-2">
-        <p-selectbutton
-          [options]="viewOptions()"
-          optionLabel="label"
-          optionValue="value"
-          size="small"
-          [ngModel]="view()"
-          (ngModelChange)="view.set($event)"
-          [allowEmpty]="false"
-        />
         <input
           pInputText
           type="search"
@@ -118,10 +101,6 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
               {{ t('orderTracking.stages.color')
               }}<app-explain key="orderTracking.stages.explain.color" />
             </th>
-            <th scope="col" class="w-20 text-center sm:w-28">
-              {{ t('orderTracking.stages.active')
-              }}<app-explain key="orderTracking.stages.explain.active" />
-            </th>
             <th scope="col" class="w-px">
               <span class="sr-only">{{ t('orderTracking.stages.delete') }}</span>
             </th>
@@ -137,7 +116,6 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
                   pInputText
                   fluid
                   class="@lg:min-w-0 @lg:flex-1"
-                  [class.line-through]="!stage.isActive"
                   [ngModel]="nameOf(stage)"
                   (ngModelChange)="type(stage, $event)"
                   (keydown.enter)="rename(stage)"
@@ -181,14 +159,6 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
                 [ngTemplateOutletContext]="{ $implicit: stage, where: 'beside' }"
               />
             </td>
-            <td class="text-center">
-              <p-toggleswitch
-                [ngModel]="stage.isActive"
-                (ngModelChange)="save(stage, { isActive: $event })"
-                [inputId]="'ot-active-' + stage.id"
-                [ariaLabel]="t('orderTracking.stages.active') + ': ' + stage.name"
-              />
-            </td>
             <td>
               <button
                 pButton
@@ -206,7 +176,7 @@ const lastPageStart = (count: number): number => Math.max(0, Math.floor((count -
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td colspan="4" class="text-muted-color">{{ emptyMessage() }}</td>
+            <td colspan="3" class="text-muted-color">{{ emptyMessage() }}</td>
           </tr>
         </ng-template>
       </p-table>
@@ -286,34 +256,17 @@ export class StagesTab {
    */
   readonly changed = output();
 
-  /** The list on show, and what is typed in the search box — neither is stored, both start over with the tab. */
-  protected readonly view = signal<StageView>('active');
+  /** What is typed in the search box — not stored, it starts over with the tab. */
   protected readonly search = signal('');
 
-  /** The two lists, each with how many it holds, so the one that is empty is seen to be. */
-  protected readonly viewOptions = computed(() => {
-    const retired = this.rows().filter((stage) => !stage.isActive).length;
-    return [
-      {
-        value: 'active' as const,
-        label: this.t('orderTracking.stages.viewActive', { count: this.rows().length - retired }),
-      },
-      {
-        value: 'retired' as const,
-        label: this.t('orderTracking.stages.viewRetired', { count: retired }),
-      },
-    ];
-  });
-
   /**
-   * The rows of the list on show that the search finds, in Turkish alphabetical order, as every list of stages reads —
-   * an added or renamed one takes its place, and one turned off moves to the other list.
+   * The rows the search finds, in Turkish alphabetical order, as every list of stages reads — an added or renamed one
+   * takes its place, and a deleted one is gone.
    */
   protected readonly shown = computed(() => {
-    const retired = this.view() === 'retired';
     const term = fold(this.search().trim());
     return this.rows()
-      .filter((stage) => stage.isActive !== retired && fold(stage.name).includes(term))
+      .filter((stage) => fold(stage.name).includes(term))
       .sort((a, b) => turkishOrder.compare(a.name, b.name));
   });
 
@@ -321,23 +274,20 @@ export class StagesTab {
   protected readonly pageSize = PAGE_SIZE;
 
   /**
-   * The first row of the page on show. Another list or another search starts over on the first page; a list that shrinks
-   * (a stage turned off or deleted) keeps the page it was on, or the last one there still is.
+   * The first row of the page on show. Another search starts over on the first page; a list that shrinks (a stage
+   * deleted) keeps the page it was on, or the last one there still is.
    */
-  protected readonly first = linkedSignal<{ view: StageView; search: string; count: number }, number>({
-    source: () => ({ view: this.view(), search: this.search(), count: this.shown().length }),
+  protected readonly first = linkedSignal<{ search: string; count: number }, number>({
+    source: () => ({ search: this.search(), count: this.shown().length }),
     computation: (now, previous) =>
-      previous && previous.source.view === now.view && previous.source.search === now.search
+      previous && previous.source.search === now.search
         ? Math.min(previous.value, lastPageStart(now.count))
         : 0,
   });
 
-  protected readonly emptyMessage = computed(() => {
-    if (this.search().trim()) return this.t('orderTracking.stages.noneFound');
-    return this.t(
-      this.view() === 'retired' ? 'orderTracking.stages.noneRetired' : 'orderTracking.stages.noneActive',
-    );
-  });
+  protected readonly emptyMessage = computed(() =>
+    this.t(this.search().trim() ? 'orderTracking.stages.noneFound' : 'orderTracking.stages.none'),
+  );
 
   /** A row keeps its box — and the focus in it — when its stage changes. */
   protected readonly byId = (_: number, stage: ProductionStageDto): number => stage.id;
@@ -414,15 +364,13 @@ export class StagesTab {
       name,
       sortOrder: this.rows().length,
       color: 'Orange' as const,
-      isActive: true,
     };
     const sent = await submitForBody(field, (o) =>
       this.api.saveProductionStage({ id: null, ...stage }, o),
     );
     if (sent.failure) return sent.failure;
 
-    // The new stage is in use: show it, whichever list or search the owner was on.
-    this.view.set('active');
+    // Show the new stage, whatever search the owner was on.
     this.search.set('');
     this.rows.update((rows) => [...rows, { id: sent.body, ...stage }]);
     this.changed.emit();
@@ -431,9 +379,9 @@ export class StagesTab {
     return undefined;
   }
 
-  /** Asked first; a stage a piece stands on is refused by the server, which says why. */
+  /** Asked first. Any stage goes, one a piece stands on too: the pieces keep its name. */
   protected remove(stage: ProductionStageDto): void {
-    this.confirm.confirmDelete(() => this.api.deleteProductionStage(stage.id), {
+    this.confirm.confirmDelete(() => this.api.deleteProductionStages({ stageIds: [stage.id] }), {
       header: this.t('orderTracking.stages.deleteTitle'),
       message: this.t('orderTracking.stages.deleteMessage', { name: stage.name }),
       successMessage: this.t('orderTracking.stages.deleted'),

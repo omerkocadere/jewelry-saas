@@ -12,5 +12,4 @@ export interface ProductionStageDto {
   name: string;
   sortOrder: number;
   color: StageColor;
-  isActive: boolean;
 }

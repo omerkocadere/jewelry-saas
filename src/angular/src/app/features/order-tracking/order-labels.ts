@@ -146,6 +146,15 @@ export const stageTag = (color: StageColor | null | undefined): StageTagLook =>
   STAGE_TAG[color ?? 'Orange'];
 
 /**
+ * The look of the tag a piece's stage wears: its stage's colour — or, once the stage was deleted, a neutral grey. A
+ * piece whose stage went keeps the name and no `stageId`; the colour left with the stage, and `stageTag(null)` would
+ * draw it orange, the colour of a stage the tenant just added.
+ */
+export const pieceStageTag = (
+  line: Pick<TrackedOrderLineDto, 'stageId' | 'stageColor'>,
+): StageTagLook => (line.stageId == null ? { severity: 'secondary' } : stageTag(line.stageColor));
+
+/**
  * Whether ikas's parcel has left — Kargolandı or Teslim edildi: what makes a cancel's conflict urgent. A cancelled
  * order whose parcel has left has a parcel to stop (red); one ikas still has open only has its cancel there left to make
  * (amber).

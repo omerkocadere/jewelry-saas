@@ -231,29 +231,11 @@ export class OrderDetail {
     });
   });
 
-  /** The stages a piece can be moved to: the active ones. */
-  protected readonly stageOptions = computed(() => this.stages().filter((stage) => stage.isActive));
+  /** The stages a piece can be moved to: every stage there is. */
+  protected readonly stageOptions = computed(() => this.stages());
 
   /** The cancel reasons the dialog offers: the tenant's, the ones in use. */
   protected readonly cancelReasonNames = computed(() => activeNames(this.noteChoices()?.cancelReasons));
-
-  /**
-   * Each stage no longer in use with the list in use beside it — the choices of a piece still standing on it, so its
-   * box names where the piece is instead of reading empty. One array per such stage, held, so the box is not handed a
-   * new list on every pass.
-   */
-  private readonly choicesWithRetired = computed(
-    () =>
-      new Map(
-        this.stages()
-          .filter((stage) => !stage.isActive)
-          .map((stage): [number, ProductionStageDto[]] => [stage.id, [...this.stageOptions(), stage]]),
-      ),
-  );
-
-  protected stagesFor(stageId: number | null | undefined): ProductionStageDto[] {
-    return (stageId == null ? undefined : this.choicesWithRetired().get(stageId)) ?? this.stageOptions();
-  }
 
   protected readonly callOpen = signal(false);
   protected readonly dayOpen = signal(false);

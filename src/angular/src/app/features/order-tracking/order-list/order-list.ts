@@ -102,8 +102,8 @@ import {
   ORDER_PAYMENT_STATUSES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
+  pieceStageTag,
   READ_ORDER,
-  stageTag,
   statusSeverity,
 } from '../order-labels';
 import {
@@ -391,7 +391,7 @@ export class OrderList {
   protected readonly carrierDay = carrierDay;
   protected readonly carrierTagPt = CARRIER_TAG_PT;
   protected readonly markPt = ORDER_MARK_PT;
-  protected readonly stageTag = stageTag;
+  protected readonly pieceStageTag = pieceStageTag;
   protected readonly conflictIsUrgent = conflictIsUrgent;
   protected readonly dhlConflictIsUrgent = dhlConflictIsUrgent;
 
@@ -413,9 +413,8 @@ export class OrderList {
   protected readonly anyGroup = computed(() =>
     (this.setup()?.kinds ?? []).some((kind) => kind.groups.length > 0),
   );
-  protected readonly anyStage = computed(() =>
-    (this.setup()?.stages ?? []).some((stage) => stage.isActive),
-  );
+  /** Whether the tenant has set up any stage at all — the stage box then says why it holds none but "no stage yet". */
+  protected readonly anyStage = computed(() => (this.setup()?.stages ?? []).length > 0);
   /** Every stage, for the drawer's piece-by-piece picker. */
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   /** The tenant's ready-made notes, for the drawer's note boxes. */
@@ -491,47 +490,11 @@ export class OrderList {
     { key: 'figure', field: 'Figure', options: this.figureOptions },
     { key: 'plating', field: 'Plating', options: this.platingOptions },
   ] as const satisfies readonly { key: keyof Filters; field: LineField; options: unknown }[];
-  /** The stages a piece can be moved to: "no stage yet" and the ones in use — the bar under the list reads these. */
+  /** The stages the filter and — until its own picker — the bar under the list offer: "no stage yet", then every stage. */
   protected readonly stageOptions = computed(() => [
     { id: 0, name: this.t('orderTracking.list.withoutStage') },
-    ...(this.setup()?.stages ?? []).filter((stage) => stage.isActive),
+    ...(this.setup()?.stages ?? []),
   ]);
-  /** Whether any stage is out of use — the filter then has old ones to offer, and the switch that shows them. */
-  protected readonly hasRetiredStages = computed(() =>
-    (this.setup()?.stages ?? []).some((stage) => !stage.isActive),
-  );
-  /** The filter's own "Eski aşamaları da göster" switch: a way of looking, never part of the question asked. */
-  protected readonly retiredStagesAsked = signal(false);
-  /** The filter holds a stage out of use — from a link, or picked while the old ones were shown. */
-  protected readonly holdsRetiredStage = computed(() => {
-    const retired = new Set(
-      (this.setup()?.stages ?? []).filter((stage) => !stage.isActive).map((stage) => stage.id),
-    );
-    return this.draft().stageIds.some((id) => retired.has(id));
-  });
-  /**
-   * Whether the old stages are in the box: when asked for, and while the filter holds one — a pick must stay in sight,
-   * or the box would say a count it cannot show.
-   */
-  protected readonly stagesGrouped = computed(
-    () => this.hasRetiredStages() && (this.retiredStagesAsked() || this.holdsRetiredStage()),
-  );
-  /**
-   * The stage filter's choices: the ones in use, and — once asked for — the stages no longer in use under a heading of
-   * their own. Pieces still stand on those, so they stay findable; they are only out of the way until wanted, since a
-   * tenant adding stages every day soon has hundreds.
-   */
-  protected readonly stageFilterOptions = computed(() =>
-    this.stagesGrouped()
-      ? [
-          { label: this.t('orderTracking.list.stageGroup.open'), items: this.stageOptions() },
-          {
-            label: this.t('orderTracking.list.stageGroup.retired'),
-            items: (this.setup()?.stages ?? []).filter((stage) => !stage.isActive),
-          },
-        ]
-      : this.stageOptions(),
-  );
 
   /**
    * What the closed stage box says of the stages picked: the one's name, else how many — the names joined would be cut

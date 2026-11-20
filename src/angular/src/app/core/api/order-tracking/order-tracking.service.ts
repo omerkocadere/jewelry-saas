@@ -13,12 +13,15 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  AddProductionStageCommand,
   AddTrackedOrderCallCommand,
   AddWhatsAppCustomerCommand,
   CancelTrackedOrderRequest,
   ClassifyCatalogProductsCommand,
+  CountProductionStagePiecesQuery,
   CreateTrackedOrderCommand,
   CustomerHistoryDto,
+  DeleteProductionStagesCommand,
   DhlCountsDto,
   DhlSuggestionDto,
   DhlUploadDto,
@@ -44,6 +47,7 @@ import type {
   PaginatedListOfTrackedOrderListItemDto,
   ParseOrderAddressQuery,
   ParsedAddress,
+  ProductionStageDto,
   RecordTrackedOrderShipmentCommand,
   RestoreDhlParcelsCommand,
   SaveCancelReasonCommand,
@@ -59,6 +63,7 @@ import type {
   SetTrackedOrderLineStageRequest,
   SetTrackedOrderLinesStageCommand,
   SetVariantMappingRequest,
+  StagePiecesDto,
   SyncOrderTrackingNowCommand,
   TieDhlParcelRequest,
   TrackedOrderDetailDto,
@@ -800,6 +805,46 @@ export class OrderTrackingService {
         observe: 'body',
       },
     );
+  }
+  /**
+   * Every tenant role adds one from the stage pickers, and the new stage is answered. Renaming, recolouring and
+   * deleting stay the owner's. A taken name is refused.
+   * @summary Add a production stage by its name
+   */
+  addProductionStage<TData = ProductionStageDto>(
+    addProductionStageCommand: AddProductionStageCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  addProductionStage<TData = ProductionStageDto>(
+    addProductionStageCommand: AddProductionStageCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  addProductionStage<TData = ProductionStageDto>(
+    addProductionStageCommand: AddProductionStageCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  addProductionStage<TData = ProductionStageDto>(
+    addProductionStageCommand: AddProductionStageCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/order-tracking/stages/add`, addProductionStageCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/order-tracking/stages/add`, addProductionStageCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/order-tracking/stages/add`, addProductionStageCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
   }
   /**
    * @summary Record a call to the customer
@@ -2407,42 +2452,107 @@ export class OrderTrackingService {
     });
   }
   /**
-   * @summary Remove a production stage no piece stands on
+   * The pieces standing on a deleted stage keep its name, shown grey. No order's history or last activity changes.
+   * @summary Delete production stages
    */
-  deleteProductionStage<TData = void>(
-    id: number,
+  deleteProductionStages<TData = number>(
+    deleteProductionStagesCommand: DeleteProductionStagesCommand,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  deleteProductionStage<TData = void>(
-    id: number,
+  deleteProductionStages<TData = number>(
+    deleteProductionStagesCommand: DeleteProductionStagesCommand,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  deleteProductionStage<TData = void>(
-    id: number,
+  deleteProductionStages<TData = number>(
+    deleteProductionStagesCommand: DeleteProductionStagesCommand,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  deleteProductionStage<TData = void>(
-    id: number,
+  deleteProductionStages<TData = number>(
+    deleteProductionStagesCommand: DeleteProductionStagesCommand,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.delete<TData>(`/api/order-tracking/stages/${id}`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
+      return this.http.post<TData>(
+        `/api/order-tracking/stages/delete`,
+        deleteProductionStagesCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
-      return this.http.delete<TData>(`/api/order-tracking/stages/${id}`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
+      return this.http.post<TData>(
+        `/api/order-tracking/stages/delete`,
+        deleteProductionStagesCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.delete<TData>(`/api/order-tracking/stages/${id}`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
+    return this.http.post<TData>(
+      `/api/order-tracking/stages/delete`,
+      deleteProductionStagesCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * Read for the delete's confirmation: the pieces on the stages, and those on open orders. Both count lines, not
+   * quantities.
+   * @summary Count the pieces standing on production stages
+   */
+  countProductionStagePieces<TData = StagePiecesDto>(
+    countProductionStagePiecesQuery: CountProductionStagePiecesQuery,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  countProductionStagePieces<TData = StagePiecesDto>(
+    countProductionStagePiecesQuery: CountProductionStagePiecesQuery,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  countProductionStagePieces<TData = StagePiecesDto>(
+    countProductionStagePiecesQuery: CountProductionStagePiecesQuery,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  countProductionStagePieces<TData = StagePiecesDto>(
+    countProductionStagePiecesQuery: CountProductionStagePiecesQuery,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/order-tracking/stages/pieces`,
+        countProductionStagePiecesQuery,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/order-tracking/stages/pieces`,
+        countProductionStagePiecesQuery,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/order-tracking/stages/pieces`,
+      countProductionStagePiecesQuery,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
   /**
    * A rename reaches every order that holds it. The last reason in use cannot be turned off.
