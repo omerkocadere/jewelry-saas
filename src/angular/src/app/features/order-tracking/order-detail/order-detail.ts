@@ -303,9 +303,10 @@ export class OrderDetail {
    * shows it.
    *
    * <p>The picker has taken what was picked before it says so, so this is a request the server may refuse: the piece in the
-   * order read is moved first, which is what the picker is bound to, and put back as it was when the server refuses. The read
-   * after it would put the piece right too, but not when that read fails as well — a bound value that never changed would
-   * leave the picker on the stage the server did not take.</p>
+   * order read is moved first, which is what the picker is bound to, and put back as it was when the server refuses. The
+   * read after the save does not move the picker: it returns what the move or the revert already wrote, and a bound value
+   * that has not changed is not pushed again. The revert therefore relies on the moved piece reaching the picker's binding
+   * in a change-detection pass before the failure comes back; the request is always asynchronous, so in practice it does.</p>
    */
   protected async setStage(line: TrackedOrderLineDto, picked: number | null): Promise<void> {
     const orderId = this.orderId();

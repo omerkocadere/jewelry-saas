@@ -117,7 +117,7 @@ import {
 } from '../dhl-labels';
 import { OrderTrackingLookups } from '../order-tracking-lookups';
 import { injectPlaceOptions } from '../place-options';
-import { StagePicker } from '../stage-picker/stage-picker';
+import { NO_STAGE, StagePicker } from '../stage-picker/stage-picker';
 import { keepTicks, PIECE_GROUP, pieceRows, sortOfOrders, type PieceRow } from './piece-rows';
 import { OrderProductFilter } from './product-filter/product-filter';
 import { letterCount, MIN_LETTERS } from './search-letters';
@@ -417,7 +417,7 @@ export class OrderList {
   );
   /** Whether the tenant has set up any stage at all — the stage box then says why it holds none but "no stage yet". */
   protected readonly anyStage = computed(() => (this.setup()?.stages ?? []).length > 0);
-  /** Every stage, for the drawer's piece-by-piece picker. */
+  /** Every stage, for the stage box's closed label and the toast after "Aşamayı ver". */
   protected readonly stages = computed(() => this.setup()?.stages ?? []);
   /** The tenant's ready-made notes, for the drawer's note boxes. */
   protected readonly noteChoices = computed(() => this.setup()?.choices);
@@ -494,7 +494,7 @@ export class OrderList {
   ] as const satisfies readonly { key: keyof Filters; field: LineField; options: unknown }[];
   /** The stages the filter offers: "no stage yet", then every stage. */
   protected readonly stageOptions = computed(() => [
-    { id: 0, name: this.t('orderTracking.list.withoutStage') },
+    { id: NO_STAGE, name: this.t('orderTracking.list.withoutStage') },
     ...(this.setup()?.stages ?? []),
   ]);
 
@@ -505,7 +505,7 @@ export class OrderList {
   protected stagesLabel(ids: readonly number[]): string {
     if (ids.length === 1) {
       const name =
-        ids[0] === 0
+        ids[0] === NO_STAGE
           ? this.t('orderTracking.list.withoutStage')
           : this.stages().find((stage) => stage.id === ids[0])?.name;
       if (name) return name;
@@ -1159,11 +1159,11 @@ export class OrderList {
       const result = await lastValueFrom(
         this.api.setTrackedOrderLinesStage({
           lineIds: this.selected().map((row) => row.line.id),
-          stageId: stageId === 0 ? null : stageId,
+          stageId: stageId === NO_STAGE ? null : stageId,
         }),
       );
       const stage =
-        stageId === 0
+        stageId === NO_STAGE
           ? this.t('orderTracking.list.withoutStage')
           : (this.stages().find((s) => s.id === stageId)?.name ?? '');
       this.toast.success(this.t('orderTracking.batch.done', { count: result.moved, stage }));

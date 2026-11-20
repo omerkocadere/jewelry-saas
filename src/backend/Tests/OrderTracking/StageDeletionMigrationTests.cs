@@ -15,8 +15,8 @@ public class StageDeletionMigrationTests(SqlServerFixture fixture)
     private const string Before = "20261105151241_DhlParcelsSetAside";
 
     /// <summary>
-    /// A stage the tenant turned off stays, as an ordinary one: the customer clears them with the multi-delete, not the
-    /// migration.
+    /// A stage the tenant turned off stays, as an ordinary one: the customer deletes them one by one from the settings
+    /// row, not the migration.
     /// </summary>
     [RequiresDockerFact]
     public async Task TheMigration_KeepsAStageTurnedOff_AsAnOrdinaryStage()
