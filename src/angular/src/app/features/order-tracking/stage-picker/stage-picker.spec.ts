@@ -1,0 +1,372 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal, type Signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import type { OrderTrackingSetupDto, ProductionStageDto } from '@core/api/models';
+import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { TranslocoService } from '@jsverse/transloco';
+import { providePrimeNG } from 'primeng/config';
+import { Select } from 'primeng/select';
+import { of, Subject, throwError, type Observable } from 'rxjs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { OrderTrackingLookups } from '../order-tracking-lookups';
+import { STAGE_NAME_MAX } from '../stage-names';
+import { StagePicker } from './stage-picker';
+
+const STAGES: ProductionStageDto[] = [
+  { id: 1, name: 'Çilada', sortOrder: 0, color: 'Orange' },
+  { id: 2, name: '02/11 PUNTA', sortOrder: 0, color: 'Orange' },
+];
+
+const ADDED: ProductionStageDto = { id: 42, name: 'P19', sortOrder: 0, color: 'Orange' };
+
+const DUPLICATE_NAME = 'OrderTracking.Lookup.DuplicateName';
+
+/** The server's answer to a name some stage has — the 409 the picker reacts to by picking that stage. */
+const duplicate = () =>
+  throwError(() => new HttpErrorResponse({ status: 409, error: { code: DUPLICATE_NAME } }));
+
+/** What the picker's own state is, which its template reads and a spec has to as well. */
+interface Seams {
+  value: WritableSignal<number | null>;
+  filterText: WritableSignal<string>;
+  options: Signal<{ id: number; name: string }[]>;
+  boxValue: WritableSignal<number | null>;
+  adding: WritableSignal<boolean>;
+  pick(id: number | null): Promise<void>;
+}
+
+/** What the picker asks of the server, so a spec can answer it and read what was asked. */
+interface Fakes {
+  addProductionStage?: (body: { name: string }) => Observable<ProductionStageDto>;
+  getOrderTrackingSetup?: () => Observable<Pick<OrderTrackingSetupDto, 'stages'>>;
+}
+
+function render(fakes: Fakes = {}, real = false) {
+  const api = {
+    addProductionStage: vi.fn(
+      fakes.addProductionStage ??
+        (() => {
+          throw new Error('the picker asked the server to add a stage');
+        }),
+    ),
+    getOrderTrackingSetup: vi.fn(
+      fakes.getOrderTrackingSetup ??
+        (() => {
+          throw new Error('the picker asked the server for the setup');
+        }),
+    ),
+  };
+  const lookups = {
+    setup: signal<Pick<OrderTrackingSetupDto, 'stages'> | null>({ stages: STAGES }),
+    addStage: vi.fn(),
+    put: vi.fn(),
+  };
+  TestBed.configureTestingModule({
+    imports: [StagePicker],
+    providers: [
+      providePrimeNG({}),
+      provideTranslocoTesting(),
+      { provide: OrderTrackingService, useValue: api },
+      { provide: OrderTrackingLookups, useValue: lookups },
+    ],
+  });
+  // What the box draws is PrimeNG's business: the picker's own state is what is under test — but for the specs that
+  // read the box itself (`real`), which are the template's own wiring.
+  if (!real) TestBed.overrideComponent(StagePicker, { set: { template: '', imports: [] } });
+  // The words the drawn rows read; the other specs read keys.
+  TestBed.inject(TranslocoService).setTranslation({
+    'orderTracking.stagePicker.add': '‘{{ name }}’ aşamasını ekle',
+    'orderTracking.list.withoutStage': 'Aşama verilmemiş',
+  });
+  const fixture = TestBed.createComponent(StagePicker);
+  fixture.detectChanges();
+  return { picker: fixture.componentInstance as unknown as Seams, api, lookups, fixture };
+}
+
+/** The ids the picker offers, in the order it offers them. */
+const ids = (picker: Seams) => picker.options().map((option) => option.id);
+
+describe('StagePicker — the rows', () => {
+  it('offers "no stage yet" first, then every stage', () => {
+    // Fails if: "Aşama verilmemiş" is dropped or moved after the stages, or the stages are not the setup's.
+    expect(ids(render().picker)).toEqual([0, 1, 2]);
+  });
+
+  it('offers to add a name no stage has, as the first row', () => {
+    // Fails if: the add row is appended after the stages.
+    const { picker } = render();
+
+    picker.filterText.set('P19');
+
+    expect(picker.options()[0]).toEqual({ id: -1, name: 'P19' });
+    expect(ids(picker)).toEqual([-1, 0, 1, 2]);
+  });
+
+  it('adds the name as it reads without the spaces round it', () => {
+    // Fails if: the add row carries the box's text untrimmed, so the stage would be saved with its spaces.
+    const { picker } = render();
+
+    picker.filterText.set('  P19 ');
+
+    expect(picker.options()[0]).toEqual({ id: -1, name: 'P19' });
+  });
+
+  it('offers no add row for a name a stage has, its case and Turkish marks aside', () => {
+    // Fails if: the comparison is exact or case-only.
+    const { picker } = render();
+
+    for (const typed of ['cilada', 'ÇİLADA', ' 02/11 punta ', 'Çilada']) {
+      picker.filterText.set(typed);
+      expect(ids(picker), typed).not.toContain(-1);
+    }
+  });
+
+  it('offers no add row for a blank or over-long name, and one at the longest a stage takes', () => {
+    // Fails if: the add row offers a name the server refuses (blank, past 100 letters), or the cap is off by one.
+    const { picker } = render();
+
+    for (const typed of ['', '   ', 'x'.repeat(STAGE_NAME_MAX + 1)]) {
+      picker.filterText.set(typed);
+      expect(ids(picker), JSON.stringify(typed)).not.toContain(-1);
+    }
+
+    picker.filterText.set('x'.repeat(STAGE_NAME_MAX));
+    expect(picker.options()[0].id).toBe(-1);
+  });
+
+  it('offers only "no stage yet" while the panel has no setup', () => {
+    // Fails if: the rows read the setup without the null it has while on its way or failed.
+    const { picker, lookups } = render();
+    lookups.setup.set(null);
+
+    expect(ids(picker)).toEqual([0]);
+  });
+});
+
+describe('StagePicker — a pick', () => {
+  it('passes a picked stage straight on', async () => {
+    // Fails if: a plain pick goes to the server, or is not handed to the parent.
+    const { picker, api } = render();
+
+    await picker.pick(2);
+    expect(picker.value()).toBe(2);
+
+    await picker.pick(0);
+    expect(picker.value()).toBe(0);
+
+    expect(api.addProductionStage).not.toHaveBeenCalled();
+    expect(api.getOrderTrackingSetup).not.toHaveBeenCalled();
+  });
+
+  it('adds the stage, takes it into the panel and picks it', async () => {
+    // Fails if: the add row sends anything but the name typed, the stage is not handed to the panel before it is
+    // picked (the box would hold an id no row has), or the typed name lingers after the add.
+    const { picker, api, lookups } = render({ addProductionStage: () => of(ADDED) });
+    let pickedWhenTaken: number | null | undefined;
+    lookups.addStage.mockImplementation(() => (pickedWhenTaken = picker.value()));
+    picker.filterText.set('P19');
+
+    await picker.pick(-1);
+
+    expect(api.addProductionStage).toHaveBeenCalledExactlyOnceWith({ name: 'P19' });
+    expect(lookups.addStage).toHaveBeenCalledExactlyOnceWith(ADDED);
+    expect(pickedWhenTaken).toBeNull();
+    expect(picker.value()).toBe(42);
+    expect(picker.boxValue()).toBe(42);
+    expect(picker.adding()).toBe(false);
+    expect(picker.filterText()).toBe('');
+  });
+
+  it('shuts the box while the add is out, and opens it with the answer', async () => {
+    // Fails if: the box stays open to another pick while the request is in flight (two adds of one name racing).
+    const answer = new Subject<ProductionStageDto>();
+    const { picker } = render({ addProductionStage: () => answer });
+    picker.filterText.set('P19');
+
+    const picking = picker.pick(-1);
+    expect(picker.adding()).toBe(true);
+    expect(picker.boxValue()).toBe(-1);
+
+    answer.next(ADDED);
+    answer.complete();
+    await picking;
+
+    expect(picker.adding()).toBe(false);
+  });
+
+  it('picks the existing stage when the name was taken meanwhile', async () => {
+    // Fails if: a 409 leaves the box empty, or the existing stage is not found by the folded name.
+    const setup = {
+      stages: [...STAGES, { id: 7, name: 'p19', sortOrder: 0, color: 'Blue' as const }],
+    };
+    const { picker, api, lookups } = render({
+      addProductionStage: duplicate,
+      getOrderTrackingSetup: () => of(setup),
+    });
+    picker.filterText.set('P19');
+
+    await picker.pick(-1);
+
+    expect(api.getOrderTrackingSetup).toHaveBeenCalledOnce();
+    expect(lookups.put).toHaveBeenCalledExactlyOnceWith(setup);
+    expect(lookups.addStage).not.toHaveBeenCalled();
+    expect(picker.value()).toBe(7);
+    expect(picker.boxValue()).toBe(7);
+    expect(picker.adding()).toBe(false);
+  });
+
+  // Fails if: a failed re-read, or a setup without the stage, leaves the box on the add row or the picker shut.
+  it.each<[string, () => Observable<Pick<OrderTrackingSetupDto, 'stages'>>]>([
+    ['the re-read fails', () => throwError(() => new HttpErrorResponse({ status: 500 }))],
+    ['the setup read has no such stage', () => of({ stages: STAGES })],
+  ])(
+    'puts the box back when the name was taken but the stage is not found: %s',
+    async (_, reread) => {
+      const { picker } = render({ addProductionStage: duplicate, getOrderTrackingSetup: reread });
+      picker.filterText.set('P19');
+
+      await picker.pick(-1);
+
+      expect(picker.value()).toBeNull();
+      expect(picker.boxValue()).toBeNull();
+      expect(picker.adding()).toBe(false);
+    },
+  );
+
+  it('puts the box back when the add is refused otherwise', async () => {
+    // Fails if: a refusal other than the taken name leaves the box on the add row, picks something, or asks again.
+    const { picker, api, lookups } = render({
+      addProductionStage: () =>
+        throwError(
+          () =>
+            new HttpErrorResponse({ status: 400, error: { code: 'OrderTracking.Lookup.Invalid' } }),
+        ),
+    });
+    picker.filterText.set('P19');
+
+    await picker.pick(-1);
+
+    expect(picker.value()).toBeNull();
+    expect(picker.boxValue()).toBeNull();
+    expect(picker.adding()).toBe(false);
+    expect(api.getOrderTrackingSetup).not.toHaveBeenCalled();
+    expect(lookups.addStage).not.toHaveBeenCalled();
+  });
+
+  it('asks for nothing when the add row is picked with no name left to add', async () => {
+    // Fails if: a pick of the add row sends a name the box no longer offers (blank, or one a stage has meanwhile).
+    const { picker, api } = render();
+
+    await picker.pick(-1);
+
+    expect(api.addProductionStage).not.toHaveBeenCalled();
+    expect(picker.value()).toBeNull();
+    expect(picker.boxValue()).toBeNull();
+    expect(picker.adding()).toBe(false);
+  });
+
+  it('puts the box back to the stage it held when the add is refused', async () => {
+    // Fails if: the revert writes null (or nothing) instead of the stage the piece had.
+    const { picker } = render({
+      addProductionStage: () => throwError(() => new HttpErrorResponse({ status: 500 })),
+    });
+    picker.value.set(2);
+    picker.filterText.set('P19');
+
+    await picker.pick(-1);
+
+    expect(picker.value()).toBe(2);
+    expect(picker.boxValue()).toBe(2);
+  });
+});
+
+// jsdom has no `matchMedia`, which PrimeNG's overlay asks before it draws a panel — on the document's own window —
+// nor `scrollIntoView`, which the select calls on a row as its panel opens.
+beforeAll(() => {
+  Object.defineProperty(document.defaultView, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string): Partial<MediaQueryList> => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+  Element.prototype.scrollIntoView ??= () => undefined;
+});
+
+/** The picker as drawn, with the PrimeNG select it holds. */
+function drawn(fakes: Fakes = {}) {
+  const made = render(fakes, true);
+  const select = () =>
+    made.fixture.debugElement.query(By.directive(Select)).componentInstance as Select;
+  return { ...made, select };
+}
+
+describe('StagePicker — the box', () => {
+  it('is a filtered select that forgets its filter when it closes', () => {
+    // Fails if: the filter is dropped, or the select keeps its own filter on after the picker has forgotten the
+    // text — the list would be cut by words the add row no longer reads.
+    const { select } = drawn();
+
+    expect(select().filter()).toBe(true);
+    expect(select().resetFilterOnHide()).toBe(true);
+    expect(select().optionValue()).toBe('id');
+  });
+
+  it('reads the text typed in the filter, and forgets it when the panel has closed', () => {
+    // Fails if: (onFilter) or (onHide) is not wired — the add row would never show, or would outlive the panel.
+    const { picker, select, fixture } = drawn();
+
+    select().onFilter.emit({ originalEvent: new Event('input'), filter: 'P19' });
+    expect(picker.filterText()).toBe('P19');
+    expect(ids(picker)).toEqual([-1, 0, 1, 2]);
+
+    select().onHide.emit({} as never);
+    fixture.detectChanges();
+    expect(picker.filterText()).toBe('');
+  });
+
+  it('is shut while a stage is being added, and when the parent says so', () => {
+    // Fails if: the box is bound to neither `adding` nor the `disabled` input, or does not show it is busy.
+    const { picker, select, fixture } = drawn();
+    expect(select().$disabled()).toBe(false);
+    expect(select().loading()).toBeFalsy();
+
+    picker.adding.set(true);
+    fixture.detectChanges();
+    expect(select().$disabled()).toBe(true);
+    expect(select().loading()).toBe(true);
+
+    picker.adding.set(false);
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    expect(select().$disabled()).toBe(true);
+  });
+
+  it('draws the add row as a plus and the name, and the other rows as their names', () => {
+    // Fails if: the add row is drawn as a plain name (a stage's name and an offer to add it look alike), or loses
+    // the typed name.
+    const { picker, select, fixture } = drawn();
+    picker.filterText.set('P19');
+    fixture.detectChanges();
+
+    select().show();
+    fixture.detectChanges();
+
+    const rows = Array.from(
+      fixture.nativeElement.querySelectorAll('li[role="option"]'),
+    ) as HTMLElement[];
+    expect(rows.map((row) => row.textContent?.trim())).toEqual([
+      '‘P19’ aşamasını ekle',
+      'Aşama verilmemiş',
+      'Çilada',
+      '02/11 PUNTA',
+    ]);
+    expect(rows[0].querySelector('i.pi-plus')).not.toBeNull();
+    expect(rows[1].querySelector('i.pi-plus')).toBeNull();
+  });
+});

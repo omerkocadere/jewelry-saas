@@ -1,16 +1,16 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { UserProfileDto } from '@core/api/models';
+import type { ProductionStageDto, UserProfileDto } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { SessionStore } from '@core/state';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { OrderTrackingLookups } from './order-tracking-lookups';
 
 describe('OrderTrackingLookups', () => {
-  function setup() {
+  function setup(stages: ProductionStageDto[] = []) {
     const api = {
-      getOrderTrackingSetup: vi.fn(() => of({ kinds: [], stages: [] })),
+      getOrderTrackingSetup: vi.fn(() => of({ kinds: [], stages })),
       getTurkeyPlaces: vi.fn(() => of([{ city: 'İstanbul', districts: ['Avcılar'] }])),
     };
     TestBed.configureTestingModule({
@@ -99,5 +99,49 @@ describe('OrderTrackingLookups', () => {
 
     expect(lookups.setup()?.kinds).toEqual([{ id: 5 }]);
     expect(api.getOrderTrackingSetup).toHaveBeenCalledTimes(1);
+  });
+
+  const stage = (id: number, name: string): ProductionStageDto => ({
+    id,
+    name,
+    sortOrder: 0,
+    color: 'Orange',
+  });
+  const names = (lookups: OrderTrackingLookups) => lookups.setup()?.stages.map((s) => s.name);
+
+  // The picker adds a stage on the spot: the panel's other pages must see it with no second read of the setup.
+  it('takes a stage added on the spot, in Turkish order, without asking again', async () => {
+    // Fails if: addStage reloads the setup, or appends the stage at the end of the list.
+    const { api } = setup([stage(1, 'Cila'), stage(2, 'Sevke hazır')]);
+    const lookups = TestBed.inject(OrderTrackingLookups);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    lookups.addStage(stage(3, 'Çizim'));
+
+    expect(names(lookups)).toEqual(['Cila', 'Çizim', 'Sevke hazır']);
+    expect(api.getOrderTrackingSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a stage added before the setup is here to the read on its way', async () => {
+    // Fails if: addStage writes a setup of its own over the one the server is about to answer.
+    const { api } = setup([stage(1, 'Cila')]);
+    const lookups = TestBed.inject(OrderTrackingLookups);
+
+    lookups.addStage(stage(3, 'Çizim'));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(names(lookups)).toEqual(['Cila']);
+    expect(api.getOrderTrackingSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not throw for a stage added after the setup failed to load', async () => {
+    // Fails if: addStage reads a failed resource's value, which throws, instead of asking whether it has one.
+    const { api } = setup();
+    api.getOrderTrackingSetup.mockReturnValue(throwError(() => new Error('down')) as never);
+    const lookups = TestBed.inject(OrderTrackingLookups);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(() => lookups.addStage(stage(3, 'Çizim'))).not.toThrow();
+    expect(lookups.setup()).toBeNull();
   });
 });

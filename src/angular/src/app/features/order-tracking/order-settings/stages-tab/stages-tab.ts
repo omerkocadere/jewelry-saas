@@ -17,17 +17,7 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { turkishOrder } from '../../note-choices';
 import { STAGE_COLORS, stageTag } from '../../order-labels';
-
-/** The longest name a stage takes — `ProductionStage.NameMaxLength`. */
-const NAME_MAX = 100;
-
-/** A name as the search reads it: case and Turkish marks set aside, so "punta" finds "PUNTA" and "cila" finds "Çila". */
-const fold = (text: string): string =>
-  text
-    .toLocaleLowerCase('tr')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replaceAll('ı', 'i');
+import { foldStageName, STAGE_NAME_MAX } from '../../stage-names';
 
 /** How many stages a page of the table holds. */
 const PAGE_SIZE = 25;
@@ -263,9 +253,9 @@ export class StagesTab {
    * takes its place, and a deleted one is gone.
    */
   protected readonly shown = computed(() => {
-    const term = fold(this.search().trim());
+    const term = foldStageName(this.search().trim());
     return this.rows()
-      .filter((stage) => fold(stage.name).includes(term))
+      .filter((stage) => foldStageName(stage.name).includes(term))
       .sort((a, b) => turkishOrder.compare(a.name, b.name));
   });
 
@@ -293,12 +283,12 @@ export class StagesTab {
 
   private readonly newStage = signal({ name: '' });
 
-  /** The box under the list. Mirrors SaveProductionStageCommandValidator: a name, at most {@link NAME_MAX}. */
+  /** The box under the list. Mirrors SaveProductionStageCommandValidator: a name, at most {@link STAGE_NAME_MAX}. */
   protected readonly newStageForm = form(
     this.newStage,
     (path) => {
       requiredWhenTouched(path.name);
-      maxLength(path.name, NAME_MAX);
+      maxLength(path.name, STAGE_NAME_MAX);
     },
     { submission: { action: (field) => this.add(field) } },
   );

@@ -1,9 +1,10 @@
 import { computed, inject, Service } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import type { OrderTrackingSetupDto, TurkeyCity } from '@core/api/models';
+import type { OrderTrackingSetupDto, ProductionStageDto, TurkeyCity } from '@core/api/models';
 import { OrderTrackingService } from '@core/api/order-tracking/order-tracking.service';
 import { SessionStore } from '@core/state';
 import { valueOr } from '@core/utils/resource-value';
+import { turkishOrder } from './note-choices';
 
 /**
  * What the panel's pages choose from — the setup (kinds, stages, ready-made choices) and Turkey's places — read once
@@ -15,9 +16,9 @@ import { valueOr } from '@core/utils/resource-value';
  * only a user of a tenant whose plan holds the panel asks at all: a sign-out, or an impersonation ended back to a tenantless
  * SuperAdmin, would otherwise be refused on a screen that never asked.</p>
  *
- * <p>The setup changes only on the settings page, which hands each read of its own here ({@link put}) or, where it does
- * not read it again, calls {@link reloadSetup}. Another tab's
- * change arrives when the order form comes back to the front (`OrderEntry`).</p>
+ * <p>The setup changes on the settings page, which hands each read of its own here ({@link put}) or, where it does
+ * not read it again, calls {@link reloadSetup}; and in the stage picker, which adds a stage on the spot
+ * ({@link addStage}). Another tab's change arrives when the order form comes back to the front (`OrderEntry`).</p>
  */
 @Service()
 export class OrderTrackingLookups {
@@ -65,5 +66,23 @@ export class OrderTrackingLookups {
   /** A setup a page read itself — the settings page, which draws its own failure — taken as the shared one. */
   put(setup: OrderTrackingSetupDto): void {
     this.setupResource.set(setup);
+  }
+
+  /**
+   * A stage the server has just answered with — one added from a picker — taken into the held setup, in Turkish
+   * alphabetical order as every list of stages is read; nothing is read again.
+   *
+   * <p>Nothing happens while there is no setup to add it to (on its way, where the read brings the stage with it, or
+   * failed): `update` reads the value, which throws in a failed resource's error state, so the guard is `hasValue()`.</p>
+   */
+  addStage(stage: ProductionStageDto): void {
+    if (!this.setupResource.hasValue()) return;
+    this.setupResource.update(
+      (setup) =>
+        setup && {
+          ...setup,
+          stages: [...setup.stages, stage].sort((a, b) => turkishOrder.compare(a.name, b.name)),
+        },
+    );
   }
 }
