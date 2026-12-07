@@ -1,0 +1,13 @@
+Copyright (c) 2025-2026 the KuyumSmart authors. All rights reserved.
+
+This repository is published for viewing and evaluation only, as a portfolio.
+
+No license is granted to use, copy, modify, merge, publish, distribute,
+sublicense, or sell the code or documentation, or to operate it as a
+service, without prior written permission from the authors.
+
+The name "KuyumSmart", its logo and brand assets are not licensed for any use.
+
+Third-party components keep their own licenses (see the individual package
+manifests and the license files shipped with them, for example the Liberation
+Sans font license under src/backend/Infrastructure/Services/Pdf/Fonts).
