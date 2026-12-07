@@ -1,6 +1,6 @@
 # KuyumSmart
 
-> A multi-tenant B2B SaaS for jewelers: live gold-rate pricing, RFID stock counts, e-invoicing, and AI-generated product photos from a single phone picture. Built with **.NET 10** and **Angular 22**.
+> A multi-tenant SaaS for jewelers: prices from the live gold rate, RFID stock counts, e-invoices, and AI product photos made from one phone picture. Built with **.NET 10** and **Angular 22**.
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![C# 14](https://img.shields.io/badge/C%23-14-239120?logo=csharp&logoColor=white)
@@ -9,15 +9,15 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Tests](https://img.shields.io/badge/backend%20tests-4%2C700%2B-brightgreen)
 
-A jeweler photographs a ring on the counter. Two minutes later there is a studio-quality product image, ready for Instagram, a story, or a web shop. The same system prices every piece from today's gold rate, counts a whole shop window with an RFID reader, and issues the e-invoice when it sells.
+A jeweler takes a photo of a ring at the counter. Two minutes later there is a studio-quality product image, ready for Instagram, a story, or a web shop. The same system prices every piece from today's gold rate, counts a whole shop window with an RFID reader, and issues the e-invoice when a piece is sold.
 
-It runs in production for jewelers in Turkey. Many tenants share one instance, under strict tenant isolation. The interface is in Turkish, English and German.
+It runs in production for jewelers in Turkey. "Multi-tenant" means many jewelers (tenants) share one system, and each one can only see its own data. The interface is in Turkish, English and German.
 
 ![AI Studio: the phone photo on the left, the generated product image on the right](docs/screenshots/ai-studio-before-after.jpg)
 
-![AI Studio: pick a scene, a channel format and how many variations](docs/screenshots/ai-studio-scenes.jpg)
+![AI Studio: pick a scene, a channel format and the number of variations](docs/screenshots/ai-studio-scenes.jpg)
 
-![Product management: live rates in the header, 2,971 products, filters, bulk actions](docs/screenshots/products.jpg)
+![Product management: live rates in the header, 2,971 products, filters and bulk actions](docs/screenshots/products.jpg)
 
 <table>
   <tr>
@@ -26,40 +26,44 @@ It runs in production for jewelers in Turkey. Many tenants share one instance, u
   </tr>
 </table>
 
-The jeweler works from a phone at the counter with a customer waiting, so every screen is designed mobile-first.
+The jeweler uses a phone at the counter while a customer waits, so every screen is designed mobile-first.
+
+## Built with, and why
+
+| Choice | What it is | Why it fits this project |
+| --- | --- | --- |
+| **Clean Architecture** | Four backend projects: `Domain` ← `Application` ← `Infrastructure` ← `Api`. Code may only depend on the layer inside it. | Business rules know nothing about the database or the web, so they are easy to test and to change. Architecture tests fail the build when a rule is broken. |
+| **CQRS with MediatR** | Every use case is one small class: 183 commands (change data) and 140 queries (read data), each with its own handler and validator. | One use case, one file. Shared work does not repeat in every handler: eight pipeline behaviours handle validation, caching, cache invalidation, logging, performance, tenant checks, sort checks and rate locking. |
+| **FluentValidation** | Rules for every command and query, in their own files. | The backend is the final judge. Validation in the browser is only there to help the user. |
+| **EF Core + SQL Server** | 227 migrations, global query filters, stored procedures for RFID counts. | The query filter adds the tenant check to every query, so one jeweler can never read another's rows. Stored procedures are used where a set-based query is much faster. |
+| **Hangfire** | Background jobs saved in SQL Server, running on three separate queues and servers. | An AI image takes minutes, but an invoice must go out now. Separate queues mean a slow render never delays an invoice or an order sync. |
+| **Server-Sent Events** | Four in-process event buses on `System.Threading.Channels`. | A simple one-way push for live QR scans, notifications and new orders. No SignalR hub is needed. |
+| **Angular 22, PrimeNG, Tailwind** | Standalone components, signals, zoneless change detection, Signal Forms. | Fast on a phone, accessible ready-made components, and styling that stays consistent. |
+| **Orval** | The API client is generated from the OpenAPI document. | It is never edited by hand, so the frontend and backend cannot drift apart. A breaking backend change fails the frontend build. |
+| **Testcontainers** | xUnit tests that start a real SQL Server in Docker. | Query filters and SQL behave in the tests as they do in production. No in-memory fake. |
+| **OpenTelemetry + Serilog** | Traces, metrics and structured logs. | To find out why something is slow in production, not to guess. |
+| **AWS S3 + CloudFront** | Product images behind signed URLs. | Images stay private and load fast from a CDN. |
 
 ## Features
 
-- **Live pricing.** A piece's price comes from the current gold rate, karat, weight, labor and margin, and is recalculated every time the piece is opened or scanned. TRY, USD and EUR; karats from 8K to 24K and silver from 800 to 999.
+- **Live pricing.** A piece's price comes from the current gold rate, karat, weight, labor and margin. It is recalculated each time the piece is opened or scanned. TRY, USD and EUR; karats from 8K to 24K and silver from 800 to 999.
 - **Stock and products.** Unlimited products and photos, barcode and QR codes, a recycle bin with 30-day restore, bulk transfer between stores, bulk label printing.
-- **RFID inventory.** Scan a whole window in minutes without closing the shop. Missing and surplus pieces are reconciled automatically, with a gram-level report. A separate multi-user QR count runs alongside it and streams live over SSE.
+- **RFID inventory.** Scan a whole window in minutes, without closing the shop. Missing and surplus pieces are matched automatically, with a report in grams. A separate multi-user QR count runs alongside it and streams live.
 - **Label printing.** ZPL labels for RFID printers (Zebra) and PDF labels, with EPC encoding.
-- **Sales, multi-store, cari and kasa.** Counter sales with the metal rate frozen into the record, multiple stores under one account, current accounts, cash drawers and vaults, stock purchases by weight.
-- **E-invoice and e-archive.** Turkish e-Fatura / e-Arşiv through the PayFlex provider, including the *özel matrah* special tax base for jewelry. Invoices can be issued by hand or automatically.
-- **Online orders.** ikas web-shop sync, an order-tracking board with production stages per piece, and DHL parcel tracking. A new order rings the open browser tabs within two minutes.
-- **AI Studio.** Turns one phone photo into studio images across 10 scenes and 4 channel formats (Instagram feed, story, square, web). Prepaid credit wallet, a curated inspiration gallery, a personal library and 4K upscaling.
-- **Price screens (TV).** A live buy/sell board for the shop window. The TV pairs with a 6-digit code and shows "ask for the current price" if the rate feed drops, never a stale number.
-- **Analytics.** Today / trend / calendar views, stock age, months-of-cover per category, and a plain-language reading of each ranking row.
-- **Customer-facing pages.** A live-priced product page opened by barcode, QR, kiosk mode or WhatsApp link.
-- **Platform.** Roles per store, SuperAdmin impersonation, subscription billing, a concurrent-session limit, rate limiting, PWA, and MASAK / KVKK compliance (freeze-list refresh job).
+- **Sales, multi-store, cari and kasa.** Counter sales that save the metal rate, several stores under one account, customer and supplier accounts, cash drawers and vaults, purchases by weight.
+- **E-invoice and e-archive.** Turkish e-Fatura and e-Arşiv through the PayFlex provider, including the *özel matrah* tax base for jewelry. Invoices are issued by hand or automatically.
+- **Online orders.** ikas web-shop sync, an order board with a production stage for each piece, and DHL parcel tracking. A new order shows up in open browser tabs within two minutes.
+- **AI Studio.** One phone photo becomes studio images in 10 scenes and 4 channel formats (Instagram feed, story, square, web). Prepaid credits, an inspiration gallery, a personal library and 4K upscaling.
+- **Price screens (TV).** A live buy/sell board for the shop window. The TV pairs with a 6-digit code. If the rate feed drops, it shows "ask for the current price", never an old number.
+- **Analytics.** Today, trend and calendar views, stock age, months of cover per category, and a plain-language note on each ranking row.
+- **Customer pages.** A live-priced product page that opens from a barcode, QR code, kiosk mode or WhatsApp link.
+- **Platform.** Roles per store, SuperAdmin impersonation, subscription billing, a limit on concurrent sessions, rate limiting, PWA, and MASAK / KVKK compliance (a freeze-list refresh job).
 
 ![Stock report: stock age and months of cover per category](docs/screenshots/stock-report.jpg)
 
-![RFID count report: found, missing and surplus pieces, matched by karat and category](docs/screenshots/rfid-count.jpg)
+![RFID count report: found, missing and surplus pieces by karat and category](docs/screenshots/rfid-count.jpg)
 
 ![AI Studio library: 265 generated images with scene, 4K badge and favorites](docs/screenshots/ai-studio-library.jpg)
-
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Backend | .NET 10, C# 14, ASP.NET Core Minimal API, EF Core (SQL Server), MediatR, FluentValidation, Mapster, Hangfire, QuestPDF, Scalar (OpenAPI) |
-| Frontend | Angular 22 (standalone, zoneless, signals, Signal Forms), PrimeNG 22, Tailwind CSS 4, TypeScript 6, RxJS, Orval (generated API client) |
-| Data and files | SQL Server, stored procedures for RFID counts, AWS S3 + CloudFront signed URLs |
-| Integrations | Harem Altın (live rates), PayFlex (e-invoice), ikas, DHL, fal.ai (Nano Banana), Kie.ai, OpenAI |
-| Observability | OpenTelemetry, Serilog, .NET Aspire dashboard |
-| Testing | xUnit, Testcontainers (SQL Server), architecture tests, Vitest |
-| Delivery | GitHub Actions, IIS (self-hosted), an Azure test site |
 
 ## Architecture
 
@@ -80,47 +84,49 @@ flowchart LR
     RATES["Live gold rates"] --> API
 ```
 
-Dependencies flow inward: `Domain` ← `Application` ← `Infrastructure` ← `Api`. Every operation is a MediatR command or query with its own handler and validator; the API layer only maps HTTP to them.
+The API layer only turns an HTTP request into a MediatR command or query. The handler does the work, and the pipeline behaviours wrap it.
 
-## Engineering highlights
+## Hard problems, and how they are solved
 
-**Backend**
-- **Tenant isolation as a design constraint.** Every row is filtered by an EF global query filter fed by a data scope (`None`, `Tenant`, `Platform`). The tenant ID is read from the auth claims, never from the client. A SuperAdmin runs in `Platform` scope and reads no tenant's rows unless the code says `AcrossTenants()`. Architecture tests and 12 test files guard the boundary.
-- **Slow work never blocks fast work.** AI renders take minutes; an invoice must go out now. Hangfire runs them on separate queues and separate worker servers, so a render waiting for a worker never holds up an invoice or an order sync. The invoicing worker count is how many tenants are invoiced at once.
-- **Money and metal done carefully.** Prices are computed from the live rate at read time, never stored on the piece. A sale freezes the rate, the staff member, the store and the piece's pure-gold ("has") value, so a later rate change or a departed employee never alters history.
-- **Turkish e-invoicing.** A SOAP integration against the PayFlex provider, with its quirks documented in a 1,600-line notes file, and the *özel matrah* tax base where VAT applies only to labor, not to the bullion value.
-- **AI Studio pipeline.** A vision-LLM planning layer, 10 database-seeded creative directions, a provider abstraction (fal.ai, Kie.ai, OpenAI), and a decimal credit wallet that charges only for delivered images. The image quality standard is written down in [`docs/ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md`](docs/ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md).
-- **Real-time without a hub.** Four in-process SSE buses built on `System.Threading.Channels` (for example the QR scan feed, notifications and order arrivals), with a documented path for scaling them out. See [`docs/platform/SSE-SCALING.md`](docs/platform/SSE-SCALING.md).
+**Keeping tenants apart.** Every row belongs to one tenant, and an EF Core query filter adds that check to every query. The tenant ID comes from the login claims, never from the request. A SuperAdmin works in a separate `Platform` scope and reads no tenant's rows unless the code says `AcrossTenants()`. Architecture tests and 12 test files fail the build if code tries to skip the filter.
 
-**Frontend**
-- **Modern Angular throughout.** Standalone components, zoneless change detection, signals, Signal Forms, lazy routes, and a PrimeNG preset on Tailwind 4.
-- **A generated contract.** The API client is generated from the OpenAPI document with Orval and never edited by hand, so a backend change that breaks a screen fails the build.
-- **Built for the counter.** Mobile-first layouts, barcode and camera scanning, PWA, and three languages from one set of translation files.
+**Slow work must not block fast work.** AI renders take minutes, invoices must go out now. They run on separate Hangfire queues and servers. The invoicing worker count sets how many tenants are invoiced at the same time.
 
-**Quality**
-- 4,700+ backend tests, mostly against a real SQL Server in a Testcontainers container, plus architecture tests that fail on a vocabulary or tenancy violation.
-- 2,600+ frontend tests in 220+ spec files with Vitest.
-- 227 EF Core migrations, applied to production only through a script that lists what is missing and flags any step that can lose data.
-- A written design record for each area under [`docs/`](docs).
+**Money and metal.** A price is calculated when a piece is opened, from the live rate, and is never stored on the piece. A sale saves the rate, the staff member, the store and the pure-gold ("has") value of that moment. A later rate change, or an employee who leaves, cannot change history.
+
+**Turkish e-invoicing.** A SOAP integration with the PayFlex provider. Its quirks are written down in a 1,600-line notes file. For jewelry, VAT is charged on labor only, not on the bullion value (*özel matrah*).
+
+**AI Studio.** A vision model plans each image. There are 10 creative directions stored in the database, one interface over three providers (fal.ai, Kie.ai, OpenAI), and a credit wallet that charges only for images that were delivered. The quality standard is written in [`docs/ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md`](docs/ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md).
+
+**Live updates without a hub.** Four in-process event buses push QR scans, notifications and new orders to the browser. The scale-out plan is in [`docs/platform/SSE-SCALING.md`](docs/platform/SSE-SCALING.md).
+
+**A frontend made for the counter.** Mobile-first layouts, barcode and camera scanning, PWA, and three languages from one set of translation files.
+
+## Quality
+
+- 4,700+ backend tests, mostly against a real SQL Server in Docker, plus architecture tests that fail on a tenancy or naming mistake.
+- 2,600+ frontend tests in 220+ spec files, with Vitest.
+- 227 EF Core migrations. Production gets them only through a script that lists what is missing and warns about any step that can lose data.
+- A written design record for each area in [`docs/`](docs).
 
 ## How it is built: AI-assisted, under written rules
 
-Day-to-day development uses Claude Code, held to project rules that live in the repo: [`.claude/CLAUDE.md`](.claude/CLAUDE.md) and per-layer rule files for the backend and frontend, plus a docs-sync skill that keeps `docs/` current after each feature. The rules cover what a session would otherwise get wrong while the build stays green: tenant isolation, generated code, localization in six files, and mobile-first checks. The rules require a clean build, lint, the test suite and a real-browser check before a change counts as done, and AI code reviews run on pull requests.
+Day-to-day development uses Claude Code, held to rules that live in the repo: [`.claude/CLAUDE.md`](.claude/CLAUDE.md), rule files for the backend and the frontend, and a skill that keeps `docs/` up to date after each feature. The rules cover what an AI session would otherwise get wrong while the build stays green: tenant isolation, generated code, translations in six files, and mobile-first checks. A change counts as done only after a clean build, lint, the test suite and a check in a real browser. AI code reviews run on pull requests.
 
 ## By the numbers
 
 | | |
 | --- | --- |
 | Commits | 2,300+ since November 2025 |
-| Backend | 31 domain areas, 320+ MediatR handlers, 48 endpoint groups |
+| Backend | 31 domain areas, 183 commands, 140 queries, 48 endpoint groups |
 | Frontend | 23 feature areas |
-| Tests | 4,700+ backend tests, 2,600+ frontend tests |
+| Tests | 4,700+ backend, 2,600+ frontend |
 | Migrations | 227 |
 | Documentation | 40+ design documents in `docs/` |
 
 ## Running it
 
-This is a commercial product, so a full local run needs a SQL Server database and third-party keys (live rates, AI providers, AWS) in `src/backend/Api/.env`, which is not in the repository. The test suite needs only Docker:
+This is a commercial product. A full local run needs a SQL Server database and third-party keys (live rates, AI providers, AWS) in `src/backend/Api/.env`, which is not in the repository. The tests need only Docker:
 
 ```powershell
 dotnet build src/backend/Api
@@ -128,7 +134,7 @@ dotnet test src/backend/Tests          # Docker Desktop must be running
 cd src/angular; npm ci; npm run lint; npm run build
 ```
 
-[`.claude/CLAUDE.md`](.claude/CLAUDE.md) lists the commands and conventions in full.
+[`.claude/CLAUDE.md`](.claude/CLAUDE.md) lists all commands and conventions.
 
 ## Project structure
 
