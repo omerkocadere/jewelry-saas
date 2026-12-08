@@ -28,6 +28,27 @@ It runs in production for jewelers in Turkey. "Multi-tenant" means many jewelers
 
 The jeweler uses a phone at the counter while a customer waits, so every screen is designed mobile-first.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Angular 22 SPA<br/>PrimeNG · Tailwind · PWA"] -- "REST (Orval client)" --> API[".NET 10 Minimal API<br/>MediatR · FluentValidation"]
+    API -- "SSE" --> UI
+    DEV["RFID printers · handhelds<br/>TV price screens"] --> API
+    API --> DB[("SQL Server<br/>EF Core · tenant filters")]
+    API --> S3["AWS S3 + CloudFront"]
+    API -- "enqueue" --> HF["Hangfire"]
+    HF --> QA["default queue<br/>AI Studio renders"]
+    HF --> QI["invoicing queue<br/>auto e-invoice"]
+    HF --> QO["order-sync queue<br/>web-shop sync"]
+    QA --> AI["fal.ai · Kie.ai · OpenAI"]
+    QI --> EF["PayFlex e-invoice"]
+    QO --> SH["ikas · DHL"]
+    RATES["Live gold rates"] --> API
+```
+
+The API layer only turns an HTTP request into a MediatR command or query. The handler does the work, and the pipeline behaviours wrap it.
+
 ## Built with, and why
 
 | Choice | What it is | Why it fits this project |
@@ -64,27 +85,6 @@ The jeweler uses a phone at the counter while a customer waits, so every screen 
 ![RFID count report: found, missing and surplus pieces by karat and category](docs/screenshots/rfid-count.jpg)
 
 ![AI Studio library: 265 generated images with scene, 4K badge and favorites](docs/screenshots/ai-studio-library.jpg)
-
-## Architecture
-
-```mermaid
-flowchart LR
-    UI["Angular 22 SPA<br/>PrimeNG · Tailwind · PWA"] -- "REST (Orval client)" --> API[".NET 10 Minimal API<br/>MediatR · FluentValidation"]
-    API -- "SSE" --> UI
-    DEV["RFID printers · handhelds<br/>TV price screens"] --> API
-    API --> DB[("SQL Server<br/>EF Core · tenant filters")]
-    API --> S3["AWS S3 + CloudFront"]
-    API -- "enqueue" --> HF["Hangfire"]
-    HF --> QA["default queue<br/>AI Studio renders"]
-    HF --> QI["invoicing queue<br/>auto e-invoice"]
-    HF --> QO["order-sync queue<br/>web-shop sync"]
-    QA --> AI["fal.ai · Kie.ai · OpenAI"]
-    QI --> EF["PayFlex e-invoice"]
-    QO --> SH["ikas · DHL"]
-    RATES["Live gold rates"] --> API
-```
-
-The API layer only turns an HTTP request into a MediatR command or query. The handler does the work, and the pipeline behaviours wrap it.
 
 ## Hard problems, and how they are solved
 
